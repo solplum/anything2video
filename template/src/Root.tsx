@@ -1,35 +1,48 @@
 import React from 'react';
 import {Composition} from 'remotion';
-import {W, H, FPS, TOTAL_FRAMES} from './common';
-import {Video} from './Main';
-import {RisoStoryDemo} from './shots/riso-story/Demo';
-import {CueDemo} from './shots/cue-demo/Demo';
-import {PreviewOverlay} from './overlay/Preview';
-import {PreviewG1} from './shots/G1/Preview';
-import {PreviewG2} from './shots/G2/Preview';
-import {PreviewG3} from './shots/G3/Preview';
-import {PreviewG4} from './shots/G4/Preview';
-import {PreviewG5} from './shots/G5/Preview';
-import {PreviewG6} from './shots/G6/Preview';
-import {PreviewG7} from './shots/G7/Preview';
-import {PreviewG8} from './shots/G8/Preview';
-import {PromoDemo, PROMO_DEMO_FRAMES} from './shots/promo/Demo';
+import type {RenderProps} from './plan';
+import {Video} from './Video';
 
-// 主合成 Video + 覆盖层预览 + 8 个构建组预览（预览合成 = 覆盖层 + 本组镜头，无音频）+ promo 配方演示（PromoDemo）
+const DEFAULT_PROPS: RenderProps = {
+  style: 'dark-tech',
+  plan: {
+    version: 1,
+    topic: 'Demo',
+    lang: 'zh',
+    title: 'Demo',
+    music: {mode: 'none'},
+    sources: [],
+    scenes: [
+      {id: 'S01', type: 'title', heading: 'Demo', narration: ['这是一段演示。']},
+      {id: 'S02', type: 'end', heading: '总结', takeaway: '演示结束', narration: ['感谢观看。']},
+    ],
+  },
+  timeline: {
+    fps: 30,
+    totalFrames: 90,
+    sentences: [],
+    chapters: [],
+    sceneSpans: [
+      {id: 'S01', from: 1, to: 45, sentenceStartIdx: 0, sentenceCount: 1},
+      {id: 'S02', from: 46, to: 90, sentenceStartIdx: 1, sentenceCount: 1},
+    ],
+  },
+};
+
 export const Root: React.FC = () => (
-  <>
-    <Composition id="Video" component={Video} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="RisoStoryDemo" component={RisoStoryDemo} durationInFrames={864} fps={24} width={1280} height={720} />
-    <Composition id="CueDemo" component={CueDemo} durationInFrames={Math.round(6 * FPS)} fps={FPS} width={W} height={H} />
-    <Composition id="PromoDemo" component={PromoDemo} durationInFrames={PROMO_DEMO_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="Overlay" component={PreviewOverlay} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="G1" component={PreviewG1} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="G2" component={PreviewG2} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="G3" component={PreviewG3} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="G4" component={PreviewG4} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="G5" component={PreviewG5} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="G6" component={PreviewG6} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="G7" component={PreviewG7} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-    <Composition id="G8" component={PreviewG8} durationInFrames={TOTAL_FRAMES} fps={FPS} width={W} height={H} />
-  </>
+  <Composition
+    id="Video"
+    component={Video}
+    durationInFrames={90}
+    fps={30}
+    width={1280}
+    height={720}
+    defaultProps={DEFAULT_PROPS}
+    calculateMetadata={({props}) => ({
+      durationInFrames: Math.max(1, props.timeline.totalFrames),
+      fps: props.timeline.fps || 30,
+      width: 1280,
+      height: 720,
+    })}
+  />
 );

@@ -1,61 +1,34 @@
 import sys
 import tempfile
+import unittest
 from pathlib import Path
-import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'template' / 'scripts'))
-import narration_lib as nl  # noqa: E402
+SCRIPTS_DIR = Path(__file__).resolve().parent.parent / 'scripts'
+sys.path.insert(0, str(SCRIPTS_DIR))
 
-
-def _parse_text(text):
-    with tempfile.TemporaryDirectory() as d:
-        p = Path(d) / 'narration.txt'
-        p.write_text(text, encoding='utf-8')
-        return nl.parse(p)
+import narration_lib  # noqa: E402
 
 
-def test_parse_anchors_zh_and_swell():
-    items = _parse_text(
-        '# CHAPTER 1 开场\n'
-        '## swell\n'
-        '检索会先找到{#hit}最相关的|{#part2}三段。\n'
-    )
-    assert items[0] == {'type': 'chapter', 'chapter': 1, 'title': '开场'}
-    sent = items[1]
-    assert sent['gap_before'] == 42
-    assert sent['raw'] == '检索会先找到最相关的|三段。'
-    assert nl.sentence_anchor_indices(sent, sep='') == [('hit', 6), ('part2', 10)]
-    tts_text = ''.join(sent['raw'].split('|'))
-    assert tts_text[6] == '最'
-    assert tts_text[10] == '三'
+class NarrationLibTest(unittest.TestCase):
+    def test_parse_chapters_and_subtitle_splits(self):
+        text = "# CHAPTER 1 开场\n第一句话先说重点|第二块紧跟其后。\n# CHAPTER 2 收尾\n最后总结要点。\n"
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'narration.txt'
+            p.write_text(text, encoding='utf-8')
+            items = narration_lib.parse(p)
+        chapters = [x for x in items if x['type'] == 'chapter']
+        sents = [x for x in items if x['type'] == 'sent']
+        self.assertEqual(len(chapters), 2)
+        self.assertEqual(chapters[0]['title'], '开场')
+        self.assertEqual(len(sents), 2)
+        self.assertEqual(sents[0]['raw'], '第一句话先说重点|第二块紧跟其后。')
+
+    def test_text_em_accounts_for_cjk_and_ascii(self):
+        cjk = narration_lib.text_em('中文')
+        ascii_w = narration_lib.text_em('Kindle')
+        self.assertAlmostEqual(cjk, 2.0, places=2)
+        self.assertTrue(2.5 < ascii_w < 5.0)
 
 
-def test_parse_anchors_en_with_pipe_separator():
-    items = _parse_text('First part | {#hit}second {#tail}part.\n')
-    sent = items[0]
-    assert sent['raw'] == 'First part|second part.'
-    assert nl.sentence_anchor_indices(sent, sep=' ') == [('hit', 11), ('tail', 18)]
-    tts_text = ' '.join(sent['raw'].split('|'))
-    assert tts_text[11] == 's'
-    assert tts_text[18] == 'p'
-
-
-def test_parse_anchors_trailing_before_pipe_attaches_to_next_chunk():
-    items = _parse_text('First part{#hit} | second part.\n')
-    sent = items[0]
-    assert nl.sentence_anchor_indices(sent, sep=' ') == [('hit', 11)]
-
-
-def test_parse_anchors_errors():
-    for bad in [
-        '重复{#dup}锚点在{#dup}这里\n',
-        '跨句{#dup}第一\n第二句{#dup}重复\n',
-        '锚点在句尾{#end}\n',
-        '锚点在末尾带空格{#end}   \n',
-        '{#BadCase}大写非法\n',
-        '{#1bad}数字开头非法\n',
-        '{#}空id\n',
-        '未闭合{#abc\n',
-    ]:
-        with pytest.raises(SystemExit):
-            _parse_text(bad)
+if __name__ == '__main__':
+    unittest.main()

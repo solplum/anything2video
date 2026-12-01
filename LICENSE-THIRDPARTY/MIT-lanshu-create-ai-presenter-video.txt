@@ -21,13 +21,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---
-Attribution note (anything2video v3.8.0 axis-L, 2026-10-07):
+Attribution note:
 
-Visual-technique provenance for the four new style cards (pop-comic,
-popup-book, clay-town, studio-oneshot) and the opt-in enhancements to six
-existing cards (swiss-print, blueprint, crt-terminal, neon, chalk, line-art).
-Techniques, parameters and layout grammar were studied from the MIT-licensed
+Visual-technique and geometry/wrapping ideas in the chalkboard, sketch, retro-crt,
+kinetic-type, and print themes were inspired by concepts in the MIT-licensed
 repository https://github.com/cclank/lanshu-create-ai-presenter-video and
-re-implemented from scratch in this project's Remotion/React idiom; no
-HyperFrames/DOM source code was copied. Borrowing is documented per card in
-styles/<sku>/SPEC.md.
+implemented in Remotion/React TSX.
