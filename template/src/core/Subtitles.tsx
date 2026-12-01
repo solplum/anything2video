@@ -8,6 +8,8 @@ export interface SubtitleTheme {
   textColor: string;
   accentColor: string;
   accent2Color?: string;
+  accentTextColor?: string;
+  accent2TextColor?: string;
   fontFamily?: string;
   fontWeight?: number | string;
   fontSize?: number;
@@ -15,6 +17,18 @@ export interface SubtitleTheme {
   highlights?: Array<{text: string; role: 'A' | 'B'}>;
   emphasis?: string[];
   bandDecor?: React.ReactNode;
+}
+
+function pillTextColor(bg: string): string {
+  const hex = bg.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!hex) return '#ffffff';
+  const raw = hex[1];
+  const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return lum > 0.56 ? '#18130e' : '#ffffff';
 }
 
 function renderStyledTokens(
@@ -40,12 +54,15 @@ function renderStyledTokens(
     if (match) {
       if (match.kind === 'A' || match.kind === 'B') {
         const bg = match.kind === 'A' ? theme.accentColor : (theme.accent2Color ?? theme.accentColor);
+        const fg =
+          (match.kind === 'A' ? theme.accentTextColor : theme.accent2TextColor) ?? pillTextColor(bg);
         nodes.push(
           <span
             key={k++}
             style={{
               backgroundColor: bg,
-              color: '#ffffff',
+              color: fg,
+              textShadow: 'none',
               padding: '2px 12px',
               margin: '0 4px',
               borderRadius: 4,

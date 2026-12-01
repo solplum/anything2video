@@ -16,6 +16,8 @@ export const SandSubtitles: React.FC<{
       textColor: SAND_COLORS.subText,
       accentColor: SAND_COLORS.subHighlight,
       accent2Color: SAND_COLORS.backlitCore,
+      accentTextColor: SAND_COLORS.sandRidge,
+      accent2TextColor: SAND_COLORS.sandRidge,
       highlights,
       emphasis,
       textShadow: '0 2px 10px rgba(18, 9, 3, 0.92)',
