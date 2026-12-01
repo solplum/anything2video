@@ -36,8 +36,16 @@ test('foley.py synthesizes deterministic byte-identical WAV and fails fast on un
       evPath,
       JSON.stringify([
         {frame: 5, type: 'chalk_stroke', gain: 0.7, duration: 0.15},
-        {frame: 30, type: 'chalk_wipe', gain: 0.8, duration: 0.4},
-        {frame: 60, type: 'slam', gain: 0.9},
+        {frame: 20, type: 'chalk_wipe', gain: 0.8, duration: 0.4},
+        {frame: 30, type: 'sand_sift', gain: 0.6, duration: 0.35},
+        {frame: 42, type: 'sand_blow', gain: 0.7, duration: 0.45},
+        {frame: 54, type: 'scroll_unroll', gain: 0.7, duration: 0.5},
+        {frame: 66, type: 'ink_bloom', gain: 0.65, duration: 0.4},
+        {frame: 75, type: 'stamp', gain: 0.85, duration: 0.16},
+        {frame: 82, type: 'degauss', gain: 0.75, duration: 0.4},
+        {frame: 88, type: 'tape_pull', gain: 0.65, duration: 0.25},
+        {frame: 95, type: 'data_pulse', gain: 0.7, duration: 0.15},
+        {frame: 105, type: 'slam', gain: 0.9},
       ])
     );
     const wavA = path.join(tmpDir, 'a.wav');
@@ -45,12 +53,12 @@ test('foley.py synthesizes deterministic byte-identical WAV and fails fast on un
     const metaA = path.join(tmpDir, 'a.json');
     const metaB = path.join(tmpDir, 'b.json');
 
-    execFileSync(pyBin, [foleyPy, '--events', evPath, '--duration', '3', '--style', 'chalkboard', '--out', wavA, '--meta', metaA]);
-    execFileSync(pyBin, [foleyPy, '--events', evPath, '--duration', '3', '--style', 'chalkboard', '--out', wavB, '--meta', metaB]);
+    execFileSync(pyBin, [foleyPy, '--events', evPath, '--duration', '4.5', '--style', 'chalkboard', '--out', wavA, '--meta', metaA]);
+    execFileSync(pyBin, [foleyPy, '--events', evPath, '--duration', '4.5', '--style', 'chalkboard', '--out', wavB, '--meta', metaB]);
 
     const mA = JSON.parse(fs.readFileSync(metaA, 'utf8'));
     const mB = JSON.parse(fs.readFileSync(metaB, 'utf8'));
-    assert.equal(mA.renderedEvents, 3);
+    assert.equal(mA.renderedEvents, 11);
     assert.equal(mA.sha256, mB.sha256);
 
     const badEvPath = path.join(tmpDir, 'bad.json');

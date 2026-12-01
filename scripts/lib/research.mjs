@@ -83,10 +83,22 @@ export async function gatherResearch({
   }
 
   const seenPageIds = new Set();
+  const ua = 'Anything2Video/7.0 (https://github.com/solplum/anything2video; anything2video@local)';
   const fetchJson = async (url, headers = {}) => {
-    const res = await fetchFn(url, {headers: {'User-Agent': 'anything2video/7.0', ...headers}});
-    if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
-    return res.json();
+    const delaysMs = [0, 1500, 3500];
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < delaysMs.length; attempt++) {
+      if (delaysMs[attempt] > 0) {
+        await new Promise((r) => setTimeout(r, delaysMs[attempt]));
+      }
+      const res = await fetchFn(url, {headers: {'User-Agent': ua, ...headers}});
+      if (res.ok) return res.json();
+      lastStatus = res.status;
+      if (res.status !== 429 && res.status !== 503) {
+        throw new Error(`HTTP ${res.status} fetching ${url}`);
+      }
+    }
+    throw new Error(`HTTP ${lastStatus} fetching ${url}`);
   };
 
   const addWikiHits = async (query) => {

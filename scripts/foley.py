@@ -94,7 +94,7 @@ def _synth_event(ev: dict, style: str, rng: np.random.Generator) -> np.ndarray:
             sig = (thud * 0.8 + paper * 0.35) * 0.48
         return _fade(sig, 0.001, 0.008)
 
-    if etype in ("chalk_wipe", "sand_sweep", "sand_pour", "paper_tear", "paper_flip", "band_wipe", "whoosh", "page_turn"):
+    if etype in ("chalk_wipe", "sand_sweep", "sand_pour", "sand_sift", "sand_blow", "scroll_unroll", "paper_tear", "paper_flip", "band_wipe", "whoosh", "page_turn", "tape_pull"):
         d = max(0.12, min(2.0, dur if dur > 0 else 0.42))
         n = int(d * SR)
         t = np.arange(n, dtype=np.float64) / SR
@@ -107,6 +107,24 @@ def _synth_event(ev: dict, style: str, rng: np.random.Generator) -> np.ndarray:
             filt = _bp(noise, 1100, 6200)
             env = np.sin(np.pi * np.clip(t / d, 0, 1)) ** 0.7
             sig = filt * env * 0.34
+        elif etype == "sand_sift":
+            grain_env = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 11 * t))
+            filt = _bp(noise, 2600, 7800)
+            env = np.sin(np.pi * np.clip(t / d, 0, 1)) ** 0.65
+            sig = filt * grain_env * env * 0.26
+        elif etype == "sand_blow":
+            air = _bp(noise, 450, 2100) * 0.65
+            grains = _bp(rng.standard_normal(n), 2800, 7400) * 0.45 * np.clip(t / d, 0.1, 1.0)
+            env = np.sin(np.pi * np.clip(t / d, 0, 1)) ** 0.9
+            sig = (air + grains) * env * 0.36
+        elif etype == "scroll_unroll":
+            silk = _bp(noise, 700, 3200) * np.sin(np.pi * np.clip(t / d, 0, 1)) ** 0.75
+            dowel = np.sin(2 * np.pi * 145 * t) * np.exp(-np.maximum(0.0, t - d * 0.75) * 32) * (t >= d * 0.75) * 0.3
+            sig = (silk * 0.72 + dowel) * 0.32
+        elif etype == "tape_pull":
+            rip = _bp(noise, 1800, 6800) * (0.55 + 0.45 * (np.sin(2 * np.pi * 38 * t) > 0))
+            env = np.sin(np.pi * np.clip(t / d, 0, 1)) ** 0.55
+            sig = rip * env * 0.34
         elif etype in ("paper_tear", "paper_flip", "page_turn"):
             hi = _bp(noise, 1200, 5600)
             crackle = (np.abs(rng.standard_normal(n)) > 2.3).astype(np.float64) * 0.5
@@ -152,12 +170,18 @@ def _synth_event(ev: dict, style: str, rng: np.random.Generator) -> np.ndarray:
         ) * 0.28
         return _fade(sig, 0.002, 0.05)
 
-    if etype in ("crt_hum", "glitch", "beep", "power_off", "pop", "swipe", "ink_bloom"):
+    if etype in ("crt_hum", "glitch", "beep", "power_off", "pop", "swipe", "ink_bloom", "degauss", "data_pulse"):
         d = max(0.08, min(1.0, dur if dur > 0 else 0.2))
         n = int(d * SR)
         t = np.arange(n, dtype=np.float64) / SR
         if etype == "beep":
             sig = np.sin(2 * np.pi * (1046 * pitch) * t) * np.exp(-t * 12) * 0.24
+        elif etype == "data_pulse":
+            sig = (np.sin(2 * np.pi * (920 * pitch) * t) * 0.65 + np.sin(2 * np.pi * (1840 * pitch) * t) * 0.3) * np.exp(-t * 18) * 0.24
+        elif etype == "degauss":
+            coil = np.sin(2 * np.pi * 60 * t) * np.exp(-t * 4.5) * 0.55
+            spring = np.sin(2 * np.pi * (240 * np.exp(-t * 6) + 95) * t) * np.exp(-t * 7.5) * 0.35
+            sig = (coil + spring) * 0.48
         elif etype == "power_off":
             f = 1800 * np.exp(-t * 8) + 90
             sig = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 6) * 0.3

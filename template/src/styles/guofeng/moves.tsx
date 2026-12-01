@@ -1,0 +1,307 @@
+import React from 'react';
+import {easeInOutCubic, easeOutBack, easeOutCubic, hashSeed, mulberry32, seg, useFilm} from '../../core';
+import {GUOFENG_COLORS, resolveInkColor, type InkToneKey} from './palette';
+
+/** Native move 1: Handscroll wooden dowel & brocade unrolling from left/right */
+export const ScrollUnroll: React.FC<{
+  worldWidth?: number;
+  openStart: number;
+  openEnd: number;
+  closeStart?: number;
+  closeEnd?: number;
+  children: React.ReactNode;
+}> = ({worldWidth = 5400, openStart, openEnd, closeStart, closeEnd, children}) => {
+  const {frame} = useFilm();
+  const openP = easeInOutCubic(seg(frame, openStart, openEnd));
+  const closeP = closeStart !== undefined && closeEnd !== undefined ? easeInOutCubic(seg(frame, closeStart, closeEnd)) : 0;
+  const visibleFactor = Math.max(0.08, openP * (1 - 0.72 * closeP));
+  const spanW = worldWidth * visibleFactor;
+  const leftEdge = Math.max(0, 80 * (1 - openP));
+  const rightEdge = Math.min(worldWidth, leftEdge + spanW);
+
+  return (
+    <g>
+      <defs>
+        <clipPath id={`scroll-clip-${worldWidth}`}>
+          <rect x={leftEdge} y={32} width={Math.max(20, rightEdge - leftEdge)} height={1016} />
+        </clipPath>
+      </defs>
+
+      <g clipPath={`url(#scroll-clip-${worldWidth})`}>{children}</g>
+
+      {/* Left brocade cap + wooden dowel */}
+      <g transform={`translate(${(leftEdge - 36).toFixed(1)}, 0)`}>
+        <rect x={-52} y={8} width={60} height={1064} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
+        <rect x={-16} y={-28} width={28} height={1136} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
+        <rect x={-18} y={-34} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
+        <rect x={-18} y={1070} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
+      </g>
+
+      {/* Right wooden dowel */}
+      <g transform={`translate(${rightEdge.toFixed(1)}, 0)`}>
+        <rect x={-8} y={8} width={54} height={1064} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
+        <rect x={-12} y={-28} width={28} height={1136} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
+        <rect x={-14} y={-34} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
+        <rect x={-14} y={1070} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
+      </g>
+    </g>
+  );
+};
+
+/** Native move 2: Ink drop blooming into layered organic wash cloud bridging sections */
+export const InkDropTransition: React.FC<{
+  cx: number;
+  cy: number;
+  maxRadius: number;
+  startFrame: number;
+  endFrame: number;
+  tone?: InkToneKey | string;
+  seed?: number;
+}> = ({cx, cy, maxRadius, startFrame, endFrame, tone = 'mid', seed = 613}) => {
+  const {frame} = useFilm();
+  const p = easeOutCubic(seg(frame, startFrame, endFrame));
+  if (p <= 0) return null;
+
+  const col = resolveInkColor(tone);
+  const rng = mulberry32(seed);
+  const lobes: React.ReactNode[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + rng() * 0.45;
+    const dist = maxRadius * (0.28 + rng() * 0.34) * p;
+    const lr = maxRadius * (0.38 + rng() * 0.25) * p;
+    lobes.push(
+      <circle
+        key={i}
+        cx={(cx + Math.cos(a) * dist).toFixed(1)}
+        cy={(cy + Math.sin(a) * dist).toFixed(1)}
+        r={lr.toFixed(1)}
+        fill={col}
+        opacity={0.14 + 0.06 * (1 - p)}
+      />
+    );
+  }
+
+  return (
+    <g>
+      {lobes}
+      {/* Absorption outer ring ("吸墨扩散边") */}
+      <circle
+        cx={cx}
+        cy={cy}
+        r={(maxRadius * 0.85 * p).toFixed(1)}
+        fill="none"
+        stroke={col}
+        strokeWidth={3.5}
+        opacity={0.28 * (1 - p * 0.35)}
+      />
+    </g>
+  );
+};
+
+/** Native move 3: Carved cinnabar vermilion verdict seal landing firmly on paper */
+export const VermilionSeal: React.FC<{
+  text: string;
+  kind?: 'yang' | 'yin';
+  x: number;
+  y: number;
+  size?: number;
+  frameStamp: number;
+  tiltDeg?: number;
+}> = ({text, kind = 'yang', x, y, size = 136, frameStamp, tiltDeg = -2.2}) => {
+  const {frame, hanziData} = useFilm();
+  if (frame < frameStamp) return null;
+
+  const impact = seg(frame, frameStamp, frameStamp + 8);
+  const scale = impact < 1 ? 1.24 - 0.24 * easeOutBack(impact) : 1;
+  const chars = Array.from(text).slice(0, 4);
+  const twoByTwo = chars.length >= 4;
+  const isYin = kind === 'yin';
+  const glyphInk = isYin ? GUOFENG_COLORS.paper : GUOFENG_COLORS.vermilion;
+
+  const renderGlyph = (ch: string, cx: number, cy: number, glyphSize: number, key: number) => {
+    const entry = hanziData?.[ch];
+    if (entry && entry.strokes.length > 0) {
+      const s = glyphSize / 1024;
+      return (
+        <g
+          key={key}
+          transform={`translate(${(cx - glyphSize / 2).toFixed(2)}, ${(cy - glyphSize / 2).toFixed(2)}) scale(${s.toFixed(5)})`}
+        >
+          <g transform="scale(1, -1) translate(0, -900)">
+            {entry.strokes.map((d, sIdx) => (
+              <path key={sIdx} d={d} fill={glyphInk} />
+            ))}
+          </g>
+        </g>
+      );
+    }
+    return (
+      <text
+        key={key}
+        x={cx}
+        y={cy}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontFamily="'Noto Serif SC', 'Songti SC', serif"
+        fontWeight={900}
+        fontSize={Math.round(glyphSize)}
+        fill={glyphInk}
+      >
+        {ch}
+      </text>
+    );
+  };
+
+  return (
+    <g
+      transform={`translate(${(x + size / 2).toFixed(1)}, ${(y + size / 2).toFixed(1)}) rotate(${tiltDeg}) scale(${scale.toFixed(4)}) translate(${(-size / 2).toFixed(1)}, ${(-size / 2).toFixed(1)})`}
+    >
+      <rect
+        x={0}
+        y={0}
+        width={size}
+        height={size}
+        rx={8}
+        fill={isYin ? GUOFENG_COLORS.vermilion : GUOFENG_COLORS.paper}
+        fillOpacity={isYin ? 0.94 : 0.86}
+        stroke={GUOFENG_COLORS.vermilion}
+        strokeWidth={isYin ? 3 : 6}
+      />
+      <rect
+        x={7}
+        y={7}
+        width={size - 14}
+        height={size - 14}
+        rx={4}
+        fill="none"
+        stroke={isYin ? GUOFENG_COLORS.paper : GUOFENG_COLORS.vermilion}
+        strokeWidth={2}
+        opacity={0.7}
+      />
+      {twoByTwo
+        ? [
+            {ch: chars[0], cx: size * 0.68, cy: size * 0.32},
+            {ch: chars[1], cx: size * 0.68, cy: size * 0.68},
+            {ch: chars[2], cx: size * 0.32, cy: size * 0.32},
+            {ch: chars[3], cx: size * 0.32, cy: size * 0.68},
+          ].map((item, i) => renderGlyph(item.ch, item.cx, item.cy, size * 0.28, i))
+        : chars.map((ch, i) => {
+            const count = chars.length;
+            const gSize = count <= 1 ? size * 0.56 : count === 2 ? size * 0.36 : size * 0.26;
+            const cy =
+              count <= 1
+                ? size * 0.5
+                : size * (0.28 + (i / Math.max(1, count - 1)) * 0.44);
+            return renderGlyph(ch, size * 0.5, cy, gSize, i);
+          })}
+    </g>
+  );
+};
+
+/** Native move 4: Multi-filament dry-brush connector ("枯笔飞白") across scroll negative space */
+export const DryBrushConnector: React.FC<{
+  d: string;
+  length: number;
+  startFrame: number;
+  endFrame: number;
+  tone?: InkToneKey | string;
+  strokeWidth?: number;
+}> = ({d, length, startFrame, endFrame, tone = 'heavy', strokeWidth = 10}) => {
+  const {frame} = useFilm();
+  const p = easeInOutCubic(seg(frame, startFrame, endFrame));
+  if (p <= 0) return null;
+
+  const col = resolveInkColor(tone);
+  const dash = length + 30;
+  const maskId = `drybrush-mask-${hashSeed(d, startFrame, endFrame)}`;
+  const filaments = [
+    {dy: -strokeWidth * 0.42, w: strokeWidth * 0.28, op: 0.78, gap: `${Math.round(length * 0.16)} 14 ${Math.round(length * 0.22)} 10`},
+    {dy: -strokeWidth * 0.08, w: strokeWidth * 0.42, op: 0.92, gap: undefined},
+    {dy: strokeWidth * 0.26, w: strokeWidth * 0.24, op: 0.65, gap: `${Math.round(length * 0.28)} 18 ${Math.round(length * 0.12)} 12`},
+    {dy: strokeWidth * 0.5, w: strokeWidth * 0.18, op: 0.5, gap: `${Math.round(length * 0.12)} 22`},
+  ];
+
+  return (
+    <g>
+      <defs>
+        <mask id={maskId}>
+          <path
+            d={d}
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth={strokeWidth * 3.2}
+            strokeLinecap="round"
+            strokeDasharray={dash}
+            strokeDashoffset={dash * (1 - p)}
+          />
+        </mask>
+      </defs>
+      <g mask={`url(#${maskId})`}>
+        {filaments.map((f, idx) => (
+          <g key={idx} transform={`translate(0, ${f.dy.toFixed(1)})`}>
+            <path
+              d={d}
+              fill="none"
+              stroke={col}
+              strokeWidth={f.w}
+              strokeLinecap="round"
+              opacity={f.op}
+              strokeDasharray={f.gap}
+            />
+          </g>
+        ))}
+      </g>
+    </g>
+  );
+};
+
+/** Native move 5: Ink absorption diffusion halo ring ("吸墨扩散边") highlighting a region */
+export const InkBleedRing: React.FC<{
+  id?: string;
+  cx: number;
+  cy: number;
+  rx: number;
+  ry?: number;
+  startFrame: number;
+  endFrame: number;
+  tone?: InkToneKey | string;
+}> = ({id = 'ring', cx, cy, rx, ry, startFrame, endFrame, tone = 'heavy'}) => {
+  const {frame} = useFilm();
+  const p = easeOutCubic(seg(frame, startFrame, endFrame));
+  if (p <= 0) return null;
+
+  const col = resolveInkColor(tone);
+  const rY = ry ?? rx;
+  const perim = Math.PI * 2 * Math.sqrt((rx * rx + rY * rY) * 0.5) + 30;
+  const jitterR = 1 + ((hashSeed(id) % 5) - 2) * 0.01;
+
+  return (
+    <g>
+      <ellipse
+        cx={cx}
+        cy={cy}
+        rx={(rx * 1.07 * jitterR).toFixed(1)}
+        ry={(rY * 1.07).toFixed(1)}
+        fill={GUOFENG_COLORS.inkLight}
+        fillOpacity={0.07 * p}
+        stroke={GUOFENG_COLORS.inkMid}
+        strokeWidth={12}
+        opacity={0.22 * (1 - p * 0.3)}
+        strokeDasharray={perim * 1.1}
+        strokeDashoffset={perim * 1.1 * (1 - p)}
+      />
+      <ellipse
+        cx={cx}
+        cy={cy}
+        rx={rx}
+        ry={rY}
+        fill="none"
+        stroke={col}
+        strokeWidth={4.5}
+        strokeLinecap="round"
+        strokeDasharray={perim}
+        strokeDashoffset={perim * (1 - p)}
+      />
+    </g>
+  );
+};

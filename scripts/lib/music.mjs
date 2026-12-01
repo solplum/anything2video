@@ -25,7 +25,7 @@ export function resolveMusicTrack(musicSpec, script, bgmDir = BGM_DIR) {
 }
 
 function twoPassLoudnorm(inputWav, outputWav) {
-  const pass1Cmd = `ffmpeg -hide_banner -y -i "${inputWav}" -af "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json" -f null - 2>&1`;
+  const pass1Cmd = `ffmpeg -hide_banner -y -i "${inputWav}" -af "loudnorm=I=-16:TP=-1.8:LRA=11:print_format=json" -f null - 2>&1`;
   const log = execFileSync('sh', ['-c', pass1Cmd], {encoding: 'utf8'});
   const jsonMatch = log.match(/\{[\s\S]*"input_i"[\s\S]*\}/);
   if (!jsonMatch) {
@@ -33,7 +33,7 @@ function twoPassLoudnorm(inputWav, outputWav) {
   }
   const m = JSON.parse(jsonMatch[0]);
   const lnFilter = [
-    `loudnorm=I=-16:TP=-1.5:LRA=11`,
+    `loudnorm=I=-16:TP=-1.8:LRA=11`,
     `measured_I=${m.input_i}`,
     `measured_TP=${m.input_tp}`,
     `measured_LRA=${m.input_lra}`,
