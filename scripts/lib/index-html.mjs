@@ -18,13 +18,21 @@ export function buildRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
       const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
       const film = JSON.parse(fs.readFileSync(filmPath, 'utf8'));
       const base = `${film.slug}-${film.style}`;
+      const mp4 = `${base}.mp4`;
+      const srt = `${base}.srt`;
+      for (const relAsset of ['poster.jpg', 'contact.jpg', 'treatment.md', 'script.md', mp4, srt]) {
+        const assetPath = path.join(runDir, relAsset);
+        if (!fs.existsSync(assetPath)) {
+          throw new Error(`Missing deliverable required for runs/index.html: ${assetPath}`);
+        }
+      }
       rows.push({
         slug: film.slug,
         style: film.style,
         topic: film.topic,
         relDir: `./${slugEnt.name}/${styleEnt.name}`,
-        mp4: `${base}.mp4`,
-        srt: `${base}.srt`,
+        mp4,
+        srt,
         passed: Boolean(report.passed),
         duration: Number(report.video?.duration || 0),
         lufs: report.audio?.lufs,
