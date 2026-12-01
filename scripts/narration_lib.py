@@ -210,6 +210,72 @@ def find_pauses(x, sr=SR):
     return pauses, float(active.sum() * WIN)
 
 
+def compress_internal_pauses(x, words=None, sr=SR, base_offset=0.0, thr=0.006, max_pause=0.38, target_pause=0.22):
+    """压缩单句内部的超长静音段（>max_pause → target_pause），同步前移后续词时间戳。"""
+    n = len(x)
+    win = max(1, int(0.02 * sr))
+    edge_guard = int(0.15 * sr)
+    if n <= edge_guard * 2 + win:
+        return x, [dict(w) for w in (words or [])]
+
+    kernel = np.ones(win, dtype=np.float32) / win
+    env = np.convolve(np.abs(x).astype(np.float32), kernel, mode='same')
+    silent = env < thr
+
+    cuts = []
+    run_start = None
+    for k, is_sil in enumerate(silent):
+        if is_sil:
+            if run_start is None:
+                run_start = k
+        elif run_start is not None:
+            if run_start >= edge_guard and k <= n - edge_guard:
+                dur = (k - run_start) / sr
+                if dur > max_pause:
+                    keep_head = int(round((target_pause * 0.5) * sr))
+                    target_samp = int(round(target_pause * sr))
+                    keep_tail = max(0, target_samp - keep_head)
+                    cut_a = run_start + keep_head
+                    cut_b = k - keep_tail
+                    if cut_b > cut_a:
+                        cuts.append((cut_a, cut_b))
+            run_start = None
+
+    if not cuts:
+        return x, [dict(w) for w in (words or [])]
+
+    pieces = []
+    fade = min(int(0.008 * sr), 384)
+    prev = 0
+    for cut_a, cut_b in cuts:
+        head = np.array(x[prev:cut_a], dtype=np.float32, copy=True)
+        if fade > 1 and len(head) >= fade:
+            head[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+        pieces.append(head)
+        prev = cut_b
+    tail = np.array(x[prev:], dtype=np.float32, copy=True)
+    if fade > 1 and len(tail) >= fade:
+        tail[:fade] *= np.linspace(0.0, 1.0, fade, dtype=np.float32)
+    pieces.append(tail)
+
+    y = np.concatenate(pieces).astype(np.float32) if len(pieces) > 1 else pieces[0]
+    cut_sec = [(ca / sr, cb / sr, (cb - ca) / sr) for ca, cb in cuts]
+    shifted = []
+    for w in (words or []):
+        nw = dict(w)
+        rel_t = nw['t'] - base_offset
+        removed = 0.0
+        for ca_s, cb_s, rm_s in cut_sec:
+            if rel_t >= cb_s:
+                removed += rm_s
+            elif rel_t > ca_s:
+                rel_t = ca_s
+                break
+        nw['t'] = base_offset + max(0.0, rel_t - removed)
+        shifted.append(nw)
+    return y, shifted
+
+
 def align_bounds(chunks_cnt, pauses, speech_sec, total_sec):
     """DP：n 句 → 每句音频区间 [(start_s, end_s)]（trimmed 坐标）。"""
     n = len(chunks_cnt)

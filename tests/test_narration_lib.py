@@ -29,6 +29,19 @@ class NarrationLibTest(unittest.TestCase):
         self.assertAlmostEqual(cjk, 2.0, places=2)
         self.assertTrue(2.5 < ascii_w < 5.0)
 
+    def test_compress_internal_pauses_trims_long_gap_and_shifts_words(self):
+        import numpy as np
+        sr = narration_lib.SR
+        t1 = np.ones(int(0.5 * sr), dtype=np.float32) * 0.2
+        gap = np.zeros(int(1.0 * sr), dtype=np.float32)
+        t2 = np.ones(int(0.5 * sr), dtype=np.float32) * 0.2
+        wav = np.concatenate([t1, gap, t2])
+        words = [{'t': 10.1, 'd': 0.2}, {'t': 11.6, 'd': 0.2}]
+        out, shifted = narration_lib.compress_internal_pauses(wav, words, sr=sr, base_offset=10.0)
+        self.assertAlmostEqual(len(out) / sr, 1.22, delta=0.04)
+        self.assertAlmostEqual(shifted[0]['t'], 10.1, delta=0.01)
+        self.assertAlmostEqual(shifted[1]['t'], 10.82, delta=0.04)
+
 
 if __name__ == '__main__':
     unittest.main()

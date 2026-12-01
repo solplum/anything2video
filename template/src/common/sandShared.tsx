@@ -111,9 +111,10 @@ export const GranularSweepReveal: React.FC<{
   y0?: number;
   y1?: number;
   reverse?: boolean;
+  crispEdge?: boolean;
   seed?: number;
   children: React.ReactNode;
-}> = ({id, N, startF, dur, x0, x1, y0 = 0, y1 = 720, reverse = false, seed = 7, children}) => {
+}> = ({id, N, startF, dur, x0, x1, y0 = 0, y1 = 720, reverse = false, crispEdge = false, seed = 7, children}) => {
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const local = N - startF;
   if (!reverse && local > dur) return <>{children}</>;
@@ -122,7 +123,7 @@ export const GranularSweepReveal: React.FC<{
 
   const u = clamp01(local / Math.max(1, dur));
   const front = x0 + (x1 - x0) * u;
-  const band = Math.max(28, Math.abs(x1 - x0) * 0.14);
+  const band = crispEdge ? 34 : Math.max(28, Math.abs(x1 - x0) * 0.14);
   const safeId = `${id || 's'}-${uid}`;
   const maskId = `gsweep-${safeId}`;
   const filtId = `gsweepf-${safeId}`;
@@ -137,12 +138,12 @@ export const GranularSweepReveal: React.FC<{
             <stop offset="100%" stopColor={reverse ? '#ffffff' : '#000000'} />
           </linearGradient>
           <filter id={filtId} x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
-            <feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="3" seed={seed} result="noise" />
-            <feComposite in="SourceGraphic" in2="noise" operator="arithmetic" k1="0" k2="0.72" k3="0.48" k4="-0.15" result="mixed" />
+            <feTurbulence type="fractalNoise" baseFrequency={crispEdge ? '0.12' : '0.16'} numOctaves="3" seed={seed} result="noise" />
+            <feComposite in="SourceGraphic" in2="noise" operator="arithmetic" k1="0" k2={crispEdge ? '0.82' : '0.72'} k3={crispEdge ? '0.32' : '0.48'} k4={crispEdge ? '-0.06' : '-0.15'} result="mixed" />
             <feComponentTransfer in="mixed">
-              <feFuncR type="discrete" tableValues="0 0 0.25 0.85 1" />
-              <feFuncG type="discrete" tableValues="0 0 0.25 0.85 1" />
-              <feFuncB type="discrete" tableValues="0 0 0.25 0.85 1" />
+              <feFuncR type="discrete" tableValues={crispEdge ? '0 0 0 1 1' : '0 0 0.25 0.85 1'} />
+              <feFuncG type="discrete" tableValues={crispEdge ? '0 0 0 1 1' : '0 0 0.25 0.85 1'} />
+              <feFuncB type="discrete" tableValues={crispEdge ? '0 0 0 1 1' : '0 0 0.25 0.85 1'} />
             </feComponentTransfer>
           </filter>
           <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={1280} height={720}>
@@ -186,12 +187,24 @@ export const SandWipe: React.FC<{
 
   return (
     <>
-      <GranularSweepReveal id={`wipe-${from}`} N={N} startF={wipeStart} dur={wipeDur} x0={-60} x1={1340} y0={0} y1={720} reverse seed={7 + (from % 97)}>
+      <GranularSweepReveal id={`wipe-${from}`} N={N} startF={wipeStart} dur={wipeDur} x0={-60} x1={1340} y0={0} y1={720} reverse crispEdge seed={7 + (from % 97)}>
         <div style={{position: 'absolute', inset: 0}}>
           <SandBoard />
           {children}
         </div>
       </GranularSweepReveal>
+      <div
+        style={{
+          position: 'absolute',
+          left: xFront - 28,
+          top: 0,
+          width: 56,
+          height: 720,
+          pointerEvents: 'none',
+          background: `linear-gradient(90deg, rgba(58,39,22,0) 0%, ${SAND_PALETTE.sandDark} 36%, ${SAND_PALETTE.glowEdge} 52%, rgba(246,213,142,0.92) 64%, rgba(58,39,22,0) 100%)`,
+          opacity: 0.94 * Math.sin(u * Math.PI),
+        }}
+      />
       <HandShadow x={xFront} y={345} opacity={0.2 * Math.sin(u * Math.PI)} />
     </>
   );

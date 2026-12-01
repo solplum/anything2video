@@ -125,9 +125,12 @@ export const sketchTheme: Theme = {
     const n = N - f0 - delay + 2;
     if (n <= 0) return null;
     const u = easeOutCubic(clamp01(n / 15));
-    const d = ChalkGeo.rect(x, y, w, h, seed);
-    const len = dLen(d);
+    const d1 = ChalkGeo.rect(x, y, w, h, seed);
+    const d2 = ChalkGeo.rect(x + 2, y + 2, w - 2, h - 2, seed + 17);
+    const len = dLen(d1);
+    const len2 = dLen(d2);
     const strokeCol = highlight ? accentColor : PALETTE.ink;
+    const tick = 8 * u;
     return (
       <>
         <div
@@ -146,7 +149,18 @@ export const sketchTheme: Theme = {
         </div>
         <svg width={1280} height={720} viewBox="0 0 1280 720" style={{position: 'absolute', left: 0, top: 0, pointerEvents: 'none'}}>
           <path
-            d={d}
+            d={d2}
+            fill="none"
+            stroke={PALETTE.accent}
+            strokeOpacity={0.28}
+            strokeWidth={1.3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={`${len2} ${len2 + 20}`}
+            strokeDashoffset={len2 * (1 - u)}
+          />
+          <path
+            d={d1}
             fill="none"
             stroke={strokeCol}
             strokeWidth={highlight ? 2.6 : 1.9}
@@ -155,6 +169,14 @@ export const sketchTheme: Theme = {
             strokeDasharray={`${len} ${len + 20}`}
             strokeDashoffset={len * (1 - u)}
           />
+          {tick > 1 && (
+            <g stroke={strokeCol} strokeOpacity={0.45 * u} strokeWidth={1.3} strokeLinecap="round">
+              <line x1={x - tick} y1={y} x2={x + tick} y2={y} />
+              <line x1={x} y1={y - tick} x2={x} y2={y + tick} />
+              <line x1={x + w - tick} y1={y + h} x2={x + w + tick} y2={y + h} />
+              <line x1={x + w} y1={y + h - tick} x2={x + w} y2={y + h + tick} />
+            </g>
+          )}
         </svg>
       </>
     );

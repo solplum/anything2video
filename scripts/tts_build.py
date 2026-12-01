@@ -33,6 +33,7 @@ from audio_project import AudioProject
 from narration_lib import (
     SR,
     align_bounds,
+    compress_internal_pauses,
     detect_lang,
     find_pauses,
     fix_subtitles,
@@ -248,6 +249,13 @@ def quantize_sentence_start(t_sec, role, beats_s, downbeats_s, pocket_s=0.0):
 _ZH_END_PUNCT = tuple('。！？!?…；;')
 _EN_END_PUNCT = tuple('.!?…;:')
 _PURE_PUNCT_RE = re.compile(r'^[\s，。、！？：；“”（）,.!?:;()\-—…"\'’‘]+$')
+DEFAULT_ZH_PRONUNCIATION_DICT = [
+    '字模/(zi4)(mu2)',
+    '模样/(mu2)(yang4)',
+    '模具/(mu2)(ju4)',
+    '模板/(mu2)(ban3)',
+    '一模一样/(yi4)(mu2)(yi2)(yang4)',
+]
 
 
 def synth_minimax(block_text, voice_id, speed=None, retries=None, base_delay=None):
@@ -255,7 +263,10 @@ def synth_minimax(block_text, voice_id, speed=None, retries=None, base_delay=Non
     retries = EDGE_RETRIES if retries is None else retries
     base_delay = EDGE_RETRY_DELAY if base_delay is None else base_delay
     speed = MINIMAX_SPEED if speed is None else float(speed)
-    sig_prefix = f'minimax|{MINIMAX_TTS_MODEL}|{voice_id}|{speed}'
+    use_zh_dict = CFG_LANG == 'zh' or 'Chinese' in str(voice_id)
+    pdict = DEFAULT_ZH_PRONUNCIATION_DICT if use_zh_dict else []
+    pdict_sig = hashlib.sha1('|'.join(pdict).encode()).hexdigest()[:6] if pdict else 'none'
+    sig_prefix = f'minimax|{MINIMAX_TTS_MODEL}|{voice_id}|{speed}|{pdict_sig}'
     flac = Path(cache_path(block_text, '.flac', sig_prefix=sig_prefix))
     js = Path(cache_path(block_text, '.json', sig_prefix=sig_prefix))
     if flac.exists() and js.exists():
@@ -266,7 +277,7 @@ def synth_minimax(block_text, voice_id, speed=None, retries=None, base_delay=Non
     url = f'{MINIMAX_API_HOST}/v1/t2a_v2'
     if MINIMAX_GROUP_ID:
         url += f'?GroupId={urllib.parse.quote(MINIMAX_GROUP_ID)}'
-    payload = json.dumps({
+    body_obj = {
         'model': MINIMAX_TTS_MODEL,
         'text': block_text,
         'stream': False,
@@ -274,7 +285,10 @@ def synth_minimax(block_text, voice_id, speed=None, retries=None, base_delay=Non
         'subtitle_type': 'word',
         'voice_setting': {'voice_id': voice_id, 'speed': speed, 'vol': 1.0, 'pitch': 0},
         'audio_setting': {'sample_rate': 44100, 'format': 'flac', 'channel': 1},
-    }, ensure_ascii=False).encode('utf-8')
+    }
+    if pdict:
+        body_obj['pronunciation_dict'] = {'tone': pdict}
+    payload = json.dumps(body_obj, ensure_ascii=False).encode('utf-8')
     headers = {
         'Authorization': f'Bearer {MINIMAX_API_KEY}',
         'Content-Type': 'application/json',
@@ -527,7 +541,6 @@ def split_minimax_block(block_x, block_text, sent_metas, segments, sep='', sr=SR
                 seg_raw = block_x[max(0, ia - 1):max(1, ib)]
             x, rel_lead = trim_edges(seg_raw)
             total_lead = ia / sr + rel_lead
-            dur = len(x) / sr
             sent_words = [
                 {
                     't': w['t'],
@@ -538,6 +551,8 @@ def split_minimax_block(block_x, block_text, sent_metas, segments, sep='', sr=SR
                 }
                 for w in sw[k]
             ]
+            x, sent_words = compress_internal_pauses(x, sent_words, sr=sr, base_offset=total_lead)
+            dur = len(x) / sr
             starts, char_secs = chunk_starts(meta['tts_text'], meta['chunks'], sent_words, total_lead, dur, sep)
             results.append((x, starts, char_secs, dur, True))
         return results

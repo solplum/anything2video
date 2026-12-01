@@ -2,26 +2,26 @@ import React from 'react';
 import {staticFile} from 'remotion';
 import {clamp01, easeOutCubic} from '../common/easing';
 import {fitSize} from '../common/textfit';
-import {FONT_BODY, FONT_NUM, FONT_SERIF} from '../common/Fonts';
+import {FONT_SERIF} from '../common/Fonts';
 import {SubtitlePill, formatStatText} from '../common/uiHelpers';
 import {wrapLines} from '../common/wrapLines';
 import {ICON_NODES} from '../icons';
 import {InsideCardCtx, type Theme} from '../theme';
 
 const PALETTE = {
-  bg: '#f4efe4',
-  ink: '#161616',
-  muted: '#4d4a44',
-  accent: '#d63329',
-  accent2: '#1e4b8f',
-  accent3: '#7c756c',
-  onCard: '#d63329',
+  bg: '#efe8d8',
+  ink: '#1c1917',
+  muted: '#57534e',
+  accent: '#991b1b',
+  accent2: '#44403c',
+  accent3: '#78716c',
+  onCard: '#991b1b',
 };
 
 export const printTheme: Theme = {
   id: 'print',
   palette: PALETTE,
-  fonts: {heading: FONT_SERIF, body: FONT_BODY, num: FONT_NUM},
+  fonts: {heading: FONT_SERIF, body: FONT_SERIF, num: FONT_SERIF},
 
   Background: () => (
     <div style={{position: 'absolute', inset: 0, background: PALETTE.bg, overflow: 'hidden'}}>
@@ -29,11 +29,11 @@ export const printTheme: Theme = {
         style={{
           position: 'absolute',
           right: 40,
-          top: 32,
+          top: 54,
           width: 240,
           height: 140,
-          backgroundImage: 'radial-gradient(rgba(30,75,143,0.16) 1.5px, transparent 1.5px)',
-          backgroundSize: '12px 12px',
+          backgroundImage: 'radial-gradient(rgba(153,27,27,0.13) 1.5px, transparent 1.5px)',
+          backgroundSize: '11px 11px',
           pointerEvents: 'none',
         }}
       />
@@ -43,12 +43,13 @@ export const printTheme: Theme = {
           inset: 0,
           backgroundImage: `url(${staticFile('textures/newsprint.png')})`,
           backgroundSize: '512px 512px',
-          opacity: 0.72,
+          opacity: 0.78,
           pointerEvents: 'none',
         }}
       />
-      <div style={{position: 'absolute', left: 32, top: 28, right: 32, height: 3, background: PALETTE.ink}} />
-      <div style={{position: 'absolute', left: 32, top: 34, right: 32, height: 1, background: PALETTE.ink}} />
+      <div style={{position: 'absolute', left: 32, top: 40, right: 32, height: 3, background: PALETTE.ink}} />
+      <div style={{position: 'absolute', left: 32, top: 46, right: 32, height: 1, background: PALETTE.ink}} />
+      <div style={{position: 'absolute', left: 32, bottom: 18, right: 32, height: 1.5, background: 'rgba(28,25,23,0.45)'}} />
     </div>
   ),
 
@@ -64,7 +65,7 @@ export const printTheme: Theme = {
   ),
 
   Heading: ({text, N, f0, x, y, maxW, size = 44, align = 'left', color = PALETTE.ink, delay = 0}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 3) / 11));
+    const p = easeOutCubic(clamp01((N - f0 - delay + 3) / 6));
     if (p <= 0) return null;
     const fs = fitSize(text, maxW, size, Math.max(18, size * 0.52), 1, 1);
     return (
@@ -74,8 +75,8 @@ export const printTheme: Theme = {
           left: x,
           top: y,
           maxWidth: maxW,
-          transform: `translate(${align === 'center' ? '-50%' : '0%'}, ${((1 - p) * 10).toFixed(1)}px)`,
-          opacity: p,
+          transform: `translate(${align === 'center' ? '-50%' : '0%'}, ${((1 - p) * 8).toFixed(1)}px)`,
+          opacity: 0.45 + 0.55 * p,
           fontFamily: FONT_SERIF,
           fontWeight: 900,
           fontSize: fs,
@@ -91,7 +92,7 @@ export const printTheme: Theme = {
   },
 
   Body: ({text, N, f0, x, y, maxW, size = 24, align = 'left', color = PALETTE.ink, delay = 0, lineHeight = 1.48, singleLine = false}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 11));
+    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 6));
     if (p <= 0) return null;
     const maxEm = Math.max(5, Math.floor(maxW / (size * 1.06 + 1)));
     const rows = singleLine ? [text] : wrapLines(text, maxEm);
@@ -106,10 +107,10 @@ export const printTheme: Theme = {
           top: y,
           width: singleLine ? undefined : maxW,
           maxWidth: maxW,
-          transform: `translate(${align === 'center' ? '-50%' : '0%'}, ${((1 - p) * 8).toFixed(1)}px)`,
-          opacity: p,
-          fontFamily: FONT_BODY,
-          fontWeight: 600,
+          transform: `translate(${align === 'center' ? '-50%' : '0%'}, ${((1 - p) * 6).toFixed(1)}px)`,
+          opacity: 0.45 + 0.55 * p,
+          fontFamily: FONT_SERIF,
+          fontWeight: 700,
           fontSize: fs,
           lineHeight,
           color,
@@ -124,7 +125,7 @@ export const printTheme: Theme = {
   },
 
   Card: ({N, f0, x, y, w, h, delay = 0, accentColor = PALETTE.accent, highlight = false, children}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 11));
+    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 6));
     if (p <= 0) return null;
     return (
       <div
@@ -134,13 +135,13 @@ export const printTheme: Theme = {
           top: y,
           width: w,
           height: h,
-          background: '#faf6ee',
+          background: '#f7f1e3',
           borderTop: `3px solid ${highlight ? accentColor : PALETTE.ink}`,
           borderBottom: `1.5px solid ${PALETTE.ink}`,
-          borderLeft: '1px solid rgba(22,22,22,0.22)',
-          borderRight: '1px solid rgba(22,22,22,0.22)',
-          boxShadow: highlight ? '3px 3px 0 rgba(30,75,143,0.24)' : '2px 2px 0 rgba(22,22,22,0.12)',
-          opacity: p,
+          borderLeft: '1px solid rgba(28,25,23,0.3)',
+          borderRight: '1px solid rgba(28,25,23,0.3)',
+          boxShadow: highlight ? '3px 3px 0 rgba(153,27,27,0.22)' : '2px 2px 0 rgba(28,25,23,0.14)',
+          opacity: 0.45 + 0.55 * p,
           boxSizing: 'border-box',
         }}
       >
@@ -175,19 +176,19 @@ export const printTheme: Theme = {
   },
 
   Icon: ({name, size = 36, N, f0, delay = 0, color = PALETTE.accent}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 11));
+    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 6));
     if (!name || p <= 0) return null;
     const nodes = ICON_NODES[name];
     if (!nodes) throw new Error(`Unknown icon: ${name}`);
     return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" style={{opacity: p, flexShrink: 0}}>
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" style={{opacity: 0.45 + 0.55 * p, flexShrink: 0}}>
         {nodes.map(([tag, attrs], i) => React.createElement(tag, {...attrs, key: i}))}
       </svg>
     );
   },
 
   SceneTransition: ({N, from, to, isFirst, isLast, children}) => {
-    const enter = isFirst ? 1 : easeOutCubic(clamp01((N - from + 2) / 5));
+    const enter = isFirst ? 1 : 0.65 + 0.35 * easeOutCubic(clamp01((N - from + 1) / 4));
     const exit = isLast ? 1 : 1 - 0.5 * clamp01((N - (to - 5)) / 5);
     return <div style={{position: 'absolute', inset: 0, opacity: Math.min(enter, exit)}}>{children}</div>;
   },
@@ -196,10 +197,12 @@ export const printTheme: Theme = {
     <SubtitlePill
       text={text}
       style={{
-        borderRadius: 4,
-        background: '#161616',
-        borderTop: '2px solid #d63329',
-        color: '#f4efe4',
+        borderRadius: 0,
+        background: '#f7f1e3',
+        border: '1.5px solid #1c1917',
+        borderTop: '3px solid #991b1b',
+        color: '#1c1917',
+        fontFamily: FONT_SERIF,
       }}
     />
   ),
@@ -229,8 +232,8 @@ export const printTheme: Theme = {
     );
   },
 
-  Badge: ({text, N, f0, x, y, color = PALETTE.accent2, delay = 0}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 9));
+  Badge: ({text, N, f0, x, y, color = PALETTE.accent, delay = 0}) => {
+    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 6));
     if (p <= 0) return null;
     const fs = fitSize(text, 140, 15, 11, 1, 1.2);
     return (
@@ -242,16 +245,16 @@ export const printTheme: Theme = {
           maxWidth: 168,
           padding: '4px 12px',
           background: color,
-          boxShadow: '2px 2px 0 rgba(22,22,22,0.85)',
-          fontFamily: FONT_NUM,
-          fontWeight: 800,
+          boxShadow: '2px 2px 0 rgba(28,25,23,0.85)',
+          fontFamily: FONT_SERIF,
+          fontWeight: 900,
           fontSize: fs,
-          letterSpacing: 1.2,
-          color: '#faf6ee',
+          letterSpacing: 1.5,
+          color: '#f7f1e3',
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
-          opacity: p,
+          opacity: 0.45 + 0.55 * p,
         }}
       >
         {text}

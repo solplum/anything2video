@@ -8,7 +8,7 @@
       "family": "medium",
       "summary": "深绿黑板配粉笔手写字与板擦换幕，带纸面课堂讲解节奏",
       "poster": "posters/chalkboard.jpg",
-      "posterExists": false
+      "posterExists": true
     },
     {
       "id": "sand",
@@ -16,7 +16,7 @@
       "family": "medium",
       "summary": "暖光沙盘推沙露出透光窗，深褐墨字与颗粒噪波边",
       "poster": "posters/sand.jpg",
-      "posterExists": false
+      "posterExists": true
     },
     {
       "id": "guofeng",
@@ -24,7 +24,7 @@
       "family": "medium",
       "summary": "宣纸墨晕开与朱砂印章盖下出场，宋刻衬线与青黛墨色",
       "poster": "posters/guofeng.jpg",
-      "posterExists": false
+      "posterExists": true
     },
     {
       "id": "sketch",
@@ -32,7 +32,7 @@
       "family": "medium",
       "summary": "制图纸网格配渐进手绘线框与钴蓝标注箭头",
       "poster": "posters/sketch.jpg",
-      "posterExists": false
+      "posterExists": true
     },
     {
       "id": "dark-tech",
@@ -40,7 +40,7 @@
       "family": "card",
       "summary": "深空藏蓝磨砂玻璃卡配青紫微光与数据脉冲",
       "poster": "posters/dark-tech.jpg",
-      "posterExists": false
+      "posterExists": true
     },
     {
       "id": "flat",
@@ -48,7 +48,7 @@
       "family": "card",
       "summary": "高对比矢量色块卡片配硬边投影与弹性滑入",
       "poster": "posters/flat.jpg",
-      "posterExists": false
+      "posterExists": true
     },
     {
       "id": "retro-crt",
@@ -56,7 +56,7 @@
       "family": "card",
       "summary": "纯黑 CRT 荧光绿线框、扫描线纹理与终端字符敲入",
       "poster": "posters/retro-crt.jpg",
-      "posterExists": false
+      "posterExists": true
     },
     {
       "id": "paper-collage",
@@ -64,7 +64,7 @@
       "family": "card",
       "summary": "牛皮纸与彩色剪纸卡叠放配和纸胶带与立体纸影",
       "poster": "posters/paper-collage.jpg",
-      "posterExists": false
+      "posterExists": true
     },
     {
       "id": "kinetic-type",
@@ -72,7 +72,7 @@
       "family": "editorial",
       "summary": "奶油白与朱红强对比字槽升起排版，无渐变纯平硬切",
       "poster": "posters/kinetic-type.jpg",
-      "posterExists": false
+      "posterExists": true
     },
     {
       "id": "print",
@@ -80,7 +80,7 @@
       "family": "editorial",
       "summary": "报刊油墨分栏细线、孔版错位套色影与压印网点",
       "poster": "posters/print.jpg",
-      "posterExists": false
+      "posterExists": true
     }
   ]
 }

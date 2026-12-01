@@ -203,7 +203,7 @@ export const chalkboardTheme: Theme = {
       const fs = fitSize(text, maxW * 0.96, size, 16, 1, 1.5);
       const w = textW(text, fs, 1, 1.5);
       const left = align === 'center' ? x - w / 2 : x;
-      return <WriteText text={text} N={N} f0={f0} x={left} y={y} size={fs} color={color} spacing={1.5} rotate={-0.5} a={delay} b={delay + Math.min(18, Math.max(6, text.length * 1.1))} />;
+      return <WriteText text={text} N={N} f0={f0} x={left} y={y} size={fs} color={color} spacing={1.5} rotate={-0.5} a={delay} b={delay + Math.min(12, Math.max(5, text.length * 0.7))} />;
     }
     const maxEm = Math.max(5, Math.floor(maxW / (size * 1.06 + 1.5)));
     const rows = wrapLines(text, maxEm);
@@ -213,7 +213,7 @@ export const chalkboardTheme: Theme = {
           const fs = fitSize(row, maxW * 0.96, size, 17, 1, 1.5);
           const w = textW(row, fs, 1, 1.5);
           const left = align === 'center' ? x - w / 2 : x;
-          const rowStart = delay + idx * 8;
+          const rowStart = delay + idx * 4;
           return (
             <WriteText
               key={`${strHash(row)}-${idx}`}
@@ -227,7 +227,7 @@ export const chalkboardTheme: Theme = {
               spacing={1.5}
               rotate={-0.5}
               a={rowStart}
-              b={rowStart + Math.min(18, Math.max(6, row.length * 1.1))}
+              b={rowStart + Math.min(10, Math.max(4, row.length * 0.6))}
             />
           );
         })}
@@ -300,8 +300,8 @@ export const chalkboardTheme: Theme = {
     const txt = formatStatText(value, decimals, prefix, unit);
     const fs = fitSize(txt, maxW * 0.72, size, 30, 1.05);
     const w = textW(txt, fs, 1, 2);
-    const rx = Math.min(maxW / 2 - 12, w * 0.5 + 30);
-    const circD = ChalkGeo.circ(x + w / 2, y + fs * 0.58, rx, fs * 0.84 + 20, seed);
+    const rx = Math.min(maxW / 2 - 2, w * 0.56 + 48);
+    const circD = ChalkGeo.circ(x + w * 0.5, y + fs * 0.58, rx, fs * 0.94 + 28, seed);
     return (
       <>
         <WriteText text={txt} N={N} f0={f0} x={x} y={y} size={fs} color={PALETTE.accent} spacing={2} rotate={-1.1} a={-4} b={18} />

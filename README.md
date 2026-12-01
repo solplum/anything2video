@@ -29,26 +29,26 @@ node scripts/make.mjs --topic "Kindle 电子书阅读器" --style 暗色科技 -
 
 | 预览 | 风格 | 一句话质感 | 调用 ID |
 |---|---|---|---|
-| 待生成 | **板书讲解** | 深绿黑板配粉笔手写字与板擦换幕，带纸面课堂讲解节奏 | `chalkboard` |
-| 待生成 | **沙画** | 暖光沙盘推沙露出透光窗，深褐墨字与颗粒噪波边 | `sand` |
-| 待生成 | **国风** | 宣纸墨晕开与朱砂印章盖下出场，宋刻衬线与青黛墨色 | `guofeng` |
-| 待生成 | **线稿图解** | 制图纸网格配渐进手绘线框与钴蓝标注箭头 | `sketch` |
+| <img src="samples/posters/chalkboard.jpg" width="260" alt="板书讲解 预览"> | **板书讲解** | 深绿黑板配粉笔手写字与板擦换幕，带纸面课堂讲解节奏 | `chalkboard` |
+| <img src="samples/posters/sand.jpg" width="260" alt="沙画 预览"> | **沙画** | 暖光沙盘推沙露出透光窗，深褐墨字与颗粒噪波边 | `sand` |
+| <img src="samples/posters/guofeng.jpg" width="260" alt="国风 预览"> | **国风** | 宣纸墨晕开与朱砂印章盖下出场，宋刻衬线与青黛墨色 | `guofeng` |
+| <img src="samples/posters/sketch.jpg" width="260" alt="线稿图解 预览"> | **线稿图解** | 制图纸网格配渐进手绘线框与钴蓝标注箭头 | `sketch` |
 
 ### 发光与载体卡片（4 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID |
 |---|---|---|---|
-| 待生成 | **暗色科技** | 深空藏蓝磨砂玻璃卡配青紫微光与数据脉冲 | `dark-tech` |
-| 待生成 | **扁平图形** | 高对比矢量色块卡片配硬边投影与弹性滑入 | `flat` |
-| 待生成 | **复古电子** | 纯黑 CRT 荧光绿线框、扫描线纹理与终端字符敲入 | `retro-crt` |
-| 待生成 | **纸艺拼贴** | 牛皮纸与彩色剪纸卡叠放配和纸胶带与立体纸影 | `paper-collage` |
+| <img src="samples/posters/dark-tech.jpg" width="260" alt="暗色科技 预览"> | **暗色科技** | 深空藏蓝磨砂玻璃卡配青紫微光与数据脉冲 | `dark-tech` |
+| <img src="samples/posters/flat.jpg" width="260" alt="扁平图形 预览"> | **扁平图形** | 高对比矢量色块卡片配硬边投影与弹性滑入 | `flat` |
+| <img src="samples/posters/retro-crt.jpg" width="260" alt="复古电子 预览"> | **复古电子** | 纯黑 CRT 荧光绿线框、扫描线纹理与终端字符敲入 | `retro-crt` |
+| <img src="samples/posters/paper-collage.jpg" width="260" alt="纸艺拼贴 预览"> | **纸艺拼贴** | 牛皮纸与彩色剪纸卡叠放配和纸胶带与立体纸影 | `paper-collage` |
 
 ### 版式与印刷主视（2 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID |
 |---|---|---|---|
-| 待生成 | **大字排版** | 奶油白与朱红强对比字槽升起排版，无渐变纯平硬切 | `kinetic-type` |
-| 待生成 | **印刷质感** | 报刊油墨分栏细线、孔版错位套色影与压印网点 | `print` |
+| <img src="samples/posters/kinetic-type.jpg" width="260" alt="大字排版 预览"> | **大字排版** | 奶油白与朱红强对比字槽升起排版，无渐变纯平硬切 | `kinetic-type` |
+| <img src="samples/posters/print.jpg" width="260" alt="印刷质感 预览"> | **印刷质感** | 报刊油墨分栏细线、孔版错位套色影与压印网点 | `print` |
 
 <!-- style-catalog:end -->
 

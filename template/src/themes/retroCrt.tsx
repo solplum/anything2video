@@ -16,12 +16,31 @@ const PALETTE = {
   accent3: '#22d3ee',
 };
 
-const crtTypeClip = (p: number): React.CSSProperties => {
-  const steps = 12;
-  const q = Math.floor(clamp01(p) * steps) / steps;
-  return {
-    clipPath: q >= 1 ? undefined : `inset(-10% ${((1 - q) * 100).toFixed(1)}% -14% -2%)`,
-  };
+const TypedLine: React.FC<{text: string; visibleCount: number}> = ({text, visibleCount}) => {
+  const chars = Array.from(text);
+  const shown = Math.max(0, Math.min(chars.length, visibleCount));
+  if (shown >= chars.length) return <>{text}</>;
+  return (
+    <>
+      {chars.slice(0, shown).join('')}
+      <span style={{opacity: 0}}>{chars.slice(shown).join('')}</span>
+    </>
+  );
+};
+
+const renderTypedRows = (rows: string[], p: number) => {
+  const lengths = rows.map((r) => Array.from(r).length);
+  const total = Math.max(1, lengths.reduce((s, n) => s + n, 0));
+  let remaining = Math.min(total, Math.max(1, Math.ceil(total * clamp01(p))));
+  return rows.map((row, idx) => {
+    const take = Math.min(lengths[idx], remaining);
+    remaining -= take;
+    return (
+      <div key={idx}>
+        <TypedLine text={row} visibleCount={take} />
+      </div>
+    );
+  });
 };
 
 export const retroCrtTheme: Theme = {
@@ -56,9 +75,11 @@ export const retroCrtTheme: Theme = {
   ),
 
   Heading: ({text, N, f0, x, y, maxW, size = 42, align = 'left', color = PALETTE.accent, delay = 0}) => {
-    const p = clamp01((N - f0 - delay + 3) / 14);
+    const p = clamp01((N - f0 - delay + 5) / 10);
     if (p <= 0) return null;
     const fs = fitSize(text, maxW * 0.96, size, Math.max(18, size * 0.52), 1, 1.5);
+    const chars = Array.from(text);
+    const shown = Math.min(chars.length, Math.max(1, Math.ceil(chars.length * p)));
     return (
       <div
         style={{
@@ -76,22 +97,23 @@ export const retroCrtTheme: Theme = {
           whiteSpace: 'nowrap',
           textShadow: '0 0 12px rgba(74,222,128,0.45)',
           transform: align === 'center' ? 'translateX(-50%)' : undefined,
-          ...crtTypeClip(p),
         }}
       >
-        {text}
+        <TypedLine text={text} visibleCount={shown} />
       </div>
     );
   },
 
   Body: ({text, N, f0, x, y, maxW, size = 24, align = 'left', color = PALETTE.ink, delay = 0, lineHeight = 1.48, singleLine = false}) => {
-    const p = clamp01((N - f0 - delay + 2) / 14);
+    const p = clamp01((N - f0 - delay + 4) / 10);
     if (p <= 0) return null;
     const maxEm = Math.max(5, Math.floor(maxW / (size * 1.06 + 1)));
     const rows = singleLine ? [text] : wrapLines(text, maxEm);
     const fs = singleLine
       ? fitSize(text, maxW, size, 16)
       : rows.reduce((s, r) => Math.min(s, fitSize(r, maxW, size, 16, 1, 0)), size);
+    const singleChars = Array.from(text);
+    const singleShown = Math.min(singleChars.length, Math.max(1, Math.ceil(singleChars.length * p)));
     return (
       <div
         style={{
@@ -110,10 +132,9 @@ export const retroCrtTheme: Theme = {
           wordBreak: 'break-word',
           textShadow: '0 0 8px rgba(74,222,128,0.22)',
           transform: align === 'center' ? 'translateX(-50%)' : undefined,
-          ...crtTypeClip(p),
         }}
       >
-        {singleLine ? text : rows.map((row, idx) => <div key={idx}>{row}</div>)}
+        {singleLine ? <TypedLine text={text} visibleCount={singleShown} /> : renderTypedRows(rows, p)}
       </div>
     );
   },
@@ -183,7 +204,7 @@ export const retroCrtTheme: Theme = {
   },
 
   SceneTransition: ({N, from, to, isFirst, isLast, children}) => {
-    const enter = isFirst ? 1 : clamp01((N - from + 2) / 5);
+    const enter = isFirst ? 1 : clamp01((N - from + 2) / 4);
     const exit = isLast ? 1 : 1 - 0.6 * clamp01((N - (to - 5)) / 5);
     return <div style={{position: 'absolute', inset: 0, opacity: Math.min(enter, exit)}}>{children}</div>;
   },

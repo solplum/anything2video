@@ -99,7 +99,7 @@ async function callLlm(messages) {
   const model = process.env.A2V_LLM_MODEL || 'MiniMax-M3';
   if (!key) throw new Error('Missing A2V_LLM_KEY or MINIMAX_API_KEY');
 
-  const body = {model, messages, max_tokens: 16000, temperature: 0.35};
+  const body = {model, messages, max_tokens: 32768, temperature: 0.35};
   if (/minimax/i.test(base)) body.reasoning_split = true;
 
   const res = await fetch(`${base}/chat/completions`, {
@@ -260,7 +260,7 @@ JSON schema:
    - timeline: {heading?(<=14字), events:[{when(<=10字), text(<=14字)}](3..6个)}。硬约束：narration.length >= events.length
    - quote: {text(<=40字), by(<=16字)}
    - end: {heading(<=14字), takeaway(<=40字)}
-4. narration 约束：中文口语化，第 1 句就是抓人钩子。每句严格 <= 24 字（含标点）。全片 narration 总字数（不含空格）严格在 275–315 字之间。
+4. narration 约束：中文口语化，第 1 句就是抓人钩子。每句严格 <= 24 字（含标点）。全片 narration 总字数（不含空格）在 260–330 字之间（约 55 秒到 65 秒）。
 5. icon 必须从以下白名单挑选（不可自造）：
 ${ICON_WHITELIST.join(', ')}
 6. 事实只取自下方提供的 sources，并在每个中间场景填 sourceIds；资料里没有的具体数字不要编造。
@@ -347,7 +347,7 @@ function stageVoice(runDir, plan, rewrite, metrics) {
   fs.writeFileSync(path.join(vp, 'src/config.ts'), `export const VIDEO = { slug: 'v', lang: 'zh' };\n`);
   fs.writeFileSync(path.join(vp, 'script/narration.txt'), narrText);
   for (const py of ['tts_build.py', 'narration_lib.py', 'voice_fx.py', 'audio_project.py']) {
-    fs.copyFileSync(path.join(__dirname, py), path.join(vp, 'scripts', py));
+    fs.copyFileSync(path.join(REPO_ROOT, 'scripts', py), path.join(vp, 'scripts', py));
   }
 
   execFileSync(pyBin, [path.join(vp, 'scripts/tts_build.py'), '--force'], {
@@ -417,8 +417,8 @@ function stageMusic(runDir, plan, timeline, musicArg, rewrite) {
     const filter = [
       `[0:a]aresample=48000,pan=stereo|c0=c0|c1=c1[nar_raw]`,
       `[nar_raw]asplit=2[nar][nar_sc]`,
-      `[1:a]aresample=48000,atrim=0:${dur},asetpts=PTS-STARTPTS,volume=-15dB,afade=t=in:st=0:d=1.5,afade=t=out:st=${fadeOutStart}:d=2.5[bgm_base]`,
-      `[bgm_base][nar_sc]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=350[bgm_duck]`,
+      `[1:a]aresample=48000,atrim=0:${dur},asetpts=PTS-STARTPTS,volume=-19dB,afade=t=in:st=0:d=1.5,afade=t=out:st=${fadeOutStart}:d=2.5[bgm_base]`,
+      `[bgm_base][nar_sc]sidechaincompress=threshold=0.015:ratio=3:attack=50:release=1400[bgm_duck]`,
       `[nar][bgm_duck]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11[out]`,
     ].join(';');
     execFileSync(
@@ -560,6 +560,10 @@ function stageCheck(runDir, mp4Path, timeline, research, musicSpec, outName) {
 
 export async function runPipeline(argv = process.argv) {
   const args = parseArgs(argv);
+  if (args.music !== 'auto' && args.music !== 'none') {
+    const absMusic = path.resolve(args.music);
+    if (!fs.existsSync(absMusic)) throw new Error(`Music file not found: ${absMusic}`);
+  }
   const runDir = path.resolve(args.out);
   fs.mkdirSync(runDir, {recursive: true});
   const metrics = {

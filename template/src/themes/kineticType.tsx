@@ -12,7 +12,7 @@ const PALETTE = {
   ink: '#141414',
   muted: '#525252',
   accent: '#e8442a',
-  accent2: '#1d4ed8',
+  accent2: '#262626',
   accent3: '#141414',
   onCard: '#e8442a',
 };
@@ -32,10 +32,9 @@ export const kineticTypeTheme: Theme = {
   PostOverlay: () => null,
 
   Heading: ({text, N, f0, x, y, maxW, size = 46, align = 'left', color = PALETTE.ink, delay = 0}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 3) / 11));
+    const p = easeOutCubic(clamp01((N - f0 - delay + 3) / 6));
     if (p <= 0) return null;
     const fs = fitSize(text, maxW, size, Math.max(18, size * 0.52), 1, 0.5);
-    const slideY = ((1 - p) * 105).toFixed(1);
     return (
       <div
         style={{
@@ -43,38 +42,30 @@ export const kineticTypeTheme: Theme = {
           left: x,
           top: y,
           maxWidth: maxW,
-          transform: align === 'center' ? 'translateX(-50%)' : undefined,
-          overflow: 'hidden',
-          paddingBottom: 6,
+          transform: `translate(${align === 'center' ? '-50%' : '0%'}, ${((1 - p) * 10).toFixed(1)}px)`,
+          opacity: 0.45 + 0.55 * p,
+          fontFamily: FONT_HEADING,
+          fontWeight: 900,
+          fontSize: fs,
+          lineHeight: 1.18,
+          color,
+          textAlign: align,
+          whiteSpace: 'nowrap',
         }}
       >
-        <div
-          style={{
-            fontFamily: FONT_HEADING,
-            fontWeight: 900,
-            fontSize: fs,
-            lineHeight: 1.18,
-            color,
-            textAlign: align,
-            whiteSpace: 'nowrap',
-            transform: `translateY(${slideY}%)`,
-          }}
-        >
-          {text}
-        </div>
+        {text}
       </div>
     );
   },
 
   Body: ({text, N, f0, x, y, maxW, size = 24, align = 'left', color = PALETTE.ink, delay = 0, lineHeight = 1.46, singleLine = false}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 11));
+    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 6));
     if (p <= 0) return null;
     const maxEm = Math.max(5, Math.floor(maxW / (size * 1.06 + 1)));
     const rows = singleLine ? [text] : wrapLines(text, maxEm);
     const fs = singleLine
       ? fitSize(text, maxW, size, 16)
       : rows.reduce((s, r) => Math.min(s, fitSize(r, maxW, size, 16, 1, 0)), size);
-    const slideY = ((1 - p) * 100).toFixed(1);
     return (
       <div
         style={{
@@ -83,33 +74,26 @@ export const kineticTypeTheme: Theme = {
           top: y,
           width: singleLine ? undefined : maxW,
           maxWidth: maxW,
-          transform: align === 'center' ? 'translateX(-50%)' : undefined,
-          overflow: 'hidden',
+          transform: `translate(${align === 'center' ? '-50%' : '0%'}, ${((1 - p) * 8).toFixed(1)}px)`,
+          opacity: 0.45 + 0.55 * p,
+          fontFamily: FONT_BODY,
+          fontWeight: 700,
+          fontSize: fs,
+          lineHeight,
+          color,
+          textAlign: align,
+          whiteSpace: singleLine ? 'nowrap' : 'normal',
+          wordBreak: 'break-word',
         }}
       >
-        <div
-          style={{
-            fontFamily: FONT_BODY,
-            fontWeight: 700,
-            fontSize: fs,
-            lineHeight,
-            color,
-            textAlign: align,
-            whiteSpace: singleLine ? 'nowrap' : 'normal',
-            wordBreak: 'break-word',
-            transform: `translateY(${slideY}%)`,
-          }}
-        >
-          {singleLine ? text : rows.map((row, idx) => <div key={idx}>{row}</div>)}
-        </div>
+        {singleLine ? text : rows.map((row, idx) => <div key={idx}>{row}</div>)}
       </div>
     );
   },
 
   Card: ({N, f0, x, y, w, h, delay = 0, accentColor = PALETTE.accent, highlight = false, children}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 11));
+    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 6));
     if (p <= 0) return null;
-    const clipBottom = ((1 - p) * 100).toFixed(1);
     return (
       <div
         style={{
@@ -120,7 +104,9 @@ export const kineticTypeTheme: Theme = {
           height: h,
           background: '#ffffff',
           border: `2.5px solid ${PALETTE.ink}`,
-          clipPath: p >= 0.99 ? undefined : `inset(0 0 ${clipBottom}% 0)`,
+          opacity: 0.5 + 0.5 * p,
+          transform: `scale(${(0.96 + 0.04 * p).toFixed(3)})`,
+          transformOrigin: 'center',
           boxSizing: 'border-box',
         }}
       >
@@ -165,22 +151,18 @@ export const kineticTypeTheme: Theme = {
   },
 
   Icon: ({name, size = 36, N, f0, delay = 0, color = PALETTE.accent}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 11));
+    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 6));
     if (!name || p <= 0) return null;
     const nodes = ICON_NODES[name];
     if (!nodes) throw new Error(`Unknown icon: ${name}`);
     return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="square" strokeLinejoin="miter" style={{opacity: p, transform: `scale(${(0.8 + 0.2 * p).toFixed(3)})`, flexShrink: 0}}>
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="square" strokeLinejoin="miter" style={{opacity: 0.5 + 0.5 * p, transform: `scale(${(0.86 + 0.14 * p).toFixed(3)})`, flexShrink: 0}}>
         {nodes.map(([tag, attrs], i) => React.createElement(tag, {...attrs, key: i}))}
       </svg>
     );
   },
 
-  SceneTransition: ({N, from, to, isFirst, isLast, children}) => {
-    const enter = isFirst ? 1 : clamp01((N - from + 2) / 4);
-    const exit = isLast ? 1 : 1 - clamp01((N - (to - 4)) / 4);
-    return <div style={{position: 'absolute', inset: 0, opacity: Math.min(enter, exit)}}>{children}</div>;
-  },
+  SceneTransition: ({children}) => <div style={{position: 'absolute', inset: 0}}>{children}</div>,
 
   Subtitle: ({text}) => (
     <SubtitlePill
@@ -220,7 +202,7 @@ export const kineticTypeTheme: Theme = {
   },
 
   Badge: ({text, N, f0, x, y, color = PALETTE.ink, delay = 0}) => {
-    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 9));
+    const p = easeOutCubic(clamp01((N - f0 - delay + 2) / 6));
     if (p <= 0) return null;
     const fs = fitSize(text, 140, 15, 11, 1, 1.2);
     return (
@@ -232,7 +214,7 @@ export const kineticTypeTheme: Theme = {
           maxWidth: 168,
           padding: '4px 12px',
           background: color,
-          fontFamily: FONT_NUM,
+          fontFamily: FONT_HEADING,
           fontWeight: 900,
           fontSize: fs,
           letterSpacing: 1.4,
@@ -240,7 +222,7 @@ export const kineticTypeTheme: Theme = {
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
-          opacity: p,
+          opacity: 0.5 + 0.5 * p,
         }}
       >
         {text}
