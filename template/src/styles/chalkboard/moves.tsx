@@ -1,0 +1,327 @@
+import React from 'react';
+import {easeInOutCubic, hashSeed, seg, useFilm} from '../../core';
+import {ChalkPath, ChalkText, makeHandCirclePath, makeHandRectPath} from './chalkStroke';
+import {CHALK_COLORS, resolveChalkColor, type ChalkColorKey} from './slate';
+
+/** Native move 1: Write wrong claim -> single felt wipe leaving faint haze -> rewrite truth in place */
+export const WriteWipeRewrite: React.FC<{
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  wrongText: string;
+  rightText: string;
+  size: number;
+  wrongStart: number;
+  wrongEnd: number;
+  wipeStart: number;
+  wipeEnd: number;
+  rewriteStart: number;
+  rewriteEnd: number;
+  wrongColor?: ChalkColorKey;
+  rightColor?: ChalkColorKey;
+  align?: 'left' | 'center' | 'right';
+}> = ({
+  id,
+  x,
+  y,
+  width,
+  height,
+  wrongText,
+  rightText,
+  size,
+  wrongStart,
+  wrongEnd,
+  wipeStart,
+  wipeEnd,
+  rewriteStart,
+  rewriteEnd,
+  wrongColor = 'second',
+  rightColor = 'white',
+  align = 'left',
+}) => {
+  const {frame} = useFilm();
+  const wipeP = seg(frame, wipeStart, wipeEnd);
+  const easedWipe = easeInOutCubic(wipeP);
+  const boxX = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
+  const clipId = `wipe-clip-${hashSeed(id)}`;
+  const wipeX = boxX + (width + 120) * easedWipe - 60;
+
+  return (
+    <g>
+      <defs>
+        <clipPath id={clipId}>
+          <rect
+            x={Math.max(boxX - 40, wipeX)}
+            y={y - 40}
+            width={Math.max(0, boxX + width + 80 - wipeX)}
+            height={height + 80}
+          />
+        </clipPath>
+      </defs>
+
+      {/* Wrong claim clipped cleanly away by felt eraser pass */}
+      {frame >= wrongStart && easedWipe < 0.995 ? (
+        <g clipPath={easedWipe > 0 ? `url(#${clipId})` : undefined}>
+          <ChalkText
+            text={wrongText}
+            x={x}
+            y={y}
+            size={size}
+            startFrame={wrongStart}
+            endFrame={wrongEnd}
+            color={wrongColor}
+            align={align}
+          />
+        </g>
+      ) : null}
+
+      {/* Thin even chalk haze left behind by the wipe */}
+      {easedWipe > 0.05 ? (
+        <ellipse
+          cx={boxX + width * 0.48}
+          cy={y + height * 0.45}
+          rx={width * 0.46 * Math.min(1, easedWipe * 1.1)}
+          ry={height * 0.42}
+          fill={CHALK_COLORS.white}
+          opacity={0.055 * (1 - seg(frame, rewriteStart, rewriteEnd) * 0.45)}
+          filter="url(#chalk-wipe-blur)"
+        />
+      ) : null}
+
+      {/* Curved eraser swipe visual during the wipe */}
+      {frame >= wipeStart && frame <= wipeEnd ? (
+        <path
+          d={`M ${wipeX - 18} ${y - 20} Q ${wipeX + 18} ${y + height * 0.5} ${wipeX - 12} ${y + height + 20}`}
+          fill="none"
+          stroke={CHALK_COLORS.slate}
+          strokeWidth={110}
+          strokeLinecap="round"
+          opacity={0.72}
+          filter="url(#chalk-wipe-blur)"
+        />
+      ) : null}
+
+      {/* Truth rewritten in the exact same coordinates */}
+      {frame >= rewriteStart ? (
+        <ChalkText
+          text={rightText}
+          x={x}
+          y={y}
+          size={size}
+          startFrame={rewriteStart}
+          endFrame={rewriteEnd}
+          color={rightColor}
+          align={align}
+        />
+      ) : null}
+    </g>
+  );
+};
+
+/** Native move 2: Tracked accent highlight (single orange chalk element across film) */
+export const TrackedAccentBox: React.FC<{
+  kind?: 'rect' | 'circle' | 'underline';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  startFrame: number;
+  endFrame: number;
+  seed?: number;
+}> = ({kind = 'circle', x, y, w, h, startFrame, endFrame, seed = 31}) => {
+  if (kind === 'underline') {
+    const d = `M ${x} ${y + h} Q ${x + w * 0.5} ${y + h - 6} ${x + w} ${y + h + 2}`;
+    return <ChalkPath d={d} length={w + 20} startFrame={startFrame} endFrame={endFrame} color="accent" strokeWidth={7} />;
+  }
+  if (kind === 'rect') {
+    const r = makeHandRectPath(x, y, w, h, seed);
+    return <ChalkPath d={r.d} length={r.length} startFrame={startFrame} endFrame={endFrame} color="accent" strokeWidth={5.5} />;
+  }
+  const c = makeHandCirclePath(x + w / 2, y + h / 2, w / 2, h / 2, seed);
+  return <ChalkPath d={c.d} length={c.length} startFrame={startFrame} endFrame={endFrame} color="accent" strokeWidth={5.5} />;
+};
+
+/** Native move 3: Sliding front slate panel revealing clean back board */
+export const SlidingPanel: React.FC<{
+  panelX?: number;
+  panelWidth?: number;
+  slideStart: number;
+  slideEnd: number;
+  slideDistance: number;
+  backContent: React.ReactNode;
+  frontContent: React.ReactNode;
+}> = ({
+  panelX = 0,
+  panelWidth = 2390,
+  slideStart,
+  slideEnd,
+  slideDistance,
+  backContent,
+  frontContent,
+}) => {
+  const {frame} = useFilm();
+  const p = easeInOutCubic(seg(frame, slideStart, slideEnd));
+  const offset = p * slideDistance;
+  const stageClipId = `slide-stage-clip-${panelX}-${panelWidth}`;
+
+  return (
+    <g>
+      <defs>
+        <clipPath id={stageClipId}>
+          <rect x={0} y={0} width={4800} height={1700} />
+        </clipPath>
+      </defs>
+
+      {/* Back board revealed when panel slides away */}
+      <g>
+        <rect x={panelX} y={0} width={panelWidth} height={1700} fill={CHALK_COLORS.slateBack} />
+        <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain)" opacity={0.25} />
+        {backContent}
+      </g>
+
+      {/* Sliding front board clipped cleanly inside blackboard inner frame */}
+      <g clipPath={`url(#${stageClipId})`}>
+        <g transform={`translate(${offset.toFixed(1)}, 0)`}>
+          <rect x={panelX} y={0} width={panelWidth} height={1700} fill={CHALK_COLORS.slate} />
+          <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain)" opacity={0.28} />
+          {/* Wooden vertical stile */}
+          <rect
+            x={panelX + panelWidth - 26}
+            y={0}
+            width={26}
+            height={1700}
+            fill={CHALK_COLORS.wood}
+            stroke={CHALK_COLORS.woodDark}
+            strokeWidth={3}
+          />
+          <rect x={panelX} y={0} width={22} height={1700} fill={CHALK_COLORS.wood} stroke={CHALK_COLORS.woodDark} strokeWidth={3} />
+          <rect x={panelX + panelWidth - 48} y={770} width={12} height={160} rx={4} fill={CHALK_COLORS.woodLight} />
+          {frontContent}
+        </g>
+      </g>
+    </g>
+  );
+};
+
+/** Native move 4: Continuous accent chalk line crossing the center seam between boards */
+export const SeamLine: React.FC<{
+  x1: number;
+  y1: number;
+  cx: number;
+  cy: number;
+  x2: number;
+  y2: number;
+  startFrame: number;
+  endFrame: number;
+  color?: ChalkColorKey | string;
+}> = ({x1, y1, cx, cy, x2, y2, startFrame, endFrame, color = 'accent'}) => {
+  const d = `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`;
+  const len = Math.hypot(cx - x1, cy - y1) + Math.hypot(x2 - cx, y2 - cy);
+  const ang = Math.atan2(y2 - cy, x2 - cx);
+  const head = 28;
+  const arrowD = `${d} M ${(x2 + Math.cos(ang + Math.PI * 0.82) * head).toFixed(1)} ${(y2 + Math.sin(ang + Math.PI * 0.82) * head).toFixed(1)} L ${x2} ${y2} L ${(x2 + Math.cos(ang - Math.PI * 0.82) * head).toFixed(1)} ${(y2 + Math.sin(ang - Math.PI * 0.82) * head).toFixed(1)}`;
+  return (
+    <ChalkPath
+      d={arrowD}
+      length={len + head * 2.5}
+      startFrame={startFrame}
+      endFrame={endFrame}
+      color={color}
+      strokeWidth={7}
+    />
+  );
+};
+
+/** Native move 5: Soft-edged damp cloth wet streak drying back cleanly */
+export const WetStreak: React.FC<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  dryStart: number;
+  dryEnd: number;
+}> = ({x, y, width, height, dryStart, dryEnd}) => {
+  const {frame} = useFilm();
+  const dryP = easeInOutCubic(seg(frame, dryStart, dryEnd));
+  if (dryP >= 0.995) return null;
+  const scale = 1 - dryP * 0.45;
+  const opacity = 0.52 * (1 - dryP);
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+
+  return (
+    <g opacity={opacity} filter="url(#chalk-wipe-blur)">
+      <ellipse cx={cx} cy={cy} rx={(width * 0.48) * scale} ry={(height * 0.42) * scale} fill="#050b07" />
+      <ellipse
+        cx={cx - width * 0.14 * scale}
+        cy={cy - height * 0.08 * scale}
+        rx={width * 0.34 * scale}
+        ry={height * 0.28 * scale}
+        fill="#040906"
+      />
+    </g>
+  );
+};
+
+/** Native move 6: Accent chalk laid out repeatedly as a measuring ruler */
+export const ChalkRuler: React.FC<{
+  x: number;
+  y: number;
+  unitWidth: number;
+  units: number;
+  startFrame: number;
+  endFrame: number;
+  color?: ChalkColorKey | string;
+}> = ({x, y, unitWidth, units, startFrame, endFrame, color = 'accent'}) => {
+  const {frame} = useFilm();
+  if (frame < startFrame) return null;
+  const strokeColor = resolveChalkColor(color);
+  const perUnit = Math.max(1, (endFrame - startFrame) / Math.max(1, units));
+
+  return (
+    <g>
+      {/* Baseline in white chalk */}
+      <ChalkPath
+        d={`M ${x} ${y} L ${x + unitWidth * units} ${y}`}
+        length={unitWidth * units + 20}
+        startFrame={startFrame}
+        endFrame={startFrame + Math.min(12, perUnit)}
+        color="white"
+        strokeWidth={4.5}
+      />
+      {Array.from({length: units}).map((_, idx) => {
+        const uStart = startFrame + idx * perUnit;
+        const uEnd = uStart + perUnit * 0.78;
+        const p = seg(frame, uStart, uEnd);
+        if (p <= 0) return null;
+        const ux = x + idx * unitWidth;
+        const barW = (unitWidth - 10) * p;
+        return (
+          <g key={idx}>
+            <rect
+              x={ux + 4}
+              y={y - 26}
+              width={Math.max(4, barW)}
+              height={16}
+              rx={5}
+              fill={strokeColor}
+            />
+            {p > 0.85 ? (
+              <line
+                x1={ux + unitWidth}
+                y1={y - 36}
+                x2={ux + unitWidth}
+                y2={y + 18}
+                stroke={strokeColor}
+                strokeWidth={4}
+                strokeLinecap="round"
+              />
+            ) : null}
+          </g>
+        );
+      })}
+    </g>
+  );
+};

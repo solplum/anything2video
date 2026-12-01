@@ -1,95 +1,145 @@
 {
-  "version": 6,
+  "version": 7,
   "styles": [
     {
       "id": "chalkboard",
       "name": "板书讲解",
       "family": "medium",
-      "summary": "深绿黑板配粉笔手写字与板擦换幕，带纸面课堂讲解节奏",
+      "implemented": true,
+      "summary": "教室深绿哑光黑板与真实粉笔笔顺书写，擦除重写、推拉板与跨缝线推进课堂推演",
       "aliases": ["板书", "粉笔", "黑板", "粉笔黑板", "chalk"],
       "defaultMood": "knowledge",
-      "poster": "posters/chalkboard.jpg"
+      "poster": "posters/chalkboard.jpg",
+      "styleDoc": "styles/chalkboard/STYLE.md",
+      "demoDoc": "styles/chalkboard/DEMO.md",
+      "engineDir": "template/src/styles/chalkboard",
+      "demoDir": "template/src/demos/chalkboard"
     },
     {
       "id": "sand",
       "name": "沙画",
       "family": "medium",
-      "summary": "暖光沙盘推沙露出透光窗，深褐墨字与颗粒噪波边",
+      "implemented": false,
+      "summary": "背光暖沙盘贯穿全片，从沙里抹出透光负形与颗粒边缘并被掌扫或倒沙改写",
       "aliases": ["沙画", "指尖沙画", "sand-sweep"],
       "defaultMood": "epic",
-      "poster": "posters/sand.jpg"
+      "poster": "posters/sand.jpg",
+      "styleDoc": "styles/sand/STYLE.md",
+      "demoDoc": "styles/sand/DEMO.md",
+      "engineDir": "template/src/styles/sand",
+      "demoDir": "template/src/demos/sand"
     },
     {
       "id": "guofeng",
       "name": "国风",
       "family": "medium",
-      "summary": "宣纸墨晕开与朱砂印章盖下出场，宋刻衬线与青黛墨色",
+      "implemented": false,
+      "summary": "宣纸留白长卷横移，毛笔按笔顺含湿边晕开书写配朱砂印章定论",
       "aliases": ["国风", "水墨", "宣纸水墨", "中国风"],
       "defaultMood": "epic",
-      "poster": "posters/guofeng.jpg"
+      "poster": "posters/guofeng.jpg",
+      "styleDoc": "styles/guofeng/STYLE.md",
+      "demoDoc": "styles/guofeng/DEMO.md",
+      "engineDir": "template/src/styles/guofeng",
+      "demoDir": "template/src/demos/guofeng"
     },
     {
       "id": "sketch",
       "name": "线稿图解",
       "family": "medium",
-      "summary": "制图纸网格配渐进手绘线框与钴蓝标注箭头",
+      "implemented": false,
+      "summary": "浅色制图纸研究笔记，钢笔笔尖跟随按长度描出，配引线圆点、尺寸线与排线阴影",
       "aliases": ["线稿", "手绘线稿", "工程蓝图", "蓝图", "图纸", "line-art"],
       "defaultMood": "knowledge",
-      "poster": "posters/sketch.jpg"
+      "poster": "posters/sketch.jpg",
+      "styleDoc": "styles/sketch/STYLE.md",
+      "demoDoc": "styles/sketch/DEMO.md",
+      "engineDir": "template/src/styles/sketch",
+      "demoDir": "template/src/demos/sketch"
     },
     {
       "id": "dark-tech",
       "name": "暗色科技",
       "family": "card",
-      "summary": "深空藏蓝磨砂玻璃卡配青紫微光与数据脉冲",
+      "implemented": false,
+      "summary": "发布会深色舞台一屏一焦点，光扫显影、线框变实体、数值随词落定与模糊推进",
       "aliases": ["科技", "深空青光", "暗色", "darktech"],
       "defaultMood": "tech",
-      "poster": "posters/dark-tech.jpg"
+      "poster": "posters/dark-tech.jpg",
+      "styleDoc": "styles/dark-tech/STYLE.md",
+      "demoDoc": "styles/dark-tech/DEMO.md",
+      "engineDir": "template/src/styles/dark-tech",
+      "demoDir": "template/src/demos/dark-tech"
     },
     {
       "id": "flat",
       "name": "扁平图形",
       "family": "card",
-      "summary": "高对比矢量色块卡片配硬边投影与弹性滑入",
+      "implemented": false,
+      "summary": "横向长卷流式结构，高对比几何变形、挤压回弹、钻入尺度镜头与生长图表",
       "aliases": ["扁平", "矢量", "颗粒扁平", "modern-flat"],
       "defaultMood": "upbeat",
-      "poster": "posters/flat.jpg"
+      "poster": "posters/flat.jpg",
+      "styleDoc": "styles/flat/STYLE.md",
+      "demoDoc": "styles/flat/DEMO.md",
+      "engineDir": "template/src/styles/flat",
+      "demoDir": "template/src/demos/flat"
     },
     {
       "id": "retro-crt",
       "name": "复古电子",
       "family": "card",
-      "summary": "纯黑 CRT 荧光绿线框、扫描线纹理与终端字符敲入",
+      "implemented": false,
+      "summary": "CRT 自检开机与光标命令敲入、ASCII 逐行绘制、扫描线荧光余辉与消磁故障转场",
       "aliases": ["复古", "终端", "CRT", "赛博复古", "crt-terminal"],
       "defaultMood": "tech",
-      "poster": "posters/retro-crt.jpg"
+      "poster": "posters/retro-crt.jpg",
+      "styleDoc": "styles/retro-crt/STYLE.md",
+      "demoDoc": "styles/retro-crt/DEMO.md",
+      "engineDir": "template/src/styles/retro-crt",
+      "demoDir": "template/src/demos/retro-crt"
     },
     {
       "id": "paper-collage",
       "name": "纸艺拼贴",
       "family": "card",
-      "summary": "牛皮纸与彩色剪纸卡叠放配和纸胶带与立体纸影",
+      "implemented": false,
+      "summary": "3 层视差撕边纸面、网点剪报与胶带，元素 12fps 步进叠合平滑镜头与折起翻面",
       "aliases": ["纸艺", "拼贴", "手作拼贴", "剪纸", "paper"],
       "defaultMood": "calm",
-      "poster": "posters/paper-collage.jpg"
+      "poster": "posters/paper-collage.jpg",
+      "styleDoc": "styles/paper-collage/STYLE.md",
+      "demoDoc": "styles/paper-collage/DEMO.md",
+      "engineDir": "template/src/styles/paper-collage",
+      "demoDir": "template/src/demos/paper-collage"
     },
     {
       "id": "kinetic-type",
       "name": "大字排版",
       "family": "editorial",
-      "summary": "奶油白与朱红强对比字槽升起排版，无渐变纯平硬切",
+      "implemented": true,
+      "summary": "字就是演员：米白黑朱红三色硬切推页，重音砸入、穿字母内孔与色带推屏",
       "aliases": ["大字", "动态排版", "节奏大字", "kinetic"],
       "defaultMood": "upbeat",
-      "poster": "posters/kinetic-type.jpg"
+      "poster": "posters/kinetic-type.jpg",
+      "styleDoc": "styles/kinetic-type/STYLE.md",
+      "demoDoc": "styles/kinetic-type/DEMO.md",
+      "engineDir": "template/src/styles/kinetic-type",
+      "demoDir": "template/src/demos/kinetic-type"
     },
     {
       "id": "print",
       "name": "印刷质感",
       "family": "editorial",
-      "summary": "报刊油墨分栏细线、孔版错位套色影与压印网点",
+      "implemented": false,
+      "summary": "整版多栏报纸深绯红加墨黑全衬线排版，套印错位对准、滚筒逐行印出与网点插图",
       "aliases": ["印刷", "报纸", "套色印刷", "孔版", "swiss-print", "riso"],
       "defaultMood": "knowledge",
-      "poster": "posters/print.jpg"
+      "poster": "posters/print.jpg",
+      "styleDoc": "styles/print/STYLE.md",
+      "demoDoc": "styles/print/DEMO.md",
+      "engineDir": "template/src/styles/print",
+      "demoDir": "template/src/demos/print"
     }
   ]
 }

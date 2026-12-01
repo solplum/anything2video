@@ -12,6 +12,8 @@
     "@remotion/media": "4.0.507",
     "@remotion/motion-blur": "4.0.507",
     "@remotion/renderer": "4.0.507",
+    "hanzi-writer-data": "^2.0.1",
+    "hersheytext": "^2.0.0",
     "perfect-freehand": "^1.2.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",

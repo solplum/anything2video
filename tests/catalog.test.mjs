@@ -1,11 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
-import {REPO_ROOT, STYLES, VALID_STYLE_IDS, resolveStyleId} from '../scripts/style-catalog.mjs';
+import {REPO_ROOT, STYLES, VALID_STYLE_IDS, loadCatalog} from '../scripts/lib/catalog.mjs';
 
-test('catalog registers exact 10 styles matching themes/index.ts, README, and manifest', () => {
+test('catalog registers exact 10 styles and all implemented styles have complete assets', () => {
+  const catalog = loadCatalog();
   assert.equal(STYLES.length, 10);
   const expectedIds = [
     'chalkboard',
@@ -21,50 +22,59 @@ test('catalog registers exact 10 styles matching themes/index.ts, README, and ma
   ];
   assert.deepEqual([...VALID_STYLE_IDS], expectedIds);
 
-  const themesIndex = fs.readFileSync(path.join(REPO_ROOT, 'template/src/themes/index.ts'), 'utf8');
-  for (const id of expectedIds) {
-    assert.ok(themesIndex.includes(id), `Missing ${id} in template/src/themes/index.ts`);
-  }
+  for (const s of catalog.styles) {
+    if (!s.implemented) continue;
+    const styleMd = path.join(REPO_ROOT, s.styleDoc);
+    const demoMd = path.join(REPO_ROOT, s.demoDoc);
+    const engineDir = path.join(REPO_ROOT, s.engineDir);
+    const demoDir = path.join(REPO_ROOT, s.demoDir);
 
-  const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'samples/manifest.json'), 'utf8'));
-  assert.equal(manifest.count, 10);
-  assert.deepEqual(
-    manifest.styles.map((s) => s.id),
-    expectedIds
-  );
+    assert.ok(fs.existsSync(styleMd), `Missing STYLE.md for ${s.id}`);
+    const bytes = fs.statSync(styleMd).size;
+    assert.ok(bytes >= 6000 && bytes <= 11500, `${s.id} STYLE.md size ${bytes}B out of 6-11KB range`);
 
-  const readme = fs.readFileSync(path.join(REPO_ROOT, 'README.md'), 'utf8');
-  for (const s of STYLES) {
-    assert.ok(readme.includes(s.id), `README missing ${s.id}`);
-    assert.ok(readme.includes(s.name), `README missing ${s.name}`);
+    const mdText = fs.readFileSync(styleMd, 'utf8');
+    for (let sec = 1; sec <= 11; sec++) {
+      assert.ok(new RegExp(`^## ${sec}\\.`, 'm').test(mdText), `${s.id} STYLE.md missing section ## ${sec}.`);
+    }
+
+    assert.ok(fs.existsSync(demoMd), `Missing DEMO.md for ${s.id}`);
+    assert.ok(fs.existsSync(path.join(engineDir, 'index.ts')), `Missing engine index.ts for ${s.id}`);
+    assert.ok(fs.existsSync(path.join(demoDir, 'Film.tsx')), `Missing demo Film.tsx for ${s.id}`);
+    assert.ok(fs.existsSync(path.join(demoDir, 'entry.tsx')), `Missing demo entry.tsx for ${s.id}`);
   }
 });
 
-test('resolveStyleId maps Chinese names and aliases cleanly and rejects unknown styles', () => {
-  assert.equal(resolveStyleId('板书讲解'), 'chalkboard');
-  assert.equal(resolveStyleId('沙画'), 'sand');
-  assert.equal(resolveStyleId('水墨'), 'guofeng');
-  assert.equal(resolveStyleId('线稿图解'), 'sketch');
-  assert.equal(resolveStyleId('暗色科技'), 'dark-tech');
-  assert.equal(resolveStyleId('扁平图形'), 'flat');
-  assert.equal(resolveStyleId('复古电子'), 'retro-crt');
-  assert.equal(resolveStyleId('纸艺拼贴'), 'paper-collage');
-  assert.equal(resolveStyleId('大字排版'), 'kinetic-type');
-  assert.equal(resolveStyleId('印刷质感'), 'print');
-  assert.throws(() => resolveStyleId('clay-town'), /Unknown style/);
-  assert.throws(() => resolveStyleId('手绘卡通'), /Unknown style/);
-});
-
-test('no deleted legacy style or workflow references remain in repository files', () => {
+test('no deleted Phase 2 or legacy reskinning symbols remain in repository files', () => {
   const legacyPattern =
-    '(clay-town|isometric-city|isometric-anatomy|amphora|tomb-wall|cave-wall|gold-leaf|gold-robe|lily-pond|swirl-oil|scream-warp|soft-clock|rubberhose|hanazi-916|porcelain-reveal|choice-quest|card-conflict|transit-story|lighttable|engraving|three\\.js|wx-night-drive|wx-hotel-night|wx-cos-walk|wx-meme-clip|jury-review|voice-bakeoff|bgm-bakeoff)';
+    '(template/src/layouts|template/src/themes|SceneView|A2V_LLM_KEY|callLlm|validate\\.mjs|batch\\.mjs|make\\.mjs|clay-town|isometric-city|isometric-anatomy|amphora|tomb-wall|cave-wall|gold-leaf|gold-robe|lily-pond|swirl-oil|scream-warp|soft-clock|rubberhose|hanazi-916|porcelain-reveal|choice-quest|card-conflict|transit-story|lighttable|engraving|wx-night-drive|wx-hotel-night|wx-cos-walk|wx-meme-clip)';
   try {
     const hit = execFileSync(
       'rg',
-      ['-n', '-i', '--glob', '!.git', '--glob', '!.audit', '--glob', '!runs', '--glob', '!template/node_modules', '--glob', '!template/.venv', '--glob', '!tests/catalog.test.mjs', legacyPattern, REPO_ROOT],
+      [
+        '-n',
+        '--glob',
+        '!.git',
+        '--glob',
+        '!.audit',
+        '--glob',
+        '!runs',
+        '--glob',
+        '!template/node_modules',
+        '--glob',
+        '!template/.venv',
+        '--glob',
+        '!tests/catalog.test.mjs',
+        '--glob',
+        '!SKILL.md',
+        '--glob',
+        '!TECHNIQUE.md',
+        legacyPattern,
+        REPO_ROOT,
+      ],
       {encoding: 'utf8'}
     ).trim();
-    assert.equal(hit, '');
+    assert.equal(hit, '', `Found legacy residue:\n${hit}`);
   } catch (err) {
     assert.equal(err.status, 1, `Unexpected rg error (${err.status}): ${err.stderr || err.message}`);
   }

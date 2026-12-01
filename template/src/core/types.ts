@@ -1,0 +1,105 @@
+export type Mood = 'tech' | 'upbeat' | 'knowledge' | 'epic' | 'calm';
+
+export interface TimelineSub {
+  from: number;
+  to: number;
+  text: string;
+  chars: number[];
+}
+
+export interface TimelineSentence {
+  id: string;
+  beatId: string;
+  from: number;
+  to: number;
+  text: string;
+  subs: TimelineSub[];
+}
+
+export interface TimelineBeat {
+  id: string;
+  intent: string;
+  from: number;
+  to: number;
+  sentenceStartIdx: number;
+  sentenceCount: number;
+}
+
+export interface Timeline {
+  fps: number;
+  totalFrames: number;
+  sentences: TimelineSentence[];
+  beats: TimelineBeat[];
+}
+
+export interface ScriptBeat {
+  id: string;
+  intent: string;
+  narration: string[];
+  sourceIds: string[];
+  visual: string;
+}
+
+export interface ScriptSource {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface ScriptJson {
+  version: 3;
+  topic: string;
+  title: string;
+  mood: Mood;
+  sources: ScriptSource[];
+  beats: ScriptBeat[];
+}
+
+export interface SoundEvent {
+  frame: number;
+  type: string;
+  gain?: number;
+  pan?: number;
+  duration?: number;
+  pitch?: number;
+  meta?: Record<string, unknown>;
+}
+
+export interface TextBlock {
+  id: string;
+  text: string;
+  fromFrame: number;
+  toFrame: number;
+  writeEndFrame: number;
+  fontSize: number;
+  box: [number, number, number, number];
+  pass?: boolean;
+}
+
+export interface FilmManifest {
+  style: string;
+  slug: string;
+  durationInFrames: number;
+  fps: number;
+  width: number;
+  height: number;
+  events: SoundEvent[];
+  texts: TextBlock[];
+}
+
+export interface HanziCharData {
+  strokes: string[];
+  medians: [number, number][][];
+  radStrokes?: number[];
+}
+
+export interface FilmProps extends Record<string, unknown> {
+  style: string;
+  slug: string;
+  script: ScriptJson;
+  timeline: Timeline;
+  audioSrc?: string;
+  noSubtitles?: boolean;
+  manifest?: FilmManifest;
+  hanziData?: Record<string, HanziCharData>;
+}

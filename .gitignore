@@ -16,8 +16,10 @@ renders/
 fin_frames/
 stills/
 out/
+.remotion/
 template/public/audio.wav
 template/public/audio-*.wav
+template/src/films/
 
 # Audio (unverified / local non-bundled tracks stay untracked)
 assets/audio/bgm/*.wav

@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {generateDocsAndSamples} from './lib/catalog.mjs';
+import {runCheck} from './lib/check.mjs';
+import {runCheckScript} from './lib/check-script.mjs';
+import {runDoctor} from './lib/doctor.mjs';
+import {buildRunsIndex} from './lib/index-html.mjs';
+import {runInit} from './lib/init.mjs';
+import {runMusic} from './lib/music.mjs';
+import {runRender} from './lib/render.mjs';
+import {runResearch} from './lib/research.mjs';
+import {runStills} from './lib/stills.mjs';
+import {runVoice} from './lib/voice.mjs';
+
+const COMMANDS = {
+  doctor: async () => runDoctor(),
+  init: async (args) => runInit(args),
+  research: async (args) => runResearch(args),
+  'check-script': async (args) => runCheckScript(args),
+  voice: async (args) => runVoice(args),
+  music: async (args) => runMusic(args),
+  render: async (args) => runRender(args),
+  check: async (args) => runCheck(args),
+  stills: async (args) => runStills(args),
+  index: async () => buildRunsIndex(),
+  catalog: async () => generateDocsAndSamples(),
+};
+
+async function main(argv) {
+  const cmd = argv[2];
+  if (!cmd || cmd === '--help' || cmd === '-h') {
+    console.log(`Usage: node scripts/a2v.mjs <${Object.keys(COMMANDS).join('|')}> [options]`);
+    process.exit(cmd ? 0 : 1);
+  }
+  const fn = COMMANDS[cmd];
+  if (!fn) {
+    throw new Error(`Unknown command "${cmd}". Available: ${Object.keys(COMMANDS).join(', ')}`);
+  }
+  await fn(argv.slice(3));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv).catch((err) => {
+    console.error(`[a2v ERROR] ${err?.stack || err}`);
+    process.exit(1);
+  });
+}
