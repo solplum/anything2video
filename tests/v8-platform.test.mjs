@@ -104,7 +104,7 @@ test('init persists v8 defaults and explicit unlocks, and validates every constr
     assetsDir: null, allowAiImages: false, imageProvider: null, storyboard: false, engine: 'remotion', voiceFile: null, music: 'auto',
   });
   const slug = `v8-init-${randomUUID()}`;
-  t.after(() => fs.rmSync(path.join(TEMPLATE_DIR, 'src/films', slug + '__flat'), {recursive: true, force: true}));
+  t.after(() => fs.rmSync(path.join(TEMPLATE_DIR, 'src/films', slug + '__cel-cartoon'), {recursive: true, force: true}));
   const {filmConfig, filmJsonPath, filmDir} = runInit([...base, '--slug', slug, '--out', path.join(root, 'run'),
     '--aspect', '9:16', '--duration', 'long', '--lang', 'en-GB', '--voice-file', recording,
     '--assets-dir', root, '--image-provider', 'openai', '--storyboard']);
