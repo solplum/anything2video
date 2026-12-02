@@ -35,4 +35,4 @@ Studio uses all 18 bundled MP3s in `template/public/demo-audio/`. Normal product
 
 ## Current State (2026-12-02)
 
-Branch `feat/v8-final` integrates 18 catalog styles into Studio and the galleries. All 18 local showcase reports record eight-gate passes.
+Branch `main` carries the v8.0 release with 18 catalog styles integrated into Studio and the galleries. All 18 showcase demos pass the eight hard gates and independent visual review, backed by 134 Node tests and 23 Python tests.
