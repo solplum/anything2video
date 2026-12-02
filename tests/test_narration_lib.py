@@ -163,6 +163,74 @@ class VoiceEngineTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'missing'):
                 read_beat_grid(path, 'unknown.mp3')
 
+    def test_beat_grid_patch_shifts_downstream_cues_and_pcm_by_whole_frames(self):
+        import numpy as np
+        import tts_build
+        import wave
+
+        async def synth(chunks, sep):
+            count = sum(len(chunk) for chunk in chunks) * 1733
+            samples = (0.1 * np.cos(np.arange(count) * .04)).astype(np.float32)
+            starts = [i * count / len(chunks) / narration_lib.SR for i in range(len(chunks))]
+            chars = [[a + i * .01 for i in range(len(chunk))] for a, chunk in zip(starts, chunks)]
+            return samples, starts, chars, count / narration_lib.SR, True
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / 'project.json').write_text('{"fps":30,"slug":"demo"}')
+            (root / 'script').mkdir()
+            narration = root / 'script/narration.txt'
+            cues = root / 'script/timeline.json'
+            wav = root / 'public/assets/demo/audio_narration.wav'
+            old_wav = root / 'previous.wav'
+            script = ''.join(f'# CHAPTER {i} chapter\n第一句话|解说！\n第二句话。\n' for i in range(1, 5))
+            narration.write_text(script, encoding='utf-8')
+            grid = root / 'grid.json'
+            grid.write_text(json.dumps({'reliable': True, 'beats_s': [i / 2 for i in range(40)],
+                                        'downbeats_s': [i * 2 for i in range(10)]}))
+
+            with patch.multiple(tts_build, ROOT=d, REQUESTED_ENGINE='edge', VOICE_FX='off', EDGE_DELAY=0,
+                                LEAD=10, CHAPTER_GAP=16, GAP=8, TAIL=45, PROSODY_MODE='natural',
+                                synth_sentence=synth):
+                asyncio.run(tts_build.main(beat_grid=grid))
+                old = json.loads(cues.read_text())
+                self.assertTrue(old['beat_aligned'])
+                old_wav.write_bytes(wav.read_bytes())
+                bounds = [1, *(s['from'] - 12 for s in old['sentences'][2::2]), old['total_frames'] + 1]
+                previous = {'fps': 30, 'totalFrames': old['total_frames'],
+                            'beats': [{'id': f'B{i+1}', 'from': a, 'to': b - 1, 'sentenceStartIdx': i * 2}
+                                      for i, (a, b) in enumerate(zip(bounds, bounds[1:]))],
+                            'sentences': [{**s, 'beatId': f'B{s["chapter"]}'} for s in old['sentences']]}
+                baseline = root / 'patch.json'
+                baseline.write_text(json.dumps({'timeline': previous, 'chapter': 2}))
+                narration.write_text(script.replace('# CHAPTER 2 chapter\n第一句话',
+                                                    '# CHAPTER 2 chapter\n这里是一段更长的新解说'), encoding='utf-8')
+                asyncio.run(tts_build.main(force=True, beat_grid=grid, patch=(baseline, old_wav)))
+
+            updated = json.loads(cues.read_text())
+            self.assertTrue(updated['beat_aligned'])
+            delta = updated['total_frames'] - old['total_frames']
+            self.assertGreater(delta, 0)
+            with wave.open(str(wav)) as new, wave.open(str(old_wav)) as old_pcm:
+                self.assertEqual(new.getnframes(), updated['total_frames'] * 1600)
+                for i in [0, 2, 3]:
+                    shift = delta if i else 0
+                    a, b = bounds[i], bounds[i + 1]
+                    self.assertEqual(updated['beat_ranges'][i], {'from': a + shift, 'to': b + shift - 1})
+                    old_pcm.setpos((a - 1) * 1600)
+                    new.setpos((a + shift - 1) * 1600)
+                    self.assertEqual(new.readframes((b - a) * 1600), old_pcm.readframes((b - a) * 1600))
+                    for before, after in zip(old['sentences'][i*2:i*2+2], updated['sentences'][i*2:i*2+2]):
+                        expected = {**before, 'beatId': f'B{i+1}', 'from': before['from'] + shift,
+                                    'to': before['to'] + shift,
+                                    'subs': [{**s, 'from': s['from'] + shift, 'to': s['to'] + shift,
+                                              'chars': [f + shift for f in s['chars']]} for s in before['subs']]}
+                        self.assertEqual(after, expected)
+                first = updated['sentences'][2]['from']
+                new.setpos((first - 1) * 1600 - 1)
+                self.assertEqual(new.readframes(1), b'\0' * 4)
+                self.assertNotEqual(new.readframes(1), b'\0' * 4)
+
 
 class WhisperTimelineTest(unittest.TestCase):
     def test_alignment_uses_authored_text_and_preserves_cues_and_anchors(self):

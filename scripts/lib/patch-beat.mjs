@@ -49,7 +49,7 @@ export async function runPatchBeat(argv) {
     writeJson(scriptPath, script);
     try {
       setPhase('voice');
-      buildVoice(ctx, overrides);
+      buildVoice(ctx, {...overrides, patchBeat: beat.id});
     } catch (error) {
       atomicWrite(scriptPath, before);
       throw error;

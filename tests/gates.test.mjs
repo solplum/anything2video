@@ -172,22 +172,17 @@ test('full precision loudness and richness limits are inclusive', (t) => {
   assert.equal(audioLevels(-16, under.truePeakLinear).passed, true);
 });
 
-test('AAC coverage accounts for priming, gaps, trailing padding and a short audio track', () => {
+test('decoded AAC covers the video interval without gaps or a short final frame', () => {
   const v = {time_base: '1/30', start_pts: 0, duration_ts: 150};
   const a = {time_base: '1/48000', sample_rate: 48000, start_pts: 0, duration_ts: 240000};
-  const packets = [
-    {pts: -1024, duration: 1024, side_data_list: [{side_data_type: 'Skip Samples', skip_samples: 1024}]},
-    {pts: 0, duration: 240000},
+  const frames = [
+    {pts: 0, nb_samples: 239616},
+    {pts: 239616, nb_samples: 384},
   ];
-  assert.equal(coversVideo(a, v, packets), true);
-  assert.equal(coversVideo({...a, duration_ts: 144000}, v, packets), false);
-  assert.equal(coversVideo(a, v, [{pts: 100, duration: 240000}]), false);
-  assert.equal(
-    coversVideo(a, v, [
-      {pts: 0, duration: 240000, side_data_list: [{side_data_type: 'Skip Samples', discard_padding: 100}]},
-    ]),
-    false
-  );
+  assert.equal(coversVideo(a, v, frames), true);
+  assert.equal(coversVideo({...a, duration_ts: 144000}, v, frames), false);
+  assert.equal(coversVideo(a, v, [frames[0], {...frames[1], pts: 239716}]), false);
+  assert.equal(coversVideo(a, v, [frames[0], {...frames[1], nb_samples: 284}]), false);
 });
 
 test('FFmpeg measures silence overlap and strictly more than 15 black frames through EOF', (t) => {
@@ -272,8 +267,8 @@ test('the first delivered AAC stream is measured even if a longer secondary stre
   const query = (...opts) =>
     JSON.parse(execFileSync('ffprobe', ['-v', 'error', ...opts, '-of', 'json', mp4], {encoding: 'utf8'}));
   const {streams} = query('-show_streams');
-  const {packets} = query('-select_streams', 'a:0', '-show_packets');
-  assert.equal(coversVideo(streams[1], streams[0], packets), false);
+  const {frames} = query('-select_streams', 'a:0', '-show_frames', '-show_entries', 'frame=pts,nb_samples');
+  assert.equal(coversVideo(streams[1], streams[0], frames), false);
   assert.ok(measureAudio(mp4).integrated < -40);
 });
 

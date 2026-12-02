@@ -150,20 +150,67 @@ def text_em(s):
     return t
 
 
-def write_wav(path, x, sr, project=None):
-    """x：float32 单声道 (n,) 或立体声 (n,2) → 16bit PCM wav。"""
+def pcm16(x):
     a = np.asarray(x, dtype=np.float32)
-    pcm = (np.clip(a, -1.0, 1.0) * 32767).astype(np.int16)
+    return (np.clip(a, -1.0, 1.0) * 32767).astype(np.int16)
+
+
+def write_wav(path, x, sr, project=None):
+    """Write mono or stereo float samples, or already quantized int16 PCM."""
+    pcm = x if isinstance(x, np.ndarray) and x.dtype == np.int16 else pcm16(x)
     target = project.path(path) if project is not None else Path(path)
     if project is not None:
         project.mkdir(target.parent)
     else:
         target.parent.mkdir(parents=True, exist_ok=True)
     with atomic_target(target) as tmp, wave.open(str(tmp), 'wb') as w:
-        w.setnchannels(1 if a.ndim == 1 else a.shape[1])
+        w.setnchannels(1 if pcm.ndim == 1 else pcm.shape[1])
         w.setsampwidth(2)
         w.setframerate(sr)
         w.writeframes(pcm.tobytes())
+
+
+def splice_narration(previous, chapter, wav, replacement, replacement_sentences):
+    """Replace one beat on the frame clock, preserving untouched PCM and cue offsets."""
+    fps = previous['fps']
+    samples_per_frame, remainder = divmod(SR, fps)
+    if remainder or len(replacement) == 0 or len(replacement) % samples_per_frame:
+        raise ValueError('Narration patch requires a whole number of PCM samples per frame')
+    beats = previous['beats']
+    edited = beats[chapter - 1]
+    delta = len(replacement) // samples_per_frame - (edited['to'] - edited['from'] + 1)
+    expected = previous['totalFrames'] * samples_per_frame
+    with wave.open(str(wav), 'rb') as source:
+        if (source.getframerate(), source.getnchannels(), source.getsampwidth()) != (SR, 2, 2):
+            raise ValueError('Previous narration must be 48 kHz stereo 16-bit PCM')
+        data = source.readframes(expected + 1)
+    old_pcm = np.frombuffer(data, dtype='<i2').reshape(-1, 2)
+    # Older masters could drop the final tail sample by truncating a float duration.
+    if len(old_pcm) == expected - 1 == int(previous['totalFrames'] / fps * SR):
+        old_pcm = np.pad(old_pcm, ((0, 1), (0, 0)))
+    if len(old_pcm) != expected:
+        raise ValueError('Previous narration WAV does not match the timeline frame count')
+    a, b = (edited['from'] - 1) * samples_per_frame, edited['to'] * samples_per_frame
+    samples = np.concatenate((old_pcm[:a], replacement, old_pcm[b:]))
+
+    old_sentences = {}
+    for sent in previous['sentences']:
+        old_sentences.setdefault(sent['beatId'], []).append(sent)
+    ranges, sentences = [], []
+    for number, beat in enumerate(beats, 1):
+        shift = delta if number > chapter else 0
+        ranges.append({'from': beat['from'] + shift, 'to': beat['to'] + (delta if number >= chapter else 0)})
+        if number == chapter:
+            sentences.extend(replacement_sentences)
+            continue
+        for sent in old_sentences[beat['id']]:
+            subs = [{**sub, 'from': sub['from'] + shift, 'to': sub['to'] + shift,
+                     'chars': [frame + shift for frame in sub['chars']]} for sub in sent['subs']]
+            sentences.append({**sent, 'chapter': number, 'from': sent['from'] + shift,
+                              'to': sent['to'] + shift, 'subs': subs})
+    for i, sent in enumerate(sentences, 1):
+        sent['id'] = f'S{i:02d}'
+    return samples, ranges, sentences
 
 
 def find_pauses(x, sr=SR):

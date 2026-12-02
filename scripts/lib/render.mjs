@@ -66,7 +66,7 @@ export async function runRender(argv) {
   return withRunStage(args.film, 'render', (ctx) => renderFilm(ctx, args));
 }
 
-function incrementalPlan(runDir, base, timeline, beatIds) {
+export function incrementalPlan(runDir, base, timeline, beatIds) {
   const beats = validateBeatRanges(timeline);
   const requested = new Set(beatIds);
   const ids = new Set(beats.map(({id}) => id));
@@ -95,6 +95,27 @@ function incrementalPlan(runDir, base, timeline, beatIds) {
   return {baseGeneration: meta.generation, baseProps: meta.renderProps, mp4, segments};
 }
 
+export function probeVideoFrames(file) {
+  const out = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_frames',
+    '-show_entries', 'stream=nb_read_frames', '-of', 'json', file], {encoding: 'utf8'});
+  const frames = Number(JSON.parse(out).streams?.[0]?.nb_read_frames);
+  if (!Number.isInteger(frames) || frames <= 0) throw new Error(`Invalid video frame count: ${file}`);
+  return frames;
+}
+
+function verifyIncrementalTiming(file, timeline) {
+  const frames = probeVideoFrames(file);
+  if (frames !== timeline.totalFrames) throw new Error(`Incremental frame count ${frames} != ${timeline.totalFrames}`);
+  const {streams} = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries',
+    'stream=codec_type,start_pts,duration_ts,time_base', '-of', 'json', file], {encoding: 'utf8'}));
+  for (const kind of ['video', 'audio']) {
+    const stream = streams.find((s) => s.codec_type === kind);
+    const [n, d] = (stream?.time_base ?? '').split('/').map(Number);
+    if (stream?.start_pts !== 0 || stream.duration_ts * n * timeline.fps !== frames * d)
+      throw new Error(`Incremental ${kind} does not span exactly ${frames} frames from timestamp zero`);
+  }
+}
+
 async function renderIncremental(plan, selected, mediaOptions, stage, mix, timeline) {
   const segmentsDir = fs.mkdtempSync(path.join(stage, '.segments-'));
   const rerenderedBeats = [], reusedBeats = [];
@@ -106,14 +127,18 @@ async function renderIncremental(plan, selected, mediaOptions, stage, mix, timel
       const output = path.join(segmentsDir, name);
       if (segment.reuse) {
         const {from, to} = segment.reuse;
-        ffmpegLog(['-y', '-i', plan.mp4, '-vf', `select='between(n,${from - 1},${to - 1})',setpts=PTS-STARTPTS`,
-          '-r', '30', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', '-video_track_timescale', '90000', '-an', output]);
+        ffmpegLog(['-y', '-i', plan.mp4, '-vf', `select='between(n,${from - 1},${to - 1})',settb=1/90000,setpts=N*3000`,
+          '-fps_mode', 'passthrough', '-enc_time_base:v', '1:30', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
+          '-video_track_timescale', '90000', '-an', output]);
         reusedFrames += segment.frames;
         reusedBeats.push(segment.id);
       } else {
+        const rendered = path.join(segmentsDir, `render-${i}.mp4`);
         await selected.renderer.renderMedia({
-          ...mediaOptions, frameRange: [segment.from - 1, segment.to - 1], muted: true, outputLocation: output,
+          ...mediaOptions, frameRange: [segment.from - 1, segment.to - 1], muted: true, outputLocation: rendered,
         });
+        // The concat demuxer requires matching stream time bases across input files.
+        ffmpegLog(['-y', '-i', rendered, '-map', '0:v:0', '-c:v', 'copy', '-video_track_timescale', '90000', output]);
         renderedFrames += segment.frames;
         rerenderedBeats.push(segment.id);
       }
@@ -121,13 +146,13 @@ async function renderIncremental(plan, selected, mediaOptions, stage, mix, timel
     }
     const list = path.join(segmentsDir, 'concat.txt');
     fs.writeFileSync(list, concat.join('\n') + '\n');
+    // The concat demuxer rounds segment durations to microseconds. Timestamp the joined frames on one exact clock.
     ffmpegLog(['-y', '-f', 'concat', '-safe', '1', '-i', list, '-i', mix,
-      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
-      '-r', '30', '-video_track_timescale', '90000', '-c:a', 'aac', '-b:a', '192k', '-t', (timeline.totalFrames / timeline.fps).toFixed(9),
+      '-map', '0:v:0', '-map', '1:a:0', '-vf', 'settb=1/90000,setpts=N*3000',
+      '-fps_mode', 'passthrough', '-enc_time_base:v', '1:30', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
+      '-video_track_timescale', '90000', '-movie_timescale', '90000', '-c:a', 'aac', '-b:a', '192k',
       mediaOptions.outputLocation]);
-    const frames = Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_frames',
-      '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', mediaOptions.outputLocation], {encoding: 'utf8'}).trim());
-    if (frames !== timeline.totalFrames) throw new Error(`Incremental frame count ${frames} != ${timeline.totalFrames}`);
+    verifyIncrementalTiming(mediaOptions.outputLocation, timeline);
     return {baseGeneration: plan.baseGeneration, rerenderedBeats, reusedBeats, renderedFrames, reusedFrames,
       totalFrames: timeline.totalFrames};
   } finally {

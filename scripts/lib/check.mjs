@@ -272,10 +272,10 @@ function timeBase(s) {
   return n / d;
 }
 
-export function coversVideo(audio, video, packets) {
+export function coversVideo(audio, video, frames) {
   if (
     ![audio.start_pts, audio.duration_ts, video.start_pts, video.duration_ts].every(Number.isFinite) ||
-    !Array.isArray(packets) ||
+    !Array.isArray(frames) ||
     audio.duration_ts <= 0 ||
     video.duration_ts <= 0
   )
@@ -290,10 +290,9 @@ export function coversVideo(audio, video, packets) {
   if (!(audio.start_pts * at <= start + epsilon && (audio.start_pts + audio.duration_ts) * at >= end - epsilon))
     return false;
   let covered = start;
-  for (const packet of packets) {
-    const side = packet.side_data_list?.find((s) => s.side_data_type === 'Skip Samples');
-    const from = packet.pts * at + (side?.skip_samples || 0) / rate;
-    const to = (packet.pts + packet.duration) * at - (side?.discard_padding || 0) / rate;
+  for (const frame of frames) {
+    const from = frame.pts * at;
+    const to = from + frame.nb_samples / rate;
     if (!Number.isFinite(from) || !Number.isFinite(to) || from > covered + epsilon) return false;
     covered = Math.max(covered, to);
     if (covered >= end - epsilon) return true;
@@ -398,7 +397,8 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
     violations.push(`duration ${actualDur.toFixed(3)}s differs from expected ${expectedDur.toFixed(3)}s by > 0.1s`);
   }
 
-  const packets = JSON.parse(
+  // Decoded frames already account for AAC priming and padding, including a partial final packet.
+  const audioFrames = JSON.parse(
     execFileSync(
       'ffprobe',
       [
@@ -406,17 +406,17 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
         'error',
         '-select_streams',
         'a:0',
-        '-show_packets',
+        '-show_frames',
         '-show_entries',
-        'packet=pts,duration:packet_side_data=side_data_type,skip_samples,discard_padding',
+        'frame=pts,nb_samples',
         '-of',
         'json',
         mp4Path,
       ],
       {encoding: 'utf8', maxBuffer: 16 * 1024 * 1024}
     )
-  ).packets;
-  if (!aStream || !vStream || !coversVideo(aStream, vStream, packets))
+  ).frames;
+  if (!aStream || !vStream || !coversVideo(aStream, vStream, audioFrames))
     violations.push('AAC presentation does not cover video interval');
   if (violations.length) throw new Error(violations.join('; '));
   if (threshold < RICHNESS_THRESHOLD) violations.push('Diagnostic richness threshold cannot certify a production PASS');
@@ -531,7 +531,8 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
       manifest: events.length,
       mixed: mixMeta.foleyEventCount,
     },
-    render: {renderSec: renderMeta.renderSec, msPerFrame: renderMeta.msPerFrame, generation: renderMeta.generation},
+    render: {renderSec: renderMeta.renderSec, msPerFrame: renderMeta.msPerFrame, generation: renderMeta.generation,
+      ...(renderMeta.incremental && {incremental: renderMeta.incremental})},
     contactSheet: path.join(runDir, 'contact.jpg'),
     poster: path.join(runDir, 'poster.jpg'),
     violations,

@@ -19,7 +19,7 @@ import {ingestSources, runIngest} from '../scripts/lib/ingest.mjs';
 import {parseInitArgs, runInit} from '../scripts/lib/init.mjs';
 import {runPatchBeat} from '../scripts/lib/patch-beat.mjs';
 import {scanSourceHygiene} from '../scripts/lib/remotion-host.mjs';
-import {runRender} from '../scripts/lib/render.mjs';
+import {incrementalPlan, probeVideoFrames, runRender} from '../scripts/lib/render.mjs';
 import {gatherResearch} from '../scripts/lib/research.mjs';
 import {assertStoryboardApproved, runStoryboard} from '../scripts/lib/storyboard.mjs';
 import {resolveStaticBeatGrid, resolveTts, voiceIdentity} from '../scripts/lib/voice.mjs';
@@ -38,7 +38,11 @@ function film(t, fields = {}) {
 }
 
 function ffmpeg(...args) {
-  return execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], {stdio: ['ignore', 'pipe', 'pipe']});
+  return execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], {stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024});
+}
+
+function ffprobe(file, ...args) {
+  return JSON.parse(execFileSync('ffprobe', ['-v', 'error', ...args, '-of', 'json', file], {encoding: 'utf8'}));
 }
 
 function makeScript(line, count, perBeat) {
@@ -71,8 +75,22 @@ test('portrait richness excludes motion in the 320px subtitle band and preserves
   const data = measureRichness(mp4, 7, jpg, '9:16');
   assert.equal(data.passed, false);
   assert.ok(data.meanDiff < 1);
-  const dim = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', jpg], {encoding: 'utf8'});
-  assert.equal(dim.trim(), `${data.sampleCount * 270},480`);
+  assert.deepEqual(ffprobe(jpg, '-show_entries', 'stream=width,height').streams[0],
+    {width: data.sampleCount * 270, height: 480});
+});
+
+test('frame counting reads ffprobe JSON for video streams with side data', (t) => {
+  const root = temporary(t);
+  const plain = path.join(root, 'plain.mp4');
+  const rotated = path.join(root, 'rotated.mp4');
+  ffmpeg('-f', 'lavfi', '-i', 'color=red:s=64x64:r=30', '-frames:v', '31', '-c:v', 'libx264', plain);
+  ffmpeg('-display_rotation', '90', '-i', plain, '-c', 'copy', rotated);
+  const {streams} = ffprobe(rotated, '-select_streams', 'v:0', '-show_entries', 'stream_side_data');
+  assert.ok(streams[0].side_data_list.some(({side_data_type}) => side_data_type === 'Display Matrix'));
+  assert.equal(probeVideoFrames(rotated), 31);
+  const wav = path.join(root, 'audio.wav');
+  ffmpeg('-f', 'lavfi', '-i', 'sine=duration=0.1', wav);
+  assert.throws(() => probeVideoFrames(wav), /Invalid video frame count/);
 });
 
 test('init persists v8 defaults and explicit unlocks, and validates every constrained argument', (t) => {
@@ -377,8 +395,9 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
     });
     return {fps: 30, totalFrames: from - 1, beats, sentences};
   }
-  writeJson(p('timeline.json'), timeline(['B1', 'B2', 'B3'], [60, 90, 90]));
-  ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=700:sample_rate=48000:duration=8', '-ac', '2', p('audio_narration.wav'));
+  writeJson(p('timeline.json'), timeline(['B1', 'B2', 'B3'], [60, 90, 91]));
+  ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=700:sample_rate=48000:duration=8.033333333', '-ac', '2',
+    p('audio_narration.wav'));
   const rendererRequire = createRequire(import.meta.url);
   const pkg = rendererRequire.resolve(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
   const original = rendererRequire(pkg);
@@ -403,10 +422,10 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
         rendered.push(frameRange);
         const color = frameRange[0] === 90 ? 'yellow' : 'white';
         ffmpeg('-f', 'lavfi', '-i', `color=${color}:s=1080x1920:r=30`, '-frames:v', String(frameRange[1] - frameRange[0] + 1),
-          '-c:v', 'libx264', '-preset', 'ultrafast', '-video_track_timescale', '90000', outputLocation);
+          '-c:v', 'libx264', '-preset', 'ultrafast', outputLocation);
       } else {
         ffmpeg('-f', 'lavfi', '-i',
-          "color=red:s=1080x1920:r=30:d=8,drawbox=c=blue:t=fill:enable='between(n,60,149)',drawbox=c=green:t=fill:enable='gte(n,150)'",
+          "color=red:s=1080x1920:r=30:d=8.033333333,drawbox=c=blue:t=fill:enable='between(n,60,149)',drawbox=c=green:t=fill:enable='gte(n,150)'",
           '-i', path.join(serveUrl, 'public/audio.wav'), '-c:v', 'libx264', '-preset', 'ultrafast',
           '-video_track_timescale', '90000', '-c:a', 'aac', outputLocation);
       }
@@ -426,26 +445,35 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
   const args = ['--film', dir];
   const storyboard = await runStoryboard(args);
   assert.equal(storyboard.status, 'awaiting_approval');
-  assert.deepEqual(plannedStills, [29, 104, 194]);
+  assert.deepEqual(plannedStills, [29, 104, 195]);
   assert.ok(fs.existsSync(storyboard.gridPath));
   assert.deepEqual(readJson(p('storyboard.json')).beats, storyboard.beats);
   await runStoryboard([...args, '--approve']);
   const originalGeneration = await runRender([...args, '--no-subtitles']);
-  writeJson(p('timeline.json'), timeline(['B2', 'B1', 'B3'], [90, 75, 75]));
+  writeJson(p('timeline.json'), timeline(['B2', 'B1', 'B3'], [90, 75, 76]));
   await assert.rejects(runRender([...args, '--beats', 'missing', '--approved']), /Unknown --beats id/);
   await assert.rejects(runRender([...args, '--beats', 'B1']), /Storyboard approval/);
   const updated = await runRender([...args, '--beats', 'B1', '--approved']);
   assert.deepEqual(updated.incremental, {baseGeneration: originalGeneration.generation,
-    rerenderedBeats: ['B1', 'B3'], reusedBeats: ['B2'], renderedFrames: 150, reusedFrames: 90, totalFrames: 240});
-  assert.deepEqual(rendered, [[90, 164], [165, 239]]);
+    rerenderedBeats: ['B1', 'B3'], reusedBeats: ['B2'], renderedFrames: 151, reusedFrames: 90, totalFrames: 241});
+  assert.deepEqual(rendered, [[90, 164], [165, 240]]);
+  assert.deepEqual(readJson(p('render.meta.json')).incremental, updated.incremental);
   assert.equal(updated.noSubtitles, true);
-  const [r, g, b] = ffmpeg('-i', updated.mp4Path, '-vf', 'scale=2:2', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1');
-  assert.ok(b > 210 && r < 20 && g < 20, 'first beat must be reused from its original blue span');
+  const colors = ffmpeg('-i', updated.mp4Path, '-vf', "select='eq(n,0)+eq(n,89)+eq(n,90)+eq(n,164)+eq(n,165)+eq(n,240)',scale=2:2",
+    '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1');
+  assert.deepEqual(Array.from({length: 6}, (_, i) => [...colors.subarray(i * 12, i * 12 + 3)].map((v) => v > 210)),
+    [[false, false, true], [false, false, true], [true, true, false], [true, true, false], [true, true, true], [true, true, true]]);
+  const {frames} = ffprobe(updated.mp4Path, '-select_streams', 'v:0', '-show_frames', '-show_entries', 'frame=pts');
+  assert.deepEqual(frames.map(({pts}) => pts), Array.from({length: 241}, (_, i) => i * 3000));
+  const [audio] = ffprobe(updated.mp4Path, '-select_streams', 'a:0', '-show_entries', 'stream=start_pts,duration_ts,time_base').streams;
+  assert.deepEqual(audio, {start_pts: 0, duration_ts: 241 * 1600, time_base: '1/48000'});
   const report = await runCheck(args);
   assert.equal(report.passed, true);
   assert.equal(report.generation, updated.generation);
-  const dim = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', report.contactSheet], {encoding: 'utf8'});
-  assert.equal(dim.trim(), '1350,1920');
+  assert.deepEqual(report.render.incremental, updated.incremental);
+  assert.deepEqual(readJson(p('report.json')).render.incremental, updated.incremental);
+  assert.deepEqual(ffprobe(report.contactSheet, '-show_entries', 'stream=width,height').streams[0],
+    {width: 1350, height: 1920});
 
   const runs = temporary(t);
   const slug = path.join(runs, 'test');
@@ -459,29 +487,32 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
   const $ = parse(fs.readFileSync(index.outPath, 'utf8'));
   assert.deepEqual($('.filters button').toArray().map((el) => el.attribs['data-world-filter']), worldFilters);
   assert.deepEqual($('.card[data-world="toon-game"] .badge').toArray().map((el) => $(el).text()),
-    ['PASS', '9:16', `${report.video.duration.toFixed(1)} 秒`, '增量渲染 · 复用 90/240 帧']);
+    ['PASS', '9:16', `${report.video.duration.toFixed(1)} 秒`, '增量渲染 · 复用 90/241 帧']);
   assert.equal($('video.portrait').attr('src'), './test/cel-cartoon/test-cel-cartoon.mp4');
   assert.deepEqual($('.links a').toArray().map((el) => $(el).text()),
     ['Contact', 'Poster', 'Report', 'Treatment', 'Script', 'SRT']);
 
 });
 
-test('patch-beat validates before writing and reuses unchanged offline voice blocks on auto music', async (t) => {
+test('patch-beat on auto music preserves untouched frame ranges, cue offsets, and narration PCM', async (t) => {
   const dir = film(t, {music: {mode: 'auto'}, tts: 'minimax'});
   const p = (name) => path.join(dir, name);
-  const script = readJson(path.join(REPO_ROOT, 'runs/demo-chalkboard/chalkboard/script.json'));
+  const script = makeScript('看图中变化的曲线|光线逐渐穿过透镜。', 4, 5);
+  script.beats[2].narration[4] = '光束穿过透镜。';
   writeJson(p('script.json'), script);
   const args = ['--film', dir];
   const env = {
     ...process.env, MINIMAX_API_KEY: 'offline-fixture', MINIMAX_API_HOST: 'https://fixture.invalid',
-    MINIMAX_GROUP_ID: '', EDGE_RETRIES: '1', VOICE_FX: 'off', FIXTURE_CALLS: p('calls'),
+    MINIMAX_GROUP_ID: '', EDGE_RETRIES: '1', VOICE_FX: 'on', FIXTURE_CALLS: p('calls'),
     PYTHONPATH: path.join(REPO_ROOT, 'tests/fixtures/offline-tts'),
   };
   const cli = (...argv) => execFileSync(process.execPath, ['scripts/a2v.mjs', ...argv, ...args], {env});
   cli('voice');
   const timeline = readJson(p('timeline.json'));
-  assert.deepEqual(timeline.beatGrid, resolveStaticBeatGrid(script.mood));
-  const id = script.beats[1].id;
+  const grid = resolveStaticBeatGrid(script.mood);
+  assert.ok(grid.reliable && grid.downbeats_s.length);
+  assert.deepEqual(timeline.beatGrid, grid);
+  const id = 'B2';
   const before = fileDigest(p('script.json'));
   await assert.rejects(runPatchBeat([...args, '--beat', id, '--narration', '[]', '--no-render']), /non-empty array/);
   assert.equal(fileDigest(p('script.json')), before);
@@ -491,4 +522,58 @@ test('patch-beat validates before writing and reuses unchanged offline voice blo
   assert.match(fs.readFileSync(p('script.md'), 'utf8'), /A replacement visual/);
   assert.equal(fs.readFileSync(p('calls'), 'utf8'), calls);
   assert.deepEqual(readJson(p('timeline.json')), timeline);
+
+  const pcm = () => ffmpeg('-i', p('audio_narration.wav'), '-map', '0:a:0', '-f', 's16le', 'pipe:1');
+  const originalPcm = pcm();
+  const narration = [...script.beats[1].narration, '这一段新增内容解释|透镜如何改变方向。'];
+  cli('patch-beat', '--beat', id, '--narration', JSON.stringify(narration), '--no-render');
+  const updated = readJson(p('timeline.json'));
+  const updatedPcm = pcm();
+  const bytesPerFrame = 1600 * 2 * 2;
+  assert.equal(updatedPcm.length, updated.totalFrames * bytesPerFrame);
+  assert.equal(fs.readFileSync(p('calls'), 'utf8').trim().split('\n').length, calls.trim().split('\n').length + 1);
+  assert.deepEqual(readJson(p('script.json')).beats[1].narration, narration);
+  assert.deepEqual(updated.beatGrid, grid);
+  assert.equal(updated.beats[1].from, timeline.beats[1].from);
+  const delta = updated.beats[1].to - timeline.beats[1].to;
+  assert.ok(delta > 0);
+  assert.equal(updated.totalFrames, timeline.totalFrames + delta);
+  const relativeCues = (tl, {id, from}) => tl.sentences.filter((s) => s.beatId === id).map((s) => ({
+    text: s.text, from: s.from - from, to: s.to - from,
+    subs: s.subs.map((sub) => ({...sub, from: sub.from - from, to: sub.to - from,
+      chars: sub.chars.map((frame) => frame - from)})),
+  }));
+  const slice = (buf, beat) => buf.subarray((beat.from - 1) * bytesPerFrame, beat.to * bytesPerFrame);
+  for (const i of [0, 2, 3]) {
+    const oldBeat = timeline.beats[i];
+    const newBeat = updated.beats[i];
+    const shift = i === 0 ? 0 : delta;
+    assert.equal(newBeat.from, oldBeat.from + shift);
+    assert.equal(newBeat.to, oldBeat.to + shift);
+    assert.deepEqual(relativeCues(updated, newBeat), relativeCues(timeline, oldBeat));
+    assert.ok(slice(updatedPcm, newBeat).equals(slice(originalPcm, oldBeat)), `${newBeat.id} narration samples changed`);
+  }
+  assert.equal(updated.sentences.filter((s) => s.beatId === id).length, narration.length);
+
+  const generation = 'previous';
+  const archive = p(path.join('.generations', generation));
+  fs.mkdirSync(archive, {recursive: true});
+  writeJson(path.join(archive, 'timeline.json'), timeline);
+  const base = 'test-cel-cartoon';
+  const mp4 = path.join(archive, `${base}.mp4`);
+  ffmpeg('-f', 'lavfi', '-i', 'color=blue:s=64x64:r=30', '-frames:v', String(timeline.totalFrames), '-c:v', 'libx264', mp4);
+  const meta = {generation, digests: {files: {'timeline.json': fileDigest(path.join(archive, 'timeline.json')),
+    [`${base}.mp4`]: fileDigest(mp4)}}};
+  writeJson(p('render.meta.json'), meta);
+  writeJson(path.join(archive, 'render.meta.json'), meta);
+  const {segments} = incrementalPlan(dir, base, updated, [id]);
+  assert.deepEqual(segments.map((segment) => segment.reuse?.id ?? null), ['B1', null, 'B3', 'B4']);
+  assert.equal(segments.filter(({reuse}) => !reuse).reduce((sum, {frames}) => sum + frames, 0),
+    updated.beats[1].to - updated.beats[1].from + 1);
+
+  cli('voice', '--force');
+  const resnapped = readJson(p('timeline.json'));
+  assert.ok([2, 3].some((i) =>
+    resnapped.beats[i].to - resnapped.beats[i].from !== timeline.beats[i].to - timeline.beats[i].from),
+  'fixture must exercise a downstream duration change when the entire timeline is resnapped');
 });

@@ -102,12 +102,12 @@ test('both mix branches preserve over-range float samples before normalization i
     assert.ok(fs.existsSync(mix.wavPath));
     assert.equal(fs.statSync(path.join(dir, 'audio_foley.wav')).size, 44 + 119 * 1600 * 4);
     const raw = path.join(dir, 'audio_raw_mix.wav');
-    assert.match(
-      execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', raw], {
+    const {streams} = JSON.parse(
+      execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'json', raw], {
         encoding: 'utf8',
-      }),
-      /pcm_f32le/
+      })
     );
+    assert.equal(streams[0].codec_name, 'pcm_f32le');
     const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', raw, '-t', '0.1', '-f', 'f32le', '-']);
     assert.ok(new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4).some((v) => v > 1));
     const meta = JSON.parse(fs.readFileSync(path.join(dir, 'mix.meta.json')));

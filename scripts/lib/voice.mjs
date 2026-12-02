@@ -83,8 +83,9 @@ export function projectTimeline(beats, raw, lang) {
   if (sentences.length !== raw.sentences.length) throw new Error('Unexpected additional narration sentences');
   let cursor = 0;
   const projection = beats.map(({id, intent, narration}, idx) => {
-    const from = idx ? Math.max(1, starts[idx] - 12) : 1;
-    const to = idx + 1 === beats.length ? raw.total_frames : Math.max(from, starts[idx + 1] - 13);
+    const from = raw.beat_ranges?.[idx]?.from ?? (idx ? Math.max(1, starts[idx] - 12) : 1);
+    const to = raw.beat_ranges?.[idx]?.to ??
+      (idx + 1 === beats.length ? raw.total_frames : Math.max(from, starts[idx + 1] - 13));
     const sentenceStartIdx = cursor;
     cursor += narration.length;
     return {id, intent, from, to, sentenceStartIdx, sentenceCount: narration.length};
@@ -97,7 +98,7 @@ function cachedVoice(runDir, sig) {
     const meta = readJson(path.join(runDir, 'voice.meta.json'));
     const timeline = path.join(runDir, 'timeline.json');
     if (
-      meta?.sig === sig &&
+      meta && (sig === undefined || meta.sig === sig) &&
       meta.timeline === fileDigest(timeline) &&
       meta.wav === fileDigest(path.join(runDir, 'audio_narration.wav'))
     ) {
@@ -174,6 +175,21 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
   const cached = !args.force && cachedVoice(runDir, sig);
   if (cached) return cached;
 
+  let patch;
+  if (args.patchBeat && tts !== 'audio') {
+    const previous = cachedVoice(runDir);
+    if (previous) {
+      const previousBeats = validateBeatRanges(previous);
+      if (previousBeats.length !== script.beats.length ||
+          previousBeats.some(({id}, i) => id !== script.beats[i].id))
+        throw new Error('Patch requires the previous narration beat order; run a2v voice for a changed beat list');
+      patch = {timeline: previous, chapter: previousBeats.findIndex(({id}) => id === args.patchBeat) + 1};
+    } else if (['voice.meta.json', 'timeline.json', 'audio_narration.wav'].some((name) =>
+      fs.existsSync(path.join(runDir, name)))) {
+      throw new Error('Patch requires intact previous narration artifacts; restore them or run a2v voice');
+    }
+  }
+
   invalidate();
   const vp = fs.mkdtempSync(path.join(runDir, '.voice-'));
   try {
@@ -189,7 +205,7 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
     }
     const {wavFile, timeline} = tts === 'audio'
       ? alignVoice({runDir, vp, voiceFile, settings})
-      : synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile: beatGrid && gridFile});
+      : synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile: beatGrid && gridFile, patch});
     if (beatGrid) timeline.beatGrid = beatGrid;
     const timelinePath = path.join(vp, 'timeline.json');
     writeJson(timelinePath, timeline);
@@ -210,7 +226,7 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
   }
 }
 
-function synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile}) {
+function synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile, patch}) {
   const cache = checkedPath(path.join(runDir, '.voice-cache'));
   const blocks = path.join(vp, 'audio/cache');
   if (fs.existsSync(cache)) copyDirRecursive(cache, blocks);
@@ -226,6 +242,12 @@ function synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile}) {
   for (const file of producers) fs.copyFileSync(path.join(REPO_ROOT, 'scripts', file), path.join(vp, 'scripts', file));
   const producerArgs = [path.join(vp, 'scripts/tts_build.py'), '--force'];
   if (gridFile) producerArgs.push('--beat-grid', path.relative(vp, gridFile));
+  if (patch) {
+    writeJson(path.join(vp, 'patch.json'), patch);
+    fs.copyFileSync(checkedPath(path.join(runDir, 'audio_narration.wav')), path.join(vp, 'previous.wav'),
+      fs.constants.COPYFILE_FICLONE);
+    producerArgs.push('--patch', 'patch.json', 'previous.wav');
+  }
   const engineEnv = {TTS_ENGINE: settings.TTS_ENGINE};
   if (settings.TTS_ENGINE === 'minimax') engineEnv.MINIMAX_VOICE = settings.voice;
   if (settings.TTS_ENGINE === 'edge') Object.assign(engineEnv, {EDGE_VOICE: settings.voice, RATE: settings.rate});
@@ -240,6 +262,7 @@ function synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile}) {
   const raw = readJson(rawFile);
   if (!['en', 'zh'].includes(raw.lang)) throw new Error('Invalid producer narration language');
   const timeline = projectTimeline(script.beats, raw, raw.lang);
+  if (patch) validateBeatRanges(timeline);
   fs.mkdirSync(cache, {recursive: true});
   const names = fs.readdirSync(blocks);
   names.sort((a, b) => Number(a.endsWith('.complete.json')) - Number(b.endsWith('.complete.json')));

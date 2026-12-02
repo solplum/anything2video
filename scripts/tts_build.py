@@ -40,6 +40,8 @@ from narration_lib import (
     find_pauses,
     fix_subtitles,
     parse,
+    pcm16,
+    splice_narration,
     write_artifacts,
     write_wav,
 )
@@ -844,7 +846,7 @@ def read_beat_grid(path, track=None):
 
 
 async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_grid=None,
-                beat_track=None, no_beat_align=False):
+                beat_track=None, no_beat_align=False, patch=None):
     global ENGINE, VOICE, RATE, PROJECT, SLUG, FPS, CFG_LANG, CACHE
     ENGINE = select_engine(REQUESTED_ENGINE)
     PROJECT = AudioProject(ROOT, legacy_config, fps)
@@ -866,7 +868,8 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
                 grid_candidate = default_grid
             elif beat_track is not None:
                 grid_candidate = PROJECT.path('assets/audio/bgm/beat_grid.json')
-    PROJECT.preflight_audio(narr, CACHE, *destinations, *([grid_candidate] if grid_candidate is not None else []))
+    PROJECT.preflight_audio(narr, CACHE, *destinations, *(patch or ()),
+                            *([grid_candidate] if grid_candidate is not None else []))
     if PROJECT.path(outputs[1]).exists() and not force:
         raise ValueError('Existing audio_narration.wav is protected; use --force to regenerate narration')
     items = parse(PROJECT.path(narr))
@@ -888,6 +891,23 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
     beats_s = grid_data.get('beats_s', []) if use_grid else []
     downbeats_s = grid_data.get('downbeats_s', []) if use_grid else []
     beat_aligned = bool(beats_s or downbeats_s)
+    authored = items
+    origin = 0
+    end_pause = TAIL
+    if patch:
+        baseline = PROJECT.read_json(patch[0])
+        previous, chapter = baseline['timeline'], baseline['chapter']
+        if previous['fps'] != FPS or not 1 <= chapter <= len(previous['beats']):
+            raise ValueError('Narration patch requires an existing chapter on the same frame clock')
+        edited = previous['beats'][chapter - 1]
+        origin = edited['from'] - 1
+        first_spoken_frame = previous['sentences'][edited['sentenceStartIdx']]['from']
+        items = [item for item in items if item['chapter'] == chapter]
+        if chapter < len(previous['beats']):
+            following = previous['beats'][chapter]
+            next_lead = previous['sentences'][following['sentenceStartIdx']]['from'] - following['from']
+            # The reused slice already contains the next chapter's preroll.
+            end_pause = max(0, CHAPTER_GAP - next_lead)
     minimax_blocks = []
     if ENGINE == 'minimax':
         minimax_blocks = build_minimax_blocks(items, lang, sep)
@@ -918,14 +938,16 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
     t = LEAD / FPS
     audio_parts = []  # (start_sec, np.array)
     sentences = []; chapters = []
-    anchor_refs = []
     all_measured = True
     sid = 0
-    total_chars = 0; total_words = 0; speech_sec = 0.0
+    speech_sec = 0.0
     chapter_open_pending = False
     for idx_item, it in enumerate(items):
         if it['type'] == 'chapter':
-            t += CHAPTER_GAP / FPS
+            if patch:
+                t = (first_spoken_frame - 1) / FPS
+            else:
+                t += CHAPTER_GAP / FPS
             chapters.append({'n': it['chapter'], 'title': it['title'], 'from': int(round(t * FPS)) + 1})
             chapter_open_pending = True
             continue
@@ -938,7 +960,8 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
         prev_sent = sentences[-1]['text'] if sentences else None
         if beat_aligned:
             if chapter_open_pending:
-                t = quantize_sentence_start(t, 'chapter_open', beats_s, downbeats_s, pocket_s=0.05)
+                if not patch:
+                    t = quantize_sentence_start(t, 'chapter_open', beats_s, downbeats_s, pocket_s=0.05)
             elif prev_sent and _discourse_role(prev_sent, tts_text) in ('accent', 'climax'):
                 t = quantize_sentence_start(t, 'accent', beats_s, downbeats_s, pocket_s=0.0)
         chapter_open_pending = False
@@ -958,7 +981,6 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
         # edge-tts 云端限流：句间留间隔（缓存命中的句子在上面已提前返回）
         if ENGINE == 'edge' and EDGE_DELAY > 0:
             await asyncio.sleep(EDGE_DELAY)
-        sent_idx = len(sentences)
         sid += 1
         subs = [(t + starts[i], t + (starts[i + 1] if i + 1 < len(starts) else dur)) for i in range(len(chunks))]
         f0 = int(round(t * FPS)) + 1; f1 = int(round((t + dur) * FPS))
@@ -972,27 +994,41 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
                 rec['subs'][0][k] = it[k]  # 对照行挂句首块（逐块对照需在 | 切块时自行对齐）
                 break
         sentences.append(rec)
-        for aid, ci, off in it.get('anchors', []):
-            anchor_refs.append((aid, sent_idx, ci, off))
         audio_parts.append((t, x))
-        total_chars += len(re.sub(r'[，。、！？：；“”（）,.!?:;()\-—…\s]', '', tts_text))
-        total_words += len(tts_text.split()); speech_sec += dur
+        speech_sec += dur
         next_item = items[idx_item + 1] if idx_item + 1 < len(items) else None
         next_sent_text = None
         if next_item and next_item['type'] == 'sent':
             next_sent_text = sep.join(c.strip() for c in next_item['raw'].split('|') if c.strip())
         gap_frames = semantic_gap_frames(tts_text, next_sent_text, GAP, PROSODY_MODE)
         t += dur + gap_frames / FPS
-    t += TAIL / FPS
-    total = int(np.ceil(t * FPS))
-    # 合成音轨
-    y = np.zeros(int(total / FPS * SR) + SR, dtype=np.float32)
+    t += end_pause / FPS
+    total = (round(t * SR) * FPS + SR - 1) // SR
+    sample_origin = origin * SR // FPS
+    y = np.zeros(total * SR // FPS - sample_origin, dtype=np.float32)
     for st, x in audio_parts:
-        a = int(st * SR); y[a:a + len(x)] += x
-    y = y[: int(total / FPS * SR)]
+        a = round(st * SR) - sample_origin
+        y[a:a + len(x)] += x
     y_st, fx_report = apply_voice_fx(np.stack([y, y], 1), SR, VOICE_FX)
-    PROJECT.validate_audio(y_st, SR, {'total_frames': total, 'sentences': sentences})
     all_subs = fix_subtitles(sentences, clamp_chars=False)
+    if patch:
+        y_st, beat_ranges, sentences = splice_narration(
+            previous, chapter, PROJECT.path(patch[1]), pcm16(y_st), sentences)
+        all_subs = [sub for sent in sentences for sub in sent['subs']]
+        total = beat_ranges[-1]['to']
+        chapter_starts = {}
+        for sent in sentences:
+            chapter_starts.setdefault(sent['chapter'], sent['from'])
+        chapters = [{'n': item['chapter'], 'title': item['title'], 'from': chapter_starts[item['chapter']]}
+                    for item in authored if item['type'] == 'chapter']
+        speech_sec = sum((sent['to'] - sent['from'] + 1) / FPS for sent in sentences)
+    total_chars = sum(len(re.sub(r'[，。、！？：；“”（）,.!?:;()\-—…\s]', '', sent['text'])) for sent in sentences)
+    total_words = sum(len(sent['text'].split()) for sent in sentences)
+    anchor_refs = [(aid, i, ci, off)
+                   for i, item in enumerate(item for item in authored if item['type'] == 'sent')
+                   for aid, ci, off in item['anchors']]
+    validation_samples = y_st.astype(np.float32) / 32768 if patch else y_st
+    PROJECT.validate_audio(validation_samples, SR, {'total_frames': total, 'sentences': sentences})
     PROJECT.preflight_audio(*destinations)
     if PROJECT.path(outputs[1]).exists() and not force:
         raise ValueError('Narration master appeared during synthesis; rerun with --force if intended')
@@ -1025,6 +1061,8 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
           'gap': GAP, 'chapter_gap': CHAPTER_GAP, 'lead': LEAD, 'tail': TAIL,
           'lang': lang, 'chapters': chapters, 'sentences': sentences, 'chars': total_chars, 'words': total_words,
           'speech_sec': round(speech_sec, 2)}
+    if patch:
+        tl['beat_ranges'] = beat_ranges
     if ENGINE == 'minimax':
         tl['model'] = MINIMAX_TTS_MODEL
         tl['synth_unit'] = 'block'
@@ -1066,11 +1104,12 @@ if __name__ == '__main__':
     parser.add_argument('--beat-grid')
     parser.add_argument('--beat-track')
     parser.add_argument('--no-beat-align', action='store_true')
+    parser.add_argument('--patch', nargs=2, metavar=('TIMELINE_PATCH_JSON', 'PREVIOUS_WAV'))
     options = parser.parse_args()
     try:
         asyncio.run(main(options.narration, force=options.force,
                          legacy_config=options.legacy_config, fps=options.fps,
-                         beat_grid=options.beat_grid, beat_track=options.beat_track,
+                         beat_grid=options.beat_grid, beat_track=options.beat_track, patch=options.patch,
                          no_beat_align=options.no_beat_align))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         raise SystemExit(f'[tts_build] {error}') from None
