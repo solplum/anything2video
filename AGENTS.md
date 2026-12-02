@@ -30,4 +30,4 @@ node --test tests/*.test.mjs          # Includes Chromium determinism & docs-exa
 
 ## Current State (2026-12-02)
 
-- Branch `refactor/topic-style`: PR 1–4 implemented, locally committed (`e62477c`), 10/10 showcase demos rendered & gate-checked (`blind-qa` verified); not yet pushed or merged to `origin/main`.
+- Branch `main`: 10-style architecture and PR 1–4 remediations merged; 10/10 showcase demos verified by all 8 gates and `blind-qa`.
