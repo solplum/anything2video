@@ -1,0 +1,275 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {spawn, execFileSync} from 'node:child_process';
+import {createRequire} from 'node:module';
+import {once} from 'node:events';
+import {TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
+import {fileDigest, writeJson, readJson} from '../scripts/lib/files.mjs';
+import {buildRunsIndex} from '../scripts/lib/index-html.mjs';
+import {runRender} from '../scripts/lib/render.mjs';
+import {runStills} from '../scripts/lib/stills.mjs';
+import {runCheck} from '../scripts/lib/check.mjs';
+import {createTempPublicDir} from '../scripts/lib/remotion-host.mjs';
+import {withRunStage} from '../scripts/lib/run-state.mjs';
+
+function temporary(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'publication-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  return root;
+}
+
+test('process death releases canonical run lock, competing stages cannot touch certification', async (t) => {
+  const root = temporary(t);
+  for (const name of ['a', 'b']) {
+    fs.mkdirSync(path.join(root, name));
+    writeJson(path.join(root, name, 'film.json'), {slug: name, style: 'flat'});
+  }
+  const module = new URL('../scripts/lib/run-state.mjs', import.meta.url).href;
+  const child = spawn(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+    import {withRunStage} from ${JSON.stringify(module)};
+    import fs from 'node:fs';
+    await withRunStage(process.argv[1],'music',async ({runDir}) => {
+      fs.writeFileSync(runDir+'/partial.wav','partial');
+      console.log('locked'); await new Promise(resolve=>setTimeout(resolve,60000));
+    });`,
+      path.join(root, 'a'),
+    ],
+    {stdio: ['ignore', 'pipe', 'inherit']}
+  );
+  try {
+    await once(child.stdout, 'data');
+    for (const stage of ['voice', 'music', 'render', 'check']) {
+      assert.throws(
+        () => withRunStage(path.join(root, 'a/../a'), stage, () => assert.fail()),
+        /busy/
+      );
+    }
+    await withRunStage(path.join(root, 'b'), 'music', () => {});
+    assert.equal(readJson(path.join(root, 'a/report.json')).passed, false);
+  } finally {
+    const exit = once(child, 'exit');
+    child.kill('SIGKILL');
+    await exit;
+  }
+  await withRunStage(path.join(root, 'a'), 'check', () => {});
+});
+
+test('public staging is private and a setup failure removes only its own directory', (t) => {
+  const root = temporary(t);
+  const a = createTempPublicDir(root, 'det'),
+    b = createTempPublicDir(root, 'det');
+  assert.notEqual(a, b);
+  assert.throws(() => createTempPublicDir(root, 'det', NaN));
+  assert.deepEqual(fs.readdirSync(root).sort(), [path.basename(a), path.basename(b)].sort());
+});
+
+test('publication, replay, invalidation and clean retry through the CLI stage entry points', async (t) => {
+  const root = temporary(t),
+    dir = path.join(root, 'example', 'flat');
+  fs.mkdirSync(dir, {recursive: true});
+  const p = (name) => path.join(dir, name);
+  const src = fs.mkdtempSync(path.join(TEMPLATE_DIR, 'src/films/test-publication-'));
+  t.after(() => fs.rmSync(src, {recursive: true, force: true}));
+  fs.writeFileSync(path.join(src, 'entry.tsx'), "import {registerRoot} from 'remotion'; registerRoot(() => null);\n");
+  const film = {
+    style: 'flat',
+    slug: 'example',
+    topic: 'Publication',
+    filmDir: src,
+    entryFile: path.join(src, 'entry.tsx'),
+    music: {mode: 'none'},
+  };
+  writeJson(p('film.json'), film);
+  writeJson(p('script.json'), {mood: 'tech'});
+  writeJson(p('timeline.json'), {
+    fps: 30,
+    totalFrames: 240,
+    sentences: [{id: 's', from: 1, to: 240, subs: [{text: 'example', from: 1, to: 240}]}],
+  });
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=700:duration=8',
+    '-ar',
+    '48000',
+    '-ac',
+    '2',
+    p('audio_narration.wav'),
+  ]);
+
+  // Stand in for the browser only. Use the installed webpack bundler and actual
+  // Foley, mixer, AAC encoder, libavfilter meter, frame probes and publication.
+  const require = createRequire(import.meta.url);
+  const pkg = require.resolve(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
+  const original = require(pkg);
+  t.after(() => {
+    require.cache[pkg].exports = original;
+  });
+  let stillMode = false;
+  let changes = false,
+    selections = 0,
+    encodes = 0,
+    slow = false,
+    offset = 0;
+  const now = performance.now.bind(performance);
+  t.mock.method(performance, 'now', () => now() + offset);
+  const pixels = (f) => Buffer.from(String(f));
+  const savedAudio = new Set();
+  require.cache[pkg].exports = {
+    ...original,
+    ensureBrowser: async () => ({path: 'offline'}),
+    openBrowser: async () => ({close: async () => {}}),
+    selectComposition: async ({inputProps, serveUrl}) => {
+      selections++;
+      if (!stillMode) assert.equal(inputProps.noSubtitles, true);
+      const audio = fileDigest(fs.realpathSync(path.join(serveUrl, 'public/audio.wav')));
+      if (serveUrl.includes('.generations')) assert.ok(savedAudio.has(audio));
+      const events = [{type: 'slam', frame: 30, gain: 0.25}];
+      if (changes && selections % 2 === 0) events[0].frame++;
+      const texts = [
+        {
+          id: 'title',
+          text: 'Example',
+          fontSize: 42,
+          box: [10, 10, 200, 90],
+          fromFrame: 1,
+          writeEndFrame: 1,
+          toFrame: 240,
+        },
+      ];
+      return {
+        durationInFrames: 240,
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        props: {...inputProps, manifest: {texts, events}},
+      };
+    },
+    renderMedia: async ({serveUrl, inputProps, outputLocation}) => {
+      assert.equal(inputProps.noSubtitles, true);
+      savedAudio.add(fileDigest(path.join(serveUrl, 'public/audio.wav')));
+      encodes++;
+      execFileSync('ffmpeg', [
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        "color=red:s=1920x1080:r=30:d=8,drawbox=c=blue:t=fill:enable='mod(floor(t/2.5),2)'",
+        '-i',
+        path.join(serveUrl, 'public/audio.wav'),
+        '-c:v',
+        'libx264',
+        '-preset',
+        'ultrafast',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '256k',
+        outputLocation,
+      ]);
+      if (slow) offset += 100000;
+    },
+    renderStill: async ({frame, inputProps, output}) => {
+      if (stillMode)
+        execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=64x64', '-frames:v', '1', output]);
+      else assert.equal(inputProps.noSubtitles, true);
+      return {buffer: pixels(frame)};
+    },
+    renderFrames: async ({frames, frameRange, onFrameBuffer}) => {
+      const list = Array.isArray(frames) ? frames : Array.from({length: frameRange[1] + 1}, (_, i) => i);
+      for (const f of list) onFrameBuffer(pixels(f), f);
+    },
+  };
+  const render = () => runRender(['--film', dir, '--no-subtitles']);
+  const check = (...args) => runCheck(['--film', dir, ...args]);
+  const status = () => buildRunsIndex(root).rows[0].status;
+  const currentReport = () => readJson(p('report.json'));
+  writeJson(p('report.json'), {passed: 'false'});
+  assert.equal(status(), 'FAIL');
+  for (const name of [
+    'poster.jpg',
+    'contact.jpg',
+    'treatment.md',
+    'script.md',
+    'example-flat.mp4',
+    'example-flat.srt',
+  ]) {
+    fs.writeFileSync(p(name), 'baseline');
+  }
+  writeJson(p('report.json'), {passed: true, slug: film.slug, style: film.style, video: {}, render: {}});
+  assert.equal(status(), 'LEGACY BASELINE');
+
+  stillMode = true;
+  const external = temporary(t);
+  const stills = await runStills(['--film', dir, '--outdir', external, '--prefix', '海报 $5', '--times', '0']);
+  assert.ok(fs.statSync(stills.outputs[0]).size);
+  assert.ok(fs.statSync(stills.check480).size);
+  stillMode = false;
+  selections = 0;
+  changes = true;
+  await assert.rejects(render(), /changed between/);
+  assert.equal(encodes, 0);
+  const baseline = fs.readdirSync(p('.generations')).find((name) => name.startsWith('legacy-'));
+  assert.equal(fs.readFileSync(p(path.join('.generations', baseline, 'example-flat.mp4')), 'utf8'), 'baseline');
+  assert.equal(
+    fs.readdirSync(dir).some((n) => /^\.(render|pub|bundle)-/.test(n)),
+    false
+  );
+  changes = false;
+  const meta = await render();
+  const archive = p(path.join('.generations', meta.generation));
+  assert.equal(meta.digests.files['audio_mix.wav'], fileDigest(path.join(archive, 'bundle/public/audio.wav')));
+  fs.writeFileSync(path.join(src, 'entry.tsx'), '// changed working source');
+  assert.equal((await check()).passed, true);
+  assert.equal(status(), 'PASS');
+  await assert.rejects(check('--richness-threshold', '6'), /Diagnostic/);
+  assert.equal(currentReport().passed, false);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), />\s*PASS ·/);
+  await check();
+  const accepted = currentReport();
+  for (const name of ['example-flat.mp4', 'example-flat.srt']) {
+    const backup = fs.readFileSync(p(name));
+    if (name.endsWith('srt')) fs.unlinkSync(p(name));
+    else {
+      const fd = fs.openSync(p(name), 'r+');
+      fs.writeSync(fd, Buffer.from([1]), 0, 1, 0);
+      fs.closeSync(fd);
+    }
+    assert.equal(status(), 'STALE');
+    await assert.rejects(check(), /mismatch|ENOENT/);
+    assert.equal(currentReport().stage, 'provenance');
+    fs.writeFileSync(p(name), backup);
+    writeJson(p('report.json'), accepted);
+    assert.equal(status(), 'PASS');
+  }
+  // A target that cannot accept the poster causes a failed report, even after all gates passed.
+  fs.unlinkSync(p('poster.jpg'));
+  fs.mkdirSync(p('poster.jpg'));
+  await assert.rejects(check());
+  assert.equal(currentReport().passed, false);
+  assert.equal(currentReport().stage, 'poster');
+  fs.rmdirSync(p('poster.jpg'));
+  fs.writeFileSync(path.join(src, 'entry.tsx'), "import {registerRoot} from 'remotion'; registerRoot(() => null);\n");
+  slow = true;
+  await assert.rejects(render(), /400 ms\/frame/);
+  assert.equal(currentReport().stage, 'render-speed');
+  assert.equal(readJson(p('render.meta.json')).generation, accepted.generation);
+  assert.deepEqual(readJson(path.join(archive, 'report.json')), accepted);
+  slow = false;
+  const next = await render();
+  assert.notEqual(next.generation, accepted.generation);
+  assert.equal((await check()).generation, next.generation);
+  assert.equal(status(), 'PASS');
+});

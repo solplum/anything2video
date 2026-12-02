@@ -1,4 +1,5 @@
 """Post-processing chain for narration: HPF -> RMS comp -> de-esser -> -18 LUFS -> TP limiter."""
+from audio_project import validate_signal
 import numpy as np
 import pyloudnorm as pyln
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
@@ -157,8 +158,7 @@ def process(y, sr, target_lufs=-18.0, ceiling_db=-1.5):
     elif arr.ndim != 2:
         raise ValueError(f'voice_fx expects 1D or 2D array, got shape {arr.shape}')
 
-    if len(arr) < 16 or float(np.max(np.abs(arr))) < 1e-8:
-        return arr.astype(np.float32), {'lufs_in': -120.0, 'lufs_out': -120.0, 'tp_out': -120.0}
+    validate_signal(arr, sr, 'Voice FX input')
 
     lufs_in, _ = _measure_lufs(arr, sr)
 
@@ -183,6 +183,7 @@ def process(y, sr, target_lufs=-18.0, ceiling_db=-1.5):
         )
         lufs_out = float(meter.integrated_loudness(y_out))
 
+    validate_signal(y_out, sr, 'Voice FX output')
     tp_lin, _ = _true_peak_4x(y_out)
     tp_out = float(20.0 * np.log10(max(tp_lin, 1e-12)))
     report = {

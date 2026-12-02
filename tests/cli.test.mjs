@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {REPO_ROOT, resolveStyleId, topicSlug} from '../scripts/lib/catalog.mjs';
+import {REPO_ROOT, resolveStyleId, topicSlug, replaceCatalogSection, resolveFilmContext} from '../scripts/lib/catalog.mjs';
 import {parseInitArgs, preflightMusicArg, runInit} from '../scripts/lib/init.mjs';
-import {scanSourceHygiene} from '../scripts/lib/remotion-host.mjs';
+import {scanSourceHygiene, resolveFilmInputs} from '../scripts/lib/remotion-host.mjs';
+import {spawnSync} from 'node:child_process';
+import {copyDirRecursive} from '../scripts/lib/files.mjs';
+import {runStills} from '../scripts/lib/stills.mjs';
 
 test('parseInitArgs resolves Chinese aliases and defaults music=auto', () => {
   const parsed = parseInitArgs(['--topic', '为什么天空是蓝色的', '--style', '粉笔黑板']);
@@ -49,4 +52,64 @@ test('init scaffolds Film.tsx with A2V_SCAFFOLD_UNAUTHORED which scanSourceHygie
     fs.rmSync(tmpOut, {recursive: true, force: true});
     fs.rmSync(filmDir, {recursive: true, force: true});
   }
+});
+
+test('components, resolved film roots and entries are checked before copying', async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'contain-'));
+  t.after(() => fs.rmSync(tmp, {recursive: true, force: true}));
+  for (const value of ['a/b', 'a\\b', '.', '..', 'a..b', '', ' ']) {
+    assert.throws(() => parseInitArgs(['--topic', 'x', '--style', 'flat', '--slug', value]), /slug/);
+    await assert.rejects(runStills(['--prefix', value]), /prefix/);
+  }
+  const film = {
+    style: 'flat',
+    slug: 'safe',
+    filmDir: 'template/src/demos/flat',
+    entryFile: 'template/src/demos/sand/entry.tsx',
+  };
+  assert.throws(() => resolveFilmInputs(film, tmp), /Entry outside/);
+  assert.throws(() => resolveFilmInputs({...film, filmDir: 'template/src/demos/sand'}, tmp), /authorized root/);
+  fs.writeFileSync(path.join(tmp, 'film.json'), JSON.stringify({...film, style: 'unknown'}));
+  assert.throws(() => resolveFilmContext(tmp), /Unknown style/);
+
+  const src = path.join(tmp, 'src'),
+    dst = path.join(tmp, 'dst');
+  for (const d of [src, dst]) {
+    fs.mkdirSync(d);
+    fs.writeFileSync(path.join(d, 'keep'), d);
+  }
+  for (const [a, b] of [
+    [src, src],
+    [src, path.join(src, 'sub')],
+    [src, tmp],
+  ])
+    assert.throws(() => copyDirRecursive(a, b), /Overlapping/);
+  const films = path.join(REPO_ROOT, 'template/src/films');
+  const testFilm = fs.mkdtempSync(path.join(films, 'test-entry-'));
+  t.after(() => fs.rmSync(testFilm, {recursive: true, force: true}));
+  fs.symlinkSync(path.join(dst, 'keep'), path.join(testFilm, 'entry.tsx'));
+  assert.throws(
+    () => resolveFilmInputs({...film, filmDir: testFilm, entryFile: path.join(testFilm, 'entry.tsx')}, tmp),
+    /Symlink/
+  );
+  fs.symlinkSync(dst, path.join(src, 'link'));
+  assert.throws(() => copyDirRecursive(src, dst), /Symlink/);
+  assert.throws(
+    () =>
+      runInit(['--topic', 'x', '--style', 'flat', '--slug', 'contain-test', '--out', path.join(src, 'link', 'new')]),
+    /Symlink/
+  );
+  for (const d of [src, dst]) assert.equal(fs.readFileSync(path.join(d, 'keep'), 'utf8'), d);
+});
+
+test('CLI dispatch and catalog markers reject ambiguous input', () => {
+  for (const args of [['toString'], ['constructor'], ['doctor', 'x'], ['index', '--wrong'], ['catalog', '--wrong']]) {
+    const r = spawnSync(process.execPath, ['scripts/a2v.mjs', ...args]);
+    assert.equal(r.status, 1);
+    assert.match(String(r.stderr), /Unknown command|Unexpected argument/);
+  }
+  const a = '<!-- style-catalog:start -->',
+    b = '<!-- style-catalog:end -->';
+  for (const cur of [a, b, b + a, a + b + a + b]) assert.throws(() => replaceCatalogSection(cur, 'x'), /markers/);
+  assert.equal(replaceCatalogSection('head' + a + 'old' + b + 'tail', '$&$1'), 'head$&$1tail');
 });

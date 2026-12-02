@@ -2,12 +2,9 @@
 """配音 + 时间轴生成。项目根 = 本脚本所在 scripts/ 的上级目录。
 输入 narration.txt：
   # CHAPTER <n> <标题>      章节标记（章节前自动加 chapter_gap 帧空白）
-  ## gap <帧数>             在下一句前额外插入空白帧
-  ## swell                  音乐呼吸停顿标记（等价 ## gap 42）
   一句话|按竖线分成字幕短句            → 竖线只切字幕，不影响朗读
                                        每块预算：中文 ≤16 字 / 英文 ≤48 字符（超了会打 ⚠ 并自动缩字号）
                                        块首尾空格会去掉；英文片把块用空格拼回整句给 TTS（"a|b" 与 "a | b" 等价），中文直接拼接
-  @EN: English line                  → 双语字幕：对照语言挂上一句（@EN/@CN 均可，谁不是旁白语言谁当对照），subs.ts 输出对应字段；config.subs='bilingual' 时渲染两行
   句中写 {#id}                       → 语义锚点（id 匹配 ^[a-z][a-z0-9_-]{0,39}$），放在被锚定字之前；生成 src/common/anchors.ts 供 at()/span()/local() 定位
 输出：
   public/assets/<slug>/audio.wav（48k 立体声 16bit；slug/fps 读 project.json）
@@ -29,7 +26,10 @@ TTS 引擎（`TTS_ENGINE`，默认 `auto` = 有 `MINIMAX_API_KEY` 时选 `minima
 import argparse, asyncio, hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 import numpy as np
 from pathlib import Path
-from audio_project import AudioProject
+from audio_project import AudioProject, validate_signal
+from contextlib import contextmanager
+import fcntl
+import tempfile
 from narration_lib import (
     SR,
     align_bounds,
@@ -86,9 +86,65 @@ if ENGINE not in ('auto', 'minimax', 'edge', 'kokoro'):
     raise SystemExit(f'未知 TTS_ENGINE={ENGINE}（可选 auto / minimax / edge / kokoro）')
 
 
+@contextmanager
+def project_lock(root):
+    fd = os.open(root, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError(f'Voice project is busy: {root}') from exc
+        yield
+    finally:
+        os.close(fd)
+
+
+def digest(file):
+    with open(file, 'rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+PRODUCER = digest(__file__)
+
+
+def cached_pair(audio, timing):
+    marker = PROJECT.path(audio.with_suffix('.complete.json'))
+    try:
+        done = PROJECT.read_json(marker)
+        if done == {'audio': digest(PROJECT.path(audio)), 'timing': digest(PROJECT.path(timing))}:
+            return PROJECT.read_json(timing)
+    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
+        pass
+    return None
+
+
+def publish_pair(audio, timing, data, times, text, prepare=None):
+    if not isinstance(times, list) or not times or not all(isinstance(t, dict) for t in times):
+        raise ValueError('Missing TTS timing records')
+    with tempfile.NamedTemporaryFile(dir=audio.parent, suffix=audio.suffix) as tmp:
+        tmp.write(data)
+        tmp.flush()
+        samples = decode(tmp.name)
+    validate_signal(samples, SR, 'TTS block')
+    if audio.suffix == '.flac':
+        words = extract_minimax_block_words(text, times)
+    else:
+        words = times
+    if not words or any(not np.isfinite(w['t']) or not np.isfinite(w['d']) or w['t'] < 0 or w['d'] < 0
+                        or w['t'] > len(samples) / SR + 0.1 for w in words):
+        raise ValueError('Invalid TTS word timestamps')
+    prepared = prepare(samples, times) if prepare else None
+    marker = audio.with_suffix('.complete.json')
+    PROJECT.unlink(marker)
+    PROJECT.write_bytes(audio, data)
+    PROJECT.write_text(timing, json.dumps(times, ensure_ascii=False, allow_nan=False))
+    PROJECT.write_text(marker, json.dumps({'audio': digest(audio), 'timing': digest(timing)}))
+    return prepared
+
+
 def cache_path(text, ext, sig_prefix=None):
     sig = sig_prefix or f'{ENGINE}|{VOICE}|{RATE}|{KOKORO_VOICE}|{KOKORO_LANG}|{KOKORO_SPEED}'
-    p = os.path.join(CACHE, hashlib.sha1(f'{sig}|{text}'.encode()).hexdigest()[:16] + ext)
+    p = os.path.join(CACHE, hashlib.sha256(f'{PRODUCER}|{CFG_LANG}|{sig}|{text}'.encode()).hexdigest() + ext)
     return str(PROJECT.path(p))
 
 
@@ -103,8 +159,9 @@ async def synth_edge(text, retries=None, base_delay=None):
     retries = EDGE_RETRIES if retries is None else retries
     base_delay = EDGE_RETRY_DELAY if base_delay is None else base_delay
     mp3 = Path(cache_path(text, '.mp3')); js = Path(cache_path(text, '.json'))
-    if mp3.exists() and js.exists():
-        return str(PROJECT.path(mp3)), json.loads(PROJECT.path(js).read_text(encoding='utf-8'))
+    cached = cached_pair(mp3, js)
+    if cached is not None:
+        return str(mp3), cached
     last = None
     for attempt in range(retries):
         try:
@@ -119,8 +176,7 @@ async def synth_edge(text, retries=None, base_delay=None):
                     words.append({'t': ch['offset'] / 1e7, 'd': ch['duration'] / 1e7, 'text': ch['text']})
             if not audio:
                 raise RuntimeError('云端返回空音频')
-            PROJECT.write_bytes(mp3, bytes(audio))
-            PROJECT.write_text(js, json.dumps(words, ensure_ascii=False))
+            publish_pair(mp3, js, bytes(audio), words, text)
             if attempt:
                 print(f'    ↻ 第 {attempt + 1} 次重试成功：{text[:22]}')
             return str(mp3), words
@@ -143,9 +199,14 @@ _kokoro = None
 def synth_kokoro(text):
     """kokoro-82m：本地推理，24kHz，无词边界。"""
     global _kokoro
-    au = cache_path(text, '.wav')
-    if os.path.exists(au):
-        return au
+    au = Path(cache_path(text, '.wav'))
+    marker = au.with_suffix('.complete.json')
+    if au.is_file() and marker.is_file():
+        try:
+            if PROJECT.read_json(marker) == {'audio': digest(au)}:
+                return au
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pass
     if _kokoro is None:
         try:
             from kokoro import KPipeline
@@ -163,13 +224,20 @@ def synth_kokoro(text):
         parts.append(np.asarray(a, dtype=np.float32).reshape(-1))
     if not parts:
         raise SystemExit(f'kokoro 没有产出音频：{text[:24]}…')
-    write_wav(au, np.concatenate(parts), KOKORO_SR)
+    signal = np.concatenate(parts)
+    validate_signal(signal, KOKORO_SR, 'Kokoro synthesis')
+    PROJECT.unlink(marker)
+    write_wav(au, signal, KOKORO_SR)
+    PROJECT.write_text(marker, json.dumps({'audio': digest(au)}))
     return au
 
 
 def decode(mp3):
-    out = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(PROJECT.path(mp3)), '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
-    return np.frombuffer(out, dtype=np.float32).copy()
+    out = subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', str(PROJECT.path(mp3)), '-f', 'f32le',
+                          '-ac', '1', '-ar', str(SR), '-'], capture_output=True)
+    if out.returncode:
+        raise ValueError(f"Cannot decode {mp3}: {out.stderr[-2000:].decode(errors='replace')}")
+    return np.frombuffer(out.stdout, dtype=np.float32).copy()
 
 
 def trim_edges(x, thr=0.004):
@@ -258,19 +326,25 @@ DEFAULT_ZH_PRONUNCIATION_DICT = [
 ]
 
 
-def synth_minimax(block_text, voice_id, speed=None, retries=None, base_delay=None):
+def synth_minimax(block, voice_id, speed=None, retries=None, base_delay=None, sep=''):
     """MiniMax /v1/t2a_v2：整块合成（44.1kHz FLAC）+ 词级 subtitle_file。"""
     retries = EDGE_RETRIES if retries is None else retries
     base_delay = EDGE_RETRY_DELAY if base_delay is None else base_delay
+    block_text = block['text']
+
+    def split(samples, times):
+        return split_minimax_block(samples, block_text, block['sents'], times, sep=sep, sr=SR)
+
     speed = MINIMAX_SPEED if speed is None else float(speed)
     use_zh_dict = CFG_LANG == 'zh' or 'Chinese' in str(voice_id)
     pdict = DEFAULT_ZH_PRONUNCIATION_DICT if use_zh_dict else []
     pdict_sig = hashlib.sha1('|'.join(pdict).encode()).hexdigest()[:6] if pdict else 'none'
-    sig_prefix = f'minimax|{MINIMAX_TTS_MODEL}|{voice_id}|{speed}|{pdict_sig}'
+    sig_prefix = f'minimax|{MINIMAX_API_HOST}|{MINIMAX_TTS_MODEL}|{voice_id}|{speed}|{pdict_sig}'
     flac = Path(cache_path(block_text, '.flac', sig_prefix=sig_prefix))
     js = Path(cache_path(block_text, '.json', sig_prefix=sig_prefix))
-    if flac.exists() and js.exists():
-        return str(PROJECT.path(flac)), json.loads(PROJECT.path(js).read_text(encoding='utf-8')), True
+    cached = cached_pair(flac, js)
+    if cached is not None:
+        return split(decode(flac), cached), True
 
     if not MINIMAX_API_KEY:
         raise SystemExit('TTS_ENGINE=minimax 需要环境变量 MINIMAX_API_KEY')
@@ -317,9 +391,7 @@ def synth_minimax(block_text, voice_id, speed=None, retries=None, base_delay=Non
             subs = json.loads(subs_raw)
             if not isinstance(subs, list):
                 raise RuntimeError('MiniMax subtitle_file 格式非列表')
-            PROJECT.write_bytes(flac, audio_bytes)
-            PROJECT.write_text(js, json.dumps(subs, ensure_ascii=False))
-            return str(flac), subs, False
+            return publish_pair(flac, js, audio_bytes, subs, block_text, prepare=split), False
         except urllib.error.HTTPError as e:
             last = e
             if e.code != 429 and 400 <= e.code < 500:
@@ -347,7 +419,7 @@ def build_minimax_blocks(items, lang, sep='', max_chars=MINIMAX_BLOCK_MAX_CHARS)
             continue
         chunks = [c.strip() for c in it['raw'].split('|') if c.strip()]
         if not chunks:
-            continue
+            raise ValueError(f'No spoken chunks in chapter {it["chapter"]}')
         tts_text = sep.join(chunks)
         tail = tts_text.strip().rstrip(_TRAILING_CLOSERS)
         pad = '' if tail.endswith(end_p) else ('。' if lang == 'zh' else '.')
@@ -397,7 +469,10 @@ def extract_minimax_block_words(block_text, segments):
                 span = (wb, we)
             else:
                 continue
-            seg_valid.append((span[0], span[1], float(w['time_begin']), float(w['time_end']), word))
+            tb, te = float(w['time_begin']), float(w['time_end'])
+            if not np.isfinite(tb) or not np.isfinite(te) or not 0 <= tb <= te:
+                raise ValueError(f'Invalid word timestamps for {word}')
+            seg_valid.append((span[0], span[1], tb, te, word))
         t_shift_ms = 0.0
         if seg_idx > 0 and seg_valid and seg_valid[0][2] < seg_t0 - 50.0:
             t_shift_ms = seg_t0
@@ -537,8 +612,7 @@ def split_minimax_block(block_x, block_text, sent_metas, segments, sep='', sr=SR
         for k, meta in enumerate(sent_metas):
             ia = int(round(cuts[k] * sr)); ib = int(round(cuts[k + 1] * sr))
             seg_raw = block_x[ia:ib]
-            if len(seg_raw) == 0:
-                seg_raw = block_x[max(0, ia - 1):max(1, ib)]
+            validate_signal(seg_raw, sr, meta['tts_text'])
             x, rel_lead = trim_edges(seg_raw)
             total_lead = ia / sr + rel_lead
             sent_words = [
@@ -567,8 +641,7 @@ def split_minimax_block(block_x, block_text, sent_metas, segments, sep='', sr=SR
     results = []
     for meta, (a, b) in zip(sent_metas, spans):
         piece = trimmed[int(round(a * sr)):int(round(b * sr))]
-        if len(piece) == 0:
-            piece = trimmed[:max(1, int(0.05 * sr))]
+        validate_signal(piece, sr, meta['tts_text'])
         x, _ = trim_edges(piece)
         dur = len(x) / sr
         starts, char_secs = _linear_chunk_timing(meta['chunks'], dur)
@@ -577,13 +650,9 @@ def split_minimax_block(block_x, block_text, sent_metas, segments, sep='', sr=SR
 
 
 def apply_voice_fx(y, sr, enabled):
-    """VOICE_FX=on 时走 voice_fx.process；缺 pyloudnorm 时警告并降级 0.89 峰值归一。"""
     if enabled == 'on':
-        try:
-            import voice_fx
-            return voice_fx.process(y, sr)
-        except ImportError:
-            print('⚠ 缺少 pyloudnorm，跳过 voice_fx，降级峰值 0.89 归一')
+        import voice_fx
+        return voice_fx.process(y, sr)
     peak = float(np.max(np.abs(y))) or 1.0
     return (y / peak * 0.89).astype(np.float32), None
 
@@ -617,7 +686,12 @@ async def synth_sentence(chunks, sep=''):
     return x, starts, char_secs, dur, False
 
 
-async def main(narr=None, *, force=False, legacy_config=False, fps=None, beat_grid=None, no_beat_align=False):
+async def main(narr=None, **kwargs):
+    with project_lock(ROOT):
+        return await build(narr, **kwargs)
+
+
+async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_grid=None, no_beat_align=False):
     global ENGINE, VOICE, RATE, PROJECT, SLUG, FPS, CFG_LANG, CACHE
     PROJECT = AudioProject(ROOT, legacy_config, fps)
     SLUG, FPS = PROJECT.slug, PROJECT.fps
@@ -659,8 +733,6 @@ async def main(narr=None, *, force=False, legacy_config=False, fps=None, beat_gr
             VOICE = os.environ.get('EDGE_EN_VOICE', 'en-US-ChristopherNeural')
         if 'RATE' not in os.environ:
             RATE = '+0%'
-    if ENGINE == 'minimax' and not MINIMAX_API_KEY:
-        raise SystemExit('TTS_ENGINE=minimax 需要环境变量 MINIMAX_API_KEY')
     minimax_voice = MINIMAX_VOICE or (MINIMAX_EN_VOICE if lang == 'en' else 'Chinese (Mandarin)_Reliable_Executive')
     if lang != CFG_LANG:
         print(f"⚠ src/config.ts 的 lang: '{CFG_LANG}' 与解说词语言 {lang} 不一致——改过来，"
@@ -685,9 +757,7 @@ async def main(narr=None, *, force=False, legacy_config=False, fps=None, beat_gr
     minimax_sent_results = {}
     if ENGINE == 'minimax':
         for b_idx, blk in enumerate(minimax_blocks):
-            flac_p, subs_segs, cached = synth_minimax(blk['text'], minimax_voice, MINIMAX_SPEED)
-            block_x = decode(flac_p)
-            splits = split_minimax_block(block_x, blk['text'], blk['sents'], subs_segs, sep=sep, sr=SR)
+            splits, cached = synth_minimax(blk, minimax_voice, MINIMAX_SPEED, sep=sep)
             for meta, res in zip(blk['sents'], splits):
                 minimax_sent_results[meta['item_idx']] = res
             if not cached and b_idx + 1 < len(minimax_blocks):
@@ -719,7 +789,7 @@ async def main(narr=None, *, force=False, legacy_config=False, fps=None, beat_gr
         raw = it['raw']
         chunks = [c.strip() for c in raw.split('|') if c.strip()]
         if not chunks:
-            continue
+            raise ValueError(f'No spoken chunks in chapter {it["chapter"]}')
         tts_text = sep.join(chunks)
         prev_sent = sentences[-1]['text'] if sentences else None
         if beat_aligned:
@@ -732,6 +802,7 @@ async def main(narr=None, *, force=False, legacy_config=False, fps=None, beat_gr
             x, starts, char_secs, dur, measured = minimax_sent_results[idx_item]
         else:
             x, starts, char_secs, dur, measured = await synth_sentence(chunks, sep)
+        validate_signal(x, SR, f'Chapter {it["chapter"]}: {tts_text}')
         all_measured = all_measured and measured
         if (x.ndim != 1 or len(x) == 0 or not np.all(np.isfinite(x))
                 or not np.isfinite(dur) or abs(dur - len(x) / SR) > 1 / SR
@@ -776,12 +847,13 @@ async def main(narr=None, *, force=False, legacy_config=False, fps=None, beat_gr
         a = int(st * SR); y[a:a + len(x)] += x
     y = y[: int(total / FPS * SR)]
     y_st, fx_report = apply_voice_fx(np.stack([y, y], 1), SR, VOICE_FX)
-    PROJECT.validate_audio(y_st, SR, {'total_frames': total})
+    PROJECT.validate_audio(y_st, SR, {'total_frames': total, 'sentences': sentences})
     PROJECT.preflight_audio(*destinations)
     if PROJECT.path(outputs[1]).exists() and not force:
         raise ValueError('Narration master appeared during synthesis; rerun with --force if intended')
     PROJECT.mkdir(PROJECT.assets)
     wav = str(PROJECT.path(outputs[0]))
+    PROJECT.unlink('script/voice.complete.json')
     write_wav(wav, y_st, SR, project=PROJECT)
     # 混音只读此正本；不再通过 audio.wav 的修改时间猜测来源。
     PROJECT.copy(wav, outputs[1])
@@ -825,6 +897,10 @@ async def main(narr=None, *, force=False, legacy_config=False, fps=None, beat_gr
         timeline_header='// 自动生成：scripts/tts_build.py。帧号 1 起含端点。\n',
         warn_wide=True,
     )
+    PROJECT.write_text('script/voice.complete.json', json.dumps({
+        'wav': digest(PROJECT.path(outputs[1])), 'timeline': digest(PROJECT.path('script/timeline.json')),
+        'voiceSignature': PROJECT.data.get('voiceSignature'), 'producer': PRODUCER,
+    }))
     print(f'lang={lang} engine={ENGINE} voice={tl["voice"]} total_frames={total} ({total/FPS:.1f}s) '
           f'sentences={len(sentences)} {"chars" if lang == "zh" else "words"}={cnt} speech={speech_sec:.1f}s '
           f'rate={cnt/max(1e-6,speech_sec):.2f} {unit}/s')

@@ -1,7 +1,10 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR, resolveFilmContext, sha256} from './catalog.mjs';
+import {ffmpegLog} from './ffmpeg.mjs';
+import {assertOwner, withRunLock, withRunStage} from './run-state.mjs';
+import {checkedPath, component, fileDigest} from './files.mjs';
+import {BGM_DIR, MOOD_TO_BGM, getStyleMeta, REPO_ROOT, TEMPLATE_DIR, sha256} from './catalog.mjs';
 
 export function resolveMusicTrack(musicSpec, script, bgmDir = BGM_DIR) {
   if (!musicSpec || musicSpec.mode === 'none') {
@@ -24,62 +27,74 @@ export function resolveMusicTrack(musicSpec, script, bgmDir = BGM_DIR) {
   throw new Error(`Invalid music mode: ${musicSpec.mode}`);
 }
 
-function twoPassLoudnorm(inputWav, outputWav) {
-  const pass1Cmd = `ffmpeg -hide_banner -y -i "${inputWav}" -af "loudnorm=I=-16:TP=-1.8:LRA=11:print_format=json" -f null - 2>&1`;
-  const log = execFileSync('sh', ['-c', pass1Cmd], {encoding: 'utf8'});
-  const jsonMatch = log.match(/\{[\s\S]*"input_i"[\s\S]*\}/);
-  if (!jsonMatch) {
-    throw new Error(`loudnorm pass-1 failed to produce measurement JSON:\n${log.slice(-500)}`);
+function measurement(log, pass) {
+  const match = log.match(/\{[^{}]*"input_i"[^{}]*\}/);
+  if (!match) throw new Error(`Missing loudnorm pass ${pass} measurements: ${log.slice(-500)}`);
+  const data = JSON.parse(match[0]);
+  for (const key of [
+    'input_i',
+    'input_tp',
+    'input_lra',
+    'input_thresh',
+    'target_offset',
+    'output_i',
+    'output_tp',
+    'output_lra',
+    'output_thresh',
+  ]) {
+    if (
+      !['string', 'number'].includes(typeof data[key]) ||
+      !String(data[key]).trim() ||
+      !Number.isFinite(Number(data[key]))
+    ) {
+      throw new Error(`Invalid loudnorm pass ${pass} measurement ${key}: ${data[key]}`);
+    }
   }
-  const m = JSON.parse(jsonMatch[0]);
-  const lnFilter = [
-    `loudnorm=I=-16:TP=-1.8:LRA=11`,
+  return data;
+}
+
+export function twoPassLoudnorm(inputWav, outputWav) {
+  const args = ['-y', '-i', inputWav, '-map', '0:a:0', '-af'];
+  const target = 'loudnorm=I=-16:TP=-2.0:LRA=9';
+  const m = measurement(ffmpegLog([...args, target + ':print_format=json', '-f', 'null', '-']), 1);
+  const filter = [
+    target,
     `measured_I=${m.input_i}`,
     `measured_TP=${m.input_tp}`,
     `measured_LRA=${m.input_lra}`,
     `measured_thresh=${m.input_thresh}`,
     `offset=${m.target_offset}`,
-    `linear=true`,
-    `print_format=json`,
+    'linear=true',
+    'print_format=json',
   ].join(':');
-
-  const pass2Log = execFileSync(
-    'sh',
-    ['-c', `ffmpeg -hide_banner -y -i "${inputWav}" -af "${lnFilter}" -ar 48000 -ac 2 "${outputWav}" 2>&1`],
-    {encoding: 'utf8'}
-  );
-  const pass2Match = pass2Log.match(/\{[\s\S]*"output_i"[\s\S]*\}/);
-  const measuredOut = pass2Match ? JSON.parse(pass2Match[0]) : null;
-  return {
-    lufs: measuredOut ? Number(measuredOut.output_i) : null,
-    truePeak: measuredOut ? Number(measuredOut.output_tp) : null,
-  };
+  const out = measurement(ffmpegLog([...args, filter, '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', outputWav]), 2);
+  return {lufs: Number(out.output_i), truePeak: Number(out.output_tp)};
 }
 
-export function runMusicStage({film, runDir, eventsPath}) {
-  const script = JSON.parse(fs.readFileSync(path.join(runDir, 'script.json'), 'utf8'));
-  const timeline = JSON.parse(fs.readFileSync(path.join(runDir, 'timeline.json'), 'utf8'));
-  const narWav = path.join(runDir, 'audio_narration.wav');
+function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir}) {
+  assertOwner(owner, runDir);
+  const evFile = eventsPath || path.join(runDir, 'events.json');
+  if (eventsPath && !fs.existsSync(evFile)) throw new Error(`Missing events input: ${evFile}`);
+  const script = JSON.parse(fs.readFileSync(checkedPath(path.join(inputDir, 'script.json')), 'utf8'));
+  const timeline = JSON.parse(fs.readFileSync(checkedPath(path.join(inputDir, 'timeline.json')), 'utf8'));
+  const narWav = checkedPath(path.join(inputDir, 'audio_narration.wav'));
   if (!fs.existsSync(narWav)) throw new Error(`Missing narration audio: ${narWav}`);
 
   const durNum = timeline.totalFrames / (timeline.fps || 30);
   const dur = durNum.toFixed(3);
-  const evFile = eventsPath || path.join(runDir, 'events.json');
   const events = fs.existsSync(evFile) ? JSON.parse(fs.readFileSync(evFile, 'utf8')) : [];
-  if (!fs.existsSync(evFile)) {
-    fs.writeFileSync(evFile, '[]\n');
-  }
-
+  const foleyEvents = fs.existsSync(evFile) ? evFile : path.join(workDir, 'events.json');
+  if (!fs.existsSync(foleyEvents)) fs.writeFileSync(foleyEvents, '[]\n');
   const pyBin = path.join(TEMPLATE_DIR, '.venv/bin/python');
   if (!fs.existsSync(pyBin)) throw new Error(`Missing Python venv at ${pyBin}`);
-  const foleyWav = path.join(runDir, 'audio_foley.wav');
-  const foleyMetaPath = path.join(runDir, 'foley.meta.json');
+  const foleyWav = path.join(workDir, 'audio_foley.wav');
+  const foleyMetaPath = path.join(workDir, 'foley.meta.json');
   execFileSync(
     pyBin,
     [
       path.join(REPO_ROOT, 'scripts/foley.py'),
       '--events',
-      evFile,
+      foleyEvents,
       '--duration',
       dur,
       '--style',
@@ -94,8 +109,16 @@ export function runMusicStage({film, runDir, eventsPath}) {
   const foleyMeta = JSON.parse(fs.readFileSync(foleyMetaPath, 'utf8'));
 
   const musicSpec = resolveMusicTrack(film.music, script);
-  const rawMixWav = path.join(runDir, 'audio_raw_mix.wav');
-  const finalMixWav = path.join(runDir, 'audio_mix.wav');
+  let bgm = musicSpec.path;
+  if (bgm && workDir === inputDir) {
+    const archive = path.join(workDir, 'source', 'mix-input');
+    fs.mkdirSync(archive, {recursive: true});
+    const copied = path.join(archive, path.basename(bgm));
+    fs.copyFileSync(bgm, copied, fs.constants.COPYFILE_FICLONE);
+    bgm = copied;
+  }
+  const rawMixWav = path.join(workDir, 'audio_raw_mix.wav');
+  const finalMixWav = path.join(workDir, 'audio_mix.wav');
 
   if (musicSpec.mode === 'none') {
     const filter = [
@@ -105,7 +128,26 @@ export function runMusicStage({film, runDir, eventsPath}) {
     ].join(';');
     execFileSync(
       'ffmpeg',
-      ['-y', '-i', narWav, '-i', foleyWav, '-filter_complex', filter, '-map', '[out]', '-t', dur, '-ar', '48000', '-ac', '2', rawMixWav],
+      [
+        '-y',
+        '-i',
+        narWav,
+        '-i',
+        foleyWav,
+        '-filter_complex',
+        filter,
+        '-map',
+        '[out]',
+        '-t',
+        dur,
+        '-ar',
+        '48000',
+        '-ac',
+        '2',
+        '-c:a',
+        'pcm_f32le',
+        rawMixWav,
+      ],
       {stdio: 'pipe'}
     );
   } else {
@@ -129,7 +171,7 @@ export function runMusicStage({film, runDir, eventsPath}) {
         '-stream_loop',
         '-1',
         '-i',
-        musicSpec.path,
+        bgm,
         '-filter_complex',
         filter,
         '-map',
@@ -140,6 +182,8 @@ export function runMusicStage({film, runDir, eventsPath}) {
         '48000',
         '-ac',
         '2',
+        '-c:a',
+        'pcm_f32le',
         rawMixWav,
       ],
       {stdio: 'pipe'}
@@ -149,13 +193,14 @@ export function runMusicStage({film, runDir, eventsPath}) {
   const norm = twoPassLoudnorm(rawMixWav, finalMixWav);
   const mixMeta = {
     musicSpec,
+    bgmSha256: bgm && fileDigest(bgm),
     manifestEventCount: events.length,
     foleyEventCount: foleyMeta.renderedEvents,
     foleySha256: foleyMeta.sha256,
     lufs: norm.lufs,
     truePeak: norm.truePeak,
   };
-  fs.writeFileSync(path.join(runDir, 'mix.meta.json'), JSON.stringify(mixMeta, null, 2) + '\n');
+  fs.writeFileSync(path.join(workDir, 'mix.meta.json'), JSON.stringify(mixMeta, null, 2) + '\n');
   console.log(
     `[music] mode=${musicSpec.mode} events=${foleyMeta.renderedEvents}/${events.length} lufs=${norm.lufs} tp=${norm.truePeak} -> ${finalMixWav}`
   );
@@ -168,9 +213,33 @@ export function runMusic(argv) {
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--film') filmArg = argv[++i];
-    else if (k === '--events') eventsArg = argv[++i];
-    else throw new Error(`Unknown flag for music: ${k}`);
+    else if (k === '--events') {
+      eventsArg = argv[++i];
+      if (!eventsArg || eventsArg.startsWith('--')) throw new Error('--events requires a path');
+    } else throw new Error(`Unknown flag for music: ${k}`);
   }
-  const {film, runDir} = resolveFilmContext(filmArg);
-  return runMusicStage({film, runDir, eventsPath: eventsArg ? path.resolve(eventsArg) : undefined});
+  return withRunStage(filmArg, 'music', (ctx) =>
+    publishMix({...ctx, eventsPath: eventsArg && path.resolve(eventsArg)})
+  );
+}
+
+export function runMusicStage(options) {
+  if (options.owner) return mixAudio(options);
+  return withRunLock(options.runDir, 'music', (ctx) => publishMix({...options, ...ctx}));
+}
+
+function publishMix({film, runDir, owner, eventsPath}) {
+  getStyleMeta(component(film.style, 'style'));
+  if (film.slug !== undefined) component(film.slug, 'slug');
+  const workDir = fs.mkdtempSync(path.join(runDir, '.music-'));
+  try {
+    const {mixMeta} = mixAudio({film, runDir, owner, workDir, eventsPath});
+    const names = fs.readdirSync(workDir).filter((name) => name !== 'mix.meta.json');
+    for (const name of [...names, 'mix.meta.json']) {
+      fs.renameSync(path.join(workDir, name), checkedPath(path.join(runDir, name)));
+    }
+    return {wavPath: path.join(runDir, 'audio_mix.wav'), mixMeta};
+  } finally {
+    fs.rmSync(workDir, {recursive: true, force: true});
+  }
 }

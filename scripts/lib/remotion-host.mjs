@@ -2,7 +2,10 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
-import {REPO_ROOT, TEMPLATE_DIR} from './catalog.mjs';
+import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta} from './catalog.mjs';
+
+import {checkedPath, component, checkTree, copyDirRecursive, disjoint, inside} from './files.mjs';
+import {isDeepStrictEqual} from 'node:util';
 
 const require = createRequire(import.meta.url);
 
@@ -39,18 +42,37 @@ export function scanSourceHygiene(dir) {
 }
 
 export function createTempPublicDir(runDir, tag, durationSec = 2) {
-  const pubDir = path.join(runDir, `.pub-${tag}`);
-  fs.rmSync(pubDir, {recursive: true, force: true});
-  fs.mkdirSync(pubDir, {recursive: true});
-  fs.symlinkSync(path.join(TEMPLATE_DIR, 'public/fonts'), path.join(pubDir, 'fonts'));
-  fs.symlinkSync(path.join(TEMPLATE_DIR, 'public/textures'), path.join(pubDir, 'textures'));
-  fs.symlinkSync(path.join(TEMPLATE_DIR, 'node_modules/hanzi-writer-data'), path.join(pubDir, 'hanzi'));
-  execFileSync(
-    'ffmpeg',
-    ['-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(Math.max(1, durationSec)), path.join(pubDir, 'audio.wav')],
-    {stdio: 'pipe'}
-  );
-  return pubDir;
+  component(tag, 'temporary directory tag');
+  const pubDir = fs.mkdtempSync(path.join(runDir, `.pub-${tag}-`));
+  try {
+    for (const [name, rel] of [
+      ['fonts', 'public/fonts'],
+      ['textures', 'public/textures'],
+      ['hanzi', 'node_modules/hanzi-writer-data'],
+    ]) {
+      const src = path.join(TEMPLATE_DIR, rel);
+      if (tag === 'render') copyDirRecursive(src, path.join(pubDir, name));
+      else fs.symlinkSync(src, path.join(pubDir, name));
+    }
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-f',
+        'lavfi',
+        '-i',
+        'anullsrc=r=48000:cl=stereo',
+        '-t',
+        String(Math.max(1, durationSec)),
+        path.join(pubDir, 'audio.wav'),
+      ],
+      {stdio: 'pipe'}
+    );
+    return pubDir;
+  } catch (error) {
+    fs.rmSync(pubDir, {recursive: true, force: true});
+    throw error;
+  }
 }
 
 export async function resolveBrowserExecutable() {
@@ -66,40 +88,95 @@ export async function resolveBrowserExecutable() {
   }
 }
 
-export async function bundleAndSelect({entryPath, pubDir, inputProps}) {
-  const bundler = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/bundler'));
+export async function selectBundle(serveUrl, inputProps) {
   const renderer = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
   const browserExecutable = await resolveBrowserExecutable();
+  const browser = await renderer.openBrowser('chrome', {browserExecutable, logLevel: 'error'});
+  try {
+    const composition = await renderer.selectComposition({
+      serveUrl,
+      id: 'Film',
+      inputProps,
+      browserExecutable,
+      puppeteerInstance: browser,
+      logLevel: 'error',
+    });
+    return {serveUrl, composition, renderer, browserExecutable};
+  } finally {
+    await browser.close({silent: true});
+  }
+}
 
-  const serveUrl = await bundler.bundle({
-    entryPoint: entryPath,
-    publicDir: pubDir,
-    symlinkPublicDir: true,
-    onProgress: () => {},
-  });
+export function selectionIdentity({props, ...settings}) {
+  const {manifest, ...resolvedProps} = props;
+  if (!Array.isArray(manifest?.events) || !Array.isArray(manifest?.texts))
+    throw new Error('Invalid production manifest');
+  return JSON.parse(JSON.stringify({...settings, resolvedProps, manifest}));
+}
 
-  const composition = await renderer.selectComposition({
-    serveUrl,
-    id: 'Film',
-    inputProps,
-    browserExecutable,
-    logLevel: 'error',
-  });
+export function verifySelection(expected, composition) {
+  if (!isDeepStrictEqual(expected, selectionIdentity(composition)))
+    throw new Error('Composition settings or manifest changed between selections');
+}
 
-  return {serveUrl, composition, renderer, browserExecutable};
+export async function bundleAndSelect({entryPath, pubDir, inputProps, sourceArchive}) {
+  const bundler = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/bundler'));
+  const outDir = fs.mkdtempSync(path.join(path.dirname(pubDir), '.bundle-'));
+  try {
+    const serveUrl = await bundler.bundle({
+      entryPoint: entryPath,
+      rootDir: TEMPLATE_DIR,
+      publicDir: pubDir,
+      outDir,
+      symlinkPublicDir: !sourceArchive,
+      webpackOverride(config) {
+        if (sourceArchive)
+          config.plugins.push({
+            apply(compiler) {
+              compiler.hooks.afterCompile.tap('ArchiveFilmSources', (compilation) => {
+                for (const file of compilation.fileDependencies) {
+                  if (
+                    !inside(REPO_ROOT, file) ||
+                    file.split(path.sep).includes('node_modules') ||
+                    !fs.statSync(file).isFile()
+                  )
+                    continue;
+                  const dst = path.join(sourceArchive, path.relative(REPO_ROOT, file));
+                  fs.mkdirSync(path.dirname(dst), {recursive: true});
+                  fs.copyFileSync(checkedPath(file), dst);
+                }
+              });
+            },
+          });
+        return config;
+      },
+    });
+    return await selectBundle(serveUrl, inputProps);
+  } catch (error) {
+    fs.rmSync(outDir, {recursive: true, force: true});
+    throw error;
+  }
 }
 
 export function resolveFilmInputs(film, runDir) {
-  const entryPath = path.resolve(REPO_ROOT, film.entryFile);
-  const filmDir = path.resolve(REPO_ROOT, film.filmDir);
-  if (!fs.existsSync(entryPath)) throw new Error(`Missing entry file: ${entryPath}`);
+  component(film.slug, 'slug');
+  const demo = path.resolve(REPO_ROOT, getStyleMeta(component(film.style, 'style')).demoDir);
+  const filmDir = checkedPath(path.resolve(REPO_ROOT, film.filmDir));
+  if (!inside(path.join(TEMPLATE_DIR, 'src/films'), filmDir) && filmDir !== demo && !inside(demo, filmDir)) {
+    throw new Error(`Film source outside its authorized root: ${filmDir}`);
+  }
+  disjoint(filmDir, runDir);
+  checkTree(filmDir);
+  const entryPath = checkedPath(path.resolve(REPO_ROOT, film.entryFile));
+  if (!inside(filmDir, entryPath) || !fs.statSync(entryPath).isFile())
+    throw new Error(`Entry outside film source: ${entryPath}`);
 
   const scriptPath = path.join(runDir, 'script.json');
   const timelinePath = path.join(runDir, 'timeline.json');
   if (!fs.existsSync(scriptPath)) throw new Error(`Missing script.json: ${scriptPath}`);
   if (!fs.existsSync(timelinePath)) throw new Error(`Missing timeline.json: ${timelinePath}`);
 
-  const script = JSON.parse(fs.readFileSync(scriptPath, 'utf8'));
-  const timeline = JSON.parse(fs.readFileSync(timelinePath, 'utf8'));
+  const script = JSON.parse(fs.readFileSync(checkedPath(scriptPath), 'utf8'));
+  const timeline = JSON.parse(fs.readFileSync(checkedPath(timelinePath), 'utf8'));
   return {entryPath, filmDir, script, timeline};
 }

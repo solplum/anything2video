@@ -2,6 +2,7 @@
 import json
 import re
 import wave
+from audio_project import atomic_target
 from pathlib import Path
 import numpy as np
 
@@ -92,48 +93,31 @@ def sentence_anchor_indices(item, sep=''):
 
 
 def parse(path):
-    """解析 narration.txt：# CHAPTER / ## gap / ## swell / {#id} / | 切块 / @EN:@CN: 对照。"""
+    """解析 narration.txt：# CHAPTER / {#id} / | 切块。"""
     items = []
     chap = 0
-    chap_title = ''
-    pending_gap = 0
     seen_ids = set()
-    for raw in Path(path).read_text(encoding='utf-8').splitlines():
+    for number, raw in enumerate(Path(path).read_text(encoding='utf-8').splitlines(), 1):
         line = raw.strip()
         if not line:
             continue
         m = re.match(r'^#\s*CHAPTER\s+(\d+)\s+(.*)$', line)
         if m:
             chap = int(m.group(1))
-            chap_title = m.group(2).strip()
-            items.append({'type': 'chapter', 'chapter': chap, 'title': chap_title})
+            items.append({'type': 'chapter', 'chapter': chap, 'title': m.group(2).strip()})
             continue
-        m = re.match(r'^##\s*gap\s+(\d+)', line)
-        if m:
-            pending_gap += int(m.group(1))
-            continue
-        if re.match(r'^##\s*swell\b', line):
-            pending_gap += 42
-            continue
-        m = re.match(r'^@(EN|CN):\s*(.+)$', line)
-        if m:
-            tag = m.group(1).lower()
-            for it in reversed(items):
-                if it['type'] == 'sent':
-                    it[tag] = m.group(2).strip()
-                    break
-            continue
-        if line.startswith('#'):
-            continue
+        if line.startswith(('#', '@')):
+            raise ValueError(f'narration line {number}, chapter {chap}: reserved directive')
         clean_raw, anchors = _strip_sentence_anchors(line, seen_ids)
+        if not any(chunk.strip() for chunk in clean_raw.split('|')):
+            raise ValueError(f'narration line {number}, chapter {chap}: no spoken chunks')
         items.append({
             'type': 'sent',
             'chapter': chap,
             'raw': clean_raw,
-            'gap_before': pending_gap,
+            'gap_before': 0,
             'anchors': anchors,
         })
-        pending_gap = 0
     return items
 
 
@@ -175,7 +159,7 @@ def write_wav(path, x, sr, project=None):
         project.mkdir(target.parent)
     else:
         target.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(target), 'wb') as w:
+    with atomic_target(target) as tmp, wave.open(str(tmp), 'wb') as w:
         w.setnchannels(1 if a.ndim == 1 else a.shape[1])
         w.setsampwidth(2)
         w.setframerate(sr)

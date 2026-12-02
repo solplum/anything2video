@@ -2,6 +2,36 @@ import React from 'react';
 import {FONT_MONO, cameraCssTransform, type CameraState} from '../../core';
 import {SKETCH_COLORS} from './palette';
 
+export const DraftingSheetLabel: React.FC<{
+  x: number;
+  y: number;
+  title?: boolean;
+  fontFamily?: string;
+  children: string;
+}> = ({x, y, title = false, fontFamily = FONT_MONO, children}) => {
+  const width = title ? 500 : 36;
+  const baselineOffset = 24;
+  return (
+    <foreignObject x={x - (title ? width : width / 2)} y={y - baselineOffset} width={width} height={40} overflow="visible">
+      <div
+        style={{
+          fontFamily,
+          fontSize: title ? 22 : 18,
+          fontWeight: title ? 700 : undefined,
+          color: SKETCH_COLORS.graphite,
+          textAlign: title ? 'right' : 'center',
+          whiteSpace: 'nowrap',
+          lineHeight: 1,
+        }}
+      >
+        {/* An empty inline block puts the HTML text baseline at the original SVG y coordinate. */}
+        <span aria-hidden="true" style={{display: 'inline-block', height: baselineOffset}} />
+        {children}
+      </div>
+    </foreignObject>
+  );
+};
+
 export const DraftingSheetStage: React.FC<{
   cam: CameraState;
   worldWidth?: number;
@@ -80,46 +110,22 @@ export const DraftingSheetStage: React.FC<{
           {cols.map((c, idx) => {
             const tx = Math.round(((idx + 0.5) / cols.length) * worldWidth);
             return (
-              <text
-                key={c}
-                x={tx}
-                y={26}
-                textAnchor="middle"
-                fontFamily={FONT_MONO}
-                fontSize={18}
-                fill={SKETCH_COLORS.graphite}
-              >
+              <DraftingSheetLabel key={c} x={tx} y={26}>
                 {c}
-              </text>
+              </DraftingSheetLabel>
             );
           })}
           {rows.map((r, idx) => {
             const ty = Math.round(((idx + 0.5) / rows.length) * worldHeight);
             return (
-              <text
-                key={r}
-                x={18}
-                y={ty}
-                textAnchor="middle"
-                fontFamily={FONT_MONO}
-                fontSize={18}
-                fill={SKETCH_COLORS.graphite}
-              >
+              <DraftingSheetLabel key={r} x={18} y={ty}>
                 {r}
-              </text>
+              </DraftingSheetLabel>
             );
           })}
-          <text
-            x={worldWidth - 64}
-            y={64}
-            textAnchor="end"
-            fontFamily={FONT_MONO}
-            fontWeight={700}
-            fontSize={22}
-            fill={SKETCH_COLORS.graphite}
-          >
+          <DraftingSheetLabel x={worldWidth - 64} y={64} title>
             {sheetLabel}
-          </text>
+          </DraftingSheetLabel>
 
           {children}
         </svg>

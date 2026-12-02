@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
-import {resolveMusicTrack} from '../scripts/lib/music.mjs';
+import {resolveMusicTrack, runMusic, runMusicStage, twoPassLoudnorm} from '../scripts/lib/music.mjs';
 
 test('auto BGM mood table uses only 5 verified Mixkit tracks and excludes wx-*', () => {
   const files = Object.values(MOOD_TO_BGM);
@@ -70,4 +70,90 @@ test('foley.py synthesizes deterministic byte-identical WAV and fails fast on un
   } finally {
     fs.rmSync(tmpDir, {recursive: true, force: true});
   }
+});
+
+test('both mix branches preserve over-range float samples before normalization in quoted paths', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), '海报 "A" $5 '));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const write = (name, data) => fs.writeFileSync(path.join(dir, name), JSON.stringify(data));
+  write('script.json', {mood: 'tech'});
+  write('timeline.json', {fps: 30, totalFrames: 120});
+  const wav = path.join(dir, 'audio_narration.wav');
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'aevalsrc=(0.14+1.1*lt(t\\,0.003))*sin(2*PI*440*t):s=48000:d=4',
+    '-ac',
+    '2',
+    '-af',
+    'volume=1.5',
+    '-c:a',
+    'pcm_f32le',
+    wav,
+  ]);
+  for (const mode of ['none', 'auto']) {
+    write('film.json', {slug: 'test', style: 'flat', music: {mode}});
+    const mix = mode === 'none'
+      ? runMusicStage({film: {style: 'flat', music: {mode}}, runDir: dir})
+      : runMusic(['--film', dir]);
+    assert.ok(fs.existsSync(mix.wavPath));
+    const raw = path.join(dir, 'audio_raw_mix.wav');
+    assert.match(
+      execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', raw], {
+        encoding: 'utf8',
+      }),
+      /pcm_f32le/
+    );
+    const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', raw, '-t', '0.1', '-f', 'f32le', '-']);
+    assert.ok(new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4).some((v) => v > 1));
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'mix.meta.json')));
+    assert.ok(Number.isFinite(meta.lufs) && meta.truePeak <= -2.0);
+  }
+  const absent = path.join(dir, 'absent.json');
+  assert.throws(() => runMusic(['--film', dir, '--events', absent]), /Missing events/);
+  assert.equal(fs.existsSync(absent), false);
+  fs.writeFileSync(wav, 'truncated');
+  assert.throws(() => twoPassLoudnorm(wav, path.join(dir, 'out.wav')), /ffmpeg.*exit[\s\S]*Invalid data/);
+});
+
+test('both loudnorm passes require finite output and clean process termination', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loudnorm-failure-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const executable = path.join(dir, 'ffmpeg');
+  const values = Object.fromEntries(
+    [
+      'input_i',
+      'input_tp',
+      'input_lra',
+      'input_thresh',
+      'target_offset',
+      'output_i',
+      'output_tp',
+      'output_lra',
+      'output_thresh',
+    ].map((k) => [k, '-2'])
+  );
+  const originalPath = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = originalPath;
+  });
+  process.env.PATH = dir;
+  for (const [code, expected] of [
+    ["m.input_i = 'NaN'", /pass 1/],
+    ["if (process.argv.some(a=>a.includes('linear=true'))) m.output_i='-inf'", /pass 2/],
+    ['process.exitCode=9', /exit 9/],
+    ["process.kill(process.pid,'SIGTERM')", /SIGTERM/],
+  ]) {
+    fs.writeFileSync(
+      executable,
+      `#!${process.execPath}\nconst m=${JSON.stringify(values)};\n${code};\nconsole.error(JSON.stringify(m));\n`,
+      {mode: 0o755}
+    );
+    assert.throws(() => twoPassLoudnorm('in', 'out'), expected);
+  }
+  fs.unlinkSync(executable);
+  assert.throws(() => twoPassLoudnorm('in', 'out'), /ENOENT/);
 });

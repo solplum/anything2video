@@ -4,6 +4,8 @@ import path from 'node:path';
 import {resolveFilmContext} from './catalog.mjs';
 import {bundleAndSelect, createTempPublicDir, resolveFilmInputs, scanSourceHygiene} from './remotion-host.mjs';
 
+import {component, checkedPath, disjoint} from './files.mjs';
+
 export async function runStills(argv) {
   let filmArg;
   let timesArg = '2,12,24';
@@ -18,6 +20,7 @@ export async function runStills(argv) {
     else throw new Error(`Unknown flag for stills: ${k}`);
   }
 
+  component(prefix, 'prefix');
   const {film, runDir} = resolveFilmContext(filmArg);
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
   const hygieneIssues = scanSourceHygiene(filmDir);
@@ -32,6 +35,7 @@ export async function runStills(argv) {
   if (times.length === 0) throw new Error('--times must contain at least one valid timestamp in seconds');
 
   const outDir = path.isAbsolute(outDirArg) ? outDirArg : path.join(runDir, outDirArg);
+  disjoint(outDir, filmDir);
   fs.mkdirSync(outDir, {recursive: true});
 
   const pubDir = createTempPublicDir(runDir, 'stills', 2);
@@ -52,6 +56,7 @@ export async function runStills(argv) {
     for (const sec of times) {
       const frame = Math.min(maxFrame, Math.max(0, Math.round(sec * fps)));
       const outPng = path.join(outDir, `${prefix}_${sec.toFixed(2).replace('.', '_')}s_f${frame}.png`);
+      checkedPath(outPng);
       await renderer.renderStill({
         composition,
         serveUrl,
@@ -67,6 +72,7 @@ export async function runStills(argv) {
     }
 
     const check480 = path.join(outDir, `${prefix}_480w.jpg`);
+    checkedPath(check480);
     const cols = Math.min(3, outputs.length);
     const rows = Math.ceil(outputs.length / cols);
     const inputArgs = outputs.flatMap((p) => ['-i', p]);

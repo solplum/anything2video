@@ -3,7 +3,38 @@ import json
 import math
 from pathlib import Path
 import re
-import shutil
+import os
+import tempfile
+from contextlib import contextmanager
+
+import numpy as np
+
+
+@contextmanager
+def atomic_target(target):
+    fd, name = tempfile.mkstemp(dir=target.parent)
+    os.close(fd)
+    tmp = Path(name)
+    try:
+        yield tmp
+        tmp.replace(target)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def validate_signal(samples, sample_rate, label):
+    """Require a 20ms speech window above -70 dBFS RMS, including quiet speech."""
+    x = np.asarray(samples)
+    if not x.size or not np.isfinite(x).all():
+        raise ValueError(f'{label}: empty or nonfinite audio')
+    window = max(1, int(sample_rate * 0.020))
+    energy = np.square(x.astype(np.float64))
+    if energy.ndim == 2:
+        energy = energy.mean(axis=1)
+    sums = np.add.reduceat(energy, np.arange(0, len(x), window))
+    if np.max(sums) < window * 10 ** (-70 / 10):
+        raise ValueError(f'{label}: no detectable speech (20ms RMS below -70 dBFS)')
+
 
 
 class AudioProject:
@@ -44,7 +75,7 @@ class AudioProject:
             raise ValueError(f'Path escapes the project: {candidate}')
         if candidate.is_symlink():
             raise ValueError(f'Individual file/directory symlink is not an audio input/output: {candidate}')
-        return candidate
+        return resolved
 
     def preflight(self, *values):
         for value in values:
@@ -83,17 +114,19 @@ class AudioProject:
     def write_text(self, value, text):
         target = self.path(value)
         self.mkdir(target.parent)
-        self.path(target).write_text(text, encoding='utf-8')
+        with atomic_target(target) as tmp:
+            tmp.write_text(text, encoding='utf-8')
 
     def write_bytes(self, value, data):
         target = self.path(value)
         self.mkdir(target.parent)
-        self.path(target).write_bytes(data)
+        with atomic_target(target) as tmp:
+            tmp.write_bytes(data)
 
     def copy(self, source, destination):
         target = self.path(destination)
         self.mkdir(target.parent)
-        shutil.copyfile(self.path(source), self.path(target))
+        self.write_bytes(target, self.path(source).read_bytes())
 
     def unlink(self, value):
         self.path(value).unlink(missing_ok=True)
@@ -124,3 +157,11 @@ class AudioProject:
         expected = round(timeline['total_frames'] / self.fps * sample_rate)
         if abs(len(samples) - expected) > sample_rate / self.fps:
             raise ValueError('Narration duration differs from project/timeline; regenerate TTS')
+        if not np.isfinite(samples).all():
+            raise ValueError('Nonfinite narration samples')
+        for sentence in timeline['sentences']:
+            if not (1 <= sentence['from'] <= sentence['to'] <= timeline['total_frames']):
+                raise ValueError(f"Invalid spoken interval for {sentence['id']}")
+            start = round((sentence['from'] - 1) * sample_rate / self.fps)
+            end = round(sentence['to'] * sample_rate / self.fps)
+            validate_signal(samples[start:end], sample_rate, f"Narration stem {sentence['id']}")

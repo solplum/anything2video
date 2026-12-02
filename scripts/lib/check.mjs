@@ -1,9 +1,15 @@
 import {execFileSync} from 'node:child_process';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import {REPO_ROOT, TEMPLATE_DIR, resolveFilmContext} from './catalog.mjs';
-import {bundleAndSelect, createTempPublicDir, resolveFilmInputs, scanSourceHygiene} from './remotion-host.mjs';
+import {REPO_ROOT, TEMPLATE_DIR} from './catalog.mjs';
+import {bundleAndSelect, scanSourceHygiene, selectBundle, verifySelection} from './remotion-host.mjs';
+
+import {checkedPath, fileDigest, writeJson} from './files.mjs';
+import {verifyProvenance} from './provenance.mjs';
+import {publishReport, withRunStage} from './run-state.mjs';
+import {ffmpegLog} from './ffmpeg.mjs';
 
 export const RICHNESS_THRESHOLD = 7.0;
 
@@ -18,29 +24,61 @@ export function countTextChars(text) {
   return {cjk, other};
 }
 
-export function checkReadability(texts, fps = 30) {
+export function checkReadability(texts, fps = 30, durationInFrames = null) {
   const violations = [];
   if (!Array.isArray(texts) || texts.length === 0) {
     return {passed: false, count: 0, violations: ['texts.json is empty (at least 1 non-subtitle text block required)']};
   }
-  for (const tb of texts) {
-    if (tb.pass) continue;
-    if (!Number.isFinite(tb.fontSize) || tb.fontSize < 40) {
+  if (!Number.isFinite(fps) || fps <= 0) violations.push('Invalid readability fps');
+  let eligible = 0;
+  for (const [index, tb] of texts.entries()) {
+    const id = typeof tb?.id === 'string' && tb.id.trim() ? tb.id : `#${index}`;
+    if (!tb || typeof tb !== 'object' || Array.isArray(tb) || typeof tb.id !== 'string' || !tb.id.trim()) {
+      violations.push(`text ${id}: invalid block or id`);
+      continue;
+    }
+    const before = violations.length;
+    if ('pass' in tb && typeof tb.pass !== 'boolean') violations.push(`text ${id}: invalid pass flag`);
+    if (!Number.isFinite(tb.fontSize) || tb.fontSize <= 0) violations.push(`text ${id}: invalid fontSize`);
+    if (
+      !Array.isArray(tb.box) ||
+      tb.box.length !== 4 ||
+      !Array.from(tb.box).every(Number.isFinite) ||
+      !(tb.box[0] < tb.box[2] && tb.box[1] < tb.box[3])
+    )
+      violations.push(`text ${id}: invalid box`);
+    if (
+      ![tb.fromFrame, tb.writeEndFrame, tb.toFrame].every(Number.isInteger) ||
+      tb.fromFrame < (durationInFrames === null ? 0 : 1) ||
+      tb.fromFrame > tb.writeEndFrame ||
+      tb.writeEndFrame > tb.toFrame ||
+      (durationInFrames !== null && (!Number.isInteger(durationInFrames) || tb.toFrame > durationInFrames))
+    ) {
+      violations.push(`text ${id}: invalid frame bounds for ${durationInFrames ?? 'unspecified'} duration`);
+    }
+    if (violations.length !== before || tb.pass === true) continue;
+    if (typeof tb.text !== 'string' || !tb.text.trim()) {
+      violations.push(`text ${id}: empty text`);
+      continue;
+    }
+    eligible++;
+    if (tb.fontSize < 40) {
       violations.push(`text "${tb.id}": fontSize ${tb.fontSize} < 40px`);
     }
-    const [x0, y0, x1, y1] = tb.box || [0, 0, 0, 0];
-    if (x0 < 0 || y0 < 0 || x1 > 1920 || y1 > 910 || x1 <= x0 || y1 <= y0) {
+    const [x0, y0, x1, y1] = tb.box;
+    if (x0 < 0 || y0 < 0 || x1 > 1920 || y1 > 910) {
       violations.push(`text "${tb.id}": box [${x0},${y0},${x1},${y1}] out of safe area [0,0,1920,910]`);
     }
     const {cjk, other} = countTextChars(tb.text);
     const requiredSec = cjk / 4.5 + other / 15 + 1.0;
-    const visibleSec = Math.max(0, (tb.toFrame - tb.writeEndFrame + 1) / fps);
+    const visibleSec = (tb.toFrame - tb.writeEndFrame + 1) / fps;
     if (visibleSec + 1e-6 < requiredSec) {
       violations.push(
         `text "${tb.id}" ("${tb.text}"): visible ${visibleSec.toFixed(2)}s < required ${requiredSec.toFixed(2)}s (cjk=${cjk}, other=${other})`
       );
     }
   }
+  if (!eligible) violations.push('At least one non-exempt text block required');
   return {passed: violations.length === 0, count: texts.length, violations};
 }
 
@@ -83,96 +121,207 @@ if strip_out and n > 0:
 print(json.dumps({
     'sampleCount': n,
     'diffs': [round(d, 2) for d in diffs],
-    'meanDiff': round(mean_diff, 3),
+    'meanDiff': mean_diff,
     'maxConsecLowPairs': max_consec_low,
     'maxConsecStaticSec': round(max_consec_low * 2.5, 2),
 }))
 `;
   const rawJson = execFileSync(pyBin, ['-c', script, mp4Path, stripOutPath || ''], {encoding: 'utf8'}).trim();
   const data = JSON.parse(rawJson);
+  return assessRichness(data, threshold);
+}
+
+export function assessRichness(data, threshold) {
+  if (!Number.isFinite(threshold) || threshold < 0) throw new Error('Invalid richness threshold');
   const violations = [];
   if (data.meanDiff < threshold) {
     violations.push(`richness meanDiff ${data.meanDiff} < threshold ${threshold}`);
   }
   if (data.maxConsecLowPairs >= 2) {
-    violations.push(`richness static stretch ${data.maxConsecStaticSec}s >= 5.0s (${data.maxConsecLowPairs} consecutive pairs < 2.5)`);
+    violations.push(
+      `richness static stretch ${data.maxConsecStaticSec}s >= 5.0s (${data.maxConsecLowPairs} consecutive pairs < 2.5)`
+    );
   }
   return {...data, threshold, passed: violations.length === 0, violations};
 }
 
-export async function checkDeterminism({entryPath, pubDir, inputProps, totalFrames}) {
-  const sel = await bundleAndSelect({entryPath, pubDir, inputProps});
-  const {serveUrl, composition, renderer, browserExecutable} = sel;
-  const maxF = Math.max(0, totalFrames - 1);
-  const f1 = Math.min(maxF, Math.max(0, Math.round(maxF * 0.18)));
-  const f2 = Math.min(maxF, Math.max(0, Math.round(maxF * 0.5)));
-  const f3 = Math.min(maxF, Math.max(0, Math.round(maxF * 0.82)));
-  const framesA = [f1, f2, f3];
-  const framesB = [f3, f1, f2];
-  const outDir = path.join(pubDir, 'det');
-  fs.mkdirSync(outDir, {recursive: true});
-
+export async function checkDeterminism({entryPath, pubDir, inputProps, totalFrames, bundle, expectedSelection}) {
+  const selected = bundle
+    ? await selectBundle(bundle, inputProps)
+    : await bundleAndSelect({entryPath, pubDir, inputProps});
   try {
-    const hashFrame = async (f, tag) => {
-      const fp = path.join(outDir, `${tag}_f${f}.png`);
-      await renderer.renderStill({
-        composition,
-        serveUrl,
-        output: fp,
-        frame: f,
-        imageFormat: 'png',
-        inputProps: composition.props,
-        browserExecutable,
-        overwrite: true,
-        logLevel: 'error',
-      });
-      return crypto.createHash('sha256').update(fs.readFileSync(fp)).digest('hex');
-    };
-
-    const hashesA = {};
-    for (const f of framesA) hashesA[f] = await hashFrame(f, 'A');
-    const hashesB = {};
-    for (const f of framesB) hashesB[f] = await hashFrame(f, 'B');
-
-    const mismatches = [];
-    for (const f of framesA) {
-      if (hashesA[f] !== hashesB[f]) {
-        mismatches.push({frame: f, shaA: hashesA[f], shaB: hashesB[f]});
-      }
-    }
-    return {passed: mismatches.length === 0, frames: framesA, hashes: hashesA, mismatches};
+    if (expectedSelection) verifySelection(expectedSelection, selected.composition);
+    return await compareFrames(selected, inputProps, totalFrames);
   } finally {
-    fs.rmSync(serveUrl, {recursive: true, force: true});
+    if (!bundle) fs.rmSync(selected.serveUrl, {recursive: true, force: true});
   }
+}
+
+export async function compareFrames({composition, renderer, serveUrl, browserExecutable}, inputProps, totalFrames) {
+  const frames = [...new Set([0.18, 0.5, 0.82].map((f) => Math.round((totalFrames - 1) * f)))];
+  const warmFrames = [...new Set([0, ...frames.flatMap((f) => [f - 2, f - 1, f])])]
+    .filter((f) => f >= 0 && f < totalFrames)
+    .sort((a, b) => a - b);
+  const opts = {composition, serveUrl, browserExecutable, inputProps, imageFormat: 'png', logLevel: 'error'};
+  const digest = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+  const hashes = {},
+    warm = {};
+  for (const frame of frames) {
+    const {buffer} = await renderer.renderStill({...opts, frame});
+    hashes[frame] = digest(buffer);
+  }
+  await renderer.renderFrames({
+    ...opts,
+    concurrency: 1,
+    outputDir: null,
+    frames: warmFrames,
+    onStart() {},
+    onFrameUpdate() {},
+    onFrameBuffer(buf, frame) {
+      if (frames.includes(frame)) warm[frame] = digest(buf);
+    },
+  });
+  const mismatches = frames
+    .filter((f) => hashes[f] !== warm[f])
+    .map((frame) => ({frame, cold: hashes[frame], warm: warm[frame]}));
+  return {passed: mismatches.length === 0, frames, hashes, mismatches};
+}
+
+export function audioLevels(integrated, truePeakLinear) {
+  if (![integrated, truePeakLinear].every(Number.isFinite) || truePeakLinear < 0)
+    throw new Error('Invalid ebur128 measurements');
+  return {
+    integrated,
+    truePeakLinear,
+    lufs: +integrated.toFixed(2),
+    truePeak: truePeakLinear === 0 ? null : +(20 * Math.log10(truePeakLinear)).toFixed(2),
+    passed: integrated >= -17 && integrated <= -15 && truePeakLinear <= 10 ** (-1.5 / 20),
+  };
+}
+
+export function measureAudio(mp4Path, workDir = os.tmpdir()) {
+  const dir = fs.mkdtempSync(path.join(workDir, '.meter-'));
+  try {
+    // Preserve every decoded sample. FFmpeg's printed ebur128 frame tags and
+    // summary both round values before either production limit can be tested.
+    const pcm = path.join(dir, 'selected.wav');
+    ffmpegLog(['-i', mp4Path, '-map', '0:a:0', '-c:a', 'pcm_f64le', pcm]);
+    const result = execFileSync(
+      path.join(TEMPLATE_DIR, '.venv/bin/python'),
+      [path.join(REPO_ROOT, 'scripts/measure_ebu.py'), pcm],
+      {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}
+    );
+    const {integrated, true_peak_linear} = JSON.parse(result);
+    return audioLevels(integrated, true_peak_linear);
+  } finally {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+}
+
+function timeBase(s) {
+  const [n, d] = String(s.time_base).split('/').map(Number);
+  return n / d;
+}
+
+export function coversVideo(audio, video, packets) {
+  if (
+    ![audio.start_pts, audio.duration_ts, video.start_pts, video.duration_ts].every(Number.isFinite) ||
+    !Array.isArray(packets) ||
+    audio.duration_ts <= 0 ||
+    video.duration_ts <= 0
+  )
+    return false;
+  const at = timeBase(audio),
+    vt = timeBase(video),
+    rate = Number(audio.sample_rate);
+  if (![at, vt, rate].every((n) => Number.isFinite(n) && n > 0)) return false;
+  const start = video.start_pts * vt,
+    end = start + video.duration_ts * vt;
+  const epsilon = 1 / rate;
+  if (!(audio.start_pts * at <= start + epsilon && (audio.start_pts + audio.duration_ts) * at >= end - epsilon))
+    return false;
+  let covered = start;
+  for (const packet of packets) {
+    const side = packet.side_data_list?.find((s) => s.side_data_type === 'Skip Samples');
+    const from = packet.pts * at + (side?.skip_samples || 0) / rate;
+    const to = (packet.pts + packet.duration) * at - (side?.discard_padding || 0) / rate;
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from > covered + epsilon) return false;
+    covered = Math.max(covered, to);
+    if (covered >= end - epsilon) return true;
+  }
+  return false;
+}
+
+export function detectIntervals(mp4Path, narStart, narEnd, sampleRate = 48000) {
+  const sil = ffmpegLog(['-i', mp4Path, '-map', '0:a:0', '-af', 'silencedetect=noise=-45dB:d=2.5', '-f', 'null', '-']);
+  // A white sentinel gives a black interval at EOF an exclusive end timestamp.
+  const black = ffmpegLog([
+    '-i',
+    mp4Path,
+    '-map',
+    '0:v:0',
+    '-vf',
+    'tpad=stop=1:color=white,blackdetect=d=0:pix_th=0.10',
+    '-f',
+    'null',
+    '-',
+  ]);
+  const silBad = [];
+  for (const m of sil.matchAll(/silence_start:\s*(\S+)[\s\S]*?silence_end:\s*(\S+)/g)) {
+    const st = Number(m[1]),
+      en = Number(m[2]);
+    const d = Math.min(narEnd, en) - Math.max(narStart, st);
+    if (!Number.isFinite(d)) throw new Error('Invalid silencedetect timestamps');
+    if (Math.round(d * sampleRate) > 2.5 * sampleRate) silBad.push({st, en, d});
+  }
+  const blkBad = [];
+  for (const m of black.matchAll(/black_start:([-\d.]+) black_end:([-\d.]+) black_duration:([-\d.]+)/g)) {
+    const st = Number(m[1]),
+      en = Number(m[2]);
+    const d = Number(m[3]);
+    if (d > 0.5) blkBad.push({st, en, d});
+  }
+  return {silBad, blkBad};
 }
 
 export async function runCheck(argv) {
   let filmArg;
   let threshold = RICHNESS_THRESHOLD;
   for (let i = 0; i < argv.length; i++) {
-    const k = argv[i];
-    if (k === '--film') filmArg = argv[++i];
-    else if (k === '--richness-threshold') threshold = Number(argv[++i]);
-    else throw new Error(`Unknown flag for check: ${k}`);
+    if (argv[i] === '--film') filmArg = argv[++i];
+    else if (argv[i] === '--richness-threshold') {
+      const value = argv[i + 1];
+      threshold = NaN;
+      if (value !== undefined && !value.startsWith('--')) {
+        i++;
+        if (value.trim()) threshold = Number(value);
+      }
+    } else throw new Error(`Unknown flag for check: ${argv[i]}`);
   }
+  return withRunStage(filmArg, 'check', async ({film, runDir, setPhase}) => {
+    if (!Number.isFinite(threshold) || threshold < 0) throw new Error('Invalid --richness-threshold');
+    const workDir = fs.mkdtempSync(path.join(runDir, '.check-'));
+    try {
+      return await checkDelivery({film, runDir, workDir, threshold, setPhase});
+    } finally {
+      fs.rmSync(workDir, {recursive: true, force: true});
+    }
+  });
+}
 
-  const {film, runDir} = resolveFilmContext(filmArg);
-  const {entryPath, script, timeline} = resolveFilmInputs(film, runDir);
+async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
+  setPhase('provenance');
+  const {meta: renderMeta, archive} = verifyProvenance(runDir, film);
+  const {timeline} = renderMeta.renderProps;
   const outBase = `${film.slug}-${film.style}`;
-  const mp4Path = path.join(runDir, `${outBase}.mp4`);
-  const srtPath = path.join(runDir, `${outBase}.srt`);
-  const eventsPath = path.join(runDir, 'events.json');
-  const textsPath = path.join(runDir, 'texts.json');
-  const mixMetaPath = path.join(runDir, 'mix.meta.json');
-  const filmSrcDir = path.join(runDir, 'film-src');
-
-  for (const req of [mp4Path, srtPath, eventsPath, textsPath, mixMetaPath]) {
-    if (!fs.existsSync(req)) throw new Error(`Missing required render artifact for check: ${req}`);
-  }
-
+  const mp4Path = path.join(runDir, outBase + '.mp4');
+  const textsPath = path.join(runDir, 'texts.json'),
+    eventsPath = path.join(runDir, 'events.json');
+  const mixMetaPath = path.join(runDir, 'mix.meta.json'),
+    filmSrcDir = path.join(runDir, 'film-src');
   const violations = [];
 
-  // 1. Stream + duration
+  setPhase('streams');
   const probeRaw = execFileSync('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', mp4Path], {
     encoding: 'utf8',
   });
@@ -185,7 +334,8 @@ export async function runCheck(argv) {
   if (!vStream) violations.push('missing video stream');
   else {
     if (vStream.codec_name !== 'h264') violations.push(`video codec ${vStream.codec_name} != h264`);
-    if (vStream.width !== 1920 || vStream.height !== 1080) violations.push(`resolution ${vStream.width}x${vStream.height} != 1920x1080`);
+    if (vStream.width !== 1920 || vStream.height !== 1080)
+      violations.push(`resolution ${vStream.width}x${vStream.height} != 1920x1080`);
     if (vStream.r_frame_rate !== '30/1') violations.push(`fps ${vStream.r_frame_rate} != 30/1`);
   }
   if (!aStream) violations.push('missing audio stream');
@@ -195,74 +345,62 @@ export async function runCheck(argv) {
     violations.push(`duration ${actualDur.toFixed(3)}s differs from expected ${expectedDur.toFixed(3)}s by > 0.1s`);
   }
 
-  // 2. Loudness (-16 +- 1 LUFS, true peak <= -1.5)
-  const ebuLog = execFileSync('sh', ['-c', `ffmpeg -hide_banner -i "${mp4Path}" -af ebur128=peak=true -f null - 2>&1`], {
-    encoding: 'utf8',
-  });
-  const summaryIdx = ebuLog.lastIndexOf('Summary:');
-  const summaryTail = summaryIdx >= 0 ? ebuLog.slice(summaryIdx) : ebuLog;
-  const lufsMatch = summaryTail.match(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/);
-  const tpMatch = summaryTail.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/);
-  const lufs = lufsMatch ? Number(lufsMatch[1]) : null;
-  const truePeak = tpMatch ? Number(tpMatch[1]) : null;
-  if (lufs === null || lufs < -17.0 || lufs > -15.0) {
-    violations.push(`integrated loudness ${lufs} LUFS outside [-17.0, -15.0]`);
-  }
-  if (truePeak === null || truePeak > -1.5) {
-    violations.push(`true peak ${truePeak} dBFS > -1.5`);
-  }
+  const packets = JSON.parse(
+    execFileSync(
+      'ffprobe',
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'a:0',
+        '-show_packets',
+        '-show_entries',
+        'packet=pts,duration:packet_side_data=side_data_type,skip_samples,discard_padding',
+        '-of',
+        'json',
+        mp4Path,
+      ],
+      {encoding: 'utf8', maxBuffer: 16 * 1024 * 1024}
+    )
+  ).packets;
+  if (!aStream || !vStream || !coversVideo(aStream, vStream, packets))
+    violations.push('AAC presentation does not cover video interval');
+  if (violations.length) throw new Error(violations.join('; '));
+  if (threshold < RICHNESS_THRESHOLD) violations.push('Diagnostic richness threshold cannot certify a production PASS');
+  setPhase('audio');
+  const levels = measureAudio(mp4Path, workDir);
+  const {lufs, truePeak} = levels;
+  if (!levels.passed)
+    violations.push(
+      `Delivered AAC outside loudness limits: ${levels.integrated} LUFS, linear peak ${levels.truePeakLinear}`
+    );
+  const fps = timeline.fps;
+  const narStart = (timeline.sentences[0].from - 1) / fps,
+    narEnd = timeline.sentences.at(-1).to / fps;
+  const {silBad, blkBad} = detectIntervals(mp4Path, narStart, narEnd, Number(aStream.sample_rate));
+  if (silBad.length) violations.push(`silence >2.5s inside narration: ${JSON.stringify(silBad)}`);
+  if (blkBad.length) violations.push(`black >0.5s detected: ${JSON.stringify(blkBad)}`);
 
-  // 3. Silence > 2.5s in narration + black > 0.5s
-  const fps = timeline.fps || 30;
-  const narStart = timeline.sentences.length ? (timeline.sentences[0].from - 1) / fps : 0;
-  const narEnd = timeline.sentences.length ? timeline.sentences[timeline.sentences.length - 1].to / fps : actualDur;
-  const silLog = execFileSync(
-    'sh',
-    ['-c', `ffmpeg -hide_banner -i "${mp4Path}" -af "silencedetect=noise=-45dB:d=2.5" -f null - 2>&1`],
-    {encoding: 'utf8'}
-  );
-  const silBad = [];
-  for (const m of silLog.matchAll(/silence_start:\s*([\d.]+)[\s\S]*?silence_end:\s*([\d.]+)\s*\|\s*silence_duration:\s*([\d.]+)/g)) {
-    const st = Number(m[1]), en = Number(m[2]), d = Number(m[3]);
-    if (en > narStart && st < narEnd && d > 2.5) silBad.push({st, en, d});
-  }
-  if (silBad.length > 0) violations.push(`silence >2.5s inside narration: ${JSON.stringify(silBad)}`);
-
-  const blkLog = execFileSync(
-    'sh',
-    ['-c', `ffmpeg -hide_banner -i "${mp4Path}" -vf "blackdetect=d=0.5:pix_th=0.10" -f null - 2>&1`],
-    {encoding: 'utf8'}
-  );
-  const blkBad = [...blkLog.matchAll(/black_start:([\d.]+)\s+black_end:([\d.]+)\s+black_duration:([\d.]+)/g)].map((m) => ({
-    st: Number(m[1]),
-    en: Number(m[2]),
-    d: Number(m[3]),
-  }));
-  if (blkBad.length > 0) violations.push(`black >0.5s detected: ${JSON.stringify(blkBad)}`);
-
-  // 4. Readability
+  setPhase('readability');
   const texts = JSON.parse(fs.readFileSync(textsPath, 'utf8'));
-  const readRes = checkReadability(texts, fps);
+  const readRes = checkReadability(texts, fps, renderMeta.selection.durationInFrames);
   if (!readRes.passed) violations.push(...readRes.violations);
 
-  // 5. Richness
-  const richnessStripPath = path.join(runDir, 'richness_strip.jpg');
+  setPhase('richness');
+  const richnessStripPath = path.join(workDir, 'richness_strip.jpg');
   const richRes = measureRichness(mp4Path, threshold, richnessStripPath);
   if (!richRes.passed) violations.push(...richRes.violations);
 
-  // 6. Determinism
-  const pubDir = createTempPublicDir(runDir, 'detcheck', 2);
-  let detRes;
-  try {
-    detRes = await checkDeterminism({
-      entryPath,
-      pubDir,
-      inputProps: {style: film.style, slug: film.slug, script, timeline, audioSrc: 'audio.wav'},
-      totalFrames: timeline.totalFrames,
-    });
-  } finally {
-    fs.rmSync(pubDir, {recursive: true, force: true});
+  setPhase('determinism');
+  if (fileDigest(path.join(TEMPLATE_DIR, 'package-lock.json')) !== renderMeta.digests.dependencyLock) {
+    throw new Error('Replay dependency lock differs from the render generation');
   }
+  const detRes = await checkDeterminism({
+    bundle: path.join(archive, 'bundle'),
+    inputProps: renderMeta.renderProps,
+    totalFrames: timeline.totalFrames,
+    expectedSelection: renderMeta.selection,
+  });
   if (!detRes.passed) {
     violations.push(`determinism failed on frames ${detRes.mismatches.map((m) => m.frame).join(', ')}`);
   }
@@ -279,23 +417,37 @@ export async function runCheck(argv) {
   const hygieneIssues = scanSourceHygiene(filmSrcDir);
   if (hygieneIssues.length > 0) violations.push(...hygieneIssues);
 
-  // Contact sheet & poster
-  const contactPath = path.join(runDir, 'contact.jpg');
-  const posterPath = path.join(runDir, 'poster.jpg');
+  setPhase('contact');
+  const contactPath = path.join(workDir, 'contact.jpg');
+  const posterPath = path.join(workDir, 'poster.jpg');
   const contactFps = Math.max(0.2, 20 / Math.max(1, actualDur)).toFixed(4);
-  execFileSync('ffmpeg', ['-y', '-i', mp4Path, '-vf', `fps=${contactFps},scale=480:270,tile=5x4`, '-frames:v', '1', contactPath], {
-    stdio: 'pipe',
-  });
+  execFileSync(
+    'ffmpeg',
+    ['-y', '-i', mp4Path, '-vf', `fps=${contactFps},scale=480:270,tile=5x4`, '-frames:v', '1', contactPath],
+    {
+      stdio: 'pipe',
+    }
+  );
+  setPhase('poster');
   const posterTime = (actualDur * 0.42).toFixed(2);
   execFileSync('ffmpeg', ['-y', '-ss', posterTime, '-i', mp4Path, '-frames:v', '1', '-q:v', '2', posterPath], {
     stdio: 'pipe',
   });
 
-  const renderMeta = fs.existsSync(path.join(runDir, 'render.meta.json'))
-    ? JSON.parse(fs.readFileSync(path.join(runDir, 'render.meta.json'), 'utf8'))
-    : {};
-
+  const images = {};
+  for (const name of ['contact.jpg', 'poster.jpg', 'richness_strip.jpg']) {
+    const file = path.join(workDir, name);
+    if (!fs.statSync(file).size) throw new Error(`Empty QA image: ${name}`);
+    images[name] = fileDigest(file);
+    fs.renameSync(file, path.join(runDir, name));
+  }
+  setPhase('publication');
+  verifyProvenance(runDir, film);
   const report = {
+    generation: renderMeta.generation,
+    digests: renderMeta.digests,
+    images,
+    renderDigest: fileDigest(path.join(runDir, 'render.meta.json')),
     passed: violations.length === 0,
     slug: film.slug,
     style: film.style,
@@ -312,6 +464,8 @@ export async function runCheck(argv) {
       codec: aStream?.codec_name,
       lufs,
       truePeak,
+      integrated: levels.integrated,
+      truePeakLinear: levels.truePeakLinear,
       silenceViolations: silBad,
     },
     blackViolations: blkBad,
@@ -322,20 +476,23 @@ export async function runCheck(argv) {
       manifest: events.length,
       mixed: mixMeta.foleyEventCount,
     },
-    render: renderMeta,
-    contactSheet: contactPath,
-    poster: posterPath,
+    render: {renderSec: renderMeta.renderSec, msPerFrame: renderMeta.msPerFrame, generation: renderMeta.generation},
+    contactSheet: path.join(runDir, 'contact.jpg'),
+    poster: path.join(runDir, 'poster.jpg'),
     violations,
   };
 
-  const reportPath = path.join(runDir, 'report.json');
-  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
-
-  if (!report.passed) {
-    throw new Error(`check failed for ${outBase}:\n- ${violations.join('\n- ')}`);
-  }
+  if (!report.passed)
+    throw Object.assign(new Error(`check failed for ${outBase}:\n- ${violations.join('\n- ')}`), {
+      report,
+      stage: 'gates',
+    });
+  for (const name of Object.keys(images))
+    fs.copyFileSync(path.join(runDir, name), checkedPath(path.join(archive, name)), fs.constants.COPYFILE_FICLONE);
+  writeJson(path.join(archive, 'report.json'), report);
+  publishReport(runDir, report);
   console.log(
-    `[check] PASS ${outBase} | dur=${actualDur.toFixed(2)}s | LUFS=${lufs} TP=${truePeak} | rich=${richRes.meanDiff} | events=${events.length} | det=OK`
+    `[check] PASS ${outBase} | dur=${actualDur.toFixed(2)}s | LUFS=${lufs} TP=${truePeak} | rich=${richRes.meanDiff.toFixed(3)} | events=${events.length} | det=OK`
   );
   return report;
 }

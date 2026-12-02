@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta, resolveStyleId, topicSlug} from './catalog.mjs';
 
+import {component, checkedPath, disjoint} from './files.mjs';
+
 export function parseInitArgs(argv) {
   const args = {music: 'auto'};
   for (let i = 0; i < argv.length; i++) {
@@ -23,7 +25,7 @@ export function parseInitArgs(argv) {
   if (!meta.implemented) {
     throw new Error(`Style "${args.style}" is not yet implemented (implemented styles only)`);
   }
-  args.slug = (args.slug && args.slug.trim()) || topicSlug(args.topic);
+  args.slug = component(args.slug ?? topicSlug(args.topic), 'slug');
   return args;
 }
 
@@ -43,7 +45,7 @@ export function runInit(argv) {
   const runDir = args.out
     ? path.resolve(args.out)
     : path.join(REPO_ROOT, 'runs', args.slug, args.style);
-  fs.mkdirSync(runDir, {recursive: true});
+
 
   const researchPath =
     path.basename(runDir) === args.style
@@ -52,6 +54,9 @@ export function runInit(argv) {
 
   const filmDirRel = `template/src/films/${args.slug}__${args.style}`;
   const filmDir = path.join(REPO_ROOT, filmDirRel);
+  disjoint(runDir, filmDir);
+  for (const file of [path.join(runDir, 'film.json'), path.join(filmDir, 'Film.tsx'), path.join(filmDir, 'entry.tsx')]) checkedPath(file);
+  fs.mkdirSync(runDir, {recursive: true});
   fs.mkdirSync(filmDir, {recursive: true});
 
   const filmJsonPath = path.join(runDir, 'film.json');

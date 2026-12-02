@@ -14,6 +14,7 @@ import {
   CircledIndex,
   CrossHatch,
   DimensionLine,
+  DraftingSheetLabel,
   DraftingSheetStage,
   NotebookPageTurn,
   PenPath,
@@ -270,17 +271,9 @@ const SketchDemoScene: React.FC = () => {
 
   const sheet2 = (
     <g>
-      <text
-        x={1850}
-        y={64}
-        textAnchor="end"
-        fontFamily="monospace"
-        fontWeight={700}
-        fontSize={22}
-        fill={SKETCH_COLORS.graphite}
-      >
+      <DraftingSheetLabel x={1850} y={64} title fontFamily="monospace">
         DWG-02 · AIR VENT BALANCE
-      </text>
+      </DraftingSheetLabel>
 
       <CircledIndex index={3} cx={350} cy={195} r={36} startFrame={902} endFrame={938} tone="cobalt" />
       <PenText

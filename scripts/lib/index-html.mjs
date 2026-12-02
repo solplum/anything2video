@@ -2,7 +2,35 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT} from './catalog.mjs';
 
+import {atomicWrite} from './files.mjs';
+import {lockDirectory} from './lock.mjs';
+import {indexStatus} from './provenance.mjs';
+
+const indexHeader = '<!doctype html>\n<!-- a2v:runs-index -->';
+
+export function isRunsIndex(root) {
+  const file = path.join(root, 'index.html');
+  if (!fs.lstatSync(file, {throwIfNoEntry: false})?.isFile()) return false;
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(indexHeader.length);
+    fs.readSync(fd, buf);
+    return buf.toString() === indexHeader;
+  } finally { fs.closeSync(fd); }
+}
+
+export function invalidateRunsIndex(root) {
+  atomicWrite(path.join(root, 'index.html'), indexHeader + '<p>Updating run certifications.</p>');
+}
+
 export function buildRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
+  fs.mkdirSync(runsRoot, {recursive: true});
+  const unlock = lockDirectory(runsRoot, true);
+  try { invalidateRunsIndex(runsRoot); return writeRunsIndex(runsRoot); }
+  finally { unlock(); }
+}
+
+export function writeRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
   fs.mkdirSync(runsRoot, {recursive: true});
   const rows = [];
 
@@ -20,12 +48,7 @@ export function buildRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
       const base = `${film.slug}-${film.style}`;
       const mp4 = `${base}.mp4`;
       const srt = `${base}.srt`;
-      for (const relAsset of ['poster.jpg', 'contact.jpg', 'treatment.md', 'script.md', mp4, srt]) {
-        const assetPath = path.join(runDir, relAsset);
-        if (!fs.existsSync(assetPath)) {
-          throw new Error(`Missing deliverable required for runs/index.html: ${assetPath}`);
-        }
-      }
+      const status = indexStatus(runDir, film, report);
       rows.push({
         slug: film.slug,
         style: film.style,
@@ -33,11 +56,12 @@ export function buildRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
         relDir: `./${slugEnt.name}/${styleEnt.name}`,
         mp4,
         srt,
-        passed: Boolean(report.passed),
-        duration: Number(report.video?.duration || 0),
-        lufs: report.audio?.lufs,
-        richness: report.richness?.meanDiff,
-        renderSec: report.render?.renderSec,
+        status,
+        passed: status === 'PASS',
+        duration: Number(report?.video?.duration || 0),
+        lufs: report?.audio?.lufs,
+        richness: report?.richness?.meanDiff,
+        renderSec: report?.render?.renderSec,
       });
     }
   }
@@ -47,13 +71,13 @@ export function buildRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
   const cards = rows
     .map(
       (r) => `
-    <div class="card ${r.passed ? 'ok' : 'fail'}">
+    <div class="card ${r.status === 'FAIL' || r.status === 'STALE' ? 'fail' : 'ok'}">
       <div class="head">
         <strong>${r.topic}</strong>
         <code>${r.style}</code>
       </div>
       <div class="meta">
-        ${r.passed ? 'PASS' : 'FAIL'} · ${r.duration.toFixed(1)}s · ${r.lufs ?? '-'} LUFS · rich=${r.richness ?? '-'} · render=${r.renderSec ?? '-'}s
+        ${r.status} · ${r.duration.toFixed(1)}s · ${r.lufs ?? '-'} LUFS · rich=${r.richness?.toFixed(3) ?? '-'} · render=${r.renderSec ?? '-'}s
       </div>
       <video controls preload="metadata" poster="${r.relDir}/poster.jpg" src="${r.relDir}/${r.mp4}"></video>
       <div class="links">
@@ -67,7 +91,7 @@ export function buildRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
     )
     .join('\n');
 
-  const html = `<!doctype html>
+  const html = `${indexHeader}
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
@@ -90,14 +114,14 @@ export function buildRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
 </head>
 <body>
   <h1>anything2video · 成片索引</h1>
-  <div class="sub">共 ${rows.length} 部（1920×1080 @ 30fps · 全部经过门禁校验）</div>
+  <div class="sub">共 ${rows.length} 部（1920×1080 @ 30fps）</div>
   <div class="grid">${cards}
   </div>
 </body>
 </html>
 `;
   const outPath = path.join(runsRoot, 'index.html');
-  fs.writeFileSync(outPath, html);
+  atomicWrite(outPath, html);
   console.log(`[index] ${rows.length} film(s) -> ${outPath}`);
   return {outPath, count: rows.length, rows};
 }

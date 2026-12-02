@@ -76,3 +76,25 @@ test('validateScript enforces 200-420 chars, <=28 line, no layout fields, no met
   });
   assert.ok(validateScript(tooShort, tooShort.sources).some((e) => e.includes('200..420')));
 });
+
+test('every cited record matches research, while uncited records may be omitted', () => {
+  const s = makeValidScript();
+  const [source] = s.sources;
+  for (const rs of [[{...source, id: 'S9'}], [{...source, url: 'inline://user-content'}], [source, source]]) {
+    assert.ok(validateScript(s, rs).length > 0);
+  }
+  assert.deepEqual(validateScript(s, [source, {...source, id: 'unused', url: 'file:///tmp/source'}]), []);
+  assert.ok(validateScript({...s, sources: [source, source]}).some((e) => /duplicate/.test(e)));
+  assert.match(renderScriptMarkdown(s, {grounded: true, sources: []}), /Grounded: false/);
+});
+
+test('narration interchange rejects directives, separators and anchor-only text with line identity', () => {
+  for (const line of ['# note', '@EN: text', '| |', '{#name}|', 'one\n# CHAPTER 7 another', 42]) {
+    const s = makeValidScript();
+    s.beats[0].narration[0] = line;
+    assert.ok(validateScript(s).some((e) => e.includes('B01') && e.includes('narration[0]')));
+  }
+  const s = makeValidScript();
+  s.beats[0].narration[0] = '甲|{#first}乙';
+  assert.deepEqual(validateScript(s), []);
+});

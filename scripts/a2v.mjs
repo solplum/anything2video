@@ -33,11 +33,13 @@ async function main(argv) {
     console.log(`Usage: node scripts/a2v.mjs <${Object.keys(COMMANDS).join('|')}> [options]`);
     process.exit(cmd ? 0 : 1);
   }
-  const fn = COMMANDS[cmd];
-  if (!fn) {
+  if (!Object.hasOwn(COMMANDS, cmd)) {
     throw new Error(`Unknown command "${cmd}". Available: ${Object.keys(COMMANDS).join(', ')}`);
   }
-  await fn(argv.slice(3));
+  if (['doctor', 'index', 'catalog'].includes(cmd) && argv.length > 3) {
+    throw new Error(`Unexpected argument for ${cmd}: ${argv[3]}`);
+  }
+  await COMMANDS[cmd](argv.slice(3));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

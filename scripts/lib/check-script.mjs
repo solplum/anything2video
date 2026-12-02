@@ -10,6 +10,24 @@ const MOODS = new Set(['tech', 'upbeat', 'knowledge', 'epic', 'calm']);
 const charCount = (s) => [...String(s ?? '').trim()].length;
 const nonWsCount = (s) => [...String(s ?? '').replace(/\s+/g, '')].length;
 
+export function spokenChunks(line) {
+  return line.replace(/\{#[^}]*\}/g, '').split('|').map(s => s.trim()).filter(Boolean);
+}
+
+function sourceMap(records, label, errors) {
+  const urls = new Map();
+  if (!Array.isArray(records)) errors.push(`${label} must be an array`);
+  else for (const rec of records) {
+    if (!rec || !['id','title','url'].every(k => typeof rec[k] === 'string' && rec[k].trim()) || !URL.canParse(rec.url)) {
+      errors.push(`${label}: invalid source record`);
+      continue;
+    }
+    if (urls.has(rec.id)) errors.push(`${label}: duplicate source id ${rec.id}`);
+    urls.set(rec.id, rec.url);
+  }
+  return urls;
+}
+
 export function validateScript(script, researchSources = []) {
   const errors = [];
   if (!script || typeof script !== 'object') return ['script.json must be an object'];
@@ -25,17 +43,9 @@ export function validateScript(script, researchSources = []) {
   if (typeof script.title !== 'string' || !script.title.trim()) errors.push('title must be non-empty string');
   if (!MOODS.has(script.mood)) errors.push(`mood "${script.mood}" must be one of ${[...MOODS].join(', ')}`);
 
-  if (!Array.isArray(script.sources)) {
-    errors.push('sources must be an array');
-  }
-  const sourceIds = new Set(Array.isArray(script.sources) ? script.sources.map((s) => s?.id).filter(Boolean) : []);
-  if (researchSources.length > 0) {
-    for (const rs of researchSources) {
-      if (rs?.id && !sourceIds.has(rs.id)) {
-        // Not strictly required to copy every unused research source, only cited ones must exist
-      }
-    }
-  }
+  const sources = sourceMap(script.sources, 'script.sources', errors);
+  const research = sourceMap(researchSources, 'research.sources', errors);
+  const anchors = new Set();
 
   if (!Array.isArray(script.beats) || script.beats.length < 3) {
     errors.push('beats must be an array with at least 3 beats');
@@ -67,11 +77,13 @@ export function validateScript(script, researchSources = []) {
       errors.push(`${pfx}: sourceIds must be an array`);
     } else {
       for (const sid of b.sourceIds) {
-        if (!sourceIds.has(sid)) {
+        if (!sources.has(sid)) {
           errors.push(`${pfx}: sourceId "${sid}" missing from script.sources`);
+        } else if (research.size && research.get(sid) !== sources.get(sid)) {
+          errors.push(`${pfx}: sourceId "${sid}" missing or URL differs from research record`);
         }
       }
-      if (researchSources.length > 0 && idx > 0 && idx < script.beats.length - 1 && b.sourceIds.length === 0) {
+      if (research.size > 0 && idx > 0 && idx < script.beats.length - 1 && b.sourceIds.length === 0) {
         errors.push(`${pfx}: factual middle beat must cite at least one sourceId when research sources exist`);
       }
     }
@@ -84,6 +96,17 @@ export function validateScript(script, researchSources = []) {
           errors.push(`${pfx}.narration[${li}]: empty line`);
           return;
         }
+        const normalized = spokenChunks(line);
+        if (/^[#@]/.test(line.trim()) || /[\r\n\u0085\u2028\u2029\v\f\x1c-\x1e]/u.test(line) || !normalized.length) {
+          errors.push(`${pfx}.narration[${li}]: reserved directive or line has no spoken chunks`);
+        }
+        for (const m of line.matchAll(/\{#([^}]*)\}/g)) {
+          if (!/^[a-z][a-z0-9_-]{0,39}$/.test(m[1]) || anchors.has(m[1]) || !spokenChunks(line.slice(m.index + m[0].length)).length) {
+            errors.push(`${pfx}.narration[${li}]: invalid or duplicate anchor ${m[1]}`);
+          }
+          anchors.add(m[1]);
+        }
+        if (line.replace(/\{#[^}]*\}/g, '').includes('{#')) errors.push(`${pfx}.narration[${li}]: unclosed anchor`);
         const mMeta = line.match(FORBIDDEN_META_RE);
         if (mMeta) {
           errors.push(`${pfx}.narration[${li}]: forbidden meta-narration word "${mMeta[0]}"`);
@@ -105,7 +128,7 @@ export function validateScript(script, researchSources = []) {
   }
 
   const firstBeat = script.beats[0];
-  const firstLine = firstBeat?.narration?.[0]?.trim() || '';
+  const firstLine = typeof firstBeat?.narration?.[0] === 'string' ? firstBeat.narration[0].trim() : '';
   if (!firstLine) {
     errors.push('beats[0] must have a non-empty opening hook line');
   } else if (GENERIC_HOOK_RE.test(firstLine)) {
@@ -116,7 +139,7 @@ export function validateScript(script, researchSources = []) {
 }
 
 export function renderScriptMarkdown(script, research) {
-  const grounded = Boolean(research?.grounded ?? (script.sources?.length > 0));
+  const grounded = Boolean(research?.grounded && research?.sources?.length && script.sources?.length);
   const lines = [
     `# ${script.title}`,
     '',
@@ -150,23 +173,30 @@ export function runCheckScript(argv) {
     else throw new Error(`Unknown flag for check-script: ${argv[i]}`);
   }
   const {film, runDir} = resolveFilmContext(filmArg);
+  const {script, research} = loadValidatedScript(film, runDir);
+  const scriptMdPath = path.join(runDir, 'script.md');
+  fs.writeFileSync(scriptMdPath, renderScriptMarkdown(script, research));
+  console.log(`[check-script] OK -> ${scriptMdPath}`);
+  return {script, scriptMdPath};
+}
+
+export function loadValidatedScript(film, runDir) {
   const scriptPath = path.join(runDir, 'script.json');
   if (!fs.existsSync(scriptPath)) {
     throw new Error(`script.json not found: ${scriptPath}`);
   }
   const script = JSON.parse(fs.readFileSync(scriptPath, 'utf8'));
+  const defaultPath = path.join(path.basename(runDir) === film.style ? path.dirname(runDir) : runDir, 'research.json');
+  const researchPath = path.resolve(runDir, film.researchPath ?? defaultPath);
   const research =
-    film.researchPath && fs.existsSync(film.researchPath)
-      ? JSON.parse(fs.readFileSync(film.researchPath, 'utf8'))
+    researchPath && fs.existsSync(researchPath)
+      ? JSON.parse(fs.readFileSync(researchPath, 'utf8'))
       : {grounded: false, sources: []};
 
-  const errors = validateScript(script, research.sources || []);
+  const errors = validateScript(script, research.sources ?? null);
   if (errors.length > 0) {
-    throw new Error(`check-script failed (${errors.length} error(s)):\n- ${errors.join('\n- ')}`);
+    throw new Error(`Invalid script.json (${errors.length} error(s)):\n- ${errors.join('\n- ')}`);
   }
 
-  const scriptMdPath = path.join(runDir, 'script.md');
-  fs.writeFileSync(scriptMdPath, renderScriptMarkdown(script, research));
-  console.log(`[check-script] OK -> ${scriptMdPath}`);
-  return {script, scriptMdPath};
+  return {script, research};
 }

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {checkedPath, component} from './files.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, '../..');
 export const TEMPLATE_DIR = path.join(REPO_ROOT, 'template');
@@ -65,21 +67,26 @@ export function getStyleMeta(id) {
   return found;
 }
 
-export function resolveFilmContext(filmArg) {
+export function resolveFilmPath(filmArg) {
   if (!filmArg) throw new Error('--film <film.json|runDir> is required');
   const abs = path.resolve(filmArg);
   const filmJsonPath = fs.existsSync(abs) && fs.statSync(abs).isDirectory() ? path.join(abs, 'film.json') : abs;
-  if (!fs.existsSync(filmJsonPath)) {
-    throw new Error(`film.json not found: ${filmJsonPath}`);
-  }
+  return checkedPath(filmJsonPath);
+}
+
+export function resolveFilmContext(filmArg) {
+  const filmJsonPath = resolveFilmPath(filmArg);
+  if (!fs.existsSync(filmJsonPath)) throw new Error(`film.json not found: ${filmJsonPath}`);
   const film = JSON.parse(fs.readFileSync(filmJsonPath, 'utf8'));
+  component(film.slug, 'slug');
+  getStyleMeta(component(film.style, 'style'));
   const runDir = path.dirname(filmJsonPath);
   return {filmJsonPath, film, runDir};
 }
 
 function buildReadmeSection(styles) {
   const groups = ['medium', 'card', 'editorial'];
-  const lines = ['<!-- style-catalog:start -->', '## 10 种风格（纯程序图形 · 独立介质引擎）', ''];
+  const lines = ['<!-- style-catalog:start -->', `## ${styles.length} 种风格（纯程序图形 · 独立介质引擎）`, ''];
   for (const fam of groups) {
     const items = styles.filter((s) => s.family === fam);
     lines.push(`### ${FAMILY_LABELS[fam]}（${items.length} 个）`, '');
@@ -96,6 +103,14 @@ function buildReadmeSection(styles) {
   }
   lines.push('<!-- style-catalog:end -->');
   return lines.join('\n');
+}
+
+export function replaceCatalogSection(cur, block) {
+  const markers = cur.match(/<!-- style-catalog:(?:start|end) -->/g) || [];
+  if (markers.join(' ') !== '<!-- style-catalog:start --> <!-- style-catalog:end -->') {
+    throw new Error('README requires exactly one ordered pair of style-catalog markers');
+  }
+  return cur.replace(/<!-- style-catalog:start -->[\s\S]*?<!-- style-catalog:end -->/, () => block);
 }
 
 export function generateDocsAndSamples() {
@@ -115,6 +130,8 @@ export function generateDocsAndSamples() {
     })),
   };
 
+  const readmePath = path.join(REPO_ROOT, 'README.md');
+  const next = replaceCatalogSection(fs.readFileSync(readmePath, 'utf8'), buildReadmeSection(styles));
   const samplesDir = path.join(REPO_ROOT, 'samples');
   fs.mkdirSync(path.join(samplesDir, 'posters'), {recursive: true});
   fs.writeFileSync(path.join(samplesDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
@@ -140,7 +157,7 @@ export function generateDocsAndSamples() {
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>anything2video · 10 Styles</title>
+  <title>anything2video · ${styles.length} Styles</title>
   <style>
     body { margin: 0; padding: 28px; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; background: #0d1017; color: #eef2f7; }
     h1 { margin: 0 0 8px; font-size: 26px; }
@@ -156,7 +173,7 @@ export function generateDocsAndSamples() {
   </style>
 </head>
 <body>
-  <h1>anything2video · 10 种风格</h1>
+  <h1>anything2video · ${styles.length} 种风格</h1>
   <div class="sub">纯程序化图形 · 每种风格独立介质引擎 · 1920×1080 @ 30fps</div>
   <div class="grid">
 ${cards}
@@ -166,13 +183,5 @@ ${cards}
 `;
   fs.writeFileSync(path.join(samplesDir, 'index.html'), html);
 
-  const readmePath = path.join(REPO_ROOT, 'README.md');
-  if (fs.existsSync(readmePath)) {
-    const cur = fs.readFileSync(readmePath, 'utf8');
-    const block = buildReadmeSection(styles);
-    if (/<!-- style-catalog:start -->[\s\S]*<!-- style-catalog:end -->/.test(cur)) {
-      const next = cur.replace(/<!-- style-catalog:start -->[\s\S]*<!-- style-catalog:end -->/, block);
-      fs.writeFileSync(readmePath, next);
-    }
-  }
+  fs.writeFileSync(readmePath, next);
 }

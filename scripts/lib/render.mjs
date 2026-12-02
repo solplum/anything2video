@@ -1,8 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {REPO_ROOT, resolveFilmContext} from './catalog.mjs';
+import {randomUUID} from 'node:crypto';
+import {TEMPLATE_DIR} from './catalog.mjs';
+import {checkedPath, copyDirRecursive, disjoint, treeDigest, writeJson} from './files.mjs';
+import {generationDir, renderDigests} from './provenance.mjs';
+import {withRunStage} from './run-state.mjs';
 import {runMusicStage} from './music.mjs';
-import {bundleAndSelect, createTempPublicDir, resolveFilmInputs, scanSourceHygiene} from './remotion-host.mjs';
+import {
+  bundleAndSelect,
+  createTempPublicDir,
+  resolveFilmInputs,
+  scanSourceHygiene,
+  selectionIdentity,
+  verifySelection,
+} from './remotion-host.mjs';
 
 function fmtSrtTime(frame, fps = 30) {
   const ms = Math.max(0, Math.round(((frame - 1) / fps) * 1000));
@@ -18,21 +29,19 @@ export function writeSrt(timeline, outPath) {
   let n = 1;
   for (const s of timeline.sentences) {
     for (const sub of s.subs) {
-      blocks.push(`${n++}\n${fmtSrtTime(sub.from, timeline.fps || 30)} --> ${fmtSrtTime(sub.to, timeline.fps || 30)}\n${sub.text}\n`);
+      blocks.push(
+        `${n++}\n${fmtSrtTime(sub.from, timeline.fps || 30)} --> ${fmtSrtTime(sub.to, timeline.fps || 30)}\n${sub.text}\n`
+      );
     }
   }
   fs.writeFileSync(outPath, blocks.join('\n'));
 }
 
-function copyDirRecursive(src, dst) {
-  fs.rmSync(dst, {recursive: true, force: true});
-  fs.mkdirSync(dst, {recursive: true});
-  for (const ent of fs.readdirSync(src, {withFileTypes: true})) {
-    const s = path.join(src, ent.name);
-    const d = path.join(dst, ent.name);
-    if (ent.isDirectory()) copyDirRecursive(s, d);
-    else fs.copyFileSync(s, d);
-  }
+function checkRenderSpeed(elapsedMs, frames) {
+  const msPerFrame = elapsedMs / frames;
+  if (!Number.isFinite(msPerFrame) || msPerFrame > 400)
+    throw new Error(`Render speed ${msPerFrame} ms/frame exceeded 400 ms/frame limit`);
+  return msPerFrame;
 }
 
 export async function runRender(argv) {
@@ -45,92 +54,123 @@ export async function runRender(argv) {
     else throw new Error(`Unknown flag for render: ${k}`);
   }
 
-  const {film, runDir} = resolveFilmContext(filmArg);
+  return withRunStage(filmArg, 'render', (ctx) => renderFilm(ctx, noSubtitles));
+}
+
+async function renderFilm({film, runDir, owner, setPhase}, noSubtitles) {
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
 
   const hygieneIssues = scanSourceHygiene(filmDir);
   if (hygieneIssues.length > 0) {
-    throw new Error(`Render refused due to source hygiene violations in ${film.filmDir}:\n- ${hygieneIssues.join('\n- ')}`);
+    throw new Error(
+      `Render refused due to source hygiene violations in ${film.filmDir}:\n- ${hygieneIssues.join('\n- ')}`
+    );
   }
 
-  const durSec = timeline.totalFrames / (timeline.fps || 30);
-  const pubDir = createTempPublicDir(runDir, 'render', Math.ceil(durSec) + 1);
-  let serveUrl;
-
+  const generation = randomUUID();
+  const archive = generationDir(runDir, generation);
+  const snapshot = path.join(runDir, 'film-src');
+  disjoint(filmDir, snapshot);
+  const stage = fs.mkdtempSync(path.join(runDir, '.render-'));
+  let pubDir;
+  let firstBundle;
+  let finalBundle;
   try {
-    const inputProps = {
-      style: film.style,
-      slug: film.slug,
-      script,
-      timeline,
-      audioSrc: 'audio.wav',
-      noSubtitles,
-    };
-
-    const sel = await bundleAndSelect({entryPath, pubDir, inputProps});
-    serveUrl = sel.serveUrl;
-    const {composition, renderer, browserExecutable} = sel;
-    const manifest = composition.props?.manifest;
-    if (!manifest || !Array.isArray(manifest.events) || !Array.isArray(manifest.texts)) {
-      throw new Error('calculateMetadata did not return a valid manifest (events + texts)');
+    const base = `${film.slug}-${film.style}`;
+    const renderProps = {style: film.style, slug: film.slug, script, timeline, audioSrc: 'audio.wav', noSubtitles};
+    copyDirRecursive(filmDir, path.join(stage, 'film-src'));
+    for (const name of ['film.json', 'timeline.json', 'script.json', 'audio_narration.wav']) {
+      fs.copyFileSync(checkedPath(path.join(runDir, name)), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
     }
-
-    const eventsPath = path.join(runDir, 'events.json');
-    const textsPath = path.join(runDir, 'texts.json');
-    fs.writeFileSync(eventsPath, JSON.stringify(manifest.events, null, 2) + '\n');
-    fs.writeFileSync(textsPath, JSON.stringify(manifest.texts, null, 2) + '\n');
-
-    const {wavPath} = runMusicStage({film, runDir, eventsPath});
+    pubDir = createTempPublicDir(runDir, 'render', timeline.totalFrames / timeline.fps + 1);
+    const options = {entryPath, inputProps: renderProps, pubDir};
+    const first = await bundleAndSelect(options);
+    firstBundle = first.serveUrl;
+    const selection = selectionIdentity(first.composition);
+    const {events, texts} = selection.manifest;
+    const eventsPath = path.join(stage, 'events.json');
+    writeJson(eventsPath, events);
+    writeJson(path.join(stage, 'texts.json'), texts);
+    const {wavPath} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath});
     fs.copyFileSync(wavPath, path.join(pubDir, 'audio.wav'));
 
-    // Re-bundle after writing the real mixed audio.wav so Remotion's staticFiles manifest and audio length match.
-    fs.rmSync(serveUrl, {recursive: true, force: true});
-    const selWithAudio = await bundleAndSelect({entryPath, pubDir, inputProps});
-    serveUrl = selWithAudio.serveUrl;
-
-    const outBase = `${film.slug}-${film.style}`;
-    const mp4Path = path.join(runDir, `${outBase}.mp4`);
-    const srtPath = path.join(runDir, `${outBase}.srt`);
-
-    const t0 = Date.now();
-    await selWithAudio.renderer.renderMedia({
-      composition: selWithAudio.composition,
-      serveUrl,
+    const sourceArchive = path.join(stage, 'source');
+    const selected = await bundleAndSelect({...options, sourceArchive});
+    finalBundle = selected.serveUrl;
+    setPhase('render-selection');
+    verifySelection(selection, selected.composition);
+    if (treeDigest(filmDir) !== treeDigest(path.join(stage, 'film-src')))
+      throw new Error('Film source changed during render setup');
+    if (selection.durationInFrames !== timeline.totalFrames || selection.fps !== timeline.fps)
+      throw new Error('Composition disagrees with timeline');
+    const mp4 = base + '.mp4',
+      srt = base + '.srt';
+    setPhase('render-encode');
+    const start = performance.now();
+    await selected.renderer.renderMedia({
+      composition: selected.composition,
+      serveUrl: finalBundle,
+      inputProps: renderProps,
       codec: 'h264',
       audioCodec: 'aac',
-      outputLocation: mp4Path,
-      inputProps: selWithAudio.composition.props,
-      browserExecutable: selWithAudio.browserExecutable,
-      overwrite: true,
+      outputLocation: path.join(stage, mp4),
+      browserExecutable: selected.browserExecutable,
       logLevel: 'warn',
     });
-    const renderSec = Number(((Date.now() - t0) / 1000).toFixed(2));
-    const msPerFrame = Number(((renderSec * 1000) / Math.max(1, timeline.totalFrames)).toFixed(1));
-
-    writeSrt(timeline, srtPath);
-    copyDirRecursive(filmDir, path.join(runDir, 'film-src'));
-
+    const elapsed = performance.now() - start;
+    setPhase('render-speed');
+    const msPerFrame = checkRenderSpeed(elapsed, timeline.totalFrames);
+    setPhase('render-publication');
+    writeSrt(timeline, path.join(stage, srt));
+    fs.renameSync(finalBundle, path.join(stage, 'bundle'));
+    finalBundle = null;
+    const deps = path.join(sourceArchive, 'template');
+    fs.mkdirSync(deps, {recursive: true});
+    fs.copyFileSync(path.join(TEMPLATE_DIR, 'package-lock.json'), path.join(deps, 'package-lock.json'));
     const meta = {
+      generation,
       slug: film.slug,
       style: film.style,
-      mp4Path,
-      srtPath,
-      frames: timeline.totalFrames,
-      fps: timeline.fps || 30,
-      renderSec,
-      msPerFrame,
-      eventCount: manifest.events.length,
-      textBlockCount: manifest.texts.length,
+      renderProps,
+      selection,
       noSubtitles,
+      frames: timeline.totalFrames,
+      fps: timeline.fps,
+      renderSec: elapsed / 1000,
+      msPerFrame,
+      mp4Path: path.join(runDir, mp4),
+      srtPath: path.join(runDir, srt),
+      eventCount: events.length,
+      textBlockCount: texts.length,
+      digests: renderDigests(stage, stage, film),
     };
-    fs.writeFileSync(path.join(runDir, 'render.meta.json'), JSON.stringify(meta, null, 2) + '\n');
-    console.log(`[render] mp4=${mp4Path} frames=${timeline.totalFrames} render=${renderSec}s (${msPerFrame} ms/frame)`);
-    if (msPerFrame > 400) {
-      throw new Error(`Render speed ${msPerFrame} ms/frame exceeded 400 ms/frame limit`);
+    const outputs = [
+      mp4,
+      srt,
+      'audio_mix.wav',
+      'audio_raw_mix.wav',
+      'audio_foley.wav',
+      'foley.meta.json',
+      'mix.meta.json',
+      'events.json',
+      'texts.json',
+    ];
+    for (const name of outputs) checkedPath(path.join(runDir, name));
+    writeJson(path.join(stage, 'render.meta.json'), meta);
+    fs.mkdirSync(path.dirname(archive), {recursive: true});
+    fs.renameSync(stage, archive);
+    // Archive bytes stay immutable even if an editor changes a current file in place.
+    fs.mkdirSync(stage);
+    for (const name of outputs) {
+      fs.copyFileSync(path.join(archive, name), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
+      fs.renameSync(path.join(stage, name), path.join(runDir, name));
     }
+    copyDirRecursive(path.join(archive, 'film-src'), snapshot);
+    writeJson(path.join(runDir, 'render.meta.json'), meta);
+    console.log(`[render] ${meta.mp4Path} generation=${generation} (${msPerFrame.toFixed(1)} ms/frame)`);
     return meta;
   } finally {
-    if (serveUrl) fs.rmSync(serveUrl, {recursive: true, force: true});
-    fs.rmSync(pubDir, {recursive: true, force: true});
+    for (const dir of [pubDir, firstBundle, finalBundle, stage])
+      if (dir) fs.rmSync(dir, {recursive: true, force: true});
   }
 }

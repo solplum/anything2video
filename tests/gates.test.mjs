@@ -2,7 +2,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {REPO_ROOT} from '../scripts/lib/catalog.mjs';
-import {RICHNESS_THRESHOLD, checkReadability, measureRichness} from '../scripts/lib/check.mjs';
+import {RICHNESS_THRESHOLD, checkReadability, measureRichness, assessRichness, audioLevels, coversVideo, detectIntervals, measureAudio, runCheck} from '../scripts/lib/check.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import {execFileSync} from 'node:child_process';
 
 test('checkReadability enforces visible hold time, fontSize >= 40, and 170px subtitle exclusion', () => {
   const passRes = checkReadability(
@@ -80,4 +83,167 @@ test('measureRichness strictly rejects legacy card-based baseline films', () => 
   const rKinetic = measureRichness(kineticOld, RICHNESS_THRESHOLD);
   assert.equal(rFlat.passed, false, `Expected runs/sky/flat.mp4 to fail richness (${rFlat.meanDiff} vs ${RICHNESS_THRESHOLD})`);
   assert.equal(rKinetic.passed, false, `Expected runs/print/kinetic-type.mp4 to fail richness (${rKinetic.meanDiff} vs ${RICHNESS_THRESHOLD})`);
+});
+
+test('readability validates all fields before granting an exemption', () => {
+  const ok = {
+    id: 'word',
+    text: '一',
+    fromFrame: 1,
+    writeEndFrame: 20,
+    toFrame: 90,
+    fontSize: 40,
+    box: [1, 1, 500, 910],
+  };
+  for (const block of [
+    null,
+    [],
+    {...ok, id: ' '},
+    {...ok, box: []},
+    {...ok, box: {}},
+    {...ok, box: [1, 1, 0, 2]},
+    {...ok, box: [0, 0, NaN, 20]},
+    {...ok, pass: 'false'},
+    {...ok, fontSize: NaN},
+    {...ok, writeEndFrame: undefined},
+    {...ok, fromFrame: 0},
+    {...ok, writeEndFrame: 0},
+    {...ok, toFrame: 91},
+    {...ok, fromFrame: 1.2},
+    {...ok, text: ' '},
+  ]) {
+    assert.equal(checkReadability([block], 30, 90).passed, false, JSON.stringify(block));
+  }
+  assert.equal(checkReadability([ok], 30, 90).passed, true);
+  assert.equal(checkReadability([{...ok, fromFrame: 0}]).passed, true);
+  assert.equal(checkReadability([{...ok, pass: true}], 30, 90).passed, false);
+  assert.equal(checkReadability([ok, {...ok, pass: true, fontSize: -1}], 30, 90).passed, false);
+  assert.equal(
+    checkReadability([ok, {...ok, pass: true, text: '', fontSize: 1, box: [1, 1, 5, 1080]}], 30, 90).passed,
+    true
+  );
+});
+
+test('full precision loudness and richness limits are inclusive', () => {
+  const ceiling = 10 ** (-1.5 / 20);
+  assert.equal(audioLevels(-17, ceiling).passed, true);
+  assert.equal(audioLevels(-15, ceiling - 1e-6).passed, true);
+  for (const [i, p] of [
+    [-17.000001, 0.5],
+    [-14.999999, 0.5],
+    [-16, ceiling + 1e-6],
+  ])
+    assert.equal(audioLevels(i, p).passed, false);
+  assert.throws(() => audioLevels(null, undefined));
+  assert.equal(assessRichness({meanDiff: 6.9996, maxConsecLowPairs: 0}, 7).passed, false);
+  assert.equal(assessRichness({meanDiff: 10, maxConsecLowPairs: 2}, 7).passed, false);
+  for (const style of ['chalkboard', 'kinetic-type']) {
+    const file = path.join(REPO_ROOT, 'runs', `demo-${style}`, style, `demo-${style}-${style}.mp4`);
+    assert.ok(measureAudio(file).truePeakLinear > ceiling);
+  }
+});
+
+test('AAC coverage accounts for priming, gaps, trailing padding and a short audio track', () => {
+  const v = {time_base: '1/30', start_pts: 0, duration_ts: 150};
+  const a = {time_base: '1/48000', sample_rate: 48000, start_pts: 0, duration_ts: 240000};
+  const packets = [
+    {pts: -1024, duration: 1024, side_data_list: [{side_data_type: 'Skip Samples', skip_samples: 1024}]},
+    {pts: 0, duration: 240000},
+  ];
+  assert.equal(coversVideo(a, v, packets), true);
+  assert.equal(coversVideo({...a, duration_ts: 144000}, v, packets), false);
+  assert.equal(coversVideo(a, v, [{pts: 100, duration: 240000}]), false);
+  assert.equal(
+    coversVideo(a, v, [
+      {pts: 0, duration: 240000, side_data_list: [{side_data_type: 'Skip Samples', discard_padding: 100}]},
+    ]),
+    false
+  );
+});
+
+test('FFmpeg measures silence overlap and strictly more than 15 black frames through EOF', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), '海报 "A" $5 '));
+  t.after(() => fs.rmSync(tmp, {recursive: true, force: true}));
+  for (const blackFrames of [15, 16]) {
+    const mp4 = path.join(tmp, blackFrames + '.mp4');
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=white:s=64x64:r=30:d=4',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=48000:cl=stereo:d=4',
+      '-vf',
+      `drawbox=c=black:t=fill:enable='gte(n,${120 - blackFrames})'`,
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      mp4,
+    ]);
+    const {silBad, blkBad} = detectIntervals(mp4, 3.9, 4);
+    assert.equal(silBad.length, 0);
+    assert.equal(blkBad.length, blackFrames === 16 ? 1 : 0);
+    assert.equal(detectIntervals(mp4, 0, 2.51).silBad.length, 1);
+    assert.equal(measureAudio(mp4).passed, false);
+  }
+});
+
+test('invalid explicit thresholds publish a failed report', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'threshold-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'test', style: 'flat'}));
+  for (const value of [[], ['-1'], ['Infinity'], ['no'], ['']]) {
+    await assert.rejects(runCheck(['--film', dir, '--richness-threshold', ...value]), /threshold/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'report.json'))).passed, false);
+  }
+});
+
+test('the first delivered AAC stream is measured even if a longer secondary stream is the default', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stream-identity-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const mp4 = path.join(dir, 'two-tracks.mp4');
+  execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=blue:s=64x64:r=30:d=5',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=duration=3',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=duration=5',
+    '-map',
+    '0:v:0',
+    '-map',
+    '1:a:0',
+    '-map',
+    '2:a:0',
+    '-filter:a:0',
+    'volume=0.05',
+    '-disposition:a:0',
+    '0',
+    '-disposition:a:1',
+    'default',
+    '-c:a',
+    'aac',
+    '-c:v',
+    'libx264',
+    mp4,
+  ]);
+  const query = (...opts) =>
+    JSON.parse(execFileSync('ffprobe', ['-v', 'error', ...opts, '-of', 'json', mp4], {encoding: 'utf8'}));
+  const {streams} = query('-show_streams');
+  const {packets} = query('-select_streams', 'a:0', '-show_packets');
+  assert.equal(coversVideo(streams[1], streams[0], packets), false);
+  assert.ok(measureAudio(mp4).integrated < -40);
 });
