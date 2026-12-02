@@ -1,10 +1,12 @@
 import {handwritingSchedule} from '../styles/handwriting';
+import {getAspectSpec} from './aspect';
 import {layoutStrokeLine, type HersheyFontName} from './strokes';
 import type {FilmManifest, HanziCharData, SoundEvent, TextBlock} from './types';
 
 type ManifestMeta = Pick<FilmManifest, 'style' | 'slug' | 'durationInFrames'> &
   Partial<Pick<FilmManifest, 'fps' | 'width' | 'height'>>;
 type GlyphData = Record<string, HanziCharData>;
+const defaultSpec = getAspectSpec();
 
 interface HandwritingLine {
   text: string;
@@ -120,8 +122,8 @@ export class ManifestBuilder {
     return {
       ...meta,
       fps: meta.fps ?? 30,
-      width: meta.width ?? 1920,
-      height: meta.height ?? 1080,
+      width: meta.width ?? defaultSpec.width,
+      height: meta.height ?? defaultSpec.height,
       events: events.sort((a, b) => a.frame - b.frame),
       texts: [...this.texts].sort((a, b) => a.fromFrame - b.fromFrame),
     };

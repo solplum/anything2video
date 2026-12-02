@@ -1,5 +1,6 @@
 import React, {createContext, useContext, useMemo} from 'react';
 import {Audio, Composition, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {aspectFromDimensions, getAspectSpec, type AspectRatio} from './aspect';
 import {ManifestBuilder} from './manifest';
 import {collectHanziFromStrings, loadHanziChars} from './strokes';
 import {Fonts} from './text';
@@ -12,6 +13,8 @@ export interface FilmContextValue extends FilmProps {
   fps: number;
   width: number;
   height: number;
+  aspect: AspectRatio;
+  safeBottom: number;
   time: TimeHelper;
   manifest: FilmManifest;
   hanziData: Record<string, HanziCharData>;
@@ -41,6 +44,7 @@ export interface DefineFilmOptions {
   style: string;
   slug: string;
   defaultAudioSrc?: string;
+  defaultAspect?: AspectRatio;
   defaultScript: ScriptJson;
   defaultTimeline: Timeline;
   collectHanziChars?: (ctx: {
@@ -59,7 +63,8 @@ export function defineFilm(options: DefineFilmOptions): {
   resolveProps: (props?: Partial<FilmProps>) => Promise<ResolvedFilmProps>;
   defaultProps: FilmProps;
 } {
-  const {style, slug, defaultScript, defaultTimeline, collectHanziChars, buildManifest, Component} = options;
+  const {style, slug, defaultAspect, defaultScript, defaultTimeline, collectHanziChars, buildManifest, Component} = options;
+  const defaultSpec = getAspectSpec(defaultAspect);
 
   const defaultProps = {
     style,
@@ -75,15 +80,17 @@ export function defineFilm(options: DefineFilmOptions): {
       throw new Error(`Expected style ${style}, received ${props.style}`);
     const script = props.script === undefined ? defaultScript : props.script;
     const timeline = props.timeline === undefined ? defaultTimeline : props.timeline;
+    const aspect = props.aspect ?? defaultAspect ?? '16:9';
+    const {width, height} = getAspectSpec(aspect);
     const time = createTimeHelper(timeline);
     const builder = new ManifestBuilder();
-    buildManifest({script, timeline, time, fps: time.fps, width: 1920, height: 1080, manifest: builder});
-    const meta = {style, slug: resolvedSlug, durationInFrames: time.totalFrames};
+    buildManifest({script, timeline, time, fps: time.fps, width, height, manifest: builder});
+    const meta = {style, slug: resolvedSlug, durationInFrames: time.totalFrames, width, height};
     const additional = collectHanziChars?.({script, timeline, time, manifest: builder.declaredManifest(meta)}) ?? [];
     const hanziData = await loadHanziChars(collectHanziFromStrings([...builder.handwritingTexts, ...additional]));
     const manifest = builder.build(meta, hanziData);
     return {
-      ...props, style, slug: resolvedSlug, script, timeline, manifest, hanziData,
+      ...props, style, slug: resolvedSlug, script, timeline, aspect, manifest, hanziData,
       audioSrc: props.audioSrc ?? defaultProps.audioSrc,
     };
   }
@@ -92,6 +99,7 @@ export function defineFilm(options: DefineFilmOptions): {
     const remotionFrame = useCurrentFrame();
     const frame = remotionFrame + 1;
     const {fps, width, height} = useVideoConfig();
+    const {aspect, safeBottom} = aspectFromDimensions(width, height);
     const time = useMemo(() => createTimeHelper(props.timeline), [props.timeline]);
     const {manifest, hanziData} = props;
     if (!manifest || !hanziData) throw new Error('FilmView requires props from resolveProps() or calculateMetadata');
@@ -104,11 +112,13 @@ export function defineFilm(options: DefineFilmOptions): {
         fps,
         width,
         height,
+        aspect,
+        safeBottom,
         time,
         manifest,
         hanziData,
       }),
-      [props, remotionFrame, frame, fps, width, height, time, manifest, hanziData]
+      [props, remotionFrame, frame, fps, width, height, aspect, safeBottom, time, manifest, hanziData]
     );
 
     return (
@@ -127,12 +137,13 @@ export function defineFilm(options: DefineFilmOptions): {
       component={FilmView}
       durationInFrames={defaultTimeline.totalFrames}
       fps={30}
-      width={1920}
-      height={1080}
+      width={defaultSpec.width}
+      height={defaultSpec.height}
       defaultProps={defaultProps}
       calculateMetadata={async ({props}) => {
         const resolved = await resolveProps(props);
-        return {durationInFrames: resolved.timeline.totalFrames, fps: 30, width: 1920, height: 1080, props: resolved};
+        const {durationInFrames, width, height} = resolved.manifest;
+        return {durationInFrames, fps: 30, width, height, props: resolved};
       }}
     />
   );

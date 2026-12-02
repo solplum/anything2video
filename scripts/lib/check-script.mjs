@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {resolveFilmContext} from './catalog.mjs';
+import {readJson} from './files.mjs';
 
 const FORBIDDEN_META_RE = /(资料|来源|文献|维基)/;
 const FORBIDDEN_LAYOUT_FIELDS = ['type', 'layout', 'scenes', 'style', 'card'];
@@ -28,7 +29,16 @@ function sourceMap(records, label, errors) {
   return urls;
 }
 
-export function validateScript(script, researchSources = []) {
+export function narrationLanguage(beats, lang) {
+  if (lang === 'zh' || lang === 'en') return lang;
+  const text = (Array.isArray(beats) ? beats : []).flatMap((beat) =>
+    Array.isArray(beat?.narration) ? beat.narration.filter((line) => typeof line === 'string') : []
+  ).map((line) => spokenChunks(line).join('')).join('');
+  const cjk = text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0;
+  return cjk > 0 && cjk >= 0.2 * nonWsCount(text) ? 'zh' : 'en';
+}
+
+export function validateScript(script, researchSources = [], options = {}) {
   const errors = [];
   if (!script || typeof script !== 'object') return ['script.json must be an object'];
 
@@ -47,8 +57,13 @@ export function validateScript(script, researchSources = []) {
   const research = sourceMap(researchSources, 'research.sources', errors);
   const anchors = new Set();
 
-  if (!Array.isArray(script.beats) || script.beats.length < 3) {
-    errors.push('beats must be an array with at least 3 beats');
+  const lang = narrationLanguage(script.beats, options.lang);
+  const long = options.duration === 'long';
+  const minBeats = long ? 5 : 3;
+  const maxLine = lang === 'zh' ? 28 : 72;
+  const [minChars, maxChars] = lang === 'zh' ? (long ? [550, 2000] : [200, 420]) : (long ? [1200, 4800] : [450, 1200]);
+  if (!Array.isArray(script.beats) || script.beats.length < minBeats) {
+    errors.push(`beats must be an array with at least ${minBeats} beats`);
     return errors;
   }
 
@@ -112,8 +127,8 @@ export function validateScript(script, researchSources = []) {
           errors.push(`${pfx}.narration[${li}]: forbidden meta-narration word "${mMeta[0]}"`);
         }
         const len = charCount(line);
-        if (len > 28) {
-          errors.push(`${pfx}.narration[${li}]: line length ${len} > 28 ("${line}")`);
+        if (len > maxLine) {
+          errors.push(`${pfx}.narration[${li}]: line length ${len} > ${maxLine} ("${line}")`);
         }
         totalNarrationChars += nonWsCount(line);
       });
@@ -123,8 +138,8 @@ export function validateScript(script, researchSources = []) {
     if (visMeta) errors.push(`${pfx}.visual: forbidden meta word "${visMeta[0]}"`);
   });
 
-  if (totalNarrationChars < 200 || totalNarrationChars > 420) {
-    errors.push(`total narration length ${totalNarrationChars} chars must be within 200..420`);
+  if (totalNarrationChars < minChars || totalNarrationChars > maxChars) {
+    errors.push(`total narration length ${totalNarrationChars} chars must be within ${minChars}..${maxChars}`);
   }
 
   const firstBeat = script.beats[0];
@@ -180,12 +195,12 @@ export function runCheckScript(argv) {
   return {script, scriptMdPath};
 }
 
-export function loadValidatedScript(film, runDir) {
+export function loadValidatedScript(film, runDir, scriptOverride) {
   const scriptPath = path.join(runDir, 'script.json');
   if (!fs.existsSync(scriptPath)) {
     throw new Error(`script.json not found: ${scriptPath}`);
   }
-  const script = JSON.parse(fs.readFileSync(scriptPath, 'utf8'));
+  const script = scriptOverride ?? readJson(scriptPath);
   const defaultPath = path.join(path.basename(runDir) === film.style ? path.dirname(runDir) : runDir, 'research.json');
   const researchPath = path.resolve(runDir, film.researchPath ?? defaultPath);
   const research =
@@ -193,7 +208,7 @@ export function loadValidatedScript(film, runDir) {
       ? JSON.parse(fs.readFileSync(researchPath, 'utf8'))
       : {grounded: false, sources: []};
 
-  const errors = validateScript(script, research.sources ?? null);
+  const errors = validateScript(script, research.sources ?? null, {lang: film?.lang, duration: film?.duration});
   if (errors.length > 0) {
     throw new Error(`Invalid script.json (${errors.length} error(s)):\n- ${errors.join('\n- ')}`);
   }

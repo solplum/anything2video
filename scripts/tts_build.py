@@ -16,14 +16,16 @@ TTS 引擎（`TTS_ENGINE`，默认 `auto` = 有 `MINIMAX_API_KEY` 时选 `minima
   minimax  `MINIMAX_API_KEY` 已设时的默认。按同章无间隔连续句（≤1500 字）整块调 MiniMax `/v1/t2a_v2`
            （`MINIMAX_TTS_MODEL=speech-2.6-hd`，中文 `MINIMAX_VOICE=Chinese (Mandarin)_Reliable_Executive`，
            英文 `MINIMAX_EN_VOICE=English_Trustworthy_Man`，`MINIMAX_SPEED=1.0`），44.1kHz FLAC + 词级 `subtitle_file` 自动切句。
-  edge     云端回退（zh `VOICE=zh-CN-YunyangNeural RATE=+2%`，en `EDGE_EN_VOICE=en-US-ChristopherNeural RATE=+0%`），词级边界。
+  edge     云端逐句合成，词级边界。`EDGE_VOICE` / `VOICE` 可覆盖默认音色，`EDGE_EN_VOICE` 可覆盖英文默认音色。
+  openai   `OPENAI_API_KEY`，可设置 `OPENAI_TTS_MODEL` / `OPENAI_TTS_VOICE` / `OPENAI_API_BASE`，逐句合成与比例计时。
+  elevenlabs `ELEVENLABS_API_KEY`，可设置 `ELEVENLABS_VOICE_ID` / `ELEVENLABS_MODEL_ID`，逐句合成与原生字符计时。
   kokoro   仅显式传 `TTS_ENGINE=kokoro` 时启用（本地推理，无词边界，逐块拼接；auto 不再尝试导入 kokoro）。
   语音后处理（`VOICE_FX`，tts_build 默认 `on`）：80Hz HPF → -20dBFS 2.5:1 RMS 压缩 → 5-9kHz 齿音抑制 → -18 LUFS 响度归一 → -1.5 dBFS 真峰值限幅（≤-1.0 dBTP）。
-  用户自带成品配音 wav 时走 scripts/align_narration.py 自动能量停顿对齐，免手填 timeline.ts 与 subs.ts。
-其它参数与环境变量：PROSODY_MODE（natural|fixed）、GAP/CHAPTER_GAP/LEAD/TAIL（帧）、--beat-grid / --no-beat-align。
+  用户自带干声时可用 scripts/align_whisperx.py 生成音轨及逐字符时间轴。
+其它参数与环境变量：PROSODY_MODE（natural|fixed）、GAP/CHAPTER_GAP/LEAD/TAIL（帧）、--beat-grid / --beat-track / --no-beat-align。
 已有旁白正本必须 --force 才能重生成。缺 project.json 时仅 --legacy-config --fps 允许显式迁移。
 """
-import argparse, asyncio, hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, asyncio, base64, hashlib, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 import numpy as np
 from pathlib import Path
 from audio_project import AudioProject, validate_signal
@@ -51,7 +53,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = None
 SLUG = FPS = None
 CFG_LANG = 'zh'
-ENGINE = os.environ.get('TTS_ENGINE', 'auto')
+REQUESTED_ENGINE = ENGINE = os.environ.get('TTS_ENGINE', 'auto')
 VOICE = os.environ.get('VOICE', 'zh-CN-YunyangNeural')
 RATE = os.environ.get('RATE', '+2%')
 MINIMAX_API_KEY = os.environ.get('MINIMAX_API_KEY', '').strip()
@@ -82,8 +84,31 @@ CHAPTER_GAP = int(os.environ.get('CHAPTER_GAP', 45))  # 章节前空白帧
 LEAD = int(os.environ.get('LEAD', 40))        # 片头静音帧
 TAIL = int(os.environ.get('TAIL', 90))        # 片尾静音帧
 CACHE = f'{ROOT}/audio/cache'
-if ENGINE not in ('auto', 'minimax', 'edge', 'kokoro'):
-    raise SystemExit(f'未知 TTS_ENGINE={ENGINE}（可选 auto / minimax / edge / kokoro）')
+ENGINES = ('auto', 'minimax', 'edge', 'openai', 'elevenlabs', 'kokoro')
+
+
+def require_api_key(engine):
+    name = f'{engine.upper()}_API_KEY'
+    key = os.environ.get(name, '').strip()
+    if not key:
+        raise ValueError(f'TTS_ENGINE={engine} requires {name}')
+    return key
+
+
+def select_engine(requested):
+    if requested not in ENGINES:
+        raise ValueError(f'Unknown TTS_ENGINE={requested} (choose {" / ".join(ENGINES)})')
+    if requested == 'auto':
+        return 'minimax' if MINIMAX_API_KEY else 'edge'
+    if requested in ('openai', 'elevenlabs'):
+        require_api_key(requested)
+    return requested
+
+
+def edge_voice_settings(lang):
+    voice = os.environ.get('EDGE_VOICE') or os.environ.get('VOICE')
+    default = (os.environ.get('EDGE_EN_VOICE') or 'en-US-ChristopherNeural') if lang == 'en' else 'zh-CN-YunyangNeural'
+    return voice or default, os.environ.get('RATE', '+0%' if lang == 'en' else '+2%')
 
 
 @contextmanager
@@ -121,10 +146,7 @@ def cached_pair(audio, timing):
 def publish_pair(audio, timing, data, times, text, prepare=None):
     if not isinstance(times, list) or not times or not all(isinstance(t, dict) for t in times):
         raise ValueError('Missing TTS timing records')
-    with tempfile.NamedTemporaryFile(dir=audio.parent, suffix=audio.suffix) as tmp:
-        tmp.write(data)
-        tmp.flush()
-        samples = decode(tmp.name)
+    samples = decode_bytes(audio, data)
     validate_signal(samples, SR, 'TTS block')
     if audio.suffix == '.flac':
         words = extract_minimax_block_words(text, times)
@@ -140,6 +162,20 @@ def publish_pair(audio, timing, data, times, text, prepare=None):
     PROJECT.write_text(timing, json.dumps(times, ensure_ascii=False, allow_nan=False))
     PROJECT.write_text(marker, json.dumps({'audio': digest(audio), 'timing': digest(timing)}))
     return prepared
+
+
+def decode_bytes(audio, data):
+    with tempfile.NamedTemporaryFile(dir=audio.parent, suffix=audio.suffix) as tmp:
+        tmp.write(data)
+        tmp.flush()
+        return decode(tmp.name)
+
+
+def cached_audio(audio):
+    try:
+        return PROJECT.read_json(audio.with_suffix('.complete.json')) == {'audio': digest(audio)}
+    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
+        return False
 
 
 def cache_path(text, ext, sig_prefix=None):
@@ -201,12 +237,8 @@ def synth_kokoro(text):
     global _kokoro
     au = Path(cache_path(text, '.wav'))
     marker = au.with_suffix('.complete.json')
-    if au.is_file() and marker.is_file():
-        try:
-            if PROJECT.read_json(marker) == {'audio': digest(au)}:
-                return au
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            pass
+    if cached_audio(au):
+        return au
     if _kokoro is None:
         try:
             from kokoro import KPipeline
@@ -230,6 +262,89 @@ def synth_kokoro(text):
     write_wav(au, signal, KOKORO_SR)
     PROJECT.write_text(marker, json.dumps({'audio': digest(au)}))
     return au
+
+
+def remote_voice(engine):
+    if engine == 'openai':
+        base = os.environ.get('OPENAI_API_BASE', 'https://api.openai.com/v1').rstrip('/')
+        if not urllib.parse.urlsplit(base).path:
+            base += '/v1'
+        return (base, os.environ.get('OPENAI_TTS_MODEL', 'gpt-4o-mini-tts'),
+                os.environ.get('OPENAI_TTS_VOICE', 'alloy'))
+    return ('https://api.elevenlabs.io/v1', os.environ.get('ELEVENLABS_MODEL_ID', 'eleven_multilingual_v2'),
+            os.environ.get('ELEVENLABS_VOICE_ID', '21m00Tcm4TlvDq8ikWAM'))
+
+
+def remote_audio_path(engine, text):
+    sig = '|'.join((engine, *remote_voice(engine)))
+    return Path(cache_path(text, '.mp3', sig_prefix=sig))
+
+
+def elevenlabs_characters(text, alignment):
+    if not isinstance(alignment, dict):
+        raise ValueError('ElevenLabs did not return original-text character alignment')
+    chars, starts, ends = (alignment.get(key) for key in (
+        'characters', 'character_start_times_seconds', 'character_end_times_seconds'))
+    if not (chars == list(text) and isinstance(starts, list) and isinstance(ends, list)
+            and len(chars) == len(starts) == len(ends)):
+        raise ValueError('ElevenLabs alignment does not match the requested text')
+    words = []
+    prev = 0.0
+    for i, (char, start, end) in enumerate(zip(chars, starts, ends)):
+        if (type(start) not in (int, float) or type(end) not in (int, float)
+                or not np.isfinite(end) or not prev <= start <= end):
+            raise ValueError(f'Invalid ElevenLabs character timestamps at index {i}')
+        words.append({'c0': i, 'c1': i + 1, 't': start, 'd': end - start, 'text': char})
+        prev = start
+    return words
+
+
+def synth_remote(engine, text):
+    key = require_api_key(engine)
+    base, model, voice = remote_voice(engine)
+    audio = remote_audio_path(engine, text)
+    timing = audio.with_suffix('.json')
+    if engine == 'openai':
+        if cached_audio(audio):
+            return decode(audio), []
+        url = f'{base}/audio/speech'
+        body = {'model': model, 'voice': voice, 'input': text, 'response_format': 'mp3'}
+        headers = {'Authorization': f'Bearer {key}'}
+    else:
+        cached = cached_pair(audio, timing)
+        if cached is not None:
+            return decode(audio), cached
+        url = f'{base}/text-to-speech/{urllib.parse.quote(voice, safe="")}/with-timestamps'
+        body = {'model_id': model, 'text': text}
+        headers = {'xi-api-key': key}
+    req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode('utf-8'),
+                                 headers={**headers, 'Content-Type': 'application/json'}, method='POST')
+    try:
+        with urllib.request.urlopen(req, timeout=120) as response:
+            data = response.read()
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f'{engine} TTS request failed (HTTP {exc.code})') from exc
+
+    if engine == 'openai':
+        samples = decode_bytes(audio, data)
+        validate_signal(samples, SR, 'OpenAI synthesis')
+        marker = audio.with_suffix('.complete.json')
+        PROJECT.unlink(marker)
+        PROJECT.write_bytes(audio, data)
+        PROJECT.write_text(marker, json.dumps({'audio': digest(audio)}))
+        return samples, []
+    result = json.loads(data)
+    if not isinstance(result, dict) or not isinstance(result.get('audio_base64'), str):
+        raise ValueError('ElevenLabs did not return base64 audio')
+    words = elevenlabs_characters(text, result.get('alignment'))
+
+    def prepare(samples, times):
+        if any(w['t'] + w['d'] > len(samples) / SR + 0.1 for w in times):
+            raise ValueError('ElevenLabs alignment extends beyond its audio')
+        return samples, times
+
+    return publish_pair(audio, timing, base64.b64decode(result['audio_base64'], validate=True),
+                        words, text, prepare=prepare)
 
 
 def decode(mp3):
@@ -668,6 +783,15 @@ async def synth_sentence(chunks, sep=''):
         dur = len(x) / SR
         starts, char_secs = chunk_starts(text, chunks, words, lead_cut, dur, sep)
         return x, starts, char_secs, dur, bool(words)
+    if ENGINE in ('openai', 'elevenlabs'):
+        samples, words = synth_remote(ENGINE, text)
+        x, lead_cut = trim_edges(samples)
+        dur = len(x) / SR
+        if ENGINE == 'elevenlabs':
+            starts, char_secs = chunk_starts(text, chunks, words, lead_cut, dur, sep)
+        else:
+            starts, char_secs = _linear_chunk_timing(chunks, dur)
+        return x, starts, char_secs, dur, ENGINE == 'elevenlabs'
     pad = np.zeros(int(CHUNK_PAD * SR), dtype=np.float32)
     parts = []; starts = []; pos = 0.0
     for i, c in enumerate(chunks):
@@ -691,8 +815,38 @@ async def main(narr=None, **kwargs):
         return await build(narr, **kwargs)
 
 
-async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_grid=None, no_beat_align=False):
+def read_beat_grid(path, track=None):
+    grid = json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(grid, dict):
+        raise ValueError(f'Invalid beat grid: {path}')
+    if 'tracks' in grid:
+        tracks = grid['tracks']
+        if not isinstance(tracks, dict) or not tracks or not all(isinstance(g, dict) for g in tracks.values()):
+            raise ValueError(f'Beat grid has no valid tracks: {path}')
+        if track is None:
+            track = next((name for name, g in tracks.items() if g.get('reliable')), next(iter(tracks)))
+        if track not in tracks:
+            raise ValueError(f'Beat track {track!r} is missing from {path}')
+        grid = tracks[track]
+    elif track is not None and grid.get('file') not in (None, track):
+        raise ValueError(f'Beat track {track!r} does not match {grid["file"]!r} in {path}')
+    for field in ('beats_s', 'downbeats_s'):
+        raw = grid.get(field, [])
+        try:
+            values = [float(v) for v in raw] if raw is not None else []
+        except (TypeError, ValueError):
+            raise ValueError(f'Invalid {field} in beat grid: {path}') from None
+        if (raw is not None and not isinstance(raw, list)) or any(not np.isfinite(v) or v < 0 for v in values) or any(
+                a >= b for a, b in zip(values, values[1:])):
+            raise ValueError(f'Invalid {field} in beat grid: {path}')
+        grid[field] = values
+    return grid
+
+
+async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_grid=None,
+                beat_track=None, no_beat_align=False):
     global ENGINE, VOICE, RATE, PROJECT, SLUG, FPS, CFG_LANG, CACHE
+    ENGINE = select_engine(REQUESTED_ENGINE)
     PROJECT = AudioProject(ROOT, legacy_config, fps)
     SLUG, FPS = PROJECT.slug, PROJECT.fps
     CACHE = str(Path(ROOT) / 'audio' / 'cache')
@@ -710,6 +864,8 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
             default_grid = PROJECT.path('script/beat_grid.json')
             if default_grid.exists():
                 grid_candidate = default_grid
+            elif beat_track is not None:
+                grid_candidate = PROJECT.path('assets/audio/bgm/beat_grid.json')
     PROJECT.preflight_audio(narr, CACHE, *destinations, *([grid_candidate] if grid_candidate is not None else []))
     if PROJECT.path(outputs[1]).exists() and not force:
         raise ValueError('Existing audio_narration.wav is protected; use --force to regenerate narration')
@@ -717,28 +873,21 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
     if not any(item['type'] == 'sent' and item['raw'].replace('|', '').strip() for item in items):
         raise SystemExit('narration.txt 没有可朗读句子，拒绝生成静音交付。')
     lang = detect_lang(items)
-    if ENGINE == 'auto':
-        if MINIMAX_API_KEY:
-            ENGINE = 'minimax'
-        else:
-            ENGINE = 'edge'
-            if lang == 'en':
-                if 'VOICE' not in os.environ:
-                    VOICE = os.environ.get('EDGE_EN_VOICE', 'en-US-ChristopherNeural')
-                if 'RATE' not in os.environ:
-                    RATE = '+0%'
+    if ENGINE == 'edge':
+        VOICE, RATE = edge_voice_settings(lang)
+    if REQUESTED_ENGINE == 'auto':
         print(f'解说词语言 {lang} → TTS_ENGINE={ENGINE}（有偏好请显式传 TTS_ENGINE=…）')
-    elif ENGINE == 'edge' and lang == 'en':
-        if 'VOICE' not in os.environ:
-            VOICE = os.environ.get('EDGE_EN_VOICE', 'en-US-ChristopherNeural')
-        if 'RATE' not in os.environ:
-            RATE = '+0%'
     minimax_voice = MINIMAX_VOICE or (MINIMAX_EN_VOICE if lang == 'en' else 'Chinese (Mandarin)_Reliable_Executive')
     if lang != CFG_LANG:
         print(f"⚠ src/config.ts 的 lang: '{CFG_LANG}' 与解说词语言 {lang} 不一致——改过来，"
               f"否则标题压窄与居中基线会按错的语言算")
     # 字幕块拼回整句给 TTS 时的连接符：英文词与词之间要有空格（否则 "powerful|but" 会被念成 powerfulbut），中文直接拼
     sep = ' ' if lang == 'en' else ''
+    grid_data = read_beat_grid(grid_candidate, beat_track) if grid_candidate is not None else {}
+    use_grid = grid_data.get('reliable') or beat_grid is not None or beat_track is not None
+    beats_s = grid_data.get('beats_s', []) if use_grid else []
+    downbeats_s = grid_data.get('downbeats_s', []) if use_grid else []
+    beat_aligned = bool(beats_s or downbeats_s)
     minimax_blocks = []
     if ENGINE == 'minimax':
         minimax_blocks = build_minimax_blocks(items, lang, sep)
@@ -750,9 +899,13 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
         for item in items:
             if item['type'] == 'sent':
                 chunks = [chunk.strip() for chunk in item['raw'].split('|') if chunk.strip()]
-                for text in ([sep.join(chunks)] if ENGINE == 'edge' else chunks):
-                    for extension in (('.mp3', '.json') if ENGINE == 'edge' else ('.wav',)):
-                        cache_path(text, extension)
+                if ENGINE in ('openai', 'elevenlabs'):
+                    audio = remote_audio_path(ENGINE, sep.join(chunks))
+                    PROJECT.preflight(audio.with_suffix('.json'), audio.with_suffix('.complete.json'))
+                else:
+                    for text in ([sep.join(chunks)] if ENGINE == 'edge' else chunks):
+                        for extension in (('.mp3', '.json') if ENGINE == 'edge' else ('.wav',)):
+                            cache_path(text, extension)
     PROJECT.mkdir(CACHE)
     minimax_sent_results = {}
     if ENGINE == 'minimax':
@@ -762,15 +915,6 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
                 minimax_sent_results[meta['item_idx']] = res
             if not cached and b_idx + 1 < len(minimax_blocks):
                 time.sleep(0.1)
-    beats_s = []
-    downbeats_s = []
-    beat_aligned = False
-    if grid_candidate is not None and grid_candidate.exists():
-        grid_data = json.loads(grid_candidate.read_text(encoding='utf-8'))
-        if grid_data.get('reliable') or beat_grid is not None:
-            beats_s = [float(v) for v in (grid_data.get('beats_s') or [])]
-            downbeats_s = [float(v) for v in (grid_data.get('downbeats_s') or [])]
-            beat_aligned = bool(beats_s or downbeats_s)
     t = LEAD / FPS
     audio_parts = []  # (start_sec, np.array)
     sentences = []; chapters = []
@@ -848,6 +992,7 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
     y = y[: int(total / FPS * SR)]
     y_st, fx_report = apply_voice_fx(np.stack([y, y], 1), SR, VOICE_FX)
     PROJECT.validate_audio(y_st, SR, {'total_frames': total, 'sentences': sentences})
+    all_subs = fix_subtitles(sentences, clamp_chars=False)
     PROJECT.preflight_audio(*destinations)
     if PROJECT.path(outputs[1]).exists() and not force:
         raise ValueError('Narration master appeared during synthesis; rerun with --force if intended')
@@ -858,14 +1003,16 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
     # 混音只读此正本；不再通过 audio.wav 的修改时间猜测来源。
     PROJECT.copy(wav, outputs[1])
     PROJECT.unlink(outputs[2])
-    all_subs = fix_subtitles(sentences, clamp_chars=False)
-    anchor_source = 'measured' if (ENGINE in ('edge', 'minimax') and all_measured) else 'estimated'
+    anchor_source = 'measured' if all_measured else 'estimated'
     if ENGINE == 'minimax':
         voice_name = minimax_voice
         rate_val = MINIMAX_SPEED
     elif ENGINE == 'edge':
         voice_name = VOICE
         rate_val = RATE
+    elif ENGINE in ('openai', 'elevenlabs'):
+        _, _, voice_name = remote_voice(ENGINE)
+        rate_val = 1.0
     else:
         voice_name = KOKORO_VOICE
         rate_val = KOKORO_SPEED
@@ -881,6 +1028,9 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
     if ENGINE == 'minimax':
         tl['model'] = MINIMAX_TTS_MODEL
         tl['synth_unit'] = 'block'
+    elif ENGINE in ('openai', 'elevenlabs'):
+        _, tl['model'], _ = remote_voice(ENGINE)
+        tl['synth_unit'] = 'sentence'
     unit_cnt = ('字', total_chars) if lang == 'zh' else ('词', total_words)
     md_title = (
         f"# 时间轴（{ENGINE} · {voice_name} {rate_val}，共 {total} 帧 = {total/FPS:.1f}s，"
@@ -892,7 +1042,7 @@ async def build(narr=None, *, force=False, legacy_config=False, fps=None, beat_g
         subs_header='// 自动生成：scripts/tts_build.py（词边界 / 逐块合成 → 字幕块）。手改请改 script/narration.txt 后重跑。\n',
         subs_chars_doc=(
             "  /** 逐字符起始帧（词级点亮字幕 WordLitCaption 的底料，1 起含端点，长度==text 字符数；无词边界字符继承前字符）。\n"
-            "   *  edge 引擎为实测词边界；kokoro 为块内线性估计。缺省（旧数据）时 WordLitCaption 退化为整块淡入，与旧渲染逐值等价。 */\n"
+            "   * ElevenLabs 提供字符实测；Edge 和 MiniMax 使用词边界；OpenAI 和 Kokoro 使用比例估计。 */\n"
         ),
         timeline_header='// 自动生成：scripts/tts_build.py。帧号 1 起含端点。\n',
         warn_wide=True,
@@ -914,11 +1064,13 @@ if __name__ == '__main__':
     parser.add_argument('--legacy-config', action='store_true')
     parser.add_argument('--fps', type=int)
     parser.add_argument('--beat-grid')
+    parser.add_argument('--beat-track')
     parser.add_argument('--no-beat-align', action='store_true')
     options = parser.parse_args()
     try:
         asyncio.run(main(options.narration, force=options.force,
                          legacy_config=options.legacy_config, fps=options.fps,
-                         beat_grid=options.beat_grid, no_beat_align=options.no_beat_align))
+                         beat_grid=options.beat_grid, beat_track=options.beat_track,
+                         no_beat_align=options.no_beat_align))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         raise SystemExit(f'[tts_build] {error}') from None

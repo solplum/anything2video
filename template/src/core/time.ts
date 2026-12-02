@@ -1,4 +1,4 @@
-import type {Timeline, TimelineBeat, TimelineSub} from './types';
+import type {BeatGrid, Timeline, TimelineBeat, TimelineSub} from './types';
 
 export const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
@@ -77,6 +77,8 @@ export interface CueMatch {
   beatId: string;
 }
 
+type BeatKind = 'beat' | 'downbeat';
+
 export interface TimeHelper {
   fps: number;
   totalFrames: number;
@@ -85,6 +87,10 @@ export interface TimeHelper {
   markEnd: (phrase: string, opts?: {beatId?: string; nth?: number}) => number;
   charFrame: (sentenceIdx: number, charIdx: number) => number;
   cueAt: (frame: number) => CueMatch | null;
+  beatGrid: BeatGrid | null;
+  beatsIn: (fromFrame: number, toFrame: number, kind?: BeatKind) => number[];
+  nearestBeat: (frame: number, kind?: BeatKind) => number | null;
+  isOnBeat: (frame: number, toleranceFrames?: number, kind?: BeatKind) => boolean;
 }
 
 type TimedChar = {ch: string; sub: TimelineSub; offset: number};
@@ -157,6 +163,28 @@ export function createTimeHelper(timeline: Timeline): TimeHelper {
     throw new Error(`mark phrase not found: "${phrase}" (nth=${opts?.nth ?? 0}, beat=${opts?.beatId ?? 'all'})`);
   }
 
+  const beatGrid = timeline.beatGrid ?? null;
+  const toAuthoredFrames = (seconds: number[]) => seconds
+    .map((second) => {
+      if (!Number.isFinite(second) || second < 0) throw new Error(`Invalid beat grid time: ${second}`);
+      return Math.round(second * fps) + 1;
+    })
+    .filter((frame) => frame <= totalFrames)
+    .sort((a, b) => a - b);
+  const beatFrames = beatGrid
+    ? {beat: toAuthoredFrames(beatGrid.beats_s), downbeat: toAuthoredFrames(beatGrid.downbeats_s)}
+    : {beat: [], downbeat: []};
+
+  function nearestBeat(frame: number, kind: BeatKind = 'beat'): number | null {
+    if (!Number.isFinite(frame)) return null;
+    const frames = beatFrames[kind];
+    const i = frames.findIndex((beat) => beat >= frame);
+    if (i === -1) return frames.at(-1) ?? null;
+    const previous = frames[i - 1];
+    const next = frames[i];
+    return previous !== undefined && frame - previous <= next - frame ? previous : next;
+  }
+
   return {
     fps,
     totalFrames,
@@ -196,6 +224,15 @@ export function createTimeHelper(timeline: Timeline): TimeHelper {
         else return cue;
       }
       return null;
+    },
+    beatGrid,
+    beatsIn(fromFrame, toFrame, kind = 'beat') {
+      return beatFrames[kind].filter((frame) => frame >= fromFrame && frame <= toFrame);
+    },
+    nearestBeat,
+    isOnBeat(frame, toleranceFrames = 0, kind = 'beat') {
+      const nearest = nearestBeat(frame, kind);
+      return nearest !== null && Math.abs(frame - nearest) <= toleranceFrames;
     },
   };
 }

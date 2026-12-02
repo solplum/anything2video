@@ -1,11 +1,29 @@
 import sys
+import tempfile
 import unittest
+import wave
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from foley import _synth_event, SR
+from foley import _synth_event, synthesize_foley, SR
+
+
+V8_SOUNDS = {
+    'shadow-puppet': 'gong_hit wood_clack drum_roll screen_rustle',
+    'woodcut-print': 'wood_carve press_stamp ink_roll',
+    'jojo': 'manga_slam speed_whoosh freeze_sting menacing_rumble',
+    'pixel-rpg': 'chip_blip chip_confirm chip_levelup chip_damage chip_step',
+    'cel-cartoon': 'boing pop_stretch zip_pan',
+    'sketch-plotter': 'plotter_servo highlighter_sweep',
+    'anatomy': 'metal_click servo_slide caliper_lock xray_hum',
+    'math-field': 'harmonic_ping grid_morph pulse_tone',
+    'diorama': 'clay_settle camera_shutter mini_pop turntable_whir',
+    'archive-dossier': 'folder_open pin_tack yarn_pull marker_sweep typewriter_clack',
+    'glass-product': 'glass_tap ui_whoosh cursor_click code_type',
+    'noir-cinema': 'projector_reel shutter_snap noir_sting rain_ambience',
+}
 
 
 def synth(name, pitch=1, seed=470):
@@ -17,6 +35,36 @@ def spectrum(samples):
 
 
 class FoleyTest(unittest.TestCase):
+    def test_v8_sounds_render_distinct_deterministic_stereo_wavs(self):
+        signals = {}
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = (Path(directory) / name for name in ('first.wav', 'second.wav'))
+            for style, sounds in V8_SOUNDS.items():
+                for sound in sounds.split():
+                    with self.subTest(style=style, sound=sound):
+                        mono = synth(sound)
+                        self.assertTrue(np.isfinite(mono).all())
+                        self.assertGreater(np.max(np.abs(mono)), .025)
+                        event = {'type': sound, 'frame': 1, 'duration': .4, 'pan': .25}
+                        for target in (first, second):
+                            synthesize_foley([event], None, style, target, total_frames=12)
+                        self.assertEqual(first.read_bytes(), second.read_bytes())
+                        with wave.open(str(first)) as wav:
+                            self.assertEqual((wav.getframerate(), wav.getnchannels(), wav.getsampwidth()), (SR, 2, 2))
+                            samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype='<i2').reshape(-1, 2)
+                        self.assertTrue((np.max(np.abs(samples), axis=0) > 0).all())
+                        self.assertGreater(np.max(np.abs(samples[:, 1])), np.max(np.abs(samples[:, 0])))
+                        signal = samples[:, 1].astype(np.float64)
+                        signals[sound] = signal / np.linalg.norm(signal)
+        names = list(signals)
+        matrix = np.stack(list(signals.values()))
+        for i, j in zip(*np.where(np.triu(np.abs(matrix @ matrix.T) >= .98, k=1))):
+            self.fail(f'{names[i]} and {names[j]} produced near-identical waveforms')
+
+    def test_unknown_event_fails_fast(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported foley event type 'unlisted'"):
+            synth('unlisted')
+
     def test_repeatability_duration_pitch_and_distinctness(self):
         waves = []
         for name in ("crt_hum", "pop", "swipe"):

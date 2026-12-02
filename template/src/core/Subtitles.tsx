@@ -1,4 +1,5 @@
 import React from 'react';
+import {aspectFromDimensions, type AspectSpec} from './aspect';
 import {useFilm} from './film';
 import {FONT_SANS} from './text';
 
@@ -56,7 +57,6 @@ type Role = 'A' | 'B' | 'em' | 'plain';
 type Token = {text: string; role: Role};
 const segments = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
 const isPill = (role: Role) => role === 'A' || role === 'B';
-const contentWidth = 1752;
 
 function tokenize(text: string, highlights: SubtitleTheme['highlights'] = [], emphasis: string[] = []): Token[] {
   const words = [...highlights, ...emphasis.map((word) => ({text: word, role: 'em' as const}))]
@@ -85,20 +85,28 @@ export function layoutSubtitle(
   text: string,
   highlights: SubtitleTheme['highlights'],
   emphasis: SubtitleTheme['emphasis'],
-  measure: (text: string) => number
+  measure: (text: string) => number,
+  maxWidth = 1752
 ): Token[][] {
-  const tokens = tokenize(text, highlights, emphasis);
+  return layoutTokens(tokenize(text, highlights, emphasis), measure, maxWidth);
+}
+
+function rowWidth(row: Token[], measure: (text: string) => number): number {
+  return row.reduce((sum, token) => sum + measure(token.text) + (isPill(token.role) ? 32 : 0), 0);
+}
+
+function layoutTokens(tokens: Token[], measure: (text: string) => number, maxWidth: number): Token[][] {
   const widths = new Map<string, number>();
-  const width = (row: Token[]) =>
-    row.reduce((sum, token) => {
-      let w = widths.get(token.text);
-      if (w === undefined) {
-        w = measure(token.text);
-        widths.set(token.text, w);
-      }
-      return sum + w + (isPill(token.role) ? 32 : 0);
-    }, 0);
-  if (width(tokens) <= contentWidth) return [tokens];
+  const measureCached = (text: string) => {
+    let w = widths.get(text);
+    if (w === undefined) {
+      w = measure(text);
+      widths.set(text, w);
+    }
+    return w;
+  };
+  const width = (row: Token[]) => rowWidth(row, measureCached);
+  if (width(tokens) <= maxWidth) return [tokens];
 
   // Prefer a break between whole words/pills. Allow a grapheme break when the two rows need it.
   let best: Token[][] | undefined;
@@ -111,47 +119,57 @@ export function layoutSubtitle(
       const right = [{...token, text: token.text.slice(index)}, ...tokens.slice(i + 1)];
       const a = width(left),
         b = width(right);
-      if (Math.max(a, b) > contentWidth) continue;
+      if (Math.max(a, b) > maxWidth) continue;
       const splitWord =
         index > 0 &&
         (token.role !== 'plain' ||
           (/[\p{Script=Latin}\d]$/u.test(token.text.slice(0, index)) &&
             /^[\p{Script=Latin}\d]/u.test(token.text.slice(index))));
-      const cost = (splitWord ? contentWidth : 0) + Math.abs(a - b);
+      const cost = (splitWord ? maxWidth : 0) + Math.abs(a - b);
       if (cost < bestCost) {
         bestCost = cost;
         best = [left, right];
       }
     }
   }
-  if (!best) throw new Error(`Subtitle cannot fit in two rows of ${contentWidth}px: "${text}"`);
+  if (!best) throw new Error(`Subtitle cannot fit in two rows of ${maxWidth}px: "${tokens.map((token) => token.text).join('')}"`);
   return best;
 }
 
-function Caption({text, theme}: {text: string; theme: SubtitleTheme}) {
-  const size = Math.max(56, theme.fontSize ?? 58);
+function Caption({text, theme, spec}: {text: string; theme: SubtitleTheme; spec: AspectSpec}) {
+  const {subtitleContentWidth: contentWidth, maxTwoRowSubtitleFontSize} = spec;
+  const size = Math.max(spec.minSubtitleFontSize, theme.fontSize ?? (spec.aspect === '16:9' ? 58 : spec.minSubtitleFontSize));
   if (!Number.isFinite(size)) throw new Error('Subtitle font size must be finite');
   const weight = theme.fontWeight ?? 700;
   const family = theme.fontFamily ?? FONT_SANS;
   // Theme wrappers recreate their arrays while seeking. Key the layout by their values.
   const decorations = JSON.stringify([theme.highlights ?? [], theme.emphasis ?? []]);
-  const rows = React.useMemo(() => {
+  const {rows, renderSize} = React.useMemo(() => {
     const ctx = document.createElement('canvas').getContext('2d')!;
-    ctx.font = `${weight} ${size}px ${family}`;
-    ctx.letterSpacing = `${size * 0.02}px`;
+    const setMeasureSize = (fontSize: number) => {
+      ctx.font = `${weight} ${fontSize}px ${family}`;
+      ctx.letterSpacing = `${fontSize * 0.02}px`;
+    };
+    const measure = (s: string) => ctx.measureText(s).width;
     const [highlights, emphasis] = JSON.parse(decorations);
-    return layoutSubtitle(text, highlights, emphasis, (s) => ctx.measureText(s).width);
-  }, [text, size, weight, family, decorations]);
+    const tokens = tokenize(text, highlights, emphasis);
+    const twoRowSize = Math.min(size, maxTwoRowSubtitleFontSize);
+    let layoutSize = size;
+    setMeasureSize(layoutSize);
+    if (spec.aspect === '9:16' && twoRowSize < size && rowWidth(tokens, measure) > contentWidth) {
+      layoutSize = twoRowSize;
+      setMeasureSize(layoutSize);
+    }
+    const rows = layoutTokens(tokens, measure, contentWidth);
+    return {rows, renderSize: rows.length > 1 ? twoRowSize : layoutSize};
+  }, [text, size, weight, family, decorations, spec.aspect, contentWidth, maxTwoRowSubtitleFontSize]);
 
   const caption = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const el = caption.current!;
     if (el.offsetHeight > el.parentElement!.clientHeight || el.scrollWidth > contentWidth)
-      throw new Error(`Subtitle exceeds its ${contentWidth}×170 content box: "${text}"`);
-  }, [rows, theme.borderTop]);
-
-  // Cap 2-row captions at 56 px (preserving the >=56 px minimum) so tall CJK ascenders/descenders fit inside the 170 px band.
-  const renderSize = rows.length > 1 ? Math.min(size, 56) : size;
+      throw new Error(`Subtitle exceeds its ${contentWidth}×${spec.subtitleHeight} content box: "${text}"`);
+  }, [rows, theme.borderTop, contentWidth, spec.subtitleHeight, text]);
 
   return (
     <div
@@ -201,29 +219,30 @@ function Caption({text, theme}: {text: string; theme: SubtitleTheme}) {
 }
 
 export const Subtitles: React.FC<{theme: SubtitleTheme}> = ({theme}) => {
-  const {frame, time, noSubtitles} = useFilm();
+  const {frame, time, noSubtitles, width, height} = useFilm();
   if (noSubtitles) return null;
+  const spec = aspectFromDimensions(width, height);
   const cue = time.cueAt(frame);
   return (
     <div
       style={{
         position: 'absolute',
         left: 0,
-        top: 910,
-        width: 1920,
-        height: 170,
+        top: spec.subtitleTop,
+        width,
+        height: spec.subtitleHeight,
         background: theme.bandBg,
         borderTop: theme.borderTop,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '0 84px',
+        padding: `0 ${spec.subtitlePaddingX}px`,
         boxSizing: 'border-box',
         pointerEvents: 'none',
       }}
     >
       {theme.bandDecor}
-      {cue && <Caption text={cue.text} theme={theme} />}
+      {cue && <Caption text={cue.text} theme={theme} spec={spec} />}
     </div>
   );
 };

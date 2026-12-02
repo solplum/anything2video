@@ -1,32 +1,82 @@
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta, resolveStyleId, topicSlug} from './catalog.mjs';
 
+import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
 
+export const TTS_ENGINES = ['auto', 'minimax', 'edge', 'openai', 'elevenlabs', 'audio'];
+export const IMAGE_PROVIDERS = ['auto', 'gemini', 'openai'];
+
+export function argumentValue(argv, i) {
+  const value = argv[i + 1];
+  if (value === undefined || value.startsWith('--')) throw new Error(`Missing value for ${argv[i]}`);
+  return value;
+}
+
 export function parseInitArgs(argv) {
-  const args = {music: 'auto'};
+  const args = {music: 'auto', aspect: '16:9', duration: 'standard', lang: 'auto', tts: 'auto',
+    voiceFile: null, allowRealAssets: false, assetsDir: null, allowAiImages: false,
+    imageProvider: null, storyboard: false, engine: 'remotion'};
+  const values = {
+    '--topic': 'topic', '--style': 'style', '--content': 'content', '--music': 'music', '--out': 'out',
+    '--slug': 'slug', '--aspect': 'aspect', '--duration': 'duration', '--lang': 'lang', '--tts': 'tts',
+    '--voice-file': 'voiceFile', '--assets-dir': 'assetsDir', '--image-provider': 'imageProvider', '--engine': 'engine',
+  };
+  const switches = {'--allow-real-assets': 'allowRealAssets', '--allow-ai-images': 'allowAiImages', '--storyboard': 'storyboard'};
+  let explicitTts = false;
   for (let i = 0; i < argv.length; i++) {
-    const k = argv[i];
-    const v = argv[++i];
-    if (v === undefined) throw new Error(`Missing value for ${k}`);
-    if (k === '--topic') args.topic = v;
-    else if (k === '--style') args.style = v;
-    else if (k === '--content') args.content = v;
-    else if (k === '--music') args.music = v;
-    else if (k === '--out') args.out = v;
-    else if (k === '--slug') args.slug = v;
-    else throw new Error(`Unknown flag for init: ${k}`);
+    const flag = argv[i];
+    if (Object.hasOwn(switches, flag)) {
+      args[switches[flag]] = true;
+    } else if (Object.hasOwn(values, flag)) {
+      args[values[flag]] = argumentValue(argv, i++);
+      if (flag === '--tts') explicitTts = true;
+    } else throw new Error(`Unknown flag for init: ${flag}`);
   }
   if (!args.topic || !args.topic.trim()) throw new Error('--topic is required');
   args.topic = args.topic.trim();
+  getAspectSpec(args.aspect);
+  for (const [key, allowed] of [['duration', ['standard', 'long']], ['tts', TTS_ENGINES],
+    ['imageProvider', [null, ...IMAGE_PROVIDERS]], ['engine', ['remotion', 'blender']]]) {
+    if (!allowed.includes(args[key])) throw new Error(`Invalid ${key} "${args[key]}"; expected ${allowed.filter(Boolean).join('|')}`);
+  }
+  if (args.lang !== 'auto') {
+    try { args.lang = Intl.getCanonicalLocales(args.lang)[0]; }
+    catch { throw new Error(`Invalid --lang tag: ${args.lang}`); }
+  }
+  if (args.voiceFile !== null) {
+    args.voiceFile = checkedPath(args.voiceFile);
+    if (!fs.statSync(args.voiceFile, {throwIfNoEntry: false})?.isFile())
+      throw new Error(`Voice file not found: ${args.voiceFile}`);
+    if (!explicitTts) args.tts = 'audio';
+  }
+  if (args.assetsDir !== null) {
+    args.assetsDir = checkedPath(args.assetsDir);
+    if (!fs.statSync(args.assetsDir, {throwIfNoEntry: false})?.isDirectory())
+      throw new Error(`Assets directory not found: ${args.assetsDir}`);
+    args.allowRealAssets = true;
+  }
+  if (args.imageProvider !== null) args.allowAiImages = true;
+  const namedDiorama = args.style?.trim().toLowerCase() === 'diorama';
+  if (args.engine === 'blender' && namedDiorama) ensureBlender();
   args.style = resolveStyleId(args.style);
+  if (args.engine === 'blender') {
+    if (args.style !== 'diorama') throw new Error('--engine blender requires --style diorama');
+    if (!namedDiorama) ensureBlender();
+  }
   const meta = getStyleMeta(args.style);
   if (!meta.implemented) {
     throw new Error(`Style "${args.style}" is not yet implemented (implemented styles only)`);
   }
   args.slug = component(args.slug ?? topicSlug(args.topic), 'slug');
   return args;
+}
+
+function ensureBlender() {
+  if (spawnSync('blender', ['--version'], {stdio: 'ignore'}).status !== 0)
+    throw new Error('Blender binary unavailable on PATH; install Blender and add it to PATH');
 }
 
 export function preflightMusicArg(musicArg) {
@@ -67,6 +117,17 @@ export function runInit(argv) {
     style: args.style,
     content: args.content ?? null,
     music,
+    aspect: args.aspect,
+    duration: args.duration,
+    lang: args.lang,
+    tts: args.tts,
+    voiceFile: args.voiceFile,
+    allowRealAssets: args.allowRealAssets,
+    assetsDir: args.assetsDir,
+    allowAiImages: args.allowAiImages,
+    imageProvider: args.imageProvider,
+    storyboard: args.storyboard,
+    engine: args.engine,
     runDir,
     researchPath,
     filmDir: filmDirRel,
@@ -111,7 +172,7 @@ export const {Root} = defineFilm({
   slug: ${JSON.stringify(args.slug)},
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
-  buildManifest: () => {
+${args.aspect === '9:16' ? "  defaultAspect: '9:16',\n" : ''}  buildManifest: () => {
     throw new Error('A2V_SCAFFOLD_UNAUTHORED: buildManifest must be authored before rendering.');
   },
   Component: UnauthoredScene,

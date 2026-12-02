@@ -119,12 +119,14 @@ export function worldToScreen(
 
 export function projectRectToScreen(
   [left, top, right, bottom]: [number, number, number, number],
-  cam?: CameraState
+  cam?: CameraState,
+  width = 1920,
+  height = 1080
 ): [number, number, number, number] {
   if (!cam) return [Math.floor(left), Math.floor(top), Math.ceil(right), Math.ceil(bottom)];
   const corners = [
-    worldToScreen(left, top, cam), worldToScreen(right, top, cam),
-    worldToScreen(left, bottom, cam), worldToScreen(right, bottom, cam),
+    worldToScreen(left, top, cam, width, height), worldToScreen(right, top, cam, width, height),
+    worldToScreen(left, bottom, cam, width, height), worldToScreen(right, bottom, cam, width, height),
   ];
   const xs = corners.map(([x]) => x);
   const ys = corners.map(([, y]) => y);

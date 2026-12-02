@@ -2,30 +2,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {resolveFilmContext, sha256} from './catalog.mjs';
 
-function stripHtml(html) {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+import {ingestSources, publishIngestAssets} from './ingest.mjs';
+import {readJson, writeJson} from './files.mjs';
+import {argumentValue} from './init.mjs';
+import {lockDirectory} from './lock.mjs';
 
 export function parseResearchArgs(argv) {
-  const args = {terms: [], force: false};
+  const args = {terms: [], force: false, content: []};
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--force') {
       args.force = true;
       continue;
     }
-    const v = argv[++i];
-    if (v === undefined) throw new Error(`Missing value for ${k}`);
+    if (k === '--allow-real-assets') {
+      args.allowRealAssets = true;
+      continue;
+    }
+    const v = argumentValue(argv, i++);
     if (k === '--film') args.film = v;
+    else if (k === '--content') args.content.push(v);
+    else if (k === '--assets-dir') args.assetsDir = v;
     else if (k === '--terms') {
       args.terms = v
         .split(/[,，]/)
@@ -45,42 +42,21 @@ export async function gatherResearch({
   outPath,
   force = false,
   fetchFn = globalThis.fetch,
+  runDir,
+  assetsDir = null,
+  allowRealAssets = false,
+  pdfOptions,
 }) {
   if (typeof fetchFn !== 'function') {
     throw new Error('fetch is unavailable for research');
   }
   const sig = sha256(JSON.stringify({v: 4, topic, contentArg: contentArg ?? null, terms}));
-  if (!force && outPath && fs.existsSync(outPath)) {
-    const existing = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+  if (!force && !assetsDir && !allowRealAssets && outPath && fs.existsSync(outPath)) {
+    const existing = readJson(outPath);
     if (existing.inputSig === sig) return existing;
   }
 
-  const sources = [];
-  if (contentArg) {
-    if (/^https?:\/\//i.test(contentArg)) {
-      const res = await fetchFn(contentArg, {headers: {'User-Agent': 'anything2video/7.0'}});
-      if (!res.ok) throw new Error(`Failed to fetch --content URL (${res.status}): ${contentArg}`);
-      const text = stripHtml(await res.text()).slice(0, 12000);
-      sources.push({id: `S${sources.length + 1}`, title: contentArg, url: contentArg, text});
-    } else {
-      const abs = path.resolve(contentArg);
-      if (fs.existsSync(abs)) {
-        const raw = fs.readFileSync(abs, 'utf8');
-        const text = (/\.(html?|xhtml)$/i.test(abs) ? stripHtml(raw) : raw).trim().slice(0, 12000);
-        if (!text) throw new Error(`--content file is empty: ${abs}`);
-        sources.push({id: `S${sources.length + 1}`, title: path.basename(abs), url: `file://${abs}`, text});
-      } else if (!/[\/\\]/.test(contentArg) && !/\.[a-z0-9]{1,5}$/i.test(contentArg) && contentArg.trim().length >= 20) {
-        sources.push({
-          id: `S${sources.length + 1}`,
-          title: 'User Input Content',
-          url: 'inline://user-content',
-          text: contentArg.trim().slice(0, 12000),
-        });
-      } else {
-        throw new Error(`--content file not found: ${abs}`);
-      }
-    }
-  }
+  const {sources, assets, assetSources} = await ingestSources({contentArg, fetchFn, runDir, assetsDir, allowRealAssets, pdfOptions});
 
   const seenPageIds = new Set();
   const ua = 'Anything2Video/7.0 (https://github.com/solplum/anything2video; anything2video@local)';
@@ -135,23 +111,28 @@ export async function gatherResearch({
     grounded: sources.length > 0,
     sources,
   };
+  if (runDir) publishIngestAssets(runDir, assets, assetSources);
   if (outPath) {
     fs.mkdirSync(path.dirname(outPath), {recursive: true});
-    fs.writeFileSync(outPath, JSON.stringify(result, null, 2) + '\n');
+    writeJson(outPath, result);
   }
   return result;
 }
 
 export async function runResearch(argv) {
   const args = parseResearchArgs(argv);
-  const {film} = resolveFilmContext(args.film);
-  const res = await gatherResearch({
-    topic: film.topic,
-    contentArg: film.content,
-    terms: args.terms,
-    outPath: film.researchPath,
-    force: args.force,
-  });
-  console.log(`[research] ${res.sources.length} source(s) -> ${film.researchPath}`);
-  return res;
+  const {film, runDir} = resolveFilmContext(args.film);
+  const outPath = path.resolve(runDir, film.researchPath ?? (path.basename(runDir) === film.style ? '../research.json' : 'research.json'));
+  const unlock = lockDirectory(runDir);
+  try {
+    const res = await gatherResearch({
+      topic: film.topic, contentArg: args.content.length ? args.content : film.content,
+      terms: args.terms, outPath, force: args.force, runDir,
+      assetsDir: args.assetsDir ?? film.assetsDir, allowRealAssets: args.allowRealAssets ?? film.allowRealAssets,
+    });
+    console.log(`[research] ${res.sources.length} source(s) -> ${outPath}`);
+    return res;
+  } finally {
+    unlock();
+  }
 }

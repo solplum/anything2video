@@ -2,8 +2,9 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {resolveFilmContext} from './catalog.mjs';
-import {bundleAndSelect, createTempPublicDir, resolveFilmInputs, scanSourceHygiene} from './remotion-host.mjs';
+import {bundleAndSelect, createTempPublicDir, resolveFilmInputs, scanSourceHygiene, remotionOptions} from './remotion-host.mjs';
 
+import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
 
 export async function runStills(argv) {
@@ -23,6 +24,8 @@ export async function runStills(argv) {
   component(prefix, 'prefix');
   const {film, runDir} = resolveFilmContext(filmArg);
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
+  const {aspect, stillW, stillH} = getAspectSpec(film.aspect);
+  const {chromiumOptions} = remotionOptions(film.style);
   const hygieneIssues = scanSourceHygiene(filmDir);
   if (hygieneIssues.length > 0) {
     throw new Error(`Stills refused due to source hygiene violations:\n- ${hygieneIssues.join('\n- ')}`);
@@ -38,7 +41,7 @@ export async function runStills(argv) {
   disjoint(outDir, filmDir);
   fs.mkdirSync(outDir, {recursive: true});
 
-  const pubDir = createTempPublicDir(runDir, 'stills', 2);
+  const {pubDir, assetsManifest} = createTempPublicDir(runDir, 'stills', 2, {withAssets: true});
   let serveUrl;
   const outputs = [];
 
@@ -46,7 +49,8 @@ export async function runStills(argv) {
     const sel = await bundleAndSelect({
       entryPath,
       pubDir,
-      inputProps: {style: film.style, slug: film.slug, script, timeline, audioSrc: 'audio.wav'},
+      chromiumOptions,
+      inputProps: {style: film.style, slug: film.slug, script, timeline, audioSrc: 'audio.wav', aspect, assetsManifest},
     });
     serveUrl = sel.serveUrl;
     const {composition, renderer, browserExecutable} = sel;
@@ -65,25 +69,26 @@ export async function runStills(argv) {
         imageFormat: 'png',
         inputProps: composition.props,
         browserExecutable,
+        chromiumOptions,
         overwrite: true,
         logLevel: 'error',
       });
       outputs.push(outPng);
     }
 
-    const check480 = path.join(outDir, `${prefix}_480w.jpg`);
+    const check480 = path.join(outDir, `${prefix}_${stillW}w.jpg`);
     checkedPath(check480);
     const cols = Math.min(3, outputs.length);
     const rows = Math.ceil(outputs.length / cols);
     const inputArgs = outputs.flatMap((p) => ['-i', p]);
-    const filterInputs = outputs.map((_, idx) => `[${idx}:v]scale=480:270[v${idx}]`).join(';');
+    const filterInputs = outputs.map((_, idx) => `[${idx}:v]scale=${stillW}:${stillH}[v${idx}]`).join(';');
     const stackRefs = outputs.map((_, idx) => `[v${idx}]`).join('');
     const filter = `${filterInputs};${stackRefs}xstack=inputs=${outputs.length}:layout=${outputs
-      .map((_, idx) => `${(idx % cols) * 480}_${Math.floor(idx / cols) * 270}`)
+      .map((_, idx) => `${(idx % cols) * stillW}_${Math.floor(idx / cols) * stillH}`)
       .join('|')}[out]`;
 
     if (outputs.length === 1) {
-      execFileSync('ffmpeg', ['-y', '-i', outputs[0], '-vf', 'scale=480:270', check480], {stdio: 'pipe'});
+      execFileSync('ffmpeg', ['-y', '-i', outputs[0], '-vf', `scale=${stillW}:${stillH}`, check480], {stdio: 'pipe'});
     } else {
       execFileSync('ffmpeg', ['-y', ...inputArgs, '-filter_complex', filter, '-map', '[out]', '-frames:v', '1', check480], {
         stdio: 'pipe',

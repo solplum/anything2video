@@ -23,6 +23,12 @@ export const FAMILY_LABELS = {
   medium: '笔迹与介质显影',
   card: '发光与载体卡片',
   editorial: '版式与印刷主视',
+  handcraft: '手造物理介质',
+  eastern: '东方美学与戏影',
+  'toon-game': '漫画、动画与游戏世界',
+  'typo-retro': '平面排版与复古电子',
+  'engineering-3d': '精密工程、理科与 3D 实体',
+  'real-cinema': '真实媒介、档案与电影叙事',
 };
 
 export function loadCatalog() {
@@ -85,7 +91,7 @@ export function resolveFilmContext(filmArg) {
 }
 
 function buildReadmeSection(styles) {
-  const groups = ['medium', 'card', 'editorial'];
+  const groups = new Set(styles.map((style) => style.family));
   const lines = ['<!-- style-catalog:start -->', `## ${styles.length} 种风格（纯程序图形 · 独立介质引擎）`, ''];
   for (const fam of groups) {
     const items = styles.filter((s) => s.family === fam);

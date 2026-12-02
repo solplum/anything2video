@@ -12,15 +12,25 @@ import {runRender} from './lib/render.mjs';
 import {runResearch} from './lib/research.mjs';
 import {runStills} from './lib/stills.mjs';
 import {runVoice} from './lib/voice.mjs';
+import {runIngest} from './lib/ingest.mjs';
+import {runAssets} from './lib/assets.mjs';
+import {runGenerateAsset} from './lib/image-gen.mjs';
+import {runStoryboard} from './lib/storyboard.mjs';
+import {runPatchBeat} from './lib/patch-beat.mjs';
 
 const COMMANDS = {
   doctor: async () => runDoctor(),
   init: async (args) => runInit(args),
   research: async (args) => runResearch(args),
+  ingest: async (args) => runIngest(args),
+  assets: async (args) => runAssets(args),
+  'generate-asset': async (args) => runGenerateAsset(args),
   'check-script': async (args) => runCheckScript(args),
   voice: async (args) => runVoice(args),
   music: async (args) => runMusic(args),
+  storyboard: async (args) => runStoryboard(args),
   render: async (args) => runRender(args),
+  'patch-beat': async (args) => runPatchBeat(args),
   check: async (args) => runCheck(args),
   stills: async (args) => runStills(args),
   index: async () => buildRunsIndex(),

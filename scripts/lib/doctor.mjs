@@ -1,10 +1,14 @@
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
-import {createRequire} from 'node:module';
 import path from 'node:path';
 import {BGM_DIR, MOOD_TO_BGM, TEMPLATE_DIR} from './catalog.mjs';
 
-const require = createRequire(import.meta.url);
+import {resolveStaticBeatGrid} from './voice.mjs';
+
+const python = path.join(TEMPLATE_DIR, '.venv/bin/python');
+const available = (bin, args, options = {}) => spawnSync(bin, args, {stdio: 'ignore', timeout: 10000, ...options}).status === 0;
+const pythonModule = (module) => available(python, ['-c', `import ${module}`]);
+const uvInstall = (module) => `uv pip install --python template/.venv/bin/python ${module}`;
 
 export async function runDoctor() {
   const failures = [];
@@ -18,6 +22,7 @@ export async function runDoctor() {
     }
   };
 
+  console.log('Core Prerequisites');
   await check('Node >= 20', () => {
     const major = Number(process.versions.node.split('.')[0]);
     if (major < 20) throw new Error(`found ${process.version}`);
@@ -28,10 +33,9 @@ export async function runDoctor() {
   await check('ffprobe', () => execFileSync('ffprobe', ['-version'], {encoding: 'utf8'}).split('\n')[0]);
 
   await check('Python venv (numpy, scipy, PIL, soundfile, pyloudnorm, edge_tts)', () => {
-    const py = path.join(TEMPLATE_DIR, '.venv/bin/python');
-    if (!fs.existsSync(py)) throw new Error(`missing ${py}; run "uv sync --project template"`);
+    if (!fs.existsSync(python)) throw new Error(`missing ${python}; run "uv sync --project template"`);
     return execFileSync(
-      py,
+      python,
       ['-c', 'import sys, numpy, scipy, PIL, soundfile, pyloudnorm, edge_tts; print(sys.version.split()[0])'],
       {encoding: 'utf8'}
     ).trim();
@@ -40,24 +44,20 @@ export async function runDoctor() {
   await check('Remotion CLI & Renderer', () => {
     const bin = path.join(TEMPLATE_DIR, 'node_modules/.bin/remotion');
     if (!fs.existsSync(bin)) throw new Error(`missing ${bin}; run "npm ci --prefix template"`);
+    execFileSync(process.execPath, ['-e', "require('@remotion/renderer')"], {cwd: TEMPLATE_DIR, stdio: 'pipe'});
     const out = execFileSync(bin, ['versions'], {cwd: TEMPLATE_DIR, encoding: 'utf8'});
     const m = out.match(/On version:\s*([^\s]+)/);
     return m ? `remotion ${m[1]}` : 'remotion installed';
   });
 
-  await check('MINIMAX_API_KEY (TTS only)', () => {
-    const hasKey = Boolean((process.env.MINIMAX_API_KEY || '').trim());
-    if (!hasKey) throw new Error('missing MINIMAX_API_KEY');
-    return 'MINIMAX_API_KEY set';
-  });
-
-  await check('Bundled Mixkit BGM (5 moods, no wx-*)', () => {
+  await check('Bundled Mixkit BGM and beat_grid.json', () => {
     const files = [...new Set(Object.values(MOOD_TO_BGM))];
     for (const f of files) {
       if (f.startsWith('wx-')) throw new Error(`forbidden wx-* track: ${f}`);
       if (!fs.existsSync(path.join(BGM_DIR, f))) throw new Error(`missing ${f}`);
     }
-    return `${files.length} verified Mixkit MP3 tracks`;
+    for (const mood of Object.keys(MOOD_TO_BGM)) resolveStaticBeatGrid(mood);
+    return `${files.length} verified Mixkit MP3 tracks with offline beat grids`;
   });
 
   await check('Self-hosted fonts (template/public/fonts)', () => {
@@ -101,6 +101,21 @@ export async function runDoctor() {
     if (!res?.path || !fs.existsSync(res.path)) throw new Error('Remotion browser executable missing');
     return `${res.type} (${path.basename(res.path)})`;
   });
+
+  console.log('\nOn-Demand Capabilities');
+  const optional = (label, ready, hint) => console.log(
+    ready ? `[OK]   ${label}` : `[OPT]  ${label}: ${hint}`
+  );
+  optional('edge-tts (zero-key)', pythonModule('edge_tts'), 'uv sync --project template');
+  for (const key of ['MINIMAX_API_KEY', 'OPENAI_API_KEY', 'ELEVENLABS_API_KEY', 'GEMINI_API_KEY'])
+    optional(key, Boolean(process.env[key]?.trim()), `export ${key}=<your-key>`);
+  optional('@remotion/three + three', available(process.execPath, ['-e',
+    "require.resolve('@remotion/three'); require.resolve('three')"], {cwd: TEMPLATE_DIR}),
+    'npm install --prefix template @remotion/three@4.0.507 three');
+  optional('blender', available('blender', ['--version']), 'brew install --cask blender; add the blender binary to PATH');
+  for (const module of ['whisperx', 'librosa']) optional(module, pythonModule(module), uvInstall(module));
+  optional('PDF extractor (pdftotext / pypdf)', available('pdftotext', ['-v']) || pythonModule('pypdf'),
+    `brew install poppler or ${uvInstall('pypdf')}`);
 
   if (failures.length > 0) {
     throw new Error(`Doctor failed (${failures.length} issue(s)):\n- ${failures.join('\n- ')}`);

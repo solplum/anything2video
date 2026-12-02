@@ -6,6 +6,7 @@ import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta} from './catalog.mjs';
 
 import {checkedPath, component, checkTree, copyDirRecursive, disjoint, inside} from './files.mjs';
 import {isDeepStrictEqual} from 'node:util';
+import {stageAssetsToPublic} from './assets.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -15,6 +16,7 @@ export const FORBIDDEN_SOURCE_PATTERNS = [
   {name: 'Date.now', re: /\bDate\.now\s*\(/},
   {name: 'CSS transition', re: /(?:^|[\s,{;])transition\s*:/m},
   {name: 'CSS animation', re: /(?:^|[\s,{;])animation\s*:/m},
+  {name: 'R3F useFrame', re: /\buseFrame\s*\(/},
   {name: 'CSS @keyframes', re: /@keyframes\b/},
 ];
 
@@ -41,7 +43,11 @@ export function scanSourceHygiene(dir) {
   return issues;
 }
 
-export function createTempPublicDir(runDir, tag, durationSec = 2) {
+export function remotionOptions(style) {
+  return getStyleMeta(style).requires3D ? {chromiumOptions: {gl: 'angle'}, concurrency: 2} : {};
+}
+
+export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = false} = {}) {
   component(tag, 'temporary directory tag');
   const pubDir = fs.mkdtempSync(path.join(runDir, `.pub-${tag}-`));
   try {
@@ -54,6 +60,7 @@ export function createTempPublicDir(runDir, tag, durationSec = 2) {
       if (tag === 'render') copyDirRecursive(src, path.join(pubDir, name));
       else fs.symlinkSync(src, path.join(pubDir, name));
     }
+    const assetsManifest = stageAssetsToPublic(runDir, pubDir);
     execFileSync(
       'ffmpeg',
       [
@@ -68,7 +75,7 @@ export function createTempPublicDir(runDir, tag, durationSec = 2) {
       ],
       {stdio: 'pipe'}
     );
-    return pubDir;
+    return withAssets ? {pubDir, assetsManifest} : pubDir;
   } catch (error) {
     fs.rmSync(pubDir, {recursive: true, force: true});
     throw error;
@@ -88,20 +95,21 @@ export async function resolveBrowserExecutable() {
   }
 }
 
-export async function selectBundle(serveUrl, inputProps) {
+export async function selectBundle(serveUrl, inputProps, chromiumOptions) {
   const renderer = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
   const browserExecutable = await resolveBrowserExecutable();
-  const browser = await renderer.openBrowser('chrome', {browserExecutable, logLevel: 'error'});
+  const browser = await renderer.openBrowser('chrome', {browserExecutable, chromiumOptions, logLevel: 'error'});
   try {
     const composition = await renderer.selectComposition({
       serveUrl,
       id: 'Film',
       inputProps,
       browserExecutable,
+      chromiumOptions,
       puppeteerInstance: browser,
       logLevel: 'error',
     });
-    return {serveUrl, composition, renderer, browserExecutable};
+    return {serveUrl, composition, renderer, browserExecutable, chromiumOptions};
   } finally {
     await browser.close({silent: true});
   }
@@ -119,7 +127,7 @@ export function verifySelection(expected, composition) {
     throw new Error('Composition settings or manifest changed between selections');
 }
 
-export async function bundleAndSelect({entryPath, pubDir, inputProps, sourceArchive}) {
+export async function bundleAndSelect({entryPath, pubDir, inputProps, sourceArchive, chromiumOptions}) {
   const bundler = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/bundler'));
   const outDir = fs.mkdtempSync(path.join(path.dirname(pubDir), '.bundle-'));
   try {
@@ -151,7 +159,7 @@ export async function bundleAndSelect({entryPath, pubDir, inputProps, sourceArch
         return config;
       },
     });
-    return await selectBundle(serveUrl, inputProps);
+    return await selectBundle(serveUrl, inputProps, chromiumOptions);
   } catch (error) {
     fs.rmSync(outDir, {recursive: true, force: true});
     throw error;
@@ -179,4 +187,21 @@ export function resolveFilmInputs(film, runDir) {
   const script = JSON.parse(fs.readFileSync(checkedPath(scriptPath), 'utf8'));
   const timeline = JSON.parse(fs.readFileSync(checkedPath(timelinePath), 'utf8'));
   return {entryPath, filmDir, script, timeline};
+}
+
+export function validateBeatRanges(timeline) {
+  const {fps, totalFrames, beats} = timeline ?? {};
+  if (fps !== 30 || !Number.isInteger(totalFrames) || totalFrames < 1 || !Array.isArray(beats) || !beats.length)
+    throw new Error('Expected a 30 fps timeline with beat ranges and positive totalFrames');
+  let next = 1;
+  const ids = new Set();
+  for (const beat of beats) {
+    if (typeof beat?.id !== 'string' || !beat.id.trim() || ids.has(beat.id) ||
+        beat.from !== next || !Number.isInteger(beat.to) || beat.to < beat.from || beat.to > totalFrames)
+      throw new Error(`Invalid timeline beat range or id: ${beat?.id}`);
+    ids.add(beat.id);
+    next = beat.to + 1;
+  }
+  if (next !== totalFrames + 1) throw new Error('Timeline beats do not cover totalFrames');
+  return beats;
 }

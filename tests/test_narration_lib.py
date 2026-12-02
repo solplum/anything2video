@@ -1,7 +1,14 @@
+import asyncio
+import base64
+import io
+import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / 'scripts'
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -57,6 +64,133 @@ class NarrationLibTest(unittest.TestCase):
         self.assertAlmostEqual(shifted[0]['t'], 10.1, delta=0.01)
         self.assertAlmostEqual(shifted[1]['t'], 10.82, delta=0.04)
 
+
+class VoiceEngineTest(unittest.TestCase):
+    def test_requested_engine_and_auto_routing(self):
+        import tts_build
+        for key, expected in (('', 'edge'), ('fixture', 'minimax')):
+            with patch.object(tts_build, 'MINIMAX_API_KEY', key):
+                self.assertEqual(tts_build.select_engine('auto'), expected)
+                for engine in ('edge', 'minimax', 'kokoro'):
+                    self.assertEqual(tts_build.select_engine(engine), engine)
+        for engine in ('openai', 'elevenlabs'):
+            name = f'{engine.upper()}_API_KEY'
+            with (self.subTest(engine=engine), patch.dict(os.environ, {name: '  '}, clear=True),
+                  patch.object(tts_build, 'REQUESTED_ENGINE', engine)):
+                with self.assertRaisesRegex(ValueError, name):
+                    asyncio.run(tts_build.build())
+                with patch.dict(os.environ, {name: 'fixture'}):
+                    self.assertEqual(tts_build.select_engine(engine), engine)
+
+    def test_edge_voice_overrides(self):
+        from tts_build import edge_voice_settings
+        with patch.dict(os.environ, {'EDGE_EN_VOICE': 'en-fixture'}, clear=True):
+            self.assertEqual(edge_voice_settings('en'), ('en-fixture', '+0%'))
+            self.assertEqual(edge_voice_settings('zh'), ('zh-CN-YunyangNeural', '+2%'))
+            with patch.dict(os.environ, {'VOICE': 'generic', 'RATE': '+4%'}):
+                self.assertEqual(edge_voice_settings('en'), ('generic', '+4%'))
+                with patch.dict(os.environ, {'EDGE_VOICE': 'explicit'}):
+                    self.assertEqual(edge_voice_settings('zh'), ('explicit', '+4%'))
+
+    def test_sentence_engines_cache_audio_and_publish_timing_provenance(self):
+        import tts_build
+
+        audio = subprocess.check_output(
+            ['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=1', '-f', 'mp3', '-'])
+        text = 'Hello there!'
+        starts = [0.035 + i * .061 for i in range(len(text))]
+        alignment = {'characters': list(text), 'character_start_times_seconds': starts,
+                     'character_end_times_seconds': [t + .06 for t in starts]}
+        eleven_response = json.dumps({'audio_base64': base64.b64encode(audio).decode(),
+                                      'alignment': alignment}).encode()
+
+        async def edge_stream():
+            yield {'type': 'audio', 'data': audio}
+            yield {'type': 'WordBoundary', 'offset': 350000, 'duration': 2800000, 'text': 'Hello'}
+            yield {'type': 'WordBoundary', 'offset': 4200000, 'duration': 3200000, 'text': 'there'}
+
+        env = {'OPENAI_API_KEY': 'fixture', 'ELEVENLABS_API_KEY': 'fixture',
+               'OPENAI_API_BASE': 'https://fixture.invalid/v1', 'PATH': os.environ['PATH']}
+        for engine, response in [('edge', b''), ('openai', audio), ('elevenlabs', eleven_response)]:
+            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                (root / 'project.json').write_text('{"slug":"demo","fps":30}')
+                (root / 'script').mkdir()
+                (root / 'script/narration.txt').write_text('# CHAPTER 1 voice\nHello|there!\n')
+                with (patch.dict(os.environ, env, clear=True),
+                      patch.multiple(tts_build, ROOT=d, REQUESTED_ENGINE=engine, VOICE_FX='off', EDGE_DELAY=0),
+                      patch('edge_tts.Communicate') as communicate,
+                      patch('urllib.request.urlopen', side_effect=lambda *a, **k: io.BytesIO(response)) as request):
+                    communicate.return_value.stream.side_effect = edge_stream
+                    for force in (False, True):
+                        asyncio.run(tts_build.main(force=force))
+                    timeline = json.loads((root / 'script/timeline.json').read_text())
+                    done = json.loads((root / 'script/voice.complete.json').read_text())
+                    master = root / 'public/assets/demo/audio_narration.wav'
+                    self.assertEqual(done['wav'], tts_build.digest(master))
+                    self.assertEqual(timeline['anchor_source'], 'estimated' if engine == 'openai' else 'measured')
+                    sub = timeline['sentences'][0]['subs'][0]
+                    self.assertEqual(len(sub['chars']), len(sub['text']))
+                    if engine == 'edge':
+                        communicate.assert_called_once_with(text, 'en-US-ChristopherNeural', rate='+0%',
+                                                            boundary='WordBoundary')
+                        request.assert_not_called()
+                    else:
+                        request.assert_called_once()
+                        req = request.call_args.args[0]
+                        payload = json.loads(req.data)
+                        if engine == 'openai':
+                            self.assertEqual(req.full_url, 'https://fixture.invalid/v1/audio/speech')
+                            self.assertEqual(payload, {'input': text, 'response_format': 'mp3',
+                                                       'model': 'gpt-4o-mini-tts', 'voice': 'alloy'})
+                        else:
+                            self.assertEqual(req.full_url, 'https://api.elevenlabs.io/v1/text-to-speech/'
+                                                           '21m00Tcm4TlvDq8ikWAM/with-timestamps')
+                            self.assertEqual(payload, {'text': text, 'model_id': 'eleven_multilingual_v2'})
+                        self.assertGreater(len(set(sub['chars'])), 1)
+
+    def test_single_and_multi_track_beat_grids(self):
+        from tts_build import read_beat_grid
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'grid.json'
+            single = {'beats_s': [0, .5, 1], 'downbeats_s': [0], 'reliable': True}
+            path.write_text(json.dumps(single))
+            self.assertEqual(read_beat_grid(path), single)
+            other = {**single, 'beats_s': [.1, .6, 1.1], 'downbeats_s': [.1], 'reliable': False}
+            path.write_text(json.dumps({'version': 1, 'tracks': {'a.mp3': other, 'b.mp3': single}}))
+            self.assertEqual(read_beat_grid(path), single)
+            self.assertEqual(read_beat_grid(path, 'a.mp3'), other)
+            with self.assertRaisesRegex(ValueError, 'missing'):
+                read_beat_grid(path, 'unknown.mp3')
+
+
+class WhisperTimelineTest(unittest.TestCase):
+    def test_alignment_uses_authored_text_and_preserves_cues_and_anchors(self):
+        from align_whisperx import build_timeline, measured_chars, read_script, script_windows
+
+        beats = [{'id': 'first', 'narration': ['新{#point}年|快乐！']},
+                 {'id': 'second', 'narration': ['一路顺风。']}]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'script.json'
+            path.write_text(json.dumps({'beats': beats}))
+            _, authored = read_script(path)
+        source = '新年快乐！ 一路顺风。'
+        segments = [{'start': .1, 'end': .7, 'text': '新年快樂'},
+                    {'start': .9, 'end': 1.6, 'text': '一路顺风'}]
+        windows = list(script_windows(source, segments))
+        self.assertEqual([w['text'] for w in windows], ['新年快乐！', '一路顺风。'])
+        aligned = {'segments': [{'chars': [{'char': ch, **({'start': w['start'] + i * .1,
+                                                            'end': w['start'] + (i + 1) * .1} if ch.isalnum() else {})}
+                                           for i, ch in enumerate(w['text'])]} for w in windows]}
+        times = measured_chars(source, aligned, 2)
+        tl = build_timeline(beats, authored, times, 30, 60, 'zh', None)
+        first, second = tl['sentences']
+        self.assertEqual(first['subs'][0]['chars'], [4, 7])
+        self.assertEqual(first['subs'][1]['chars'], [10, 13, 13])
+        self.assertEqual(first['subs'][0]['to'], first['subs'][1]['from'] - 1)
+        self.assertEqual(tl['anchors']['point'], 7)
+        self.assertEqual(tl['beats'][0]['to'], second['from'] - 1)
+        self.assertEqual(tl['beats'][1]['to'], 60)
 
 
 class VoicePublicationTest(unittest.TestCase):

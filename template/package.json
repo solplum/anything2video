@@ -7,17 +7,21 @@
     "studio": "remotion studio src/index.ts"
   },
   "dependencies": {
+    "@react-three/fiber": "^9.8.2",
     "@remotion/bundler": "4.0.507",
     "@remotion/cli": "4.0.507",
     "@remotion/media": "4.0.507",
     "@remotion/motion-blur": "4.0.507",
     "@remotion/renderer": "4.0.507",
+    "@remotion/three": "4.0.507",
+    "@types/three": "^0.187.0",
     "hanzi-writer-data": "^2.0.1",
     "hersheytext": "^2.0.0",
     "perfect-freehand": "^1.2.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "remotion": "4.0.507"
+    "remotion": "4.0.507",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/react": "19.2.14",

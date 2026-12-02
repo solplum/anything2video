@@ -1,10 +1,11 @@
+import {getAspectSpec} from './aspect.mjs';
 import {execFileSync} from 'node:child_process';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR} from './catalog.mjs';
-import {bundleAndSelect, scanSourceHygiene, selectBundle, verifySelection} from './remotion-host.mjs';
+import {bundleAndSelect, scanSourceHygiene, selectBundle, verifySelection, remotionOptions} from './remotion-host.mjs';
 
 import {checkedPath, fileDigest, writeJson} from './files.mjs';
 import {verifyProvenance} from './provenance.mjs';
@@ -24,7 +25,8 @@ export function countTextChars(text) {
   return {cjk, other};
 }
 
-export function checkReadability(texts, fps = 30, durationInFrames = null) {
+export function checkReadability(texts, fps = 30, durationInFrames = null, aspect = '16:9') {
+  const {width, safeBottom} = getAspectSpec(aspect);
   const violations = [];
   if (!Array.isArray(texts) || texts.length === 0) {
     return {passed: false, count: 0, violations: ['texts.json is empty (at least 1 non-subtitle text block required)']};
@@ -63,8 +65,8 @@ export function checkReadability(texts, fps = 30, durationInFrames = null) {
       violations.push(`text "${tb.id}": fontSize ${tb.fontSize} < 40px`);
     }
     const [x0, y0, x1, y1] = tb.box;
-    if (x0 < 0 || y0 < 0 || x1 > 1920 || y1 > 910) {
-      violations.push(`text "${tb.id}": box [${x0},${y0},${x1},${y1}] out of safe area [0,0,1920,910]`);
+    if (x0 < 0 || y0 < 0 || x1 > width || y1 > safeBottom) {
+      violations.push(`text "${tb.id}": box [${x0},${y0},${x1},${y1}] out of safe area [0,0,${width},${safeBottom}]`);
     }
     const {cjk, other} = countTextChars(tb.text);
     const requiredSec = cjk / 4.5 + other / 15 + 1.0;
@@ -127,7 +129,8 @@ export function validateEvents(events, totalFrames) {
   }
 }
 
-export function measureRichness(mp4Path, threshold = RICHNESS_THRESHOLD, stripOutPath = null) {
+export function measureRichness(mp4Path, threshold = RICHNESS_THRESHOLD, stripOutPath = null, aspect = '16:9') {
+  const spec = getAspectSpec(aspect);
   const pyBin = path.join(TEMPLATE_DIR, '.venv/bin/python');
   const script = `
 import json, subprocess, sys
@@ -136,11 +139,12 @@ from PIL import Image
 
 mp4 = sys.argv[1]
 strip_out = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None
-raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', mp4, '-vf', 'fps=1/2.5,scale=480:270', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
-frame_bytes = 480 * 270 * 3
+w, h = ${spec.richnessW}, ${spec.richnessH}
+raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', mp4, '-vf', f'fps=1/2.5,scale={w}:{h}', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+frame_bytes = w * h * 3
 n = len(raw) // frame_bytes
-frames = np.frombuffer(raw[:n * frame_bytes], dtype=np.uint8).reshape((n, 270, 480, 3))
-sub_cut = int(round(270 * (1.0 - 170.0 / 1080.0)))
+frames = np.frombuffer(raw[:n * frame_bytes], dtype=np.uint8).reshape((n, h, w, 3))
+sub_cut = int(round(h * (1.0 - ${spec.subtitleHeight} / ${spec.height})))
 cropped = frames[:, :sub_cut, :, :].astype(np.float32)
 diffs = [float(np.mean(np.abs(cropped[i + 1] - cropped[i]))) for i in range(n - 1)]
 mean_diff = float(np.mean(diffs)) if diffs else 0.0
@@ -156,11 +160,11 @@ for d in diffs:
 if strip_out and n > 0:
     cols = min(6, n)
     rows = (n + cols - 1) // cols
-    canvas = Image.new('RGB', (cols * 480, rows * 270), (16, 16, 16))
+    canvas = Image.new('RGB', (cols * w, rows * h), (16, 16, 16))
     for idx in range(n):
         im = Image.fromarray(frames[idx])
         r, c = divmod(idx, cols)
-        canvas.paste(im, (c * 480, r * 270))
+        canvas.paste(im, (c * w, r * h))
     canvas.save(strip_out, quality=88)
 
 print(json.dumps({
@@ -190,24 +194,24 @@ export function assessRichness(data, threshold) {
   return {...data, threshold, passed: violations.length === 0, violations};
 }
 
-export async function checkDeterminism({entryPath, pubDir, inputProps, totalFrames, bundle, expectedSelection}) {
+export async function checkDeterminism({entryPath, pubDir, inputProps, totalFrames, bundle, expectedSelection, chromiumOptions, concurrency}) {
   const selected = bundle
-    ? await selectBundle(bundle, inputProps)
-    : await bundleAndSelect({entryPath, pubDir, inputProps});
+    ? await selectBundle(bundle, inputProps, chromiumOptions)
+    : await bundleAndSelect({entryPath, pubDir, inputProps, chromiumOptions});
   try {
     if (expectedSelection) verifySelection(expectedSelection, selected.composition);
-    return await compareFrames(selected, inputProps, totalFrames);
+    return await compareFrames(selected, inputProps, totalFrames, concurrency);
   } finally {
     if (!bundle) fs.rmSync(selected.serveUrl, {recursive: true, force: true});
   }
 }
 
-export async function compareFrames({composition, renderer, serveUrl, browserExecutable}, inputProps, totalFrames) {
+export async function compareFrames({composition, renderer, serveUrl, browserExecutable, chromiumOptions}, inputProps, totalFrames, concurrency = 1) {
   const frames = [...new Set([0.18, 0.5, 0.82].map((f) => Math.round((totalFrames - 1) * f)))];
   const warmFrames = [...new Set([0, ...frames.flatMap((f) => [f - 2, f - 1, f])])]
     .filter((f) => f >= 0 && f < totalFrames)
     .sort((a, b) => a - b);
-  const opts = {composition, serveUrl, browserExecutable, inputProps, imageFormat: 'png', logLevel: 'error'};
+  const opts = {composition, serveUrl, browserExecutable, chromiumOptions, inputProps, imageFormat: 'png', logLevel: 'error'};
   const digest = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
   const hashes = {},
     warm = {};
@@ -217,7 +221,7 @@ export async function compareFrames({composition, renderer, serveUrl, browserExe
   }
   await renderer.renderFrames({
     ...opts,
-    concurrency: 1,
+    concurrency,
     outputDir: null,
     frames: warmFrames,
     onStart() {},
@@ -355,6 +359,7 @@ export async function runCheck(argv) {
 }
 
 async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
+  const spec = getAspectSpec(film.aspect);
   setPhase('provenance');
   const {meta: renderMeta, archive} = verifyProvenance(runDir, film);
   const timeline = JSON.parse(fs.readFileSync(path.join(runDir, 'timeline.json'), 'utf8'));
@@ -382,8 +387,8 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   if (!vStream) violations.push('missing video stream');
   else {
     if (vStream.codec_name !== 'h264') violations.push(`video codec ${vStream.codec_name} != h264`);
-    if (vStream.width !== 1920 || vStream.height !== 1080)
-      violations.push(`resolution ${vStream.width}x${vStream.height} != 1920x1080`);
+    if (vStream.width !== spec.width || vStream.height !== spec.height)
+      violations.push(`resolution ${vStream.width}x${vStream.height} != ${spec.width}x${spec.height}`);
     if (vStream.r_frame_rate !== '30/1') violations.push(`fps ${vStream.r_frame_rate} != 30/1`);
   }
   if (!aStream) violations.push('missing audio stream');
@@ -431,12 +436,12 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
 
   setPhase('readability');
   const texts = JSON.parse(fs.readFileSync(textsPath, 'utf8'));
-  const readRes = checkReadability(texts, fps, renderMeta.selection.durationInFrames);
+  const readRes = checkReadability(texts, fps, renderMeta.selection.durationInFrames, spec.aspect);
   if (!readRes.passed) violations.push(...readRes.violations);
 
   setPhase('richness');
   const richnessStripPath = path.join(workDir, 'richness_strip.jpg');
-  const richRes = measureRichness(mp4Path, threshold, richnessStripPath);
+  const richRes = measureRichness(mp4Path, threshold, richnessStripPath, spec.aspect);
   if (!richRes.passed) violations.push(...richRes.violations);
 
   setPhase('determinism');
@@ -448,6 +453,7 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
     inputProps: renderMeta.renderProps,
     totalFrames: timeline.totalFrames,
     expectedSelection: renderMeta.selection,
+    ...remotionOptions(film.style),
   });
   if (!detRes.passed) {
     violations.push(`determinism failed on frames ${detRes.mismatches.map((m) => m.frame).join(', ')}`);
@@ -472,7 +478,7 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   const contactFps = Math.max(0.2, 20 / Math.max(1, actualDur)).toFixed(4);
   execFileSync(
     'ffmpeg',
-    ['-y', '-i', mp4Path, '-vf', `fps=${contactFps},scale=480:270,tile=5x4`, '-frames:v', '1', contactPath],
+    ['-y', '-i', mp4Path, '-vf', `fps=${contactFps},scale=${spec.contactW}:${spec.contactH},tile=5x4`, '-frames:v', '1', contactPath],
     {
       stdio: 'pipe',
     }

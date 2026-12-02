@@ -1,15 +1,23 @@
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
+import {getAspectSpec} from './aspect.mjs';
+import {argumentValue} from './init.mjs';
+import {assertStoryboardApproved} from './storyboard.mjs';
+import {ffmpegLog} from './ffmpeg.mjs';
 import {TEMPLATE_DIR} from './catalog.mjs';
-import {checkedPath, copyDirRecursive, disjoint, treeDigest, writeJson} from './files.mjs';
+import {checkedPath, copyDirRecursive, disjoint, fileDigest, readJson, treeDigest, writeJson} from './files.mjs';
 import {generationDir, renderDigests} from './provenance.mjs';
-import {withRunStage} from './run-state.mjs';
+import {assertOwner, withRunStage} from './run-state.mjs';
 import {runMusicStage} from './music.mjs';
 import {
   bundleAndSelect,
   createTempPublicDir,
   resolveFilmInputs,
+  remotionOptions,
+  validateBeatRanges,
   scanSourceHygiene,
   selectionIdentity,
   verifySelection,
@@ -46,20 +54,100 @@ function checkRenderSpeed(elapsedMs, frames) {
 }
 
 export async function runRender(argv) {
-  let filmArg;
-  let noSubtitles = false;
+  const args = {};
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
-    if (k === '--no-subtitles') noSubtitles = true;
-    else if (k === '--film') filmArg = argv[++i];
+    if (k === '--no-subtitles') args.noSubtitles = true;
+    else if (k === '--approved') args.approved = true;
+    else if (k === '--film') args.film = argumentValue(argv, i++);
+    else if (k === '--beats') args.beats = argumentValue(argv, i++).split(',').map((id) => id.trim());
     else throw new Error(`Unknown flag for render: ${k}`);
   }
-
-  return withRunStage(filmArg, 'render', (ctx) => renderFilm(ctx, noSubtitles));
+  return withRunStage(args.film, 'render', (ctx) => renderFilm(ctx, args));
 }
 
-async function renderFilm({film, runDir, owner, setPhase}, noSubtitles) {
+function incrementalPlan(runDir, base, timeline, beatIds) {
+  const beats = validateBeatRanges(timeline);
+  const requested = new Set(beatIds);
+  const ids = new Set(beats.map(({id}) => id));
+  for (const id of requested) if (!ids.has(id)) throw new Error(`Unknown --beats id: ${id || '(empty)'}`);
+  const metaFile = path.join(runDir, 'render.meta.json');
+  if (!fs.existsSync(metaFile)) throw new Error('--beats requires a previous render generation; run a2v render first');
+  const meta = readJson(metaFile);
+  if (!meta.generation || !meta.digests?.files) throw new Error('--beats requires a previous render generation');
+  const archive = generationDir(runDir, meta.generation);
+  const mp4 = path.join(archive, base + '.mp4');
+  const timelinePath = path.join(archive, 'timeline.json');
+  if (!isDeepStrictEqual(readJson(path.join(archive, 'render.meta.json')), meta))
+    throw new Error('Incremental base metadata differs from the archived generation');
+  for (const file of [mp4, timelinePath]) {
+    if (fileDigest(file) !== meta.digests.files[path.basename(file)])
+      throw new Error(`Incremental base digest mismatch: ${file}`);
+  }
+  const oldTimeline = readJson(timelinePath);
+  const oldBeats = new Map(validateBeatRanges(oldTimeline).map((beat) => [beat.id, beat]));
+  const segments = beats.map((beat) => {
+    const old = oldBeats.get(beat.id);
+    const frames = beat.to - beat.from + 1;
+    const reuse = !requested.has(beat.id) && old && old.to - old.from + 1 === frames;
+    return {id: beat.id, from: beat.from, to: beat.to, frames, reuse: reuse ? old : null};
+  });
+  return {baseGeneration: meta.generation, baseProps: meta.renderProps, mp4, segments};
+}
+
+async function renderIncremental(plan, selected, mediaOptions, stage, mix, timeline) {
+  const segmentsDir = fs.mkdtempSync(path.join(stage, '.segments-'));
+  const rerenderedBeats = [], reusedBeats = [];
+  let renderedFrames = 0, reusedFrames = 0;
+  const concat = [];
+  try {
+    for (const [i, segment] of plan.segments.entries()) {
+      const name = `beat-${i}.mp4`;
+      const output = path.join(segmentsDir, name);
+      if (segment.reuse) {
+        const {from, to} = segment.reuse;
+        ffmpegLog(['-y', '-i', plan.mp4, '-vf', `select='between(n,${from - 1},${to - 1})',setpts=PTS-STARTPTS`,
+          '-r', '30', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', '-video_track_timescale', '90000', '-an', output]);
+        reusedFrames += segment.frames;
+        reusedBeats.push(segment.id);
+      } else {
+        await selected.renderer.renderMedia({
+          ...mediaOptions, frameRange: [segment.from - 1, segment.to - 1], muted: true, outputLocation: output,
+        });
+        renderedFrames += segment.frames;
+        rerenderedBeats.push(segment.id);
+      }
+      concat.push(`file '${name}'\nduration ${(segment.frames / timeline.fps).toFixed(9)}`);
+    }
+    const list = path.join(segmentsDir, 'concat.txt');
+    fs.writeFileSync(list, concat.join('\n') + '\n');
+    ffmpegLog(['-y', '-f', 'concat', '-safe', '1', '-i', list, '-i', mix,
+      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
+      '-r', '30', '-video_track_timescale', '90000', '-c:a', 'aac', '-b:a', '192k', '-t', (timeline.totalFrames / timeline.fps).toFixed(9),
+      mediaOptions.outputLocation]);
+    const frames = Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_frames',
+      '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', mediaOptions.outputLocation], {encoding: 'utf8'}).trim());
+    if (frames !== timeline.totalFrames) throw new Error(`Incremental frame count ${frames} != ${timeline.totalFrames}`);
+    return {baseGeneration: plan.baseGeneration, rerenderedBeats, reusedBeats, renderedFrames, reusedFrames,
+      totalFrames: timeline.totalFrames};
+  } finally {
+    fs.rmSync(segmentsDir, {recursive: true, force: true});
+  }
+}
+
+export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
+  assertOwner(owner, runDir);
+  assertStoryboardApproved(film, runDir, {approved: args.approved});
+  if (film.engine === 'blender') throw new Error('This render command requires a Blender render implementation for --engine blender');
+  const {aspect, width, height} = getAspectSpec(film.aspect);
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
+  const base = `${film.slug}-${film.style}`;
+  const plan = args.beats ? incrementalPlan(runDir, base, timeline, args.beats) : null;
+  const noSubtitles = args.noSubtitles ?? plan?.baseProps?.noSubtitles ?? false;
+  if (plan?.segments.some(({reuse}) => reuse) &&
+      ((plan.baseProps?.aspect ?? '16:9') !== aspect || Boolean(plan.baseProps?.noSubtitles) !== noSubtitles))
+    throw new Error('Cannot reuse beat video after changing aspect or subtitles; render all beats');
+  const browserOptions = remotionOptions(film.style);
 
   const hygieneIssues = scanSourceHygiene(filmDir);
   if (hygieneIssues.length > 0) {
@@ -77,14 +165,16 @@ async function renderFilm({film, runDir, owner, setPhase}, noSubtitles) {
   let firstBundle;
   let finalBundle;
   try {
-    const base = `${film.slug}-${film.style}`;
-    const renderProps = {style: film.style, slug: film.slug, script, timeline, audioSrc: 'audio.wav', noSubtitles};
+
     copyDirRecursive(filmDir, path.join(stage, 'film-src'));
     for (const name of ['film.json', 'timeline.json', 'script.json', 'audio_narration.wav']) {
       fs.copyFileSync(checkedPath(path.join(runDir, name)), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
     }
-    pubDir = createTempPublicDir(runDir, 'render', timeline.totalFrames / timeline.fps + 1);
-    const options = {entryPath, inputProps: renderProps, pubDir};
+    const publicFiles = createTempPublicDir(runDir, 'render', timeline.totalFrames / timeline.fps + 1, {withAssets: true});
+    pubDir = publicFiles.pubDir;
+    const renderProps = {style: film.style, slug: film.slug, script, timeline, audioSrc: 'audio.wav',
+      noSubtitles, aspect, assetsManifest: publicFiles.assetsManifest};
+    const options = {entryPath, inputProps: renderProps, pubDir, chromiumOptions: browserOptions.chromiumOptions};
     const first = await bundleAndSelect(options);
     firstBundle = first.serveUrl;
     const selection = selectionIdentity(first.composition);
@@ -104,11 +194,14 @@ async function renderFilm({film, runDir, owner, setPhase}, noSubtitles) {
       throw new Error('Film source changed during render setup');
     if (selection.durationInFrames !== timeline.totalFrames || selection.fps !== timeline.fps)
       throw new Error('Composition disagrees with timeline');
+    if (selection.width !== width || selection.height !== height)
+      throw new Error(`Composition resolution ${selection.width}x${selection.height} disagrees with aspect ${aspect}`);
     const mp4 = base + '.mp4',
       srt = base + '.srt';
     setPhase('render-encode');
     const start = performance.now();
-    await selected.renderer.renderMedia({
+    const mediaOptions = {
+      ...browserOptions,
       composition: selected.composition,
       serveUrl: finalBundle,
       inputProps: renderProps,
@@ -117,7 +210,10 @@ async function renderFilm({film, runDir, owner, setPhase}, noSubtitles) {
       outputLocation: path.join(stage, mp4),
       browserExecutable: selected.browserExecutable,
       logLevel: 'warn',
-    });
+    };
+    let incremental;
+    if (plan) incremental = await renderIncremental(plan, selected, mediaOptions, stage, wavPath, timeline);
+    else await selected.renderer.renderMedia(mediaOptions);
     const elapsed = performance.now() - start;
     setPhase('render-speed');
     const msPerFrame = checkRenderSpeed(elapsed, timeline.totalFrames);
@@ -130,6 +226,7 @@ async function renderFilm({film, runDir, owner, setPhase}, noSubtitles) {
     fs.copyFileSync(path.join(TEMPLATE_DIR, 'package-lock.json'), path.join(deps, 'package-lock.json'));
     const meta = {
       generation,
+      ...(incremental && {incremental}),
       slug: film.slug,
       style: film.style,
       renderProps,

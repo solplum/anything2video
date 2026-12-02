@@ -1,3 +1,7 @@
+import type {AspectRatio} from './aspect';
+
+export type {AspectRatio} from './aspect';
+
 export type Mood = 'tech' | 'upbeat' | 'knowledge' | 'epic' | 'calm';
 
 /** Authored spans include both endpoints. chars holds one onset per Unicode code point. */
@@ -26,11 +30,20 @@ export interface TimelineBeat {
   sentenceCount: number;
 }
 
+export interface BeatGrid {
+  bpm: number;
+  beats_s: number[];
+  downbeats_s: number[];
+  reliable?: boolean;
+  track?: string;
+}
+
 export interface Timeline {
   fps: number;
   totalFrames: number;
   sentences: TimelineSentence[];
   beats: TimelineBeat[];
+  beatGrid?: BeatGrid;
 }
 
 export interface ScriptBeat {
@@ -95,6 +108,28 @@ export interface HanziCharData {
   radStrokes?: number[];
 }
 
+export interface AssetRecord {
+  id: string;
+  kind: 'image' | 'video' | 'code' | 'document' | 'ai-image';
+  path: string;
+  publicPath?: string;
+  source: string;
+  license: string;
+  attribution?: string;
+  provider?: string;
+  model?: string;
+  prompt?: string;
+  sha256?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface AssetsManifest {
+  version: number;
+  policy: 'procedural' | 'real-assets' | 'ai-images' | 'hybrid';
+  assets: AssetRecord[];
+}
+
 export interface FilmProps extends Record<string, unknown> {
   style: string;
   slug: string;
@@ -104,6 +139,8 @@ export interface FilmProps extends Record<string, unknown> {
   noSubtitles?: boolean;
   manifest?: FilmManifest;
   hanziData?: Record<string, HanziCharData>;
+  aspect?: AspectRatio;
+  assetsManifest?: AssetsManifest;
 }
 
 export interface ResolvedFilmProps extends FilmProps {
