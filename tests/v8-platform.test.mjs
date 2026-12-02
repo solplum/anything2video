@@ -5,7 +5,9 @@ import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {runInNewContext} from 'node:vm';
 import {randomUUID} from 'node:crypto';
+import {buildRunsIndex, isRunsIndex} from '../scripts/lib/index-html.mjs';
 import {ASPECT_SPECS, getAspectSpec} from '../scripts/lib/aspect.mjs';
 import {loadAssetsManifest, runAssets, stageAssetsToPublic} from '../scripts/lib/assets.mjs';
 import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
@@ -21,6 +23,7 @@ import {runRender} from '../scripts/lib/render.mjs';
 import {gatherResearch} from '../scripts/lib/research.mjs';
 import {assertStoryboardApproved, runStoryboard} from '../scripts/lib/storyboard.mjs';
 import {resolveStaticBeatGrid, resolveTts, voiceIdentity} from '../scripts/lib/voice.mjs';
+import {parse} from './fixtures/style-render.mjs';
 
 function temporary(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-v8-')));
@@ -30,7 +33,7 @@ function temporary(t) {
 
 function film(t, fields = {}) {
   const dir = temporary(t);
-  writeJson(path.join(dir, 'film.json'), {slug: 'test', topic: 'Fixture', style: 'flat', ...fields});
+  writeJson(path.join(dir, 'film.json'), {slug: 'test', topic: 'Fixture', style: 'cel-cartoon', ...fields});
   return dir;
 }
 
@@ -76,7 +79,7 @@ test('init persists v8 defaults and explicit unlocks, and validates every constr
   const root = temporary(t);
   const recording = path.join(root, 'input.wav');
   fs.writeFileSync(recording, '');
-  const base = ['--topic', 'Portrait fixture', '--style', 'flat'];
+  const base = ['--topic', 'Portrait fixture', '--style', 'cel-cartoon'];
   const options = parseInitArgs(base);
   assert.deepEqual(Object.fromEntries(Object.keys(options).filter((k) => !['topic', 'slug', 'style'].includes(k)).map((k) => [k, options[k]])), {
     aspect: '16:9', duration: 'standard', lang: 'auto', tts: 'auto', allowRealAssets: false,
@@ -102,10 +105,71 @@ test('init persists v8 defaults and explicit unlocks, and validates every constr
     ['--tts', 'fake', /tts/], ['--assets-dir', recording, /Assets directory/], ['--voice-file', root, /Voice file/],
     ['--image-provider', 'fake', /imageProvider/], ['--engine', 'other', /engine/], ['--engine', 'blender', /diorama/],
   ]) assert.throws(() => parseInitArgs([...base, flag, value]), error);
-  const missing = spawnSync(process.execPath, ['scripts/a2v.mjs', 'init', '--topic', 'x', '--style', 'diorama', '--engine', 'blender'],
-    {env: {...process.env, PATH: root}, encoding: 'utf8'});
+});
+
+test('diorama Blender preflight rejects a missing executable and accepts a usable one', (t) => {
+  const root = temporary(t);
+  const command = ['scripts/a2v.mjs', 'init', '--topic', 'Blender preflight',
+    '--style', 'diorama', '--engine', 'blender', '--slug', `blender-${randomUUID()}`,
+    '--out', path.join(root, 'run')];
+  const run = () => spawnSync(process.execPath, command, {cwd: REPO_ROOT,
+    env: {...process.env, PATH: root}, encoding: 'utf8'});
+  const missing = run();
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /Blender binary unavailable on PATH/);
+  assert.equal(fs.existsSync(path.join(root, 'run')), false);
+
+  fs.writeFileSync(path.join(root, 'blender'), '#!/bin/sh\n[ "$1" = "--version" ]\n', {mode: 0o755});
+  const installed = run();
+  assert.equal(installed.status, 0, installed.stderr);
+  const {filmDir, style, engine} = readJson(path.join(root, 'run/film.json'));
+  t.after(() => fs.rmSync(path.join(REPO_ROOT, filmDir), {recursive: true, force: true}));
+  assert.equal(style, 'diorama');
+  assert.equal(engine, 'blender');
+});
+
+const worldFilters = ['all', 'handcraft', 'eastern', 'toon-game', 'typo-retro', 'engineering-3d', 'real-cinema'];
+
+test('catalog gallery publishes six filterable worlds, Studio instructions and capability badges', () => {
+  const html = fs.readFileSync(path.join(REPO_ROOT, 'samples/index.html'), 'utf8');
+  const $ = parse(html);
+  const buttons = $('.filters button').toArray();
+  assert.deepEqual(buttons.map((el) => el.attribs['data-world-filter']), worldFilters);
+  assert.deepEqual(buttons.filter((el) => el.attribs['aria-pressed'] === 'true'), [buttons[0]]);
+  for (const world of worldFilters.slice(1)) assert.equal($(`.card[data-world="${world}"]`).length, 3, world);
+  assert.match($('.studio').text(), /零密钥.*Studio/);
+  assert.equal($('.studio code').text(), 'npm --prefix template run studio');
+  assert.equal($('.card img').length, 18);
+  assert.equal($('.card a').length, 18);
+  assert.match($('.card').has('code:contains("woodcut-print")').find('.aliases').text(), /\bprint\b/);
+  const diorama = $('.card').has('a[href="../styles/diorama/STYLE.md"]');
+  assert.match(diorama.find('.badges').text(), /3D.*Blender/);
+
+  const data = (elements, attribute) => elements.toArray().map((el) => ({
+    dataset: {[attribute]: el.attribs[attribute === 'world' ? 'data-world' : 'data-world-filter']},
+    hidden: false,
+  }));
+  const filterButtons = data($('.filters button'), 'worldFilter');
+  for (const button of filterButtons) button.setAttribute = (name, value) => { button[name] = value; };
+  const cards = data($('.card'), 'world');
+  const empty = {hidden: true};
+  let click;
+  runInNewContext($('script').text(), {document: {
+    querySelector: (selector) => selector === '#empty' ? empty : {
+      querySelectorAll: () => filterButtons,
+      addEventListener: (event, handler) => { assert.equal(event, 'click'); click = handler; },
+    },
+    querySelectorAll: () => cards.map((card) => Object.assign(card, {querySelector: () => null})),
+  }});
+  for (const selected of [...filterButtons.slice(1), filterButtons[0]]) {
+    const {worldFilter} = selected.dataset;
+    click({target: {closest: () => selected}});
+    const visible = cards.filter((card) => !card.hidden);
+    assert.equal(visible.length, worldFilter === 'all' ? 18 : 3, worldFilter);
+    assert.ok(visible.every((card) => worldFilter === 'all' || card.dataset.world === worldFilter));
+    assert.deepEqual(filterButtons.filter((button) => button['aria-pressed'] === 'true'), [selected]);
+    assert.equal(empty.hidden, true);
+  }
 });
 
 test('script budgets use the selected or detected language and delivery duration', () => {
@@ -382,6 +446,24 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
   assert.equal(report.generation, updated.generation);
   const dim = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', report.contactSheet], {encoding: 'utf8'});
   assert.equal(dim.trim(), '1350,1920');
+
+  const runs = temporary(t);
+  const slug = path.join(runs, 'test');
+  fs.mkdirSync(slug);
+  fs.writeFileSync(p('treatment.md'), '# Treatment');
+  fs.writeFileSync(p('script.md'), '# Script');
+  fs.renameSync(dir, path.join(slug, 'cel-cartoon'));
+  const index = buildRunsIndex(runs);
+  assert.ok(isRunsIndex(runs));
+  assert.equal(index.rows[0].status, 'PASS');
+  const $ = parse(fs.readFileSync(index.outPath, 'utf8'));
+  assert.deepEqual($('.filters button').toArray().map((el) => el.attribs['data-world-filter']), worldFilters);
+  assert.deepEqual($('.card[data-world="toon-game"] .badge').toArray().map((el) => $(el).text()),
+    ['PASS', '9:16', `${report.video.duration.toFixed(1)} 秒`, '增量渲染 · 复用 90/240 帧']);
+  assert.equal($('video.portrait').attr('src'), './test/cel-cartoon/test-cel-cartoon.mp4');
+  assert.deepEqual($('.links a').toArray().map((el) => $(el).text()),
+    ['Contact', 'Poster', 'Report', 'Treatment', 'Script', 'SRT']);
+
 });
 
 test('patch-beat validates before writing and reuses unchanged offline voice blocks on auto music', async (t) => {

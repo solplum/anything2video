@@ -4,7 +4,7 @@ import {Worker, isMainThread, parentPort} from 'node:worker_threads';
 import {h, parse, styleFixture} from './fixtures/style-render.mjs';
 
 if (isMainThread) {
-  test('invalid geometry fails promptly and valid fractional grids preserve line positions', async () => {
+  test('invalid math and plotter geometry fails promptly and valid fractional paths preserve positions', async () => {
     const worker = new Worker(new URL(import.meta.url));
     try {
       await new Promise((resolve, reject) => {
@@ -23,62 +23,28 @@ if (isMainThread) {
     }
   });
 } else {
-  const stage = styleFixture('dark-tech/stage.tsx');
-  const hatch = styleFixture('sketch/moves.tsx');
-  const grid = (props) => stage.render(h(stage.components.DarkTechStage, {cam: {cx: 0, cy: 0, zoom: 1}, ...props}));
-  const rect = (props) =>
-    hatch.render(
-      h(
-        'svg',
-        {},
-        h(hatch.components.CrossHatch, {
-          id: 'one',
-          x: 5,
-          y: 0,
-          width: 22,
-          height: 11,
-          startFrame: 20,
-          endFrame: 30,
-          ...props,
-        })
-      )
-    );
-  for (const value of [0, -1, NaN, Infinity, Number.MIN_VALUE]) {
-    assert.throws(() => grid({gridStep: value}), /gridStep/);
-    for (const frame of [1, 50]) {
-      hatch.film.frame = frame;
-      assert.throws(() => rect({spacing: value}), /spacing/);
-    }
+  const plot = styleFixture('math-field/moves.tsx', {fps: 30, width: 1920, safeBottom: 910});
+  const pen = styleFixture('sketch-plotter/moves.tsx');
+  const wave = (props) => plot.render(h(plot.components.WaveDistribution, {mode: 'gaussian', ...props}));
+  const trace = (points) => pen.render(h('svg', {},
+    h(pen.components.PlotterPathDraw, {points, startFrame: 20, endFrame: 40, carriage: {}})));
+  for (const value of [0, -1, NaN, Infinity]) {
+    assert.throws(() => wave({sigma: value}), /sigma/);
+    assert.throws(() => wave({densityMax: value}), /densityMax/);
   }
-  assert.throws(() => grid({worldWidth: 400, worldHeight: 400, gridStep: 1}), /budget/);
-  assert.throws(() => grid({worldWidth: 1e9, worldHeight: 1, gridStep: 2}), /budget/);
-  for (const value of [NaN, Infinity, -1]) {
-    for (const key of ['worldWidth', 'worldHeight']) assert.throws(() => grid({[key]: value}), new RegExp(key));
-    for (const key of ['width', 'height']) {
-      hatch.film.frame = 1;
-      assert.throws(() => rect({[key]: value}), new RegExp(key));
-    }
+  for (const frame of [1, 50]) {
+    pen.film.frame = frame;
+    assert.throws(() => trace([[1, 2]]), /at least two/);
+    assert.throws(() => trace([[1, 2], [Infinity, 7]]), /finite/);
+    assert.throws(() => trace([[1, 2], [1, 2]]), /nonzero/);
   }
-  hatch.film.frame = 50;
-  const lines = (markup) =>
-    parse(markup)('line')
-      .toArray()
-      .map((line) => +line.attribs.x1);
-  assert.deepEqual(lines(rect({})), [-6, 16, 38]);
-  assert.deepEqual(lines(rect({spacing: 12.5})), [-6, 6.5, 19, 31.5]);
-  assert.equal(lines(grid({})).length, 18 + 10);
-  const fractional = parse(grid({gridStep: 2.5, worldWidth: 10, worldHeight: 6}));
-  assert.deepEqual(
-    fractional('line')
-      .toArray()
-      .map((e) => [+e.attribs.x1, +e.attribs.y1]),
-    [
-      [2.5, 0],
-      [5, 0],
-      [7.5, 0],
-      [0, 2.5],
-      [0, 5],
-    ]
-  );
+  const points = [[0.5, 2.5], [3.5, 2.5], [3.5, 9.5]];
+  pen.film.frame = 30;
+  assert.equal(parse(trace(points))('path').attr('d'), 'M0.5 2.5 L3.5 2.5 L3.5 4.5');
+  pen.film.frame = 40;
+  assert.equal(parse(trace(points))('path').attr('d'), 'M0.5 2.5 L3.5 2.5 L3.5 9.5');
+  const gaussian = wave({sigma: 0.3, densityMax: 1.4, x: 4.5, y: 2.5, width: 401.5, height: 250.5});
+  assert.match(gaussian, /viewBox="0 0 401.5 250.5"/);
+  assert.doesNotMatch(gaussian, /NaN|Infinity/);
   parentPort.postMessage('ok');
 }

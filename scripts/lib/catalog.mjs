@@ -4,6 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {checkedPath, component} from './files.mjs';
+import {escapeHtml, filterScript, galleryCss, worldFilter} from './gallery-html.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -17,18 +18,6 @@ export const MOOD_TO_BGM = {
   knowledge: 'classical-vibes-2-684.mp3',
   epic: 'echoes-188.mp3',
   calm: 'miss-you-592.mp3',
-};
-
-export const FAMILY_LABELS = {
-  medium: '笔迹与介质显影',
-  card: '发光与载体卡片',
-  editorial: '版式与印刷主视',
-  handcraft: '手造物理介质',
-  eastern: '东方美学与戏影',
-  'toon-game': '漫画、动画与游戏世界',
-  'typo-retro': '平面排版与复古电子',
-  'engineering-3d': '精密工程、理科与 3D 实体',
-  'real-cinema': '真实媒介、档案与电影叙事',
 };
 
 export function loadCatalog() {
@@ -90,19 +79,18 @@ export function resolveFilmContext(filmArg) {
   return {filmJsonPath, film, runDir};
 }
 
-function buildReadmeSection(styles) {
-  const groups = new Set(styles.map((style) => style.family));
-  const lines = ['<!-- style-catalog:start -->', `## ${styles.length} 种风格（纯程序图形 · 独立介质引擎）`, ''];
-  for (const fam of groups) {
-    const items = styles.filter((s) => s.family === fam);
-    lines.push(`### ${FAMILY_LABELS[fam]}（${items.length} 个）`, '');
+function buildReadmeSection({styles, worlds}) {
+  const lines = ['<!-- style-catalog:start -->', `## ${worlds.length} 个视觉世界 · ${styles.length} 种风格`, ''];
+  for (const world of worlds) {
+    const items = styles.filter((s) => s.family === world.id);
+    lines.push(`### ${world.name}（${items.length} 个）`, '');
     lines.push('| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |');
     lines.push('|---|---|---|---|---|');
     for (const s of items) {
       const posterRel = `samples/${s.poster}`;
       const hasPoster = fs.existsSync(path.join(REPO_ROOT, posterRel));
       const previewCell = hasPoster ? `<img src="${posterRel}" width="260" alt="${s.name} 预览">` : '待生成';
-      const styleLink = `[STYLE.md](styles/${s.id}/STYLE.md)`;
+      const styleLink = `[STYLE.md](${s.styleDoc})`;
       lines.push(`| ${previewCell} | **${s.name}** | ${s.summary} | \`${s.id}\` | ${styleLink} |`);
     }
     lines.push('');
@@ -121,15 +109,20 @@ export function replaceCatalogSection(cur, block) {
 
 export function generateDocsAndSamples() {
   const catalog = loadCatalog();
-  const styles = catalog.styles;
+  const {styles, worlds} = catalog;
   const manifest = {
     version: catalog.version,
     count: styles.length,
+    worlds,
     styles: styles.map((s) => ({
       id: s.id,
       name: s.name,
       family: s.family,
+      aliases: s.aliases,
+      requires3D: Boolean(s.requires3D),
+      supportsBlender: Boolean(s.supportsBlender),
       summary: s.summary,
+      styleDoc: s.styleDoc,
       poster: s.poster,
       posterExists: fs.existsSync(path.join(REPO_ROOT, 'samples', s.poster)),
       implemented: Boolean(s.implemented),
@@ -137,57 +130,60 @@ export function generateDocsAndSamples() {
   };
 
   const readmePath = path.join(REPO_ROOT, 'README.md');
-  const next = replaceCatalogSection(fs.readFileSync(readmePath, 'utf8'), buildReadmeSection(styles));
+  const next = replaceCatalogSection(fs.readFileSync(readmePath, 'utf8'), buildReadmeSection(catalog));
   const samplesDir = path.join(REPO_ROOT, 'samples');
   fs.mkdirSync(path.join(samplesDir, 'posters'), {recursive: true});
   fs.writeFileSync(path.join(samplesDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 
-  const cards = styles
-    .map((s) => {
-      const hasPoster = fs.existsSync(path.join(samplesDir, s.poster));
-      const media = hasPoster
-        ? `<img src="./${s.poster}" alt="${s.name}" />`
-        : `<div class="missing">Poster not generated</div>`;
-      return `    <div class="card">
+  const worldNames = new Map(worlds.map(({id, name}) => [id, name]));
+  const cards = manifest.styles.map((s) => {
+    const media = s.posterExists
+      ? `<img src="./${escapeHtml(s.poster)}" alt="${escapeHtml(s.name)} 示范片海报" loading="lazy" />`
+      : '<div class="missing">暂无海报</div>';
+    const badges = [worldNames.get(s.family), s.requires3D && '3D', s.supportsBlender && 'Blender 底片']
+      .filter(Boolean).map((label) => `<span class="badge">${escapeHtml(label)}</span>`).join('');
+    return `    <article class="card" data-world="${escapeHtml(s.family)}">
       ${media}
-      <div class="meta">
-        <div><strong>${s.name}</strong> <code>${s.id}</code></div>
-        <span class="fam">${FAMILY_LABELS[s.family]}</span>
-      </div>
-      <p>${s.summary}</p>
-    </div>`;
-    })
-    .join('\n');
+      <div class="head"><h2>${escapeHtml(s.name)}</h2> <code>${escapeHtml(s.id)}</code></div>
+      <div class="badges">${badges}</div>
+      <p>${escapeHtml(s.summary)}</p>
+      <p class="aliases">别名 ${s.aliases.map(escapeHtml).join('、')}</p>
+      <a href="../${escapeHtml(s.styleDoc)}">STYLE.md</a>
+    </article>`;
+  }).join('\n');
 
   const html = `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>anything2video · ${styles.length} Styles</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>anything2video v${catalog.version} · 风格展廊</title>
   <style>
-    body { margin: 0; padding: 28px; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; background: #0d1017; color: #eef2f7; }
-    h1 { margin: 0 0 8px; font-size: 26px; }
-    .sub { color: #9aa3b8; margin-bottom: 24px; font-size: 14px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
-    .card { background: #141a26; border: 1px solid #263044; border-radius: 12px; padding: 14px; }
+${galleryCss}
+    .studio { padding: 14px 16px; background: #142923; border: 1px solid #305747; border-radius: 10px; line-height: 1.6; }
+    .studio code { display: block; overflow-wrap: anywhere; }
     img { width: 100%; border-radius: 8px; display: block; aspect-ratio: 16/9; object-fit: cover; background: #000; }
-    .missing { aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; background: #1e2536; border-radius: 8px; color: #9aa3b8; }
-    .meta { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 6px; }
-    code { color: #5ce6cf; font-size: 12px; margin-left: 6px; }
-    .fam { font-size: 12px; color: #fbbf24; }
-    p { margin: 0; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+    .missing { aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; background: #1e2536; color: #a9b4c8; }
+    .card p { margin: 8px 0; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+    .card .aliases { color: #a9b4c8; }
   </style>
 </head>
 <body>
-  <h1>anything2video · ${styles.length} 种风格</h1>
-  <div class="sub">纯程序化图形 · 每种风格独立介质引擎 · 1920×1080 @ 30fps</div>
-  <div class="grid">
+  <h1>anything2video v${catalog.version} · 风格展廊</h1>
+  <p class="sub">${worlds.length} 个视觉世界 · ${styles.length} 种风格</p>
+  <aside class="studio">
+    <strong>零密钥 Remotion Studio 试看</strong>。安装模板依赖后，在仓库根目录运行以下命令，即可播放全部 ${styles.length} 部自带音频的示范片。
+    <code>npm --prefix template run studio</code>
+  </aside>
+  ${worldFilter(worlds)}
+  <main class="grid">
 ${cards}
-  </div>
+  </main>
+  <p id="empty" role="status"${cards ? ' hidden' : ''}>这个视觉世界暂无示范片。</p>
+  ${filterScript}
 </body>
 </html>
 `;
   fs.writeFileSync(path.join(samplesDir, 'index.html'), html);
-
   fs.writeFileSync(readmePath, next);
 }

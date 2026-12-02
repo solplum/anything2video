@@ -34,20 +34,20 @@ test('kinetic bounds use the original anchor for all alignments and reach the re
 
 for (const [entry, name] of [
   ['chalkboard/chalkStroke', 'emitChalkLineEvents'],
-  ['dark-tech/typography', 'emitDarkTechTextEvents'],
-  ['flat/typography', 'emitFlatTextEvents'],
+  ['cel-cartoon/typography', 'emitCelTextEvents'],
   ['guofeng/brushStroke', 'emitBrushLineEvents'],
   ['paper-collage/typography', 'emitCollageTextEvents'],
-  ['print/typography', 'emitPrintTextEvents'],
+  ['woodcut-print/typography', 'emitWoodcutTextEvents'],
   ['retro-crt/moves', 'emitCrtTextEvents'],
   ['sand/sandStroke', 'emitSandLineEvents'],
-  ['sketch/penStroke', 'emitSketchLineEvents'],
+  ['sketch-plotter/typography', 'emitPlotterTextEvents'],
 ]) {
   test(name + ' encloses all four corners under rotation', () => {
     const emit = loadTemplate('styles/' + entry + '.tsx')[name];
     function block(x, y, cam) {
       const builder = new ManifestBuilder();
-      emit(builder, {id: 'g', text: 'A', size: 100, x, y, startFrame: 1, endFrame: 8, toFrame: 120, cam});
+      emit(builder, {id: 'g', text: 'A', size: 100, x, y, width: 100, height: 100,
+        box: [x, y, x + 100, y + 100], startFrame: 1, endFrame: 8, toFrame: 120, cam});
       return builder.build(meta).texts[0];
     }
     const [, , w, height] = block(0, 0).box;
@@ -82,4 +82,17 @@ test('CRT border and camera layer cancel at the screen origin', () => {
   const offset = (style, property) => Number(RegExp('(?:^|;)' + property + ':(-?\\d+)px').exec(style)[1]);
   for (const axis of ['left', 'top'])
     assert.equal(offset(glass, axis) + offset(glass, 'border') + offset(layer.attr('style'), axis), 0);
+});
+
+test('plotter text projects its full source box into portrait coordinates', () => {
+  const {emitPlotterTextEvents} = loadTemplate('styles/sketch-plotter/typography.tsx');
+  const builder = new ManifestBuilder();
+  emitPlotterTextEvents(builder, {id: 'point', text: '点', size: 80, startFrame: 1,
+    endFrame: 20, toFrame: 120, box: [400, 900, 500, 1000], screenWidth: 1080,
+    screenHeight: 1920, cam: {cx: 450, cy: 950, zoom: 2, rot: 90}});
+  const {texts} = builder.build(meta);
+  assert.deepEqual(texts[0].box, [440, 860, 640, 1060]);
+  assert.equal(texts[0].fontSize, 160);
+  assert.ok(checkReadability(texts, 30, 120, '9:16').passed);
+  assert.equal(checkReadability(texts, 30, 120, '16:9').passed, false);
 });

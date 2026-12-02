@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {REPO_ROOT} from '../scripts/lib/catalog.mjs';
 import {validateEvents, countTextChars, RICHNESS_THRESHOLD, checkReadability, measureRichness, assessRichness, audioLevels, coversVideo, detectIntervals, measureAudio, runCheck} from '../scripts/lib/check.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -77,13 +76,21 @@ test('checkReadability enforces visible hold time, fontSize >= 40, and 170px sub
   assert.ok(tooSmall.violations[0].includes('fontSize'));
 });
 
-test('measureRichness strictly rejects legacy card-based baseline films', () => {
-  const flatOld = path.join(REPO_ROOT, 'runs/sky/flat.mp4');
-  const kineticOld = path.join(REPO_ROOT, 'runs/print/kinetic-type.mp4');
-  const rFlat = measureRichness(flatOld, RICHNESS_THRESHOLD);
-  const rKinetic = measureRichness(kineticOld, RICHNESS_THRESHOLD);
-  assert.equal(rFlat.passed, false, `Expected runs/sky/flat.mp4 to fail richness (${rFlat.meanDiff} vs ${RICHNESS_THRESHOLD})`);
-  assert.equal(rKinetic.passed, false, `Expected runs/print/kinetic-type.mp4 to fail richness (${rKinetic.meanDiff} vs ${RICHNESS_THRESHOLD})`);
+test('measureRichness rejects footage with movement only in the subtitle band', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-richness-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const subtitleOnly = path.join(dir, 'subtitle-only.mp4');
+  const realChanges = path.join(dir, 'full-frame-changes.mp4');
+  const color = 'color=c=black:s=480x270:r=30:d=8';
+  for (const [output, box] of [[subtitleOnly, 'y=230:h=40'], [realChanges, 'y=0:h=270']]) {
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', color, '-vf',
+      `drawbox=x=0:w=480:${box}:c=white:t=fill:enable='between(t,2,4)+gte(t,7)'`,
+      '-c:v', 'libx264', output]);
+  }
+  const rejected = measureRichness(subtitleOnly, RICHNESS_THRESHOLD);
+  assert.equal(rejected.passed, false);
+  assert.equal(rejected.meanDiff, 0);
+  assert.equal(measureRichness(realChanges, RICHNESS_THRESHOLD).passed, true);
 });
 
 test('readability validates all fields before granting an exemption', () => {
@@ -218,7 +225,7 @@ test('FFmpeg measures silence overlap and strictly more than 15 black frames thr
 test('invalid explicit thresholds publish a failed report', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'threshold-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'test', style: 'flat'}));
+  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'test', style: 'cel-cartoon'}));
   for (const value of [[], ['-1'], ['Infinity'], ['no'], ['']]) {
     await assert.rejects(runCheck(['--film', dir, '--richness-threshold', ...value]), /threshold/);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'report.json'))).passed, false);
@@ -273,7 +280,7 @@ test('the first delivered AAC stream is measured even if a longer secondary stre
 
 test('manifest producer and persisted gate reject the same invalid text and event records', () => {
   const {ManifestBuilder} = loadTemplate('core/manifest.ts');
-  const meta = {style: 'flat', slug: 'probe', durationInFrames: 90};
+  const meta = {style: 'cel-cartoon', slug: 'probe', durationInFrames: 90};
   const valid = {
     id: 'title',
     text: '天',

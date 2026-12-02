@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {REPO_ROOT} from './catalog.mjs';
+import {REPO_ROOT, loadCatalog} from './catalog.mjs';
 
-import {atomicWrite} from './files.mjs';
+import {atomicWrite, readJson} from './files.mjs';
+import {escapeHtml, filterScript, galleryCss, worldFilter} from './gallery-html.mjs';
 import {lockDirectory} from './lock.mjs';
 import {indexStatus} from './provenance.mjs';
 
@@ -32,6 +33,8 @@ export function buildRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
 
 export function writeRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
   fs.mkdirSync(runsRoot, {recursive: true});
+  const {styles, worlds} = loadCatalog();
+  const families = new Map(styles.flatMap(({id, aliases, family}) => [id, ...aliases].map((name) => [name, family])));
   const rows = [];
 
   for (const slugEnt of fs.readdirSync(runsRoot, {withFileTypes: true})) {
@@ -49,16 +52,20 @@ export function writeRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
       const mp4 = `${base}.mp4`;
       const srt = `${base}.srt`;
       const status = indexStatus(runDir, film, report);
+      const incremental = status === 'PASS' ? readJson(path.join(runDir, 'render.meta.json')).incremental : undefined;
       rows.push({
         slug: film.slug,
         style: film.style,
         topic: film.topic,
-        relDir: `./${slugEnt.name}/${styleEnt.name}`,
+        family: families.get(film.style) ?? '',
+        relDir: `./${encodeURIComponent(slugEnt.name)}/${encodeURIComponent(styleEnt.name)}`,
         mp4,
         srt,
         status,
         passed: status === 'PASS',
-        duration: Number(report?.video?.duration || 0),
+        aspect: film.aspect === '9:16' || report?.video?.height > report?.video?.width ? '9:16' : '16:9',
+        duration: report?.video?.duration,
+        incremental,
         lufs: report?.audio?.lufs,
         richness: report?.richness?.meanDiff,
         renderSec: report?.render?.renderSec,
@@ -68,55 +75,54 @@ export function writeRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
 
   rows.sort((a, b) => a.topic.localeCompare(b.topic, 'zh') || a.style.localeCompare(b.style));
 
-  const cards = rows
-    .map(
-      (r) => `
-    <div class="card ${r.status === 'FAIL' || r.status === 'STALE' ? 'fail' : 'ok'}">
+  const cards = rows.map((r) => {
+    const badges = [r.status, r.aspect];
+    if (Number.isFinite(r.duration)) badges.push(`${r.duration.toFixed(1)} 秒`);
+    if (r.incremental) badges.push(`增量渲染 · 复用 ${r.incremental.reusedFrames}/${r.incremental.totalFrames} 帧`);
+    const badgeHtml = badges.map((label) => `<span class="badge">${escapeHtml(label)}</span>`).join('');
+    const rel = r.relDir;
+    const links = [
+      ['Contact', 'contact.jpg'], ['Poster', 'poster.jpg'], ['Report', 'report.json'],
+      ['Treatment', 'treatment.md'], ['Script', 'script.md'], ['SRT', r.srt],
+    ].map(([label, file]) => `<a href="${rel}/${encodeURIComponent(file)}" target="_blank" rel="noopener">${label}</a>`).join('');
+    return `
+    <article class="card ${r.status === 'FAIL' || r.status === 'STALE' ? 'fail' : 'ok'}" data-world="${escapeHtml(r.family)}">
+      <video class="${r.aspect === '9:16' ? 'portrait' : 'landscape'}" controls playsinline preload="metadata" poster="${rel}/poster.jpg" src="${rel}/${encodeURIComponent(r.mp4)}"></video>
       <div class="head">
-        <strong>${r.topic}</strong>
-        <code>${r.style}</code>
+        <h2>${escapeHtml(r.topic)}</h2>
+        <code>${escapeHtml(r.style)}</code>
       </div>
+      <div class="badges">${badgeHtml}</div>
       <div class="meta">
-        ${r.status} · ${r.duration.toFixed(1)}s · ${r.lufs ?? '-'} LUFS · rich=${r.richness?.toFixed(3) ?? '-'} · render=${r.renderSec ?? '-'}s
+        ${escapeHtml(r.lufs ?? '—')} LUFS · meanDiff ${r.richness?.toFixed(3) ?? '—'} · 渲染 ${escapeHtml(r.renderSec ?? '—')} 秒
       </div>
-      <video controls preload="metadata" poster="${r.relDir}/poster.jpg" src="${r.relDir}/${r.mp4}"></video>
-      <div class="links">
-        <a href="${r.relDir}/contact.jpg" target="_blank">Contact</a>
-        <a href="${r.relDir}/report.json" target="_blank">Report</a>
-        <a href="${r.relDir}/treatment.md" target="_blank">Treatment</a>
-        <a href="${r.relDir}/script.md" target="_blank">Script</a>
-        <a href="${r.relDir}/${r.srt}" target="_blank">SRT</a>
-      </div>
-    </div>`
-    )
-    .join('\n');
+      <div class="links">${links}</div>
+    </article>`;
+  }).join('\n');
 
   const html = `${indexHeader}
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>anything2video · Runs Index (${rows.length})</title>
   <style>
-    body { margin: 0; padding: 28px; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; background: #0d1017; color: #eef2f7; }
-    h1 { margin: 0 0 8px; font-size: 26px; }
-    .sub { color: #9aa3b8; margin-bottom: 24px; font-size: 14px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
-    .card { background: #141a26; border: 1px solid #263044; border-radius: 12px; padding: 14px; }
+${galleryCss}
     .card.fail { border-color: #ef4444; }
-    .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    code { color: #5ce6cf; font-size: 12px; }
-    .meta { margin: 6px 0 10px; font-size: 12px; color: #94a3b8; }
-    video { width: 100%; border-radius: 6px; background: #000; display: block; aspect-ratio: 16/9; }
-    .links { margin-top: 8px; display: flex; gap: 12px; font-size: 12px; flex-wrap: wrap; }
-    a { color: #5ce6cf; text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    .meta { margin: 8px 0 10px; font-size: 12px; color: #a9b4c8; }
+    video { width: 100%; border-radius: 6px; background: #000; display: block; }
+    video.landscape { aspect-ratio: 16/9; }
+    video.portrait { aspect-ratio: 9/16; max-height: 440px; width: auto; max-width: 100%; margin: auto; }
   </style>
 </head>
 <body>
   <h1>anything2video · 成片索引</h1>
-  <div class="sub">共 ${rows.length} 部（1920×1080 @ 30fps）</div>
-  <div class="grid">${cards}
-  </div>
+  <p class="sub">共 ${rows.length} 部</p>
+  ${worldFilter(worlds)}
+  <main class="grid">${cards}
+  </main>
+  <p id="empty" role="status"${rows.length ? ' hidden' : ''}>这个视觉世界暂无成片。</p>
+  ${filterScript}
 </body>
 </html>
 `;

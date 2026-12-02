@@ -25,17 +25,25 @@ test('parseInitArgs fails fast on missing topic, unknown style, or unknown flags
   assert.throws(() => preflightMusicArg('/non/existent/bgm.mp3'), /Music file not found/);
 });
 
-test('resolveStyleId maps all 10 style names cleanly and rejects removed styles', () => {
-  assert.equal(resolveStyleId('板书讲解'), 'chalkboard');
-  assert.equal(resolveStyleId('大字排版'), 'kinetic-type');
-  assert.equal(resolveStyleId('沙画'), 'sand');
-  assert.equal(resolveStyleId('水墨'), 'guofeng');
-  assert.equal(resolveStyleId('线稿图解'), 'sketch');
-  assert.equal(resolveStyleId('暗色科技'), 'dark-tech');
-  assert.equal(resolveStyleId('扁平图形'), 'flat');
-  assert.equal(resolveStyleId('复古电子'), 'retro-crt');
-  assert.equal(resolveStyleId('纸艺拼贴'), 'paper-collage');
-  assert.equal(resolveStyleId('印刷质感'), 'print');
+test('resolveStyleId maps all 18 canonical IDs, names and aliases', () => {
+  const names = {
+    chalkboard: '板书讲解', sand: '沙画', 'paper-collage': '纸艺拼贴',
+    guofeng: '水墨', 'shadow-puppet': '皮影戏', 'woodcut-print': '印刷质感',
+    jojo: '硬派漫画', 'pixel-rpg': '像素风', 'cel-cartoon': '扁平图形',
+    'kinetic-type': '大字排版', 'sketch-plotter': '线稿图解', 'retro-crt': '复古电子',
+    anatomy: '结构解剖', 'math-field': '暗色科技', diorama: '微缩沙盘',
+    'archive-dossier': '卷宗', 'glass-product': '产品实演', 'noir-cinema': '黑白电影',
+  };
+  for (const [id, name] of Object.entries(names)) {
+    assert.equal(resolveStyleId(id), id);
+    assert.equal(resolveStyleId(name), id);
+  }
+  for (const [alias, id] of Object.entries({
+    print: 'woodcut-print', flat: 'cel-cartoon', sketch: 'sketch-plotter', 'dark-tech': 'math-field',
+  })) {
+    assert.equal(resolveStyleId(alias), id);
+    assert.equal(parseInitArgs(['--topic', 'Alias test', '--style', alias]).style, id);
+  }
   assert.throws(() => resolveStyleId('nonexistent-legacy-style'), /Unknown style/);
 });
 
@@ -58,13 +66,13 @@ test('components, resolved film roots and entries are checked before copying', a
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'contain-'));
   t.after(() => fs.rmSync(tmp, {recursive: true, force: true}));
   for (const value of ['a/b', 'a\\b', '.', '..', 'a..b', '', ' ']) {
-    assert.throws(() => parseInitArgs(['--topic', 'x', '--style', 'flat', '--slug', value]), /slug/);
+    assert.throws(() => parseInitArgs(['--topic', 'x', '--style', 'cel-cartoon', '--slug', value]), /slug/);
     await assert.rejects(runStills(['--prefix', value]), /prefix/);
   }
   const film = {
-    style: 'flat',
+    style: 'cel-cartoon',
     slug: 'safe',
-    filmDir: 'template/src/demos/flat',
+    filmDir: 'template/src/demos/cel-cartoon',
     entryFile: 'template/src/demos/sand/entry.tsx',
   };
   assert.throws(() => resolveFilmInputs(film, tmp), /Entry outside/);
@@ -96,7 +104,7 @@ test('components, resolved film roots and entries are checked before copying', a
   assert.throws(() => copyDirRecursive(src, dst), /Symlink/);
   assert.throws(
     () =>
-      runInit(['--topic', 'x', '--style', 'flat', '--slug', 'contain-test', '--out', path.join(src, 'link', 'new')]),
+      runInit(['--topic', 'x', '--style', 'cel-cartoon', '--slug', 'contain-test', '--out', path.join(src, 'link', 'new')]),
     /Symlink/
   );
   for (const d of [src, dst]) assert.equal(fs.readFileSync(path.join(d, 'keep'), 'utf8'), d);

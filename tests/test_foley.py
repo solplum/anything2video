@@ -27,7 +27,7 @@ V8_SOUNDS = {
 
 
 def synth(name, pitch=1, seed=470):
-    return _synth_event(dict(type=name, duration=0.4, pitch=pitch), "flat", np.random.default_rng(seed))
+    return _synth_event(dict(type=name, duration=0.4, pitch=pitch), "cel-cartoon", np.random.default_rng(seed))
 
 
 def spectrum(samples):

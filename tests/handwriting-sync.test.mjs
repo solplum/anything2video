@@ -12,7 +12,7 @@ const styles = [
   ['sand/sandStroke', 'FingerTraceText'],
   ['chalkboard/chalkStroke', 'ChalkText'],
   ['guofeng/brushStroke', 'InkBrushText'],
-  ['sketch/penStroke', 'PenText'],
+  ['sketch-plotter/typography', 'PlotterStrokeLine'],
 ];
 
 for (const [entry, name] of styles) {
@@ -25,11 +25,16 @@ for (const [entry, name] of styles) {
         return render(h('svg', {}, h(components[name], props)));
       };
       const complete = draw(endFrame);
-      const painted = parse(complete)('path[fill]')
+      const plotter = name === 'PlotterStrokeLine';
+      const painted = parse(complete)(plotter ? 'path' : 'path[fill]')
         .toArray()
         .filter((el) => el.attribs.fill !== 'none')
         .map((el) => el.attribs.d);
-      assert.deepEqual(painted, [...data.水.strokes, ...data.钟.strokes]);
+      const items = layoutStrokeLine(props.text, {...props, hanziData: data}).items;
+      const expected = plotter
+        ? items.flatMap(({hanzi}) => hanzi.strokes.map(({medianPath}) => medianPath))
+        : [...data.水.strokes, ...data.钟.strokes];
+      assert.deepEqual(painted, expected);
       assert.equal(parse(draw(47))('path').length, 0);
       assert.equal(draw(endFrame), complete);
     }
@@ -61,7 +66,7 @@ for (const [entry, name] of styles) {
     for (let frame = 48; frame <= 94; frame++) {
       film.frame = frame;
       const $ = parse(render(h('svg', {}, h(components[name], props))));
-      const paths = $('path[stroke], path[fill]')
+      const paths = $(name === 'PlotterStrokeLine' ? 'path' : 'path[stroke], path[fill]')
         .toArray()
         .map((el) => el.attribs.d);
       for (const item of items) {
@@ -99,7 +104,7 @@ test('film metadata loads declared and decorative glyphs once and emits sounds o
     return Response.json(templateRequire('hanzi-writer-data/' + glyph + '.json'));
   });
   const timeline = {fps: 30, totalFrames: 120, beats: [], sentences: []};
-  const names = ['emitSandLineEvents', 'emitChalkLineEvents', 'emitBrushLineEvents', 'emitSketchLineEvents'];
+  const names = ['emitSandLineEvents', 'emitChalkLineEvents', 'emitBrushLineEvents', 'emitPlotterLineEvents'];
   for (const [i, [entry, name]] of styles.entries()) {
     const emit = loadTemplate('styles/' + entry + '.tsx')[names[i]];
     const vertical = name === 'InkBrushText';
@@ -128,7 +133,7 @@ test('film metadata loads declared and decorative glyphs once and emits sounds o
     });
     const result = await resolveProps();
     assert.deepEqual(Object.keys(result.hanziData).sort(), ['明', '水', '钟', '何'].sort());
-    assert.equal(result.manifest.texts.length, 0);
+    assert.equal(result.manifest.texts.length, name === 'PlotterStrokeLine' ? 1 : 0);
     const items = layoutStrokeLine(text.replace('\n', ''), {...line, hanziData: result.hanziData}).items;
     const expected = handwritingSchedule(items, 48, 94)
       .filter(({item}) => item.char.trim())

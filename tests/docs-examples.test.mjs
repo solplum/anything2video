@@ -40,7 +40,7 @@ for (const file of ['SKILL.md', 'TECHNIQUE.md']) {
 test('documented check command reaches render provenance validation', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-docs-check-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'probe', style: 'flat'}));
+  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'probe', style: 'cel-cartoon'}));
   const command = 'node scripts/a2v.mjs check --film <runDir-or-film.json>';
   assert.ok(read('TECHNIQUE.md').includes('`' + command + '`'));
   const args = command.split(' ').slice(1, -1).concat(dir);
@@ -53,15 +53,23 @@ test('documented check command reaches render provenance validation', (t) => {
 
 const expected = {
   chalkboard: [['scatter'], 'bell'],
-  'dark-tech': [['clock'], 'tick'],
-  flat: [['base-label', 'compare-label', 'base-value', 'compare-value'], 'whoosh'],
-  guofeng: [['title', 'seal'], 'scroll_unroll'],
-  'kinetic-type': [['phrase', 'label', 'value'], 'slam'],
-  'paper-collage': [['question'], 'tape_pull'],
-  print: [['headline', 'register'], 'click'],
-  'retro-crt': [['command', 'meter'], 'power_off'],
   sand: [['sand-title'], 'sand_pour'],
-  sketch: [['title', 'dimension', 'callout'], 'click'],
+  'paper-collage': [['question'], 'tape_pull'],
+  guofeng: [['title', 'seal'], 'scroll_unroll'],
+  'shadow-puppet': [['lantern-plaque'], 'drum_roll'],
+  'woodcut-print': [['ridge'], 'wood_carve'],
+  jojo: [['clash'], 'freeze_sting'],
+  'pixel-rpg': [['bank', 'compass'], 'chip_confirm'],
+  'cel-cartoon': [['leaf'], 'pop_stretch'],
+  'kinetic-type': [['phrase', 'label', 'value'], 'slam'],
+  'sketch-plotter': [['load', 'support'], 'plotter_servo'],
+  'retro-crt': [['command', 'meter'], 'power_off'],
+  anatomy: [['seal', 'clearance'], 'servo_slide'],
+  'math-field': [['complex-form-1', 'complex-form-2'], 'grid_morph'],
+  diorama: [['library'], 'turntable_whir'],
+  'archive-dossier': [['field-note', 'finding'], 'yarn_pull'],
+  'glass-product': [['code-0', 'code-1'], 'ui_whoosh'],
+  'noir-cinema': [['intertitle'], 'noir_sting'],
 };
 
 test('documented scenes compile and produce readable manifests', async (t) => {

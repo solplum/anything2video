@@ -55,7 +55,7 @@ test('offline voice CLI reuses validated blocks, repairs either corrupted artifa
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const script = readJson(path.join(REPO_ROOT, 'runs/demo-chalkboard/chalkboard/script.json'));
   const p = (name) => path.join(dir, name);
-  writeJson(p('film.json'), {slug: 'voice-test', style: 'flat', researchPath: 'research.json'});
+  writeJson(p('film.json'), {slug: 'voice-test', style: 'cel-cartoon', researchPath: 'research.json'});
   writeJson(p('research.json'), {grounded: true, sources: script.sources});
   writeJson(p('script.json'), script);
   const env = {

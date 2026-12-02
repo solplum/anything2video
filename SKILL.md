@@ -1,31 +1,39 @@
 ---
 name: anything2video
-description: Turn any topic and visual style into a bespoke, medium-authentic, subtitled 1920x1080 30fps MP4 via agent-authored Remotion code.
+description: Turn any topic and visual style into a bespoke, medium-authentic, subtitled 16:9 or 9:16 30fps MP4 via agent-authored Remotion code.
 metadata:
-  version: "7.0.0"
+  version: "8.0.0"
   author: "solplum"
   category: video-generation
 ---
 
 # anything2video
 
-入口：`/anything2video 主题 风格 [内容] [音乐：auto|none|文件]`。
-全程**零提问跑完**，单条成片预计 **30–60 分钟**。每部片由你按稿件重新求解构图、镜头与动作并现写场景代码；起步模板或示范片都不得当成片改。
+入口为 `/anything2video 主题 风格 [内容] [音乐：auto|none|文件]`。从 6 个视觉世界的 18 种风格中选择。每部片按稿件重新求解构图、镜头与动作，现写场景代码。
+
+## 交互与默认值
+
+只给主题与风格时全程零中断，按中文、16:9（1920×1080）、30 fps、45–60 秒、纯程序化画面、自动配乐和直接渲染制作。仅在用户明确选择分镜确认时等待批准。命令行语言留空等同 `--lang auto`，此时按稿件检测语言。制作中文稿时可显式传 `--lang zh`。
+
+- 用户提供多份材料时，使用 `ingest --film <runDir> --content <材料>`，可重复传 `--content`，支持 URL、PDF、GitHub、Markdown、本地文本和仓库。显式传 `--assets-dir <目录>` 可抽取材料并登记素材。
+- `init --aspect 9:16` 制作 1080×1920 竖片。 `--duration long` 以 2–5 分钟为目标。 `--lang en` 或其他 BCP 47 标签选择交付语种。多语交付为每个语种单独出稿和配音，逐个审阅字幕与卡点。
+- `--tts auto` 在有 `MINIMAX_API_KEY` 时选择 `minimax`，否则选择零密钥的联网 `edge`。可显式选择 `minimax`、`edge`、`openai`、`elevenlabs`。 `--tts audio --voice-file <干声>` 使用 WhisperX 对齐用户录音与稿件。自带录音会选用 `audio`。
+- `--allow-real-assets` 或 `--assets-dir` 解锁真实素材。 `--allow-ai-images` 或 `--image-provider openai|gemini` 解锁 AI 图片。仅在用户选择后登记素材、核对授权，并在镜头中按资产 ID 引用。
+- `--storyboard` 让制作在分镜初审处暂停。用户确认后运行 `storyboard --film <runDir> --approve` 再渲染。已出片后可按 beat 定向返工。
 
 ## 制作流程
 
 开拍前读本文件、[导演法](DIRECTOR.md)、[技术契约](TECHNIQUE.md)，并从[风格目录](styles/catalog.json) 的 `styleDoc` 打开目标风格书。
 
-1. `node scripts/a2v.mjs init --topic "<主题>" --style "<风格>"`。可加 `--content`、`--music auto|none|<文件>`、`--slug`、`--out`。默认运行目录是 `runs/<slug>/<style>/`，`--out` 指定运行目录本身。自选音乐只预检路径存在。相同 slug/style 共用 `template/src/films/<slug>__<style>/`。重跑保留已有 `Film.tsx` 并重写 `entry.tsx`、`film.json`；独立创作使用不同 slug。
-2. `node scripts/a2v.mjs research --film <runDir>`。从配置读取 HTTP(S)、现有文件或内联材料（去首尾空白后长度至少 20，无路径分隔符或文件式后缀）。缓存未命中时搜索中文维基的主题及全部补充词。可传 `--terms "词1,词2"`，缺材料时建议 1–2 个。相同路径或 URL 的内容变化后加 `--force`。检查 `grounded` 和实际来源。目录末级等于风格 ID 时，`research.json` 位于上一级，否则在运行目录内。
-3. 在运行目录写 `treatment.md` 初稿，并按下节写 `script.json`。
-4. `node scripts/a2v.mjs check-script --film <runDir>` 校验导演稿和引用，生成 `script.md`。
-5. `node scripts/a2v.mjs voice --film <runDir>` 同样校验稿件，生成 `timeline.json` 和 `audio_narration.wav`。缓存区分 beat ID、意图、旁白、语音设置和生成代码，核对输出摘要。`--force` 重建时间轴，可复用经过验证的 Python 配音块。字帧含估算值，关键落点须试听。
-6. 现在读对应的 `DEMO.md`，在 treatment 补齐结构、开场、招牌镜头、镜头路线、结尾和声音的对照，至少四项有实质差异。这是导演审阅项。
-7. 用 `defineFilm` 接入场景及 `buildManifest`，移除未创作桩和 `A2V_SCAFFOLD_UNAUTHORED` 标记。场景、文字清单和 Foley 共享从 1 开始的帧。根据帧和确定性参数作画，用风格助手或 `manifest.text`、`manifest.event` 显式登记；JSX 挂载本身没有登记副作用。
-8. `node scripts/a2v.mjs stills --film <runDir>` 默认取 2、12、24 秒，可用 `--times` 指定。检查 `stills/still_480w.jpg`（默认三格，每格宽 480）的构图、笔画与字幕安全区。
-9. `node scripts/a2v.mjs render --film <runDir>` 从 manifest 取事件、文字并混音，再输出原生 1080p 30fps MP4、SRT 和渲染快照。仅复查混音可用 `music --film <runDir>`，输出 `audio_foley.wav`、`audio_mix.wav`。
-10. `node scripts/a2v.mjs check --film <runDir>`。本次退出 0、报告通过且属于当前渲染代次后，核对交付物。试听检查拟音与动作的落点和音量。失败时按报告修复并重新验证。
+1. `node scripts/a2v.mjs init --topic "<主题>" --style "<风格>"`。按需加上述选项，也可传 `--content`、`--music auto|none|<文件>`、`--slug`、`--out`。默认运行目录是 `runs/<slug>/<style>/`，`--out` 指定运行目录本身。相同 slug/style 共用影片源码，重跑会保留已有 `Film.tsx` 并重写 `entry.tsx`、`film.json`。
+2. 多源材料用 `node scripts/a2v.mjs ingest --film <runDir> --content <材料>`。普通题材用 `node scripts/a2v.mjs research --film <runDir>`，可传补充词 `--terms "词1,词2"`。复用路径或 URL 变更内容后使用 `research --force`。核对 `grounded` 与原始证据。
+3. 在运行目录写 `treatment.md` 初稿与下节规定的 `script.json`。执行 `node scripts/a2v.mjs check-script --film <runDir>`，校验导演稿与引用并生成 `script.md`。
+4. `node scripts/a2v.mjs voice --film <runDir>` 生成 `timeline.json` 和 `audio_narration.wav`。自动配乐用随库的静态 `assets/audio/bgm/beat_grid.json`，合成旁白可按可靠节拍对齐。自选曲目启用节拍对齐时需 librosa。字帧可能经过插值或估算，关键落点须试听。
+5. 读 `DEMO.md`，在 treatment 补齐结构、开场、招牌镜头、镜头路线、结尾和声音的对照，至少四项应有实质差异。
+6. 用 `defineFilm` 接入场景与 `buildManifest`，移除未创作桩。视觉、文字清单和 Foley 共享从 1 开始的帧。场景从当前帧和确定性参数作画，并用风格助手或 `manifest.text`、`manifest.event` 显式登记。
+7. `node scripts/a2v.mjs stills --film <runDir>` 可抽取静帧检查字形、构图与字幕安全区，也可用 `--times` 指定时间。若已选择 `--storyboard`，执行 `node scripts/a2v.mjs storyboard --film <runDir>` 并送审生成的分镜网格。
+8. `node scripts/a2v.mjs render --film <runDir>` 混音并输出原生画幅的 MP4、SRT 和渲染快照。仅复查混音可用 `music --film <runDir>`。已有完整渲染时用 `render --film <runDir> --beats B01,B03` 指定改动段，或用 `patch-beat --film <runDir> --beat B01 --narration <文本>` 修改单个 beat 并执行配音与增量渲染。
+9. `node scripts/a2v.mjs check --film <runDir>`。本次退出 0 且同代报告通过后，核对交付物并试听拟音与动作的落点和音量。
 
 ### 导演稿 `script.json`
 
@@ -88,9 +96,9 @@ metadata:
 
 - `sources` 是数组，可为空。每项的 `id`、`title`、`url` 均为非空字符串，ID 唯一，URL 必须能由 `URL.canParse` 解析。引用用户材料时沿用研究记录里的原始 URL。
 - `beats` 至少三项。每项含唯一非空字符串 `id`、非空字符串 `intent` 和 `visual`、引用数组 `sourceIds`、非空字符串行数组 `narration`。所有引用均须出自本稿的 `sources`。研究记录非空时，每个被引 ID 及其 URL 必须与研究记录一致，每个中间 beat 至少有一项引用。首尾可写 `[]`。导演逐条核对材料是否支持论断。
-- 每行去首尾空白后最多 28 个 Unicode 码点，内部空格、标点计入。全稿去全部空白后为 200–420 个码点，标点计入。按原始行计数，包括分块符 `|` 和锚点。行内可在朗读内容前用 `{#id}` 标记锚点，ID 全稿唯一且匹配 `^[a-z][a-z0-9_-]{0,39}$`。每行须有可朗读内容，禁止内嵌换行及以 `#`、`@` 开头的指令。
+- 中文标准片每行最多 28 个 Unicode 码点，全稿去空白后为 200–420 个码点。中文长片至少 5 个 beat、550–2000 个码点。其他语种每行最多 72 个码点，标准片 450–1200 个码点，长片至少 5 个 beat、1200–4800 个码点。行长计算去首尾空白，内部空格和标点计入。按原始行计数，包括分块符 `|` 和锚点。行内可在朗读内容前用 `{#id}` 标记锚点，ID 全稿唯一且匹配 `^[a-z][a-z0-9_-]{0,39}$`。每行须有可朗读内容，禁止内嵌换行及以 `#`、`@` 开头的指令。
 - 根和 beat 禁止字段 `type`、`layout`、`scenes`、`style`、`card`。`narration` 和 `visual` 禁用“资料、来源、文献、维基”。首行禁止以“大家好、今天我们来聊、欢迎来到、在这一期、本期视频”开头。钩子是否吸引人、分镜和实际画面由导演审阅。
 
 ## 画面与交付
 
-全程序化作画，自动配乐按稿件情绪从五首已授权 Mixkit 曲目选取。所请求的笔画字形、必需字体或开启的语音 FX 依赖缺失会中止对应步骤。避免跨帧累加状态、Math.random()、Date.now() 和 CSS transition、animation、@keyframes。源码扫描、响度、静帧抽样与交付物检查的具体范围见 [TECHNIQUE.md](TECHNIQUE.md)。
+默认采用程序化作画。自动配乐按稿件情绪从五首已授权 Mixkit 曲目选取。所请求的笔画字形、必需字体或开启的语音 FX 依赖缺失会中止对应步骤。避免跨帧累加状态、Math.random()、Date.now() 和 CSS transition、animation、@keyframes。源码扫描、响度、静帧抽样与交付物检查的具体范围见 [TECHNIQUE.md](TECHNIQUE.md)。

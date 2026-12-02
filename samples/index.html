@@ -2,105 +2,207 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>anything2video · 10 Styles</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>anything2video v8 · 风格展廊</title>
   <style>
-    body { margin: 0; padding: 28px; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; background: #0d1017; color: #eef2f7; }
-    h1 { margin: 0 0 8px; font-size: 26px; }
-    .sub { color: #9aa3b8; margin-bottom: 24px; font-size: 14px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
-    .card { background: #141a26; border: 1px solid #263044; border-radius: 12px; padding: 14px; }
+
+    body { margin: 0 auto; max-width: 1520px; padding: clamp(16px, 4vw, 40px); font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; background: #0d1017; color: #eef2f7; }
+    h1 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 36px); }
+    .sub { color: #a9b4c8; margin: 0 0 22px; font-size: 14px; }
+    .filters, .badges, .links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filters { margin: 22px 0; }
+    .filters button { cursor: pointer; font: inherit; font-size: 13px; border: 1px solid #38465e; border-radius: 999px; padding: 7px 12px; background: #141a26; color: #eef2f7; }
+    .filters button[aria-pressed="true"] { background: #5ce6cf; border-color: #5ce6cf; color: #0d1017; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 18px; }
+    .card { background: #141a26; border: 1px solid #263044; border-radius: 12px; padding: 14px; min-width: 0; }
+    .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 10px 0 6px; }
+    .head h2 { font-size: 17px; margin: 0; }
+    .badge { font-size: 12px; padding: 3px 7px; border-radius: 6px; background: #263044; color: #dbe7f9; }
+    code, a { color: #5ce6cf; }
+    code, .links { font-size: 13px; }
+    :focus-visible { outline: 2px solid #fbbf24; outline-offset: 3px; }
+
+    .studio { padding: 14px 16px; background: #142923; border: 1px solid #305747; border-radius: 10px; line-height: 1.6; }
+    .studio code { display: block; overflow-wrap: anywhere; }
     img { width: 100%; border-radius: 8px; display: block; aspect-ratio: 16/9; object-fit: cover; background: #000; }
-    .missing { aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; background: #1e2536; border-radius: 8px; color: #9aa3b8; }
-    .meta { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 6px; }
-    code { color: #5ce6cf; font-size: 12px; margin-left: 6px; }
-    .fam { font-size: 12px; color: #fbbf24; }
-    p { margin: 0; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+    .missing { aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; background: #1e2536; color: #a9b4c8; }
+    .card p { margin: 8px 0; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+    .card .aliases { color: #a9b4c8; }
   </style>
 </head>
 <body>
-  <h1>anything2video · 10 种风格</h1>
-  <div class="sub">纯程序化图形 · 每种风格独立介质引擎 · 1920×1080 @ 30fps</div>
-  <div class="grid">
-    <div class="card">
-      <img src="./posters/chalkboard.jpg" alt="板书讲解" />
-      <div class="meta">
-        <div><strong>板书讲解</strong> <code>chalkboard</code></div>
-        <span class="fam">笔迹与介质显影</span>
-      </div>
-      <p>教室深绿哑光黑板与真实粉笔笔顺书写，擦除重写、推拉板与跨缝线推进课堂推演</p>
-    </div>
-    <div class="card">
-      <img src="./posters/sand.jpg" alt="沙画" />
-      <div class="meta">
-        <div><strong>沙画</strong> <code>sand</code></div>
-        <span class="fam">笔迹与介质显影</span>
-      </div>
-      <p>背光暖沙盘贯穿全片，从沙里抹出透光负形与颗粒边缘并被掌扫或倒沙改写</p>
-    </div>
-    <div class="card">
-      <img src="./posters/guofeng.jpg" alt="国风" />
-      <div class="meta">
-        <div><strong>国风</strong> <code>guofeng</code></div>
-        <span class="fam">笔迹与介质显影</span>
-      </div>
-      <p>宣纸留白长卷横移，毛笔按笔顺含湿边晕开书写配朱砂印章定论</p>
-    </div>
-    <div class="card">
-      <img src="./posters/sketch.jpg" alt="线稿图解" />
-      <div class="meta">
-        <div><strong>线稿图解</strong> <code>sketch</code></div>
-        <span class="fam">笔迹与介质显影</span>
-      </div>
-      <p>浅色制图纸研究笔记，钢笔逐笔描线，可选笔尖指示，配引线圆点、尺寸线与排线阴影</p>
-    </div>
-    <div class="card">
-      <img src="./posters/dark-tech.jpg" alt="暗色科技" />
-      <div class="meta">
-        <div><strong>暗色科技</strong> <code>dark-tech</code></div>
-        <span class="fam">发光与载体卡片</span>
-      </div>
-      <p>发布会深色舞台一屏一焦点，光扫显影、线框变实体、数值随词落定与模糊推进</p>
-    </div>
-    <div class="card">
-      <img src="./posters/flat.jpg" alt="扁平图形" />
-      <div class="meta">
-        <div><strong>扁平图形</strong> <code>flat</code></div>
-        <span class="fam">发光与载体卡片</span>
-      </div>
-      <p>横向长卷流式结构，高对比几何变形、挤压回弹、钻入尺度镜头与生长图表</p>
-    </div>
-    <div class="card">
-      <img src="./posters/retro-crt.jpg" alt="复古电子" />
-      <div class="meta">
-        <div><strong>复古电子</strong> <code>retro-crt</code></div>
-        <span class="fam">发光与载体卡片</span>
-      </div>
-      <p>CRT 自检开机与光标命令敲入、ASCII 逐行绘制、扫描线荧光余辉与消磁故障转场</p>
-    </div>
-    <div class="card">
-      <img src="./posters/paper-collage.jpg" alt="纸艺拼贴" />
-      <div class="meta">
-        <div><strong>纸艺拼贴</strong> <code>paper-collage</code></div>
-        <span class="fam">发光与载体卡片</span>
-      </div>
-      <p>3 层视差撕边纸面、网点剪报与胶带，元素 12fps 步进叠合平滑镜头与折起翻面</p>
-    </div>
-    <div class="card">
-      <img src="./posters/kinetic-type.jpg" alt="大字排版" />
-      <div class="meta">
-        <div><strong>大字排版</strong> <code>kinetic-type</code></div>
-        <span class="fam">版式与印刷主视</span>
-      </div>
-      <p>字就是演员：米白黑朱红三色硬切推页，重音砸入、穿字母内孔与色带推屏</p>
-    </div>
-    <div class="card">
-      <img src="./posters/print.jpg" alt="印刷质感" />
-      <div class="meta">
-        <div><strong>印刷质感</strong> <code>print</code></div>
-        <span class="fam">版式与印刷主视</span>
-      </div>
-      <p>整版多栏报纸深绯红与墨黑衬线标题，套印错位对准、滚筒逐行印出与网点插图</p>
-    </div>
-  </div>
+  <h1>anything2video v8 · 风格展廊</h1>
+  <p class="sub">6 个视觉世界 · 18 种风格</p>
+  <aside class="studio">
+    <strong>零密钥 Remotion Studio 试看</strong>。安装模板依赖后，在仓库根目录运行以下命令，即可播放全部 18 部自带音频的示范片。
+    <code>npm --prefix template run studio</code>
+  </aside>
+  <nav class="filters" aria-label="视觉世界"><button type="button" data-world-filter="all" aria-pressed="true">全部</button><button type="button" data-world-filter="handcraft" aria-pressed="false">手造物理介质</button><button type="button" data-world-filter="eastern" aria-pressed="false">东方美学与戏影</button><button type="button" data-world-filter="toon-game" aria-pressed="false">漫画、动画与游戏世界</button><button type="button" data-world-filter="typo-retro" aria-pressed="false">平面排版与复古电子</button><button type="button" data-world-filter="engineering-3d" aria-pressed="false">精密工程、理科与 3D 实体</button><button type="button" data-world-filter="real-cinema" aria-pressed="false">真实媒介、档案与电影叙事</button></nav>
+  <main class="grid">
+    <article class="card" data-world="handcraft">
+      <img src="./posters/chalkboard.jpg" alt="板书讲解 示范片海报" loading="lazy" />
+      <div class="head"><h2>板书讲解</h2> <code>chalkboard</code></div>
+      <div class="badges"><span class="badge">手造物理介质</span></div>
+      <p>教室深绿哑光黑板与真实粉笔笔顺书写，粉笔尘爆、擦除重写与推拉板推进课堂推演</p>
+      <p class="aliases">别名 板书、粉笔、黑板、粉笔黑板、chalk</p>
+      <a href="../styles/chalkboard/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="handcraft">
+      <img src="./posters/sand.jpg" alt="沙画 示范片海报" loading="lazy" />
+      <div class="head"><h2>沙画</h2> <code>sand</code></div>
+      <div class="badges"><span class="badge">手造物理介质</span></div>
+      <p>背光暖沙盘贯穿全片，从沙里抹出透光负形、沙纹涟漪与颗粒边缘并被掌扫或倒沙改写</p>
+      <p class="aliases">别名 沙画、指尖沙画、sand-sweep</p>
+      <a href="../styles/sand/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="handcraft">
+      <img src="./posters/paper-collage.jpg" alt="纸艺拼贴 示范片海报" loading="lazy" />
+      <div class="head"><h2>纸艺拼贴</h2> <code>paper-collage</code></div>
+      <div class="badges"><span class="badge">手造物理介质</span></div>
+      <p>多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头</p>
+      <p class="aliases">别名 纸艺、拼贴、手作拼贴、剪纸、paper</p>
+      <a href="../styles/paper-collage/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="eastern">
+      <img src="./posters/guofeng.jpg" alt="水墨国风 示范片海报" loading="lazy" />
+      <div class="head"><h2>水墨国风</h2> <code>guofeng</code></div>
+      <div class="badges"><span class="badge">东方美学与戏影</span></div>
+      <p>宣纸留白长卷横移，毛笔按笔顺含湿边晕染、水墨云团与朱砂印章定论</p>
+      <p class="aliases">别名 国风、水墨、宣纸水墨、中国风</p>
+      <a href="../styles/guofeng/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="eastern">
+      <img src="./posters/shadow-puppet.jpg" alt="皮影戏台 示范片海报" loading="lazy" />
+      <div class="head"><h2>皮影戏台</h2> <code>shadow-puppet</code></div>
+      <div class="badges"><span class="badge">东方美学与戏影</span></div>
+      <p>暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音</p>
+      <p class="aliases">别名 皮影、皮影戏、shadow、puppet</p>
+      <a href="../styles/shadow-puppet/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="eastern">
+      <img src="./posters/woodcut-print.jpg" alt="版画活字 示范片海报" loading="lazy" />
+      <div class="head"><h2>版画活字</h2> <code>woodcut-print</code></div>
+      <div class="badges"><span class="badge">东方美学与戏影</span></div>
+      <p>高反差木刻雕版、Risograph 错版套印、粗网点插画与重压铅字活字块滚筒印制</p>
+      <p class="aliases">别名 print、版画、木刻、活字、印刷、印刷质感、报纸、套色印刷、孔版、swiss-print、riso</p>
+      <a href="../styles/woodcut-print/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="toon-game">
+      <img src="./posters/jojo.jpg" alt="硬派漫画 示范片海报" loading="lazy" />
+      <div class="head"><h2>硬派漫画</h2> <code>jojo</code></div>
+      <div class="badges"><span class="badge">漫画、动画与游戏世界</span></div>
+      <p>倾斜分镜撕裂、高对比撞色、粗黑速度线网点、立体拟声词砸屏与瞬间反色冻结特写</p>
+      <p class="aliases">别名 JOJO、硬派漫画、日漫、漫画、manga、comic</p>
+      <a href="../styles/jojo/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="toon-game">
+      <img src="./posters/pixel-rpg.jpg" alt="像素游戏 示范片海报" loading="lazy" />
+      <div class="head"><h2>像素游戏</h2> <code>pixel-rpg</code></div>
+      <div class="badges"><span class="badge">漫画、动画与游戏世界</span></div>
+      <p>16-bit 整数近邻缩放点阵、RPG 对话框、血条装备栏、战术走格寻路与 Chiptune 音效</p>
+      <p class="aliases">别名 像素、像素风、RPG、复古游戏、pixel、8bit、16bit</p>
+      <a href="../styles/pixel-rpg/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="toon-game">
+      <img src="./posters/cel-cartoon.jpg" alt="赛璐璐科普 示范片海报" loading="lazy" />
+      <div class="head"><h2>赛璐璐科普</h2> <code>cel-cartoon</code></div>
+      <div class="badges"><span class="badge">漫画、动画与游戏世界</span></div>
+      <p>手绘描边赛璐璐动画、十二法则挤压拉伸预备过冲、12fps 沸腾抖线与宏观微观缩放</p>
+      <p class="aliases">别名 flat、赛璐璐、卡通、动画科普、扁平、扁平图形、矢量、颗粒扁平、modern-flat、cel</p>
+      <a href="../styles/cel-cartoon/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="typo-retro">
+      <img src="./posters/kinetic-type.jpg" alt="重音大字 示范片海报" loading="lazy" />
+      <div class="head"><h2>重音大字</h2> <code>kinetic-type</code></div>
+      <div class="badges"><span class="badge">平面排版与复古电子</span></div>
+      <p>字就是演员：米白黑朱红三色硬切推页，静态节拍卡点砸入、穿字母内孔与色带推屏</p>
+      <p class="aliases">别名 大字、大字排版、动态排版、节奏大字、kinetic</p>
+      <a href="../styles/kinetic-type/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="typo-retro">
+      <img src="./posters/sketch-plotter.jpg" alt="精密线稿 示范片海报" loading="lazy" />
+      <div class="head"><h2>精密线稿</h2> <code>sketch-plotter</code></div>
+      <div class="badges"><span class="badge">平面排版与复古电子</span></div>
+      <p>方格制图纸单线生长、机械绘图仪步进轨迹、荧光笔透明批注与精密引线尺寸标注</p>
+      <p class="aliases">别名 sketch、线稿、线稿图解、手绘线稿、工程蓝图、蓝图、图纸、绘图仪、line-art、hairline</p>
+      <a href="../styles/sketch-plotter/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="typo-retro">
+      <img src="./posters/retro-crt.jpg" alt="复古终端 示范片海报" loading="lazy" />
+      <div class="head"><h2>复古终端</h2> <code>retro-crt</code></div>
+      <div class="badges"><span class="badge">平面排版与复古电子</span></div>
+      <p>CRT 自检开机、光标敲入、示波器余辉波形、扫描线磷光与消磁故障转场</p>
+      <p class="aliases">别名 复古、复古电子、终端、CRT、示波器、赛博复古、crt-terminal</p>
+      <a href="../styles/retro-crt/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="engineering-3d">
+      <img src="./posters/anatomy.jpg" alt="结构解剖 示范片海报" loading="lazy" />
+      <div class="head"><h2>结构解剖</h2> <code>anatomy</code></div>
+      <div class="badges"><span class="badge">精密工程、理科与 3D 实体</span><span class="badge">3D</span></div>
+      <p>Remotion + Three.js 精密 3D 剖视与轴向爆炸分解，游标卡尺读数、局部透视高光与工程引线</p>
+      <p class="aliases">别名 解剖、结构解剖、3D解剖、剖视、爆炸图、cutaway、exploded</p>
+      <a href="../styles/anatomy/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="engineering-3d">
+      <img src="./posters/math-field.jpg" alt="深空数理 示范片海报" loading="lazy" />
+      <div class="head"><h2>深空数理</h2> <code>math-field</code></div>
+      <div class="badges"><span class="badge">精密工程、理科与 3D 实体</span></div>
+      <p>极净深空画布上的坐标网格形变、公式项平滑迁移与向量场、波形和概率分布实时演化</p>
+      <p class="aliases">别名 dark-tech、数理、数学、深空数理、3b1b、科技、暗色科技、深空青光、暗色、darktech</p>
+      <a href="../styles/math-field/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="engineering-3d">
+      <img src="./posters/diorama.jpg" alt="微缩沙盘 示范片海报" loading="lazy" />
+      <div class="head"><h2>微缩沙盘</h2> <code>diorama</code></div>
+      <div class="badges"><span class="badge">精密工程、理科与 3D 实体</span><span class="badge">3D</span><span class="badge">Blender 底片</span></div>
+      <p>Remotion + Three.js 移轴景深微缩模型世界，磨砂粘土与柔和顶光，可选 Blender 写实底片</p>
+      <p class="aliases">别名 沙盘、微缩、微缩沙盘、移轴、黏土微缩、miniature、tilt-shift</p>
+      <a href="../styles/diorama/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="real-cinema">
+      <img src="./posters/archive-dossier.jpg" alt="档案调查 示范片海报" loading="lazy" />
+      <div class="head"><h2>档案调查</h2> <code>archive-dossier</code></div>
+      <div class="badges"><span class="badge">真实媒介、档案与电影叙事</span></div>
+      <p>档案袋掀开、地图推拉、红线证据软木板、荧光条扫过引文与时间码，支持嵌入真实论文与截图</p>
+      <p class="aliases">别名 档案、调查、红线墙、纪录片、卷宗、dossier、archive、investigative</p>
+      <a href="../styles/archive-dossier/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="real-cinema">
+      <img src="./posters/glass-product.jpg" alt="产品实演 示范片海报" loading="lazy" />
+      <div class="head"><h2>产品实演</h2> <code>glass-product</code></div>
+      <div class="badges"><span class="badge">真实媒介、档案与电影叙事</span></div>
+      <p>光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与仓库代码</p>
+      <p class="aliases">别名 产品、产品实演、玻璃、演示、UI演示、代码演示、glass、product、demo</p>
+      <a href="../styles/glass-product/STYLE.md">STYLE.md</a>
+    </article>
+    <article class="card" data-world="real-cinema">
+      <img src="./posters/noir-cinema.jpg" alt="胶片电影 示范片海报" loading="lazy" />
+      <div class="head"><h2>胶片电影</h2> <code>noir-cinema</code></div>
+      <div class="badges"><span class="badge">真实媒介、档案与电影叙事</span></div>
+      <p>高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑</p>
+      <p class="aliases">别名 电影、胶片、黑色电影、黑白电影、默片、noir、cinema、film</p>
+      <a href="../styles/noir-cinema/STYLE.md">STYLE.md</a>
+    </article>
+  </main>
+  <p id="empty" role="status" hidden>这个视觉世界暂无示范片。</p>
+  <script>
+  const filters = document.querySelector('.filters');
+  const buttons = filters.querySelectorAll('[data-world-filter]');
+  const cards = document.querySelectorAll('.card[data-world]');
+  const empty = document.querySelector('#empty');
+  filters.addEventListener('click', (event) => {
+    const selected = event.target.closest('button[data-world-filter]');
+    if (!selected) return;
+    const {worldFilter} = selected.dataset;
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button === selected));
+    let visible = 0;
+    for (const card of cards) {
+      card.hidden = worldFilter !== 'all' && card.dataset.world !== worldFilter;
+      if (card.hidden) card.querySelector('video')?.pause();
+      else visible++;
+    }
+    empty.hidden = visible > 0;
+  });
+</script>
 </body>
 </html>

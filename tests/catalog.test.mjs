@@ -5,27 +5,28 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {REPO_ROOT, STYLES, VALID_STYLE_IDS, loadCatalog} from '../scripts/lib/catalog.mjs';
+import {REPO_ROOT, STYLES, VALID_STYLE_IDS, loadCatalog, resolveStyleId} from '../scripts/lib/catalog.mjs';
 
-test('catalog registers exact 10 styles and all implemented styles have complete assets', () => {
+test('catalog v8 registers 18 styles across six worlds and each has complete assets', () => {
   const catalog = loadCatalog();
-  assert.equal(STYLES.length, 10);
-  const expectedIds = [
-    'chalkboard',
-    'sand',
-    'guofeng',
-    'sketch',
-    'dark-tech',
-    'flat',
-    'retro-crt',
-    'paper-collage',
-    'kinetic-type',
-    'print',
-  ];
-  assert.deepEqual([...VALID_STYLE_IDS], expectedIds);
+  const expected = {
+    handcraft: ['chalkboard', 'sand', 'paper-collage'],
+    eastern: ['guofeng', 'shadow-puppet', 'woodcut-print'],
+    'toon-game': ['jojo', 'pixel-rpg', 'cel-cartoon'],
+    'typo-retro': ['kinetic-type', 'sketch-plotter', 'retro-crt'],
+    'engineering-3d': ['anatomy', 'math-field', 'diorama'],
+    'real-cinema': ['archive-dossier', 'glass-product', 'noir-cinema'],
+  };
+  assert.equal(catalog.version, 8);
+  assert.equal(STYLES.length, 18);
+  assert.deepEqual(catalog.worlds.map(({id}) => id), Object.keys(expected));
+  assert.deepEqual([...VALID_STYLE_IDS], Object.values(expected).flat());
+  for (const [world, ids] of Object.entries(expected)) {
+    assert.deepEqual(STYLES.filter(({family}) => family === world).map(({id}) => id), ids);
+  }
 
   for (const s of catalog.styles) {
-    if (!s.implemented) continue;
+    assert.equal(s.implemented, true, s.id);
     const styleMd = path.join(REPO_ROOT, s.styleDoc);
     const demoMd = path.join(REPO_ROOT, s.demoDoc);
     const engineDir = path.join(REPO_ROOT, s.engineDir);
@@ -33,13 +34,17 @@ test('catalog registers exact 10 styles and all implemented styles have complete
 
     assert.ok(fs.existsSync(styleMd), `Missing STYLE.md for ${s.id}`);
     const bytes = fs.statSync(styleMd).size;
-    assert.ok(bytes >= 6000 && bytes <= 11500, `${s.id} STYLE.md size ${bytes}B out of 6-11KB range`);
+    assert.ok(bytes >= 6000 && bytes <= 11500, `${s.id} STYLE.md size ${bytes}B out of 6-11.5KB range`);
 
     const mdText = fs.readFileSync(styleMd, 'utf8');
     for (let sec = 1; sec <= 11; sec++) {
       assert.ok(new RegExp(`^## ${sec}\\.`, 'm').test(mdText), `${s.id} STYLE.md missing section ## ${sec}.`);
     }
 
+    assert.equal(s.poster, `posters/${s.id}.jpg`);
+    for (const asset of [`samples/${s.poster}`, `template/public/demo-audio/${s.id}.mp3`]) {
+      assert.ok(fs.statSync(path.join(REPO_ROOT, asset)).size > 0, asset);
+    }
     assert.ok(fs.existsSync(demoMd), `Missing DEMO.md for ${s.id}`);
     assert.ok(fs.existsSync(path.join(engineDir, 'index.ts')), `Missing engine index.ts for ${s.id}`);
     assert.ok(fs.existsSync(path.join(demoDir, 'Film.tsx')), `Missing demo Film.tsx for ${s.id}`);
@@ -47,10 +52,23 @@ test('catalog registers exact 10 styles and all implemented styles have complete
   }
 });
 
+test('legacy aliases resolve to canonical IDs with retired assets removed', () => {
+  for (const [old, canonical] of Object.entries({
+    print: 'woodcut-print', flat: 'cel-cartoon', sketch: 'sketch-plotter', 'dark-tech': 'math-field',
+  })) {
+    assert.equal(VALID_STYLE_IDS.has(old), false, old);
+    assert.equal(resolveStyleId(old), canonical);
+    for (const retired of [`styles/${old}`, `template/src/styles/${old}`, `template/src/demos/${old}`,
+      `samples/posters/${old}.jpg`, `template/public/demo-audio/${old}.mp3`]) {
+      assert.equal(fs.existsSync(path.join(REPO_ROOT, retired)), false, retired);
+    }
+  }
+});
+
 test('regenerating the catalog reproduces the published README and gallery', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-docs-catalog-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  for (const input of ['scripts/lib/catalog.mjs', 'scripts/lib/files.mjs', 'styles/catalog.json', 'README.md', 'samples/posters']) {
+  for (const input of ['scripts/lib/catalog.mjs', 'scripts/lib/files.mjs', 'scripts/lib/gallery-html.mjs', 'styles/catalog.json', 'README.md', 'samples/posters']) {
     const target = path.join(dir, input);
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.cpSync(path.join(REPO_ROOT, input), target, {recursive: true});

@@ -25,7 +25,7 @@ test('process death releases canonical run lock, competing stages cannot touch c
   const root = temporary(t);
   for (const name of ['a', 'b']) {
     fs.mkdirSync(path.join(root, name));
-    writeJson(path.join(root, name, 'film.json'), {slug: name, style: 'flat'});
+    writeJson(path.join(root, name, 'film.json'), {slug: name, style: 'cel-cartoon'});
   }
   const module = new URL('../scripts/lib/run-state.mjs', import.meta.url).href;
   const child = spawn(
@@ -73,14 +73,14 @@ test('public staging is private and a setup failure removes only its own directo
 
 test('publication, replay, invalidation and clean retry through the CLI stage entry points', async (t) => {
   const root = temporary(t),
-    dir = path.join(root, 'example', 'flat');
+    dir = path.join(root, 'example', 'cel-cartoon');
   fs.mkdirSync(dir, {recursive: true});
   const p = (name) => path.join(dir, name);
   const src = fs.mkdtempSync(path.join(TEMPLATE_DIR, 'src/films/test-publication-'));
   t.after(() => fs.rmSync(src, {recursive: true, force: true}));
   fs.writeFileSync(path.join(src, 'entry.tsx'), "import {registerRoot} from 'remotion'; registerRoot(() => null);\n");
   const film = {
-    style: 'flat',
+    style: 'cel-cartoon',
     slug: 'example',
     topic: 'Publication',
     filmDir: src,
@@ -195,6 +195,7 @@ test('publication, replay, invalidation and clean retry through the CLI stage en
   const render = () => runRender(['--film', dir, '--no-subtitles']);
   const check = (...args) => runCheck(['--film', dir, ...args]);
   const status = () => buildRunsIndex(root).rows[0].status;
+  const indexHtml = () => fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const currentReport = () => readJson(p('report.json'));
   writeJson(p('report.json'), {passed: 'false'});
   assert.equal(status(), 'FAIL');
@@ -203,8 +204,8 @@ test('publication, replay, invalidation and clean retry through the CLI stage en
     'contact.jpg',
     'treatment.md',
     'script.md',
-    'example-flat.mp4',
-    'example-flat.srt',
+    'example-cel-cartoon.mp4',
+    'example-cel-cartoon.srt',
   ]) {
     fs.writeFileSync(p(name), 'baseline');
   }
@@ -222,7 +223,7 @@ test('publication, replay, invalidation and clean retry through the CLI stage en
   await assert.rejects(render(), /changed between/);
   assert.equal(encodes, 0);
   const baseline = fs.readdirSync(p('.generations')).find((name) => name.startsWith('legacy-'));
-  assert.equal(fs.readFileSync(p(path.join('.generations', baseline, 'example-flat.mp4')), 'utf8'), 'baseline');
+  assert.equal(fs.readFileSync(p(path.join('.generations', baseline, 'example-cel-cartoon.mp4')), 'utf8'), 'baseline');
   assert.equal(
     fs.readdirSync(dir).some((n) => /^\.(render|pub|bundle)-/.test(n)),
     false
@@ -234,12 +235,14 @@ test('publication, replay, invalidation and clean retry through the CLI stage en
   fs.writeFileSync(path.join(src, 'entry.tsx'), '// changed working source');
   assert.equal((await check()).passed, true);
   assert.equal(status(), 'PASS');
+  assert.match(indexHtml(), /class="badge">PASS<\/span>/);
   await assert.rejects(check('--richness-threshold', '6'), /Diagnostic/);
   assert.equal(currentReport().passed, false);
-  assert.doesNotMatch(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), />\s*PASS ·/);
+  assert.doesNotMatch(indexHtml(), /class="badge">PASS<\/span>/);
+  assert.match(indexHtml(), /class="badge">FAIL<\/span>/);
   await check();
   const accepted = currentReport();
-  for (const name of ['example-flat.mp4', 'example-flat.srt']) {
+  for (const name of ['example-cel-cartoon.mp4', 'example-cel-cartoon.srt']) {
     const backup = fs.readFileSync(p(name));
     if (name.endsWith('srt')) fs.unlinkSync(p(name));
     else {
@@ -255,7 +258,7 @@ test('publication, replay, invalidation and clean retry through the CLI stage en
     assert.equal(status(), 'PASS');
   }
   // A pre-alignment render can have intact provenance and incorrect exclusive ends.
-  const srtName = 'example-flat.srt';
+  const srtName = 'example-cel-cartoon.srt';
   const originalSrt = fs.readFileSync(p(srtName), 'utf8');
   const oldSrt = originalSrt.replace('00:00:08,000', '00:00:07,967');
   assert.notEqual(oldSrt, originalSrt);

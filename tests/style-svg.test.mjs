@@ -33,12 +33,10 @@ const props = {
 };
 
 for (const [entry, names] of [
-  ['print/moves', ['PressRollerPrint']],
+  ['woodcut-print/moves', ['CarvedBlockReveal', 'InkBrayerWipe']],
   ['guofeng/moves', ['ScrollUnroll', 'DryBrushConnector']],
-  ['sketch/moves', ['CrossHatch', 'NotebookPageTurn']],
   ['sand/moves', ['PalmSweep', 'SandPour', 'SandBlow']],
   ['chalkboard/moves', ['WriteWipeRewrite']],
-  ['sketch/penStroke', ['PenPath', 'PenText']],
   ['guofeng/brushStroke', ['InkBrushText']],
   ['sand/sandStroke', ['FingerTraceText']],
   ['chalkboard/chalkStroke', ['ChalkText']],
@@ -69,8 +67,8 @@ for (const [entry, names] of [
                   ...props,
                   direction: i ? 'right' : 'down',
                   openEnd: i ? 200 : 100,
-                  turnEnd: i ? 200 : 100,
-                })
+                  endFrame: i ? 200 : 100,
+                }, name === 'InkBrayerWipe' ? h('rect', {x: 10, y: 10, width: 200, height: 100}) : undefined)
               )
             )
           )
@@ -96,15 +94,19 @@ for (const [entry, names] of [
         for (const [, ref] of $(group)
           .html()
           .matchAll(/url\(#([^)]+)\)/g)) {
-          if (['sketch-mm-grid', 'sand-sweep-light', 'sand-grain-pattern', 'chalk-wipe-blur'].includes(ref)) continue;
+          if (['sand-sweep-light', 'sand-grain-pattern', 'chalk-wipe-blur'].includes(ref)) continue;
           assert.ok(local.includes(ref), name + ' unresolved local reference ' + ref);
         }
       }
-      if (['PressRollerPrint', 'ScrollUnroll', 'NotebookPageTurn'].includes(name)) {
+      if (name === 'ScrollUnroll' || name === 'InkBrayerWipe') {
         const rects = $('clipPath rect')
           .toArray()
           .map((el) => el.attribs);
         assert.notDeepEqual(rects[0], rects[1], name);
+      }
+      if (name === 'CarvedBlockReveal') {
+        const clips = $('clipPath path').toArray();
+        assert.notEqual(clips[0].attribs.d, clips[1].attribs.d);
       }
       film.frame = 80;
       pair();
@@ -114,165 +116,97 @@ for (const [entry, names] of [
   });
 }
 
-test('pen and brush masks contain axial and diagonal strokes at displaced origins', () => {
-  for (const [entry, name] of [
-    ['sketch/penStroke', 'PenPath'],
-    ['guofeng/moves', 'DryBrushConnector'],
-  ]) {
-    const {components, render} = styleFixture(entry + '.tsx', {frame: 110});
-    for (const [dx, dy] of [
-      [240, 0],
-      [0, 240],
-      [-180, 240],
-    ]) {
-      const x = 420,
-        y = 760;
-      const d = `M${x} ${y}l${dx} ${dy}`;
-      const $ = parse(
-        render(h('svg', {}, h(components[name], {...props, d, strokeWidth: 10, length: Math.hypot(dx, dy)})))
-      );
-      const mask = $('mask');
-      assert.equal(mask.attr('maskUnits'), 'userSpaceOnUse');
-      const [mx, my, w, hgt] = ['x', 'y', 'width', 'height'].map((attr) => Number(mask.attr(attr)));
-      const radius = Number(mask.find('path').attr('stroke-width')) / 2;
-      assert.ok(mx <= Math.min(x, x + dx) - radius && mx + w >= Math.max(x, x + dx) + radius);
-      assert.ok(my <= Math.min(y, y + dy) - radius && my + hgt >= Math.max(y, y + dy) + radius);
-      if (name === 'DryBrushConnector') {
-        const transforms = $('g[mask] g')
-          .toArray()
-          .map((el) => el.attribs.transform);
-        assert.equal(new Set(transforms).size, 4);
-        for (const transform of transforms) {
-          const [nx, ny] = transform.match(/[-.\d]+/g).map(Number);
-          assert.ok(Math.abs(nx * dx + ny * dy) < 2);
-        }
+test('brush masks contain axial and diagonal strokes at displaced origins', () => {
+  const {components, render} = styleFixture('guofeng/moves.tsx', {frame: 110});
+  for (const [dx, dy] of [[240, 0], [0, 240], [-180, 240]]) {
+    const x = 420, y = 760;
+    const d = `M${x} ${y}l${dx} ${dy}`;
+    const $ = parse(render(h('svg', {}, h(components.DryBrushConnector,
+      {...props, d, strokeWidth: 10, length: Math.hypot(dx, dy)}))));
+    const mask = $('mask');
+    assert.equal(mask.attr('maskUnits'), 'userSpaceOnUse');
+    const [mx, my, w, height] = ['x', 'y', 'width', 'height'].map((attr) => Number(mask.attr(attr)));
+    const radius = Number(mask.find('path').attr('stroke-width')) / 2;
+    assert.ok(mx <= Math.min(x, x + dx) - radius && mx + w >= Math.max(x, x + dx) + radius);
+    assert.ok(my <= Math.min(y, y + dy) - radius && my + height >= Math.max(y, y + dy) + radius);
+    const transforms = $('g[mask] g').toArray().map((el) => el.attribs.transform);
+    assert.equal(new Set(transforms).size, 4);
+    for (const transform of transforms) {
+      const [nx, ny] = transform.match(/[-.\d]+/g).map(Number);
+      assert.ok(Math.abs(nx * dx + ny * dy) < 2);
+    }
+  }
+});
+
+test('sand path reveals normalize approximate lengths and finish without a dash mask', () => {
+  const {components, film, render} = styleFixture('sand/sandStroke.tsx');
+  const outline = 'M580 250L1340 250L1012 560L1012 615L1280 790L640 790L908 615L908 560Z';
+  const length = 2850;
+  for (const compound of [true, false]) {
+    for (const frame of [50, 100]) {
+      film.frame = frame;
+      const d = compound ? outline + 'M0 0L100 100' : outline;
+      const $ = parse(render(h('svg', {}, h(components.FingerTracePath, {...props, startFrame: 0, d, length}))));
+      const paths = $('path').toArray();
+      assert.equal(paths.length, 3);
+      for (const {attribs} of paths) {
+        const dash = compound ? length + 20 : 1;
+        assert.equal(attribs['stroke-dasharray'], frame === 100 ? undefined : String(dash));
+        assert.equal(attribs['stroke-dashoffset'], frame === 100 ? undefined : String(dash / 2));
+        if (frame < 100) assert.equal(attribs.pathLength, compound ? undefined : '1');
       }
     }
   }
 });
 
-test('single-path reveals normalize approximate lengths and leave only decorative ink dashes at completion', () => {
-  for (const [entry, name, d, length] of [
-    [
-      'sand/sandStroke',
-      'FingerTracePath',
-      'M580 250L1340 250L1012 560L1012 615L1280 790L640 790L908 615L908 560Z',
-      2850,
-    ],
-    ['sketch/penStroke', 'PenPath', 'M1460 320L420 320L340 380L420 440L1460 440', 2240],
-  ]) {
-    const {components, film, render} = styleFixture(entry + '.tsx');
-    for (const dashed of name === 'PenPath' ? [true, false] : [false]) {
-      for (const compound of [true, false]) {
-        for (const frame of [50, 100]) {
-          film.frame = frame;
-          const $ = parse(
-            render(
-              h(
-                'svg',
-                {},
-                h(components[name], {...props, startFrame: 0, d: compound ? d + 'M0 0L100 100' : d, length, dashed})
-              )
-            )
-          );
-          const reveal = dashed ? $('mask path') : $('path');
-          assert.equal(reveal.length, name === 'PenPath' ? 1 : 3);
-          for (const path of reveal.toArray()) {
-            const a = path.attribs;
-            const dash = compound ? length + 20 : 1;
-            assert.equal(a['stroke-dasharray'], frame === 100 ? undefined : String(dash));
-            assert.equal(a['stroke-dashoffset'], frame === 100 ? undefined : String(dash / 2));
-            if (frame < 100) assert.equal(a.pathLength, compound ? undefined : '1');
-          }
-          if (dashed) assert.equal($('path[mask]').attr('stroke-dasharray'), '12 10');
-        }
-      }
-    }
-  }
-});
-
-test('Chromium paints independent roller clips, axial masks and the completed sand closing edge', async (t) => {
+test('Chromium paints independent woodcut clips, plotter and brush strokes, and the completed sand edge', async (t) => {
   const {stylePixels} = await import('./fixtures/style-render.mjs');
   const paint = await stylePixels(t, 480, 240);
-  const rollers = styleFixture('print/moves.tsx', {frame: 50});
-  const roller = (direction) =>
-    h(
-      rollers.components.PressRollerPrint,
-      {...props, startFrame: 0, direction},
-      h('rect', {x: 10, y: 10, width: 200, height: 100, fill: 'red'})
-    );
-  const pair = () =>
-    rollers.render(
-      h('svg', {width: 480, height: 240}, roller('down'), h('g', {transform: 'translate(240 0)'}, roller('right')))
-    );
+  const wood = styleFixture('woodcut-print/moves.tsx', {frame: 50});
+  const carve = (x, endFrame) => h(wood.components.CarvedBlockReveal,
+    {...props, x, startFrame: 0, endFrame, cuts: 0, d: 'M0 0H200V100H0Z', ink: '#ff0000'});
+  const pair = () => wood.render(h('svg', {width: 480, height: 240}, carve(10, 100), carve(250, 200)));
   const first = await paint(pair());
-  assert.deepEqual(first.at(170, 25), [255, 0, 0]);
-  assert.deepEqual(first.at(410, 25), [255, 255, 255]);
-  assert.deepEqual(first.at(275, 85), [255, 0, 0]);
-  rollers.film.frame = 95;
-  assert.deepEqual((await paint(pair())).at(410, 25), [255, 0, 0]);
-  rollers.film.frame = 50;
+  assert.deepEqual(first.at(85, 30), [255, 0, 0]);
+  assert.deepEqual(first.at(285, 30), [255, 0, 0]);
+  assert.ok(first.at(325, 30)[1] > 200);
+  wood.film.frame = 110;
+  assert.deepEqual((await paint(pair())).at(325, 30), [255, 0, 0]);
+  wood.film.frame = 50;
   assert.deepEqual((await paint(pair())).bytes, first.bytes);
 
-  const pen = styleFixture('sketch/penStroke.tsx', {frame: 645});
+  const pen = styleFixture('sketch-plotter/moves.tsx', {frame: 645});
   const brush = styleFixture('guofeng/moves.tsx', {frame: 780});
-  const ink = await paint(
-    pen.render(
-      h(
-        'svg',
-        {width: 480, height: 240},
-        h(
-          'g',
-          {transform: 'translate(-400 -720)'},
-          h(pen.components.PenPath, {
-            ...props,
-            d: 'M420 760L1880 760',
-            length: 1460,
-            strokeWidth: 4,
-            startFrame: 602,
-            endFrame: 645,
-          })
-        ),
-        h(
-          'g',
-          {transform: 'translate(-2400 -220)'},
-          h(brush.components.DryBrushConnector, {
-            ...props,
-            d: 'M2710 250L2710 730',
-            length: 490,
-            strokeWidth: 10,
-            startFrame: 720,
-            endFrame: 765,
-          })
-        )
+  const ink = await paint(pen.render(
+    h('svg', {width: 480, height: 240},
+      h(pen.components.PlotterPathDraw, {
+        points: [[20, 40], [170, 40], [200, 60]], stroke: '#111111', strokeWidth: 4, startFrame: 600, endFrame: 645,
+      }),
+      h('g', {transform: 'translate(-2400 -220)'},
+        h(brush.components.DryBrushConnector, {
+          ...props, d: 'M2710 250L2710 730', length: 490, strokeWidth: 10, startFrame: 720, endFrame: 765,
+        })
       )
     )
-  );
+  ));
   assert.ok(ink.at(25, 40)[0] < 180);
-  assert.deepEqual(ink.at(37, 40), [255, 255, 255]);
+  assert.deepEqual(ink.at(37, 45), [255, 255, 255]);
   for (let y = 50; y < 192; y++) assert.ok([307, 308, 309, 310, 311, 312, 313].some((x) => ink.at(x, y)[0] < 175));
 
-  for (const [fixture, name, d, length, viewBox] of [
-    [
-      styleFixture('sand/sandStroke.tsx'),
-      'FingerTracePath',
-      'M580 250L1340 250L1012 560L1012 615L1280 790L640 790L908 615L908 560Z',
-      2850,
-      '550 210 840 620',
-    ],
-    [pen, 'PenPath', 'M1460 320L420 320L340 380L420 440L1460 440', 2240, '320 300 1180 180'],
-  ]) {
-    const draw = (frame) => {
-      fixture.film.frame = frame;
-      return fixture.render(
-        h('svg', {width: 480, height: 240, viewBox}, h(fixture.components[name], {...props, d, length, dashed: false}))
-      );
-    };
-    const full = draw(100);
-    const reference = full.replace(/ stroke-dash(?:array|offset)="[^"]*"/g, '');
-    const pixels = (await paint(reference)).bytes;
-    assert.ok(pixels.some((v) => v < 190));
-    assert.deepEqual((await paint(full)).bytes, pixels);
-    assert.notDeepEqual((await paint(draw(50))).bytes, pixels);
-  }
+  const sand = styleFixture('sand/sandStroke.tsx');
+  const draw = (frame) => {
+    sand.film.frame = frame;
+    return sand.render(h('svg', {width: 480, height: 240, viewBox: '550 210 840 620'},
+      h(sand.components.FingerTracePath, {
+        ...props, d: 'M580 250L1340 250L1012 560L1012 615L1280 790L640 790L908 615L908 560Z',
+        length: 2850, dashed: false,
+      })
+    ));
+  };
+  const full = draw(100);
+  const reference = full.replace(/ stroke-dash(?:array|offset)="[^"]*"/g, '');
+  const pixels = (await paint(reference)).bytes;
+  assert.ok(pixels.some((v) => v < 190));
+  assert.deepEqual((await paint(full)).bytes, pixels);
+  assert.notDeepEqual((await paint(draw(50))).bytes, pixels);
 });

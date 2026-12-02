@@ -68,35 +68,28 @@ test('each collage geometry hook runs in the same order before, during and after
   }
 });
 
-test('chalk band, flat kickers and broadsheet rules honor their style settings', () => {
+test('chalk subtitles, cel bubble tones and woodcut stage dimensions honor their styles', () => {
   const {ChalkSubtitles} = loadTemplate('styles/chalkboard/ChalkSubtitles.tsx');
   const {theme} = ChalkSubtitles({}).props;
   assert.equal(theme.bandBg, '#0a140f');
   assert.match(theme.borderTop, /dashed/);
 
-  const flat = styleFixture('flat/index.ts');
-  for (const kickerTone of ['mustard', 'mint', 'cobalt']) {
-    const $ = parse(flat.render(h(flat.components.FlatHeadline, {...props, kicker: 'kicker', kickerTone})));
-    assert.ok(
-      $('div')
-        .eq(1)
-        .attr('style')
-        .includes(';color:' + (kickerTone === 'cobalt' ? '#ffffff' : flat.components.FLAT_COLORS.ink))
-    );
+  const cel = styleFixture('cel-cartoon/index.ts');
+  const {CelActionBubble, CEL_PAINT, CEL_COLORS} = cel.components;
+  for (const tone of ['yellow', 'coral', 'blue']) {
+    const $ = parse(cel.render(h(CelActionBubble, {...props, tone})));
+    assert.equal($('path').eq(0).attr('fill'), CEL_PAINT[tone].fill);
+    assert.equal($('path').eq(0).attr('stroke'), CEL_COLORS.ink);
+    assert.equal($('path').eq(1).attr('stroke'), CEL_PAINT[tone].shade);
   }
-  const print = styleFixture('print/broadsheet.tsx');
-  for (const end of [undefined, 1320]) {
-    const $ = parse(
-      print.render(
-        h(print.components.BroadsheetStage, {worldHeight: 2100, columnRuleEndY: end, cam: {cx: 0, cy: 0, zoom: 1}})
-      )
-    );
-    assert.deepEqual(
-      $('line[y1="128"]')
-        .toArray()
-        .map((e) => Number(e.attribs.y2)),
-      [end ?? 2036, end ?? 2036]
-    );
+
+  const woodcut = styleFixture('woodcut-print/stage.tsx', {width: 1080, height: 1920});
+  for (const [worldWidth, worldHeight] of [[undefined, undefined], [940, 2100]]) {
+    const $ = parse(woodcut.render(h(woodcut.components.WoodcutStage, {worldWidth, worldHeight})));
+    assert.equal($('svg').attr('width'), String(worldWidth ?? 1080));
+    assert.equal($('svg').attr('height'), String(worldHeight ?? 1920));
+    assert.equal($('rect').eq(1).attr('fill'), `url(#${$('pattern').attr('id')})`);
+    assert.equal($('pattern').attr('patternUnits'), 'userSpaceOnUse');
   }
 });
 

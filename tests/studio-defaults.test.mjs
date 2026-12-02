@@ -24,18 +24,19 @@ function studioAssets(t) {
   return requests;
 }
 
-test('all ten catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
+test('all 18 catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
   studioAssets(t);
   const {Root} = loadTemplate('Root.tsx');
   const demos = Root({}).props.children.map((element) => element.type(element.props).props);
   const ids = loadCatalog()
     .styles.filter((s) => s.implemented)
     .map((s) => s.id);
-  assert.equal(new Set(demos.map((d) => d.id)).size, 10);
+  assert.equal(new Set(demos.map((d) => d.id)).size, 18);
   assert.deepEqual(
     demos.map((d) => d.id),
     ids
   );
+  assert.deepEqual(Object.keys(showcase), ids);
   for (const demo of demos) {
     const {id} = demo;
     const {durationInFrames, props} = await demo.calculateMetadata({props: {}});
@@ -107,9 +108,8 @@ test('metadata requests only drawn Hanzi, including decorative lines and seals',
     chalkboard: '倒推看看每次减拿去量步长无商乘法逆运算解任意数穷多意义',
     guofeng: '清明何以总在公历阴日转慢农时唯认太阳冷暖不按月相黄道一节气纯正合定无中置闰',
     sand: '水钟前快后慢沙漏始终匀速水压直抵底端沙粒满是摩擦微拱锁死压强顶部无关恒定微区航海只恒压恒流分毫不差',
-    sketch:
-      '矛盾密封出墨不严就漏焊死微米间隙表面张力锁高粘滴摩擦搓转滚珠剪切变稀涂尾端通气孔大气压下推静动流零七十年顺滑机制',
-    print: '无灰度印证成立',
+    'sketch-plotter': '两轴画圆直对比等角投影微步逼近进成星空滑架交点拐出斜线起初竖多顶端横粗台阶平整闭环双轨道',
+    'woodcut-print': '',
   };
   for (const el of Root({}).props.children) {
     const demo = el.type(el.props).props;
@@ -138,9 +138,12 @@ test('resolved glyph data draws the authored scenes at the start, middle and end
   const {renderToStaticMarkup} = templateRequire('react-dom/server');
   let physical = 0;
   const {Root} = loadTemplate('Root.tsx', {
+    // DOM-free render checks the scene around these Remotion and WebGL boundaries.
+    '@remotion/three': {ThreeCanvas: ({width, height}) => React.createElement('canvas', {width, height})},
     react: {...React, useMemo: (calculate) => calculate()},
     remotion: {
       ...templateRequire('remotion'),
+      Freeze: ({children}) => children,
       useCurrentFrame: () => physical,
       useVideoConfig: () => ({fps: 30, width: 1920, height: 1080}),
     },
@@ -215,11 +218,12 @@ test('chalk and sand keep settled lettering on the visible board for the entire 
   }
 });
 
-test('Chromium registers and selects all ten aggregate compositions with the Studio public directory', async (t) => {
+test('Chromium registers and selects all 18 aggregate compositions with the Studio public directory', async (t) => {
   const {resolveBrowserExecutable} = await import('../scripts/lib/remotion-host.mjs');
   const browserExecutable = await resolveBrowserExecutable();
   const renderer = templateRequire('@remotion/renderer');
-  const browser = await renderer.openBrowser('chrome', {browserExecutable});
+  const chromiumOptions = {gl: 'angle'};
+  const browser = await renderer.openBrowser('chrome', {browserExecutable, chromiumOptions});
   t.after(() => browser.close({silent: true}));
   const {bundle} = templateRequire('@remotion/bundler');
   const serveUrl = await bundle({
@@ -229,8 +233,8 @@ test('Chromium registers and selects all ten aggregate compositions with the Stu
     symlinkPublicDir: true,
   });
   t.after(() => fs.rmSync(serveUrl, {recursive: true, force: true}));
-  const all = await renderer.getCompositions(serveUrl, {inputProps: {}, puppeteerInstance: browser, browserExecutable});
-  assert.equal(new Set(all.map(({id}) => id)).size, 10);
+  const all = await renderer.getCompositions(serveUrl, {inputProps: {}, puppeteerInstance: browser, browserExecutable, chromiumOptions});
+  assert.equal(new Set(all.map(({id}) => id)).size, 18);
   for (const composition of all) {
     const {id, props, durationInFrames} = composition;
     assert.equal(id, props.style);
@@ -240,7 +244,7 @@ test('Chromium registers and selects all ten aggregate compositions with the Stu
     for (const frame of [0, Math.floor(durationInFrames / 2), durationInFrames - 1]) {
       const {buffer} = await renderer.renderStill({
         serveUrl, composition, frame, inputProps: {}, scale: 0.25,
-        imageFormat: 'png', browserExecutable, puppeteerInstance: browser,
+        imageFormat: 'png', browserExecutable, puppeteerInstance: browser, chromiumOptions,
       });
       assert.ok(buffer?.length, id + ' at ' + frame);
     }

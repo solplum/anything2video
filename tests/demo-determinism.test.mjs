@@ -11,7 +11,7 @@ import {createTempPublicDir, selectionIdentity, verifySelection} from '../script
 test('every implemented demo film renders deterministically across cold stills and a sequential warm page', async () => {
   const catalog = loadCatalog();
   const implemented = catalog.styles.filter((s) => s.implemented);
-  assert.ok(implemented.length >= 2);
+  assert.equal(implemented.length, 18);
 
   for (const s of implemented) {
     const entryPath = path.join(REPO_ROOT, s.demoDir, 'entry.tsx');
@@ -19,6 +19,7 @@ test('every implemented demo film renders deterministically across cold stills a
       entryPath,
       pubDir: path.join(TEMPLATE_DIR, 'public'),
       inputProps: {},
+      chromiumOptions: s.requires3D ? {gl: 'angle'} : undefined,
       totalFrames: showcase[s.id].frames,
     });
     assert.equal(det.passed, true, `Determinism failed for ${s.id}: ${JSON.stringify(det.mismatches)}`);

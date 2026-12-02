@@ -21,6 +21,17 @@
     "audioSha256": "9303dbd48308d7cffc84a4ee41a617f727378340813d9b07a084bbdf46d3b37e",
     "eventsSha256": "46c422a28fdac78dcb67a64a6b13398016961dab3291b36321712e665e4615bb"
   },
+  "paper-collage": {
+    "title": "冰箱是如何把热搬出屋外的",
+    "frames": 1389,
+    "mark": "冰箱",
+    "markFrame": 28,
+    "events": 23,
+    "texts": 14,
+    "inputsSha256": "3d715d282e7edde81a65b8f1237971011af1eb3d417450b4950c06b7bd3ff5ac",
+    "audioSha256": "2d5fc6c0c9a69a7ad06c072c242866f8678382083a90426a67eca8d152a5a5a2",
+    "eventsSha256": "6a7ca3cfeed5f35a65b6562cc6ece590be140c5e98c5ddffc982de6a7d65a980"
+  },
   "guofeng": {
     "title": "二十四节气为什么不是按农历算的",
     "frames": 1428,
@@ -32,60 +43,60 @@
     "audioSha256": "0e6f05f632800cb4273e5d578da4355b7952ab1dc357063371c6777bf85e7ab6",
     "eventsSha256": "7a077672200a467660d921f66658a56761e651b0baf054468a11025ee2f809d9"
   },
-  "sketch": {
-    "title": "圆珠笔为什么既不漏墨也不堵墨",
-    "frames": 1377,
-    "mark": "表面张力",
-    "markFrame": 463,
-    "events": 84,
-    "texts": 13,
-    "inputsSha256": "1bf11bb4d3fff65b7d01dfa642b26551b34a92bd180dc0297eec0ff358565c59",
-    "audioSha256": "a7e91c4db7d3f7c9fe0587039b2195229ea446429420c9d58b5c1d95dc33a54f",
-    "eventsSha256": "f4e6b7377a09d17956bc5c52358d5a35a3b3f29861da185014c60d51362358e7"
+  "shadow-puppet": {
+    "title": "幕布背后的杠杆魔法",
+    "frames": 1674,
+    "mark": "一收一送",
+    "markFrame": 834,
+    "events": 30,
+    "texts": 10,
+    "inputsSha256": "825990d91b0c4c34903c4a606555671385f4016fa27e89d7a5fe1b76f2f48b1c",
+    "audioSha256": "a4e54d7ac182f2fec3ba714b9b75e66d41d43a1141b6c970bed6fc52a41e3598",
+    "eventsSha256": "aad2d20c54624c3fe1293c67932747ee18379d60682a6253369f752212ff570c"
   },
-  "dark-tech": {
-    "title": "GPS 定位为什么必须算上相对论",
-    "frames": 1405,
-    "mark": "七微秒",
-    "markFrame": 423,
-    "events": 17,
+  "woodcut-print": {
+    "title": "错位半毫米的印刷魔法",
+    "frames": 1697,
+    "mark": "凸显",
+    "markFrame": 895,
+    "events": 24,
     "texts": 12,
-    "inputsSha256": "48146264a546e854719d52d3f6665b99b9ae5b29d547d07632de8bb0b2c5e388",
-    "audioSha256": "7e4a25440ea2f3d90b5e013480f1512e82e148f16faa0f26a87ff6d32311734f",
-    "eventsSha256": "54905c446a38bcf16a367247af447c89cf41ea2a08d8bc75d1b96707da3b4587"
+    "inputsSha256": "d358a8fcb0d7a4b7783795f0403707b58830d622f5a37a5e52754f598ae6dbdb",
+    "audioSha256": "3af573ffa63566019ceb666e92f51b4df075c61efd0acad32efccccd37231417",
+    "eventsSha256": "dcbb58ff7453620129ee8816939c3bc52e0311a6c6974f150642a453e1bce491"
   },
-  "flat": {
-    "title": "自行车为什么骑起来不会倒",
-    "frames": 1471,
-    "mark": "陀螺",
-    "markFrame": 283,
-    "events": 16,
+  "jojo": {
+    "title": "背叛才是必胜解？",
+    "frames": 1474,
+    "mark": "各坐三年",
+    "markFrame": 711,
+    "events": 19,
     "texts": 12,
-    "inputsSha256": "06b5e03d2ecfa1eb49744bffff0d4fd1fbef9880ef23bd48616a7fbabf17571c",
-    "audioSha256": "52b78a458b62b22c986f4fa19bd5d72561a8f156d274494252253dfad0b2b651",
-    "eventsSha256": "035008f716de94d612076e1e919bd83cd877e8b4e253a6886ee8a4e80fcea053"
+    "inputsSha256": "e961e8f2196bdbe1cc7686cdb3cc72654e4d13aea19f210bf7791cb48437a2fc",
+    "audioSha256": "1daaeb68e4ad2b08150061f4f002e00ef001c3dc8a2bd052057e8589030c4460",
+    "eventsSha256": "db01d1dbef7d4be96e844ceb20621de11236af530246988c1c51f8aacdc4cdfc"
   },
-  "retro-crt": {
-    "title": "为什么计算机只认识 0 和 1",
-    "frames": 1439,
-    "mark": "晶体管",
-    "markFrame": 871,
+  "pixel-rpg": {
+    "title": "NPC的寻路外挂",
+    "frames": 1518,
+    "mark": "已经走了几步",
+    "markFrame": 649,
     "events": 33,
     "texts": 10,
-    "inputsSha256": "654d8f9840b28c98f61a966bca65c3595cc331f09bd8f131b309be3d1fbb0b44",
-    "audioSha256": "253d07e91776938ea4ee1c307f496d5e52c368c5bfc454c9e676104e8ba7e0b8",
-    "eventsSha256": "f16e14366456d0f4499aa1176e05d6b3e87644f28c0b45bcd394c067811af02b"
+    "inputsSha256": "565006c3079f9388e4b773c6419cf33f588f1af3a3cfd7b873f1ee5bd13b27fa",
+    "audioSha256": "dc2520e59f7e64aabe9d330663cc736cef544d8654ec50f68d2a99e859b7d6d5",
+    "eventsSha256": "7af048d649368e1e6f7f559100a3f57ac2e3ad99ceed3b2e71582bca0f017eb6"
   },
-  "paper-collage": {
-    "title": "冰箱是如何把热搬出屋外的",
-    "frames": 1389,
-    "mark": "冰箱",
-    "markFrame": 28,
-    "events": 23,
-    "texts": 14,
-    "inputsSha256": "3d715d282e7edde81a65b8f1237971011af1eb3d417450b4950c06b7bd3ff5ac",
-    "audioSha256": "2d5fc6c0c9a69a7ad06c072c242866f8678382083a90426a67eca8d152a5a5a2",
-    "eventsSha256": "6a7ca3cfeed5f35a65b6562cc6ece590be140c5e98c5ddffc982de6a7d65a980"
+  "cel-cartoon": {
+    "title": "会呼吸的橡皮球",
+    "frames": 1755,
+    "mark": "向两边摊开",
+    "markFrame": 788,
+    "events": 25,
+    "texts": 13,
+    "inputsSha256": "1110c9d52c7e4a686e49ce7f0857693d28c883460d9f131ecd5272378250c2e9",
+    "audioSha256": "490550713e3f22c83f970c4c24303e752b7e7fbd3471d29134198736bed5cc89",
+    "eventsSha256": "183d6589531c979ab14991a7356f4bc4d88d94cf5591d807f425144385f56167"
   },
   "kinetic-type": {
     "title": "一秒钟有多长",
@@ -98,15 +109,92 @@
     "audioSha256": "e02f814b944a8026ef31277705906afa2514c82b1bbad7cbc8461d988e415f73",
     "eventsSha256": "a69a6a4f2101450433d37fa542b050e4af0234d5ee777badc99ff0462d68ab66"
   },
-  "print": {
-    "title": "为什么报纸照片放大后全是一颗颗小圆点",
-    "frames": 1436,
-    "mark": "油墨",
-    "markFrame": 264,
-    "events": 11,
-    "texts": 9,
-    "inputsSha256": "f526b69be770eb67b08bbe636ac166a2f2836fcfd914b0fe63519ed1af959d4b",
-    "audioSha256": "fccc9ffa0af55cd2179532fc07759b120715322fa927b7c0bf1e1eee4a8c5da3",
-    "eventsSha256": "2d31bc84efe1e12389f6d0badb7684bcc3752701bba1a53cf90fb959ee4e9d09"
+  "sketch-plotter": {
+    "title": "两根步进轴如何画圆",
+    "frames": 1707,
+    "mark": "竖着走得多",
+    "markFrame": 822,
+    "events": 35,
+    "texts": 14,
+    "inputsSha256": "1ce7f9149298493b6021342fd45787e99efe57f6808ab1701eab2a7f394e8220",
+    "audioSha256": "c8c0b4dfd20f4987e064598b769074d17f6e521542997a8a41db548b3c916dff",
+    "eventsSha256": "713f77ea87c1f10fe4afa92fc1ed49604aab9109ccce829f14a3db31d30f38dc"
+  },
+  "retro-crt": {
+    "title": "为什么计算机只认识 0 和 1",
+    "frames": 1439,
+    "mark": "晶体管",
+    "markFrame": 871,
+    "events": 33,
+    "texts": 10,
+    "inputsSha256": "654d8f9840b28c98f61a966bca65c3595cc331f09bd8f131b309be3d1fbb0b44",
+    "audioSha256": "253d07e91776938ea4ee1c307f496d5e52c368c5bfc454c9e676104e8ba7e0b8",
+    "eventsSha256": "f16e14366456d0f4499aa1176e05d6b3e87644f28c0b45bcd394c067811af02b"
+  },
+  "anatomy": {
+    "title": "擒纵轮如何锁住时间",
+    "frames": 1626,
+    "mark": "把轮子锁住",
+    "markFrame": 917,
+    "events": 29,
+    "texts": 10,
+    "inputsSha256": "004b44f0981195bb48a4f491fd2174815cb3e6730d297b17829dd3c5c24652e1",
+    "audioSha256": "562374d37f37bdd783f6b4b491fef6ec0e1fa510823af580b12a9b46549a6193",
+    "eventsSha256": "9d5136a26b75d08edf6fd8632e8c9f08f905f8381ca795cf12433c33208dc2ba"
+  },
+  "math-field": {
+    "title": "把波形拆成旋转的圆",
+    "frames": 1591,
+    "mark": "更多大小各异",
+    "markFrame": 809,
+    "events": 24,
+    "texts": 19,
+    "inputsSha256": "48fe82f79310705627bbe69462f011599306ae039cd5873630d03f6ed2106205",
+    "audioSha256": "6ec58bcc40cb8c167d9f3d4f369b15d9c7601625d78bb45f6aa1ded1bfd86d41",
+    "eventsSha256": "ad5124db9d1eb947241b16a1a08ae890000e59343bdb61965b8a52fa9ffe8940"
+  },
+  "diorama": {
+    "title": "缩窄三米为何更顺畅",
+    "frames": 1611,
+    "mark": "通行车道还在",
+    "markFrame": 728,
+    "events": 20,
+    "texts": 10,
+    "inputsSha256": "d5f922a884724a62c0136cc482e3851741d3a13e80e927abd60bd53038066577",
+    "audioSha256": "8bf78bffdda6acc2131f402ca2d59ca64e786647d4527effe357d4d20c794e7a",
+    "eventsSha256": "b965791f942eb53f8b70073717ad7b039019e300909a7feca2bd490387f4c3f4"
+  },
+  "archive-dossier": {
+    "title": "宽街水泵的红点密码",
+    "frames": 1648,
+    "mark": "济贫院",
+    "markFrame": 835,
+    "events": 32,
+    "texts": 12,
+    "inputsSha256": "f87f64b8e62237912cbd6cbb87249484a302078ed7bb77a2d9227ff592f3a8f3",
+    "audioSha256": "6bd8a41052d8302f0c88fc4e115d4b01045eedb713f30822573ded09fa384f2d",
+    "eventsSha256": "e9bbf351eecc495336dd81c83dd026fa5eabda4ef13549bad49d13f76727e1d2"
+  },
+  "glass-product": {
+    "title": "网址回车后的100毫秒",
+    "frames": 1620,
+    "mark": "网页文本",
+    "markFrame": 886,
+    "events": 34,
+    "texts": 15,
+    "inputsSha256": "93c2f118606e7858ae2028189ecb02e0169818e0cf7be4ecd5d3bc85cc04aa4a",
+    "audioSha256": "79f4f0641d0e6203c9d65a6b5d3870d01b2f5a5b45f4b7ab86749f428ff366fb",
+    "eventsSha256": "6ca5d933f7e1b5f3db757e9e83113218f97eff8a29e74648958fb4e360799b28"
+  },
+  "noir-cinema": {
+    "title": "镜头里的眩晕机关",
+    "frames": 1742,
+    "mark": "肩宽就一直不变",
+    "markFrame": 921,
+    "events": 24,
+    "texts": 10,
+    "inputsSha256": "559962b41b67b74659f4791c71559f17150e00f6a26ce836f3393411e3f88609",
+    "audioSha256": "c5bf2a99119c9b34f7d9a38b5e4ac01c316f25084be84534b9fd13bf90131e75",
+    "eventsSha256": "dd46d2551a255e2b9d0c503ed3f7e2fd76b7b47777050f5351476e9f80115e8a"
   }
 }

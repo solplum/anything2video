@@ -95,9 +95,9 @@ test('both mix branches preserve over-range float samples before normalization i
     wav,
   ]);
   for (const mode of ['none', 'auto']) {
-    write('film.json', {slug: 'test', style: 'flat', music: {mode}});
+    write('film.json', {slug: 'test', style: 'cel-cartoon', music: {mode}});
     const mix = mode === 'none'
-      ? runMusicStage({film: {style: 'flat', music: {mode}}, runDir: dir})
+      ? runMusicStage({film: {style: 'cel-cartoon', music: {mode}}, runDir: dir})
       : runMusic(['--film', dir]);
     assert.ok(fs.existsSync(mix.wavPath));
     assert.equal(fs.statSync(path.join(dir, 'audio_foley.wav')).size, 44 + 119 * 1600 * 4);
@@ -166,7 +166,7 @@ test('Foley places the first sample on the authored frame and trims the final ev
   const script = path.join(REPO_ROOT, 'scripts/foley.py');
   const events = path.join(dir, 'events.json'),
     out = path.join(dir, 'stem.wav');
-  const args = [script, '--events', events, '--out', out, '--style', 'flat', '--frames', '28', '--fps', '30'];
+  const args = [script, '--events', events, '--out', out, '--style', 'cel-cartoon', '--frames', '28', '--fps', '30'];
   for (const frame of [0, -1, 29, 1.5, '2', false, null]) {
     fs.writeFileSync(events, JSON.stringify([{frame, type: 'click'}]));
     assert.throws(() => execFileSync(py, args, {stdio: 'pipe'}), /Invalid frame/);
@@ -186,7 +186,7 @@ sys.path.insert(0,sys.argv[1])
 import foley
 foley._synth_event = lambda event,style,rng: np.ones(48000) if event['frame'] == 28 else np.ones(1)
 out = Path(sys.argv[2])
-foley.synthesize_foley([{'frame':1},{'frame':27},{'frame':28}], None, 'flat', out, total_frames=28, fps=30)
+foley.synthesize_foley([{'frame':1},{'frame':27},{'frame':28}], None, 'cel-cartoon', out, total_frames=28, fps=30)
 with wave.open(str(out)) as wav:
     assert wav.getnframes() == 44800
     signal = np.frombuffer(wav.readframes(wav.getnframes()), dtype='<i2').reshape(-1,2)[:,0]
@@ -207,7 +207,7 @@ test('public Foley CLI renders three repeatable distinct stereo stems at the req
     fs.writeFileSync(events, JSON.stringify([{type, frame: 1, duration: 0.4, pitch: 1, pan: 1}]));
     const render = () => {
       execFileSync(path.join(TEMPLATE_DIR, '.venv/bin/python'), [path.join(REPO_ROOT, 'scripts/foley.py'),
-        '--frames', '12', '--seed', '470', '--style', 'flat', '--events', events, '--out', out]);
+        '--frames', '12', '--seed', '470', '--style', 'cel-cartoon', '--events', events, '--out', out]);
       return fs.readFileSync(out).subarray(44);
     };
     const pcm = render();
