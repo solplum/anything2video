@@ -1,5 +1,5 @@
 import React from 'react';
-import {LightFalloff, Vignette, cameraCssTransform, type CameraState} from '../../core';
+import {LightFalloff, Vignette, cameraCssTransform, useFilm, type CameraState} from '../../core';
 import {COLLAGE_COLORS} from './palette';
 
 export const LayeredParallaxStage: React.FC<{
@@ -10,16 +10,19 @@ export const LayeredParallaxStage: React.FC<{
   nearLayer?: React.ReactNode;
   children: React.ReactNode;
 }> = ({cam, worldWidth = 5800, worldHeight = 2200, farLayer, nearLayer, children}) => {
+  const {width = 1920, height = 1080} = useFilm();
+  const centerX = width / 2;
+  const centerY = height / 2;
   // Camera moves smoothly at 30fps while internal collage elements step at 12fps
   const farCam: CameraState = {
-    cx: 960 + (cam.cx - 960) * 0.65,
-    cy: 540 + (cam.cy - 540) * 0.65,
+    cx: centerX + (cam.cx - centerX) * 0.65,
+    cy: centerY + (cam.cy - centerY) * 0.65,
     zoom: 1 + (cam.zoom - 1) * 0.65,
     rot: (cam.rot ?? 0) * 0.5,
   };
   const nearCam: CameraState = {
-    cx: 960 + (cam.cx - 960) * 1.15,
-    cy: 540 + (cam.cy - 540) * 1.15,
+    cx: centerX + (cam.cx - centerX) * 1.15,
+    cy: centerY + (cam.cy - centerY) * 1.15,
     zoom: 1 + (cam.zoom - 1) * 1.15,
     rot: cam.rot,
   };
@@ -42,7 +45,7 @@ export const LayeredParallaxStage: React.FC<{
           width: worldWidth,
           height: worldHeight,
           transformOrigin: '0 0',
-          transform: cameraCssTransform(farCam, 1920, 1080),
+          transform: cameraCssTransform(farCam, width, height),
           pointerEvents: 'none',
         }}
       >
@@ -74,7 +77,7 @@ export const LayeredParallaxStage: React.FC<{
           width: worldWidth,
           height: worldHeight,
           transformOrigin: '0 0',
-          transform: cameraCssTransform(cam, 1920, 1080),
+          transform: cameraCssTransform(cam, width, height),
         }}
       >
         {children}
@@ -90,7 +93,7 @@ export const LayeredParallaxStage: React.FC<{
             width: worldWidth,
             height: worldHeight,
             transformOrigin: '0 0',
-            transform: cameraCssTransform(nearCam, 1920, 1080),
+            transform: cameraCssTransform(nearCam, width, height),
             pointerEvents: 'none',
           }}
         >

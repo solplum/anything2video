@@ -73,6 +73,7 @@
 - `BandWipe` 覆盖一层实色带。场景在色带遮满时更换旧词和极性。
 - `ScaleLadder` 以字号反差表现尺度。移动镜头另传 KineticScene.cam。
 - `BeatCounter` 水平居中，settleFrame 启动 6 帧锁值强调；此前的滚动值可能已舍入到终值。
+- `BeatAccentStamp` 读取 `timeline.beatGrid` 静态重拍，在鼓点帧触发缩放与朱红反相卡点。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 

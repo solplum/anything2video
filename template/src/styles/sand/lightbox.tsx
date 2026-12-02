@@ -1,11 +1,14 @@
 import React from 'react';
-import {cameraCssTransform, type CameraState} from '../../core';
+import {cameraCssTransform, useFilm, type CameraState} from '../../core';
 import {SAND_COLORS} from './palette';
 
 export const SandLightboxStage: React.FC<{
   cam: CameraState;
   children: React.ReactNode;
 }> = ({cam, children}) => {
+  const {width, height} = useFilm();
+  const sx = width / 1920;
+  const sy = height / 1080;
   return (
     <div
       style={{
@@ -20,16 +23,16 @@ export const SandLightboxStage: React.FC<{
           position: 'absolute',
           left: 0,
           top: 0,
-          width: 1920,
-          height: 1080,
+          width,
+          height,
           transformOrigin: '0 0',
-          transform: cameraCssTransform(cam, 1920, 1080),
+          transform: cameraCssTransform(cam, width, height),
         }}
       >
         <svg
-          width={2400}
-          height={1500}
-          viewBox="-240 -210 2400 1500"
+          width={width + 480}
+          height={height + 420}
+          viewBox={`-240 -210 ${width + 480} ${height + 420}`}
           style={{position: 'absolute', left: -240, top: -210, overflow: 'visible'}}
         >
           <defs>
@@ -65,20 +68,20 @@ export const SandLightboxStage: React.FC<{
           </defs>
 
           {/* Outer wooden sandbox frame */}
-          <rect x={-160} y={-140} width={2240} height={1360} rx={12} fill={SAND_COLORS.woodFrame} stroke={SAND_COLORS.sandRidge} strokeWidth={10} />
-          <rect x={-48} y={-44} width={2016} height={1168} rx={6} fill={SAND_COLORS.woodBezel} stroke={SAND_COLORS.sandRidge} strokeWidth={6} />
+          <rect x={-160} y={-140} width={width + 320} height={height + 280} rx={12} fill={SAND_COLORS.woodFrame} stroke={SAND_COLORS.sandRidge} strokeWidth={10} />
+          <rect x={-48} y={-44} width={width + 96} height={height + 88} rx={6} fill={SAND_COLORS.woodBezel} stroke={SAND_COLORS.sandRidge} strokeWidth={6} />
 
           {/* Backlit frosted glass + sand thickness bed */}
-          <rect x={0} y={0} width={1920} height={1080} fill="url(#sand-backlight-glow)" />
-          <rect x={0} y={0} width={1920} height={1080} fill="url(#sand-center-warmth)" />
+          <rect x={0} y={0} width={width} height={height} fill="url(#sand-backlight-glow)" />
+          <rect x={0} y={0} width={width} height={height} fill="url(#sand-center-warmth)" />
 
           {/* Organic sand-thickness dunes ensuring warm backlit texture from frame 1 */}
-          <ellipse cx={420} cy={310} rx={480} ry={250} fill={SAND_COLORS.sandThick} opacity={0.42} />
-          <ellipse cx={1480} cy={690} rx={520} ry={270} fill={SAND_COLORS.sandThick} opacity={0.40} />
-          <ellipse cx={960} cy={470} rx={560} ry={290} fill={SAND_COLORS.sandThin} opacity={0.28} />
+          <ellipse cx={420 * sx} cy={310 * sy} rx={480 * sx} ry={250 * sy} fill={SAND_COLORS.sandThick} opacity={0.42} />
+          <ellipse cx={1480 * sx} cy={690 * sy} rx={520 * sx} ry={270 * sy} fill={SAND_COLORS.sandThick} opacity={0.40} />
+          <ellipse cx={960 * sx} cy={470 * sy} rx={560 * sx} ry={290 * sy} fill={SAND_COLORS.sandThin} opacity={0.28} />
 
           {/* Static world-space sand grain */}
-          <rect x={0} y={0} width={1920} height={1080} fill="url(#sand-grain-pattern)" />
+          <rect x={0} y={0} width={width} height={height} fill="url(#sand-grain-pattern)" />
 
           {children}
         </svg>

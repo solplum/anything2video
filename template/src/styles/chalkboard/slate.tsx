@@ -1,5 +1,5 @@
 import React from 'react';
-import {cameraCssTransform, type CameraState} from '../../core';
+import {cameraCssTransform, useFilm, type CameraState} from '../../core';
 
 export const CHALK_COLORS = {
   slate: '#14261c',
@@ -153,6 +153,7 @@ export const ChalkboardStage: React.FC<{
   clockMinute?: number;
   children: React.ReactNode;
 }> = ({cam, clockHour = 9, clockMinute = 42, children}) => {
+  const {width, height} = useFilm();
   return (
     <div
       style={{
@@ -170,7 +171,7 @@ export const ChalkboardStage: React.FC<{
           width: 4800,
           height: 1700,
           transformOrigin: '0 0',
-          transform: cameraCssTransform(cam, 1920, 1080),
+          transform: cameraCssTransform(cam, width, height),
         }}
       >
         <svg

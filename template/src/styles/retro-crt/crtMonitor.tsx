@@ -19,17 +19,18 @@ export const CrtMonitorStage: React.FC<{
   powerOffStart?: number;
   children: React.ReactNode;
 }> = ({
-  cam = {cx: 960, cy: 540, zoom: 1},
-  worldWidth = 1920,
-  worldHeight = 1080,
+  cam,
+  worldWidth,
+  worldHeight,
   headerLeft = 'VT-CRT // P1 PHOSPHOR',
   headerRight = '60Hz SYNC LOCK',
   powerOffStart,
   children,
 }) => {
-  const {frame, timeline} = useFilm();
+  const {frame, timeline, width = 1920, height = 1080} = useFilm();
+  const camera = cam ?? {cx: width / 2, cy: height / 2, zoom: 1};
   const totalFrames = timeline.totalFrames;
-  const sweepY = ((frame * 7) % 1160) - 80;
+  const sweepY = ((frame * 7) % (height + 80)) - 80;
 
   // Classic CRT collapse: leave one dim dot on the final authored frame
   let scaleX = 1;
@@ -85,10 +86,10 @@ export const CrtMonitorStage: React.FC<{
             position: 'absolute',
             left: -27,
             top: -21,
-            width: worldWidth,
-            height: worldHeight,
+            width: worldWidth ?? width,
+            height: worldHeight ?? height,
             transformOrigin: '0 0',
-            transform: cameraCssTransform(cam, 1920, 1080),
+            transform: cameraCssTransform(camera, width, height),
           }}
         >
           {/* Subtle world coordinate bezel header inside monitor */}

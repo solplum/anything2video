@@ -1,0 +1,88 @@
+import type {Vector3Tuple} from 'three';
+import {FONT_MONO, clamp01, easeInOutCubic, seg, useFilm, type ManifestBuilder} from '../../core';
+import {ANATOMY} from './palette';
+import {projectAnatomyPoint, type AnatomyCamera} from './stage';
+
+export interface AnatomyText {
+  id: string; text: string; x: number; y: number; width: number; size?: number;
+  startFrame: number; endFrame: number;
+}
+export type ScreenPoint = readonly [number, number];
+type Attachment = {anchor: ScreenPoint} | {worldAnchor: Vector3Tuple; camera?: AnatomyCamera};
+export type LeaderLabel = AnatomyText & Attachment & {tone?: 'cyan' | 'amber'};
+export interface CaliperLabel extends Omit<AnatomyText, 'text'> {
+  min?: number; max?: number; value: number; unit?: string; lockFrame?: number;
+}
+const titleStyle = {fontFamily: FONT_MONO, fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap'} as const;
+const caliperScaleHeight = 68;
+
+const caliperText = ({value, unit = 'mm'}: CaliperLabel) => `${value.toFixed(1)} ${unit}`;
+
+export function emitAnatomyTextEvents(manifest: ManifestBuilder, props: LeaderLabel | CaliperLabel) {
+  const {id, x, y, width, size = 44, startFrame, endFrame} = props;
+  const caliper = 'value' in props;
+  const top = y + (caliper ? caliperScaleHeight : 10);
+  const writeEndFrame = caliper ? props.lockFrame ?? startFrame : startFrame;
+  const text = caliper ? caliperText(props) : props.text;
+  manifest.text({id, text, fromFrame: startFrame, toFrame: endFrame, writeEndFrame, fontSize: size,
+    box: [x + 14, top, x + width - 12, top + Math.ceil(size * 1.2)]});
+  manifest.event({type: caliper ? 'caliper_lock' : 'metal_click', frame: writeEndFrame, gain: caliper ? 0.56 : 0.42});
+}
+
+export function AnatomyLeaderCallout(props: LeaderLabel) {
+  const {frame, width: screenWidth, height} = useFilm();
+  const {x, y, width, text, size = 44, tone = 'cyan', startFrame, endFrame} = props;
+  if (frame < startFrame || frame > endFrame) return null;
+  const [ax, ay] = 'anchor' in props ? props.anchor :
+    projectAnatomyPoint(props.worldAnchor, frame, screenWidth, height, props.camera);
+  const color = ANATOMY[tone];
+  const headY = y + 10 + size * 0.6;
+  const onRight = ax > x + width / 2;
+  const headX = onRight ? x + width : x;
+  const elbowX = headX + (onRight ? 30 : -30);
+  const length = Math.hypot(ax - elbowX, ay - headY);
+  const angle = Math.atan2(ay - headY, ax - elbowX);
+  return <>
+    <div aria-hidden style={{position: 'absolute', left: Math.min(elbowX, headX), top: headY, width: 30, height: 2, background: color}} />
+    <div aria-hidden style={{position: 'absolute', left: elbowX, top: headY, width: length, height: 2, background: color,
+      transformOrigin: 'left center', transform: `rotate(${angle}rad)`}} />
+    <div aria-hidden style={{position: 'absolute', left: ax - 5, top: ay - 5, width: 10, height: 10,
+      borderRadius: '50%', background: color, boxShadow: `0 0 0 3px ${ANATOMY.night}`}} />
+    <div style={{...titleStyle, position: 'absolute', left: x, top: y, width, boxSizing: 'border-box', padding: '10px 12px',
+      background: ANATOMY.label, borderLeft: `2px solid ${color}`, color: ANATOMY.ink, fontSize: size,
+      outline: `1px solid ${ANATOMY.gridAxis}`}}>{text}</div>
+  </>;
+}
+
+export function VernierScaleOverlay({width, fraction}: {width: number; fraction: number}) {
+  const step = (width - 32) / 15;
+  const zero = 16 + clamp01(fraction) * step * 6;
+  return (
+    <div aria-hidden style={{height: caliperScaleHeight, position: 'relative', overflow: 'hidden'}}>
+      <div style={{position: 'absolute', left: 16, right: 16, top: 32, height: 1, background: ANATOMY.edge}} />
+      {Array.from({length: 16}, (_, i) => <div key={i} style={{position: 'absolute',
+        left: 16 + i * step, top: i % 5 === 0 ? 9 : 19, width: 1, height: i % 5 === 0 ? 23 : 13,
+        background: i % 5 === 0 ? ANATOMY.ink : ANATOMY.edge}} />)}
+      <div style={{position: 'absolute', left: zero, top: 36, width: step * 9, height: 2, background: ANATOMY.cyan}} />
+      {Array.from({length: 11}, (_, i) => <div key={i} style={{position: 'absolute',
+        left: zero + i * step * 0.9, top: 36, width: i === 0 ? 2 : 1,
+        height: i % 5 === 0 ? 18 : 11, background: i === 0 ? ANATOMY.cyan : ANATOMY.edge}} />)}
+    </div>
+  );
+}
+
+export function VernierCaliperBar(props: CaliperLabel) {
+  const {frame} = useFilm();
+  const {x, y, width, value, min = 0, max = 6, size = 44, startFrame, endFrame, lockFrame = startFrame} = props;
+  if (!(max > min && value >= min && value <= max && lockFrame >= startFrame && lockFrame <= endFrame)) {
+    throw new Error('VernierCaliperBar requires an in-range reading and lock frame');
+  }
+  if (frame < startFrame || frame > endFrame) return null;
+  const locked = frame >= lockFrame;
+  const fraction = (value - min) / (max - min) * easeInOutCubic(seg(frame, startFrame, lockFrame));
+  return <div style={{...titleStyle, position: 'absolute', left: x, top: y, width, boxSizing: 'border-box',
+    background: ANATOMY.label, color: ANATOMY.ink, fontSize: size, outline: `1px solid ${ANATOMY.gridAxis}`}}>
+    <VernierScaleOverlay width={width} fraction={fraction} />
+    <div style={{padding: '0 14px 8px', visibility: locked ? 'visible' : 'hidden'}}>{caliperText(props)}</div>
+  </div>;
+}

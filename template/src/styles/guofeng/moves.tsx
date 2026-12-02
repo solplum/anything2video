@@ -12,7 +12,7 @@ export const ScrollUnroll: React.FC<{
   closeEnd?: number;
   children: React.ReactNode;
 }> = ({worldWidth = 5400, openStart, openEnd, closeStart, closeEnd, children}) => {
-  const {frame} = useFilm();
+  const {frame, height = 1080} = useFilm();
   const instanceId = React.useId();
   const openP = easeInOutCubic(seg(frame, openStart, openEnd));
   const closeP = closeStart !== undefined && closeEnd !== undefined ? easeInOutCubic(seg(frame, closeStart, closeEnd)) : 0;
@@ -25,7 +25,7 @@ export const ScrollUnroll: React.FC<{
     <g>
       <defs>
         <clipPath id={`scroll-clip-${instanceId}`}>
-          <rect x={leftEdge} y={32} width={Math.max(20, rightEdge - leftEdge)} height={1016} />
+          <rect x={leftEdge} y={32} width={Math.max(20, rightEdge - leftEdge)} height={height - 64} />
         </clipPath>
       </defs>
 
@@ -33,18 +33,18 @@ export const ScrollUnroll: React.FC<{
 
       {/* Left brocade cap + wooden dowel */}
       <g transform={`translate(${(leftEdge - 36).toFixed(1)}, 0)`}>
-        <rect x={-52} y={8} width={60} height={1064} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
-        <rect x={-16} y={-28} width={28} height={1136} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
+        <rect x={-52} y={8} width={60} height={height - 16} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
+        <rect x={-16} y={-28} width={28} height={height + 56} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
         <rect x={-18} y={-34} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
-        <rect x={-18} y={1070} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
+        <rect x={-18} y={height - 10} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
       </g>
 
       {/* Right wooden dowel */}
       <g transform={`translate(${rightEdge.toFixed(1)}, 0)`}>
-        <rect x={-8} y={8} width={54} height={1064} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
-        <rect x={-12} y={-28} width={28} height={1136} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
+        <rect x={-8} y={8} width={54} height={height - 16} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
+        <rect x={-12} y={-28} width={28} height={height + 56} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
         <rect x={-14} y={-34} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
-        <rect x={-14} y={1070} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
+        <rect x={-14} y={height - 10} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
       </g>
     </g>
   );

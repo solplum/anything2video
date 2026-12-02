@@ -1,5 +1,5 @@
 import React from 'react';
-import {cameraCssTransform, type CameraState} from '../../core';
+import {cameraCssTransform, useFilm, type CameraState} from '../../core';
 import {GUOFENG_COLORS} from './palette';
 
 export const WuSiLanColumns: React.FC<{
@@ -41,6 +41,7 @@ export const XuanScrollStage: React.FC<{
   deskColor?: string;
   children: React.ReactNode;
 }> = ({cam, worldWidth = 5400, deskColor = '#e3d8c1', children}) => {
+  const {width, height} = useFilm();
   return (
     <div
       style={{
@@ -56,15 +57,15 @@ export const XuanScrollStage: React.FC<{
           left: 0,
           top: 0,
           width: worldWidth,
-          height: 1080,
+          height,
           transformOrigin: '0 0',
-          transform: cameraCssTransform(cam, 1920, 1080),
+          transform: cameraCssTransform(cam, width, height),
         }}
       >
         <svg
           width={worldWidth + 1200}
-          height={1600}
-          viewBox={`-600 -260 ${worldWidth + 1200} 1600`}
+          height={height + 520}
+          viewBox={`-600 -260 ${worldWidth + 1200} ${height + 520}`}
           style={{position: 'absolute', left: -600, top: -260, overflow: 'visible'}}
         >
           <defs>
@@ -86,13 +87,13 @@ export const XuanScrollStage: React.FC<{
           </defs>
 
           {/* Desk surface outside scroll bounds */}
-          <rect x={-600} y={-260} width={worldWidth + 1200} height={1600} fill={deskColor} />
+          <rect x={-600} y={-260} width={worldWidth + 1200} height={height + 520} fill={deskColor} />
 
           {/* Brocade scroll margins + main Xuan paper surface */}
-          <rect x={-90} y={16} width={worldWidth + 180} height={1048} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={3} />
-          <rect x={0} y={32} width={worldWidth} height={1016} fill={GUOFENG_COLORS.paper} />
-          <rect x={0} y={32} width={worldWidth} height={1016} fill="url(#xuan-paper-fiber)" />
-          <rect x={0} y={32} width={worldWidth} height={1016} fill="url(#xuan-edge-shade)" />
+          <rect x={-90} y={16} width={worldWidth + 180} height={height - 32} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={3} />
+          <rect x={0} y={32} width={worldWidth} height={height - 64} fill={GUOFENG_COLORS.paper} />
+          <rect x={0} y={32} width={worldWidth} height={height - 64} fill="url(#xuan-paper-fiber)" />
+          <rect x={0} y={32} width={worldWidth} height={height - 64} fill="url(#xuan-edge-shade)" />
 
           {children}
         </svg>

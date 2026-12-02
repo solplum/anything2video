@@ -78,6 +78,7 @@
 5. **反白终端菜单（`TerminalMenu`）**：竖列选项配整行实心反白光标条逐项跳转点选。适用举例：排除三种伪因假说；切换物理观测边界条件；对比编解码模式。
 6. **消磁**。`DegaussGlitchTransition` 接收 triggerFrame 和 children，默认持续 12 帧（0.4 秒），可自定时长。
 7. **关机收线**。从 powerOffStart 起压缩屏幕，点亮后保持到创作帧 N−1，在 N 变暗。
+8. **示波器波形（`OscilloscopeTrace`）**：绿色/琥珀磷光实时绘制李萨如与时域波形，用于频谱、时钟或调制演示。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 

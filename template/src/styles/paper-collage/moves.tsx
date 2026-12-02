@@ -1,5 +1,5 @@
 import React from 'react';
-import {clamp01, hashSeed, seg, useFilm} from '../../core';
+import {clamp01, easeOutCubic, hashSeed, seg, stepFrame, useFilm, type CameraState} from '../../core';
 import {COLLAGE_COLORS, resolvePaperColor, type PaperToneKey} from './palette';
 
 /** Snap continuous 30fps frame number onto a 12fps stop-motion clock */
@@ -300,3 +300,104 @@ export const HalftoneCollageBlock: React.FC<{
     </div>
   );
 };
+
+type DeckledFaceProps = {
+  width: number;
+  height: number;
+  seed: number;
+  paper: string;
+  shadow?: number;
+};
+
+const DeckledFace: React.FC<DeckledFaceProps> = ({width, height, seed, paper, shadow = 0}) => {
+  const points = React.useMemo(() => buildTornPolygonPoints(width, height, seed), [width, height, seed]);
+  const fibers = points.split(' ').map((point, i) => {
+    const [x, y] = point.split(',').map(Number);
+    const dx = x - width / 2;
+    const dy = y - height / 2;
+    const length = Math.hypot(dx, dy) || 1;
+    const fray = 1.8 + (hashSeed(seed, 'fiber', i) % 24) / 10;
+    return <line key={i} x1={x} y1={y + 1} x2={x + fray * dx / length} y2={y + 1 + fray * dy / length} />;
+  });
+
+  return (
+    <svg aria-hidden="true" width={width} height={height} style={{position: 'absolute', inset: 0, overflow: 'visible'}}>
+      {shadow > 0 ? (
+        <polygon points={points} fill={COLLAGE_COLORS.espresso} opacity={0.22}
+          transform={`translate(${shadow * 0.8} ${shadow})`} style={{filter: `blur(${shadow * 0.26}px)`}} />
+      ) : null}
+      <polygon points={points} fill={COLLAGE_COLORS.newsprint} transform="translate(0 2.5)" />
+      <g stroke={COLLAGE_COLORS.cream} strokeWidth={0.8} strokeLinecap="round" opacity={0.82}>{fibers}</g>
+      <polygon points={points} fill={paper} stroke={COLLAGE_COLORS.espresso} strokeOpacity={0.24} strokeWidth={0.9} />
+    </svg>
+  );
+};
+
+export const PopUpFoldLayer: React.FC<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  startFrame: number;
+  endFrame: number;
+  angleDeg?: number;
+  paper?: PaperToneKey | string;
+  seed?: number;
+  children: React.ReactNode;
+}> = ({x, y, width, height, startFrame, endFrame, angleDeg = 64, paper = 'cream', seed = 0, children}) => {
+  const {frame, fps} = useFilm();
+  if (frame < startFrame) return null;
+
+  const fold = easeOutCubic(seg(stepFrame(frame, 12, fps), startFrame, endFrame));
+  const angle = Math.min(85, Math.max(0, angleDeg)) * fold;
+  const radians = angle * Math.PI / 180;
+  const elevation = Math.sin(radians) * height;
+  const footprint = Math.cos(radians);
+
+  return (
+    <div style={{position: 'absolute', left: x, top: y, width, height, perspective: Math.max(width, height) * 3,
+      perspectiveOrigin: '50% 100%', pointerEvents: 'none'}}>
+      <div aria-hidden="true" style={{
+        position: 'absolute', inset: 0, backgroundColor: COLLAGE_COLORS.espresso, borderRadius: '3% 3% 0 0',
+        transformOrigin: '50% 100%',
+        transform: `translate(${(4 + elevation * 0.32).toFixed(2)}px, ${(5 + elevation * 0.1).toFixed(2)}px) scaleY(${footprint.toFixed(4)})`,
+        filter: `blur(${(2 + elevation * 0.045).toFixed(2)}px)`, opacity: 0.25 - 0.1 * fold,
+      }} />
+      <div style={{position: 'absolute', inset: 0, transformOrigin: '50% 100%', transform: `rotateX(${-angle}deg)`}}>
+        <DeckledFace width={width} height={height} seed={seed} paper={resolvePaperColor(paper)} />
+        <div style={{position: 'relative', width, height}}>{children}</div>
+        <div aria-hidden="true" style={{position: 'absolute', left: 2, right: 2, bottom: 0, height: 14,
+          background: 'linear-gradient(to top, rgba(38, 31, 26, 0.24), transparent)'}} />
+      </div>
+    </div>
+  );
+};
+
+type CutoutPlane = {paper?: PaperToneKey | string; children?: React.ReactNode};
+const depthPaper = ['newsprint', 'ochre', 'cream'] as const;
+
+export const CutoutDepthStack: React.FC<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  cam: CameraState;
+  planes: readonly [CutoutPlane, CutoutPlane, CutoutPlane];
+  spacing?: number;
+  seed?: number;
+}> = ({x, y, width, height, cam, planes, spacing = 24, seed = 0}) => (
+  <div style={{position: 'absolute', left: x, top: y, width, height, pointerEvents: 'none'}}>
+    {planes.map(({paper, children}, i) => {
+      const depth = (i - 1) * 0.1;
+      const dx = i * spacing + depth * (x + width / 2 - cam.cx);
+      const dy = -i * spacing * 0.7 + depth * (y + height / 2 - cam.cy);
+      return (
+        <div key={i} style={{position: 'absolute', inset: 0, transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`}}>
+          <DeckledFace width={width} height={height} seed={hashSeed('cutout-depth', seed, i)}
+            paper={resolvePaperColor(paper ?? depthPaper[i])} shadow={4 + i * 5} />
+          <div style={{position: 'relative', width, height}}>{children}</div>
+        </div>
+      );
+    })}
+  </div>
+);

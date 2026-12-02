@@ -57,6 +57,7 @@ export const KineticScene: React.FC<{
   cam?: CameraState;
   children: React.ReactNode;
 }> = ({polarity, cam, children}) => {
+  const {width, height} = useFilm();
   const pal = getScreenPolarity(polarity);
   return (
     <div
@@ -64,8 +65,8 @@ export const KineticScene: React.FC<{
         position: 'absolute',
         left: 0,
         top: 0,
-        width: 1920,
-        height: 1080,
+        width,
+        height,
         backgroundColor: pal.bg,
         color: pal.fg,
         overflow: 'hidden',
@@ -77,10 +78,10 @@ export const KineticScene: React.FC<{
             position: 'absolute',
             left: 0,
             top: 0,
-            width: 1920,
-            height: 1080,
+            width,
+            height,
             transformOrigin: '0 0',
-            transform: cameraCssTransform(cam, 1920, 1080),
+            transform: cameraCssTransform(cam, width, height),
           }}
         >
           {children}
@@ -107,8 +108,9 @@ export const SyllableSlam: React.FC<{
   exitFrame?: number;
   polarity: PolarityMode;
   serif?: boolean;
-}> = ({words, x = 960, y = 410, gap = 28, fontSize = 240, exitFrame, polarity, serif = false}) => {
-  const {frame, fps} = useFilm();
+}> = ({words, x, y, gap = 28, fontSize = 240, exitFrame, polarity, serif = false}) => {
+  const {frame, fps, width = 1920, safeBottom = 910} = useFilm();
+  const centered = x === undefined || x === width / 2;
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.round(0.18 * fps); // ~5-6 frames fast exit
 
@@ -120,13 +122,13 @@ export const SyllableSlam: React.FC<{
       style={{
         position: 'absolute',
         left: 0,
-        top: y,
-        width: 1920,
+        top: y ?? Math.round(410 * safeBottom / 910),
+        width,
         transform: `translateY(${(-50 - exitP * 32).toFixed(2)}%) scale(${(1 - exitP * 0.14).toFixed(4)})`,
         opacity: 1 - exitP,
         display: 'flex',
-        justifyContent: x === 960 ? 'center' : 'flex-start',
-        paddingLeft: x === 960 ? 0 : x,
+        justifyContent: centered ? 'center' : 'flex-start',
+        paddingLeft: centered ? 0 : x,
         alignItems: 'baseline',
         gap,
         pointerEvents: 'none',
@@ -183,14 +185,14 @@ export const CounterAperture: React.FC<{
   innerColor,
   outerColor,
   baseSize = 460,
-  cx = 960,
-  cy = 435,
+  cx,
+  cy,
 }) => {
-  const {frame} = useFilm();
+  const {frame, width = 1920, height = 1080, safeBottom = 910} = useFilm();
   if (frame < startFrame || frame > zoomEnd) return null;
 
   const enterP = easeOutExpo(seg(frame, startFrame, startFrame + 10));
-  const targetZ = coverZoom(baseSize * 0.14);
+  const targetZ = coverZoom(baseSize * 0.14, width, height);
   const zoomP = seg(frame, zoomStart, zoomEnd);
   const z = zoomP <= 0 ? 0.85 + 0.15 * enterP : zlerp(1, targetZ, Math.pow(zoomP, 1.35));
 
@@ -200,8 +202,8 @@ export const CounterAperture: React.FC<{
         position: 'absolute',
         left: 0,
         top: 0,
-        width: 1920,
-        height: 910,
+        width,
+        height: safeBottom,
         overflow: 'hidden',
         display: 'flex',
         alignItems: 'center',
@@ -212,8 +214,8 @@ export const CounterAperture: React.FC<{
       <div
         style={{
           position: 'absolute',
-          left: cx,
-          top: cy,
+          left: cx ?? width / 2,
+          top: cy ?? Math.round(435 * safeBottom / 910),
           transform: `translate(-50%, -50%) scale(${z.toFixed(4)})`,
           transformOrigin: '50% 50%',
           fontFamily: FONT_SANS,
@@ -273,10 +275,11 @@ export const WordSplitStack: React.FC<{
   exitFrame,
   heroSize = 180,
   subSize = 54,
-  y = 400,
+  y,
   polarity,
 }) => {
-  const {frame, fps} = useFilm();
+  const {frame, fps, width = 1920, safeBottom = 910} = useFilm();
+  const top = y ?? Math.round(400 * safeBottom / 910);
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.round(0.18 * fps);
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
@@ -292,8 +295,8 @@ export const WordSplitStack: React.FC<{
         style={{
           position: 'absolute',
           left: 0,
-          top: y,
-          width: 1920,
+          top,
+          width,
           transform: `translateY(-50%) scale(${(1 - exitP * 0.1).toFixed(4)})`,
           opacity: 1 - exitP,
           display: 'flex',
@@ -351,8 +354,8 @@ export const WordSplitStack: React.FC<{
       style={{
         position: 'absolute',
         left: 0,
-        top: y,
-        width: 1920,
+        top,
+        width,
         transform: `translateY(-50%) scale(${(1 - exitP * 0.1).toFixed(4)})`,
         opacity: 1 - exitP,
         display: 'flex',
@@ -403,19 +406,19 @@ export const BandWipe: React.FC<{
   bandColor: string;
   direction?: 'left' | 'right';
 }> = ({startFrame, endFrame, bandColor, direction = 'right'}) => {
-  const {frame} = useFilm();
+  const {frame, width = 1920, height = 1080} = useFilm();
   if (frame < startFrame || frame > endFrame) return null;
   const p = easeOutExpo(seg(frame, startFrame, endFrame));
-  const width = 1920 * p;
-  const left = direction === 'right' ? 0 : 1920 - width;
+  const bandWidth = width * p;
+  const left = direction === 'right' ? 0 : width - bandWidth;
   return (
     <div
       style={{
         position: 'absolute',
         left,
         top: 0,
-        width,
-        height: 1080,
+        width: bandWidth,
+        height,
         backgroundColor: bandColor,
         pointerEvents: 'none',
       }}
@@ -447,7 +450,8 @@ export const ScaleLadder: React.FC<{
   polarity,
   align = 'left',
 }) => {
-  const {frame, fps} = useFilm();
+  const {frame, fps, width = 1920, safeBottom = 910} = useFilm();
+  const margin = align === 'left' ? Math.round(140 * width / 1920) : 0;
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.round(0.18 * fps);
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
@@ -460,9 +464,9 @@ export const ScaleLadder: React.FC<{
     <div
       style={{
         position: 'absolute',
-        left: align === 'left' ? 140 : 0,
-        top: 190,
-        width: align === 'left' ? 1640 : 1920,
+        left: margin,
+        top: Math.round(190 * safeBottom / 910),
+        width: width - 2 * margin,
         textAlign: align,
         opacity: 1 - exitP,
         transform: `translateY(${(-exitP * 28).toFixed(1)}px)`,
@@ -556,11 +560,11 @@ export const BeatCounter: React.FC<{
   exitFrame,
   fontSize = 250,
   labelSize = 54,
-  y = 420,
+  y,
   polarity,
   accentNumber = true,
 }) => {
-  const {frame, fps} = useFilm();
+  const {frame, fps, width = 1920, safeBottom = 910} = useFilm();
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.round(0.18 * fps);
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
@@ -580,8 +584,8 @@ export const BeatCounter: React.FC<{
       style={{
         position: 'absolute',
         left: 0,
-        top: y,
-        width: 1920,
+        top: y ?? Math.round(420 * safeBottom / 910),
+        width,
         transform: `translateY(-50%) scale(${(1 - exitP * 0.1).toFixed(4)})`,
         opacity: 1 - exitP,
         textAlign: 'center',
