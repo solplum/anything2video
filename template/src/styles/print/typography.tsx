@@ -6,7 +6,7 @@ import {
   easeOutCubic,
   seg,
   useFilm,
-  worldToScreen,
+  projectRectToScreen,
   type CameraState,
 } from '../../core';
 import {PRINT_COLORS, resolvePrintColor, type PrintToneKey} from './palette';
@@ -64,8 +64,7 @@ export function emitPrintTextEvents(
   const wy0 = y;
   const wx1 = wx0 + w;
   const wy1 = wy0 + size;
-  const [sx0, sy0] = cam ? worldToScreen(wx0, wy0, cam) : [wx0, wy0];
-  const [sx1, sy1] = cam ? worldToScreen(wx1, wy1, cam) : [wx1, wy1];
+  const box = projectRectToScreen([wx0, wy0, wx1, wy1], cam);
   const screenSize = cam ? size * cam.zoom : size;
 
   manifest.text({
@@ -75,7 +74,7 @@ export function emitPrintTextEvents(
     toFrame,
     writeEndFrame: endFrame,
     fontSize: Math.round(screenSize),
-    box: [Math.round(sx0), Math.round(sy0), Math.round(sx1), Math.round(sy1)],
+    box,
     pass,
   });
 }

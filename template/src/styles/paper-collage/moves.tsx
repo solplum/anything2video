@@ -70,12 +70,13 @@ export const TornPaperCutout: React.FC<{
   children,
 }) => {
   const {frame} = useFilm();
+
+  const poly = React.useMemo(() => buildTornPolygonPoints(width, height, seed), [width, height, seed]);
   if (frame < startFrame) return null;
 
   const sf = step12(frame);
   const p = clamp01(seg(sf, startFrame, endFrame));
   const bg = resolvePaperColor(paper);
-  const poly = React.useMemo(() => buildTornPolygonPoints(width, height, seed), [width, height, seed]);
   const dy = (1 - p) * slideY;
   const rot = tiltDeg + (boil ? boilTilt(frame, seed, 0.55) : 0);
 
@@ -159,6 +160,11 @@ export const PaperFoldFlip: React.FC<{
   children: React.ReactNode;
 }> = ({x, y, width, height, startFrame, endFrame, axis = 'Y', paper = 'newsprint', children}) => {
   const {frame} = useFilm();
+
+  const poly = React.useMemo(
+    () => buildTornPolygonPoints(width, height, hashSeed('fold', x, y, width, height)),
+    [width, height, x, y]
+  );
   if (frame < startFrame) return null;
 
   const sf = step12(frame);
@@ -166,10 +172,6 @@ export const PaperFoldFlip: React.FC<{
   const deg = (1 - p) * -86;
   const origin = axis === 'Y' ? '0% 50%' : '50% 0%';
   const bg = resolvePaperColor(paper);
-  const poly = React.useMemo(
-    () => buildTornPolygonPoints(width, height, hashSeed('fold', x, y, width, height)),
-    [width, height, x, y]
-  );
 
   return (
     <div
@@ -242,14 +244,15 @@ export const HalftoneCollageBlock: React.FC<{
   endFrame,
 }) => {
   const {frame} = useFilm();
+
+  const seed = hashSeed('halftone-torn', x, y, width, height);
+  const poly = React.useMemo(() => buildTornPolygonPoints(width, height, seed), [width, height, seed]);
   if (frame < startFrame) return null;
 
   const sf = step12(frame);
   const p = clamp01(seg(sf, startFrame, endFrame));
   const dotCol = resolvePaperColor(dotTone);
   const bg = resolvePaperColor(paper);
-  const seed = hashSeed('halftone-torn', x, y, width, height);
-  const poly = React.useMemo(() => buildTornPolygonPoints(width, height, seed), [width, height, seed]);
   const dx = (width - 28) / cols;
   const dy = (height - 24) / rows;
   const maxR = Math.min(dx, dy) * 0.34;

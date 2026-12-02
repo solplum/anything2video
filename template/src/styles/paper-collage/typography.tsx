@@ -7,10 +7,10 @@ import {
   hashSeed,
   seg,
   useFilm,
-  worldToScreen,
+  projectRectToScreen,
   type CameraState,
 } from '../../core';
-import {COLLAGE_COLORS, resolvePaperColor, type PaperToneKey} from './palette';
+import {COLLAGE_COLORS, paperForeground, resolvePaperColor, type PaperToneKey} from './palette';
 
 export function emitCollageTextEvents(
   manifest: ManifestBuilder,
@@ -63,8 +63,7 @@ export function emitCollageTextEvents(
   }
   const wx0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   const wy0 = y;
-  const [sx0, sy0] = cam ? worldToScreen(wx0, wy0, cam) : [wx0, wy0];
-  const [sx1, sy1] = cam ? worldToScreen(wx0 + w, wy0 + size * 1.18, cam) : [wx0 + w, wy0 + size * 1.18];
+  const box = projectRectToScreen([wx0, wy0, wx0 + w, wy0 + size * 1.18], cam);
   const screenSize = cam ? size * cam.zoom : size;
 
   manifest.text({
@@ -74,7 +73,7 @@ export function emitCollageTextEvents(
     toFrame,
     writeEndFrame: endFrame,
     fontSize: Math.round(screenSize),
-    box: [Math.round(sx0), Math.round(sy0), Math.round(sx1), Math.round(sy1)],
+    box,
     pass,
   });
 }
@@ -131,13 +130,6 @@ export const CutoutHeadline: React.FC<{
   align = 'left',
 }) => {
   const {frame} = useFilm();
-  if (frame < startFrame) return null;
-
-  const steppedF = Math.floor((frame * 12) / 30) * 2.5;
-  const p = clamp01(seg(steppedF, startFrame, endFrame));
-  const bg = resolvePaperColor(paper);
-  const darkBg = paper === 'espresso' || paper === 'terracotta' || paper === 'prussian' || paper === 'sage';
-  const col = textColor ?? (darkBg ? COLLAGE_COLORS.cream : COLLAGE_COLORS.espresso);
 
   const chars = Array.from(text);
   let textW = 0;
@@ -146,10 +138,16 @@ export const CutoutHeadline: React.FC<{
   }
   const boxW = Math.round(textW + 64);
   const boxH = Math.round(size * 1.24 + 26);
-  const left = align === 'center' ? x - boxW / 2 : align === 'right' ? x - boxW : x;
-  const slideY = (1 - p) * 28;
   const seed = hashSeed('cutout-strip', text, Math.round(x), Math.round(y));
   const poly = React.useMemo(() => buildStripTornPoly(boxW, boxH, seed), [boxW, boxH, seed]);
+  if (frame < startFrame) return null;
+
+  const steppedF = Math.floor((frame * 12) / 30) * 2.5;
+  const p = clamp01(seg(steppedF, startFrame, endFrame));
+  const bg = resolvePaperColor(paper);
+  const col = textColor ?? paperForeground(bg);
+  const left = align === 'center' ? x - boxW / 2 : align === 'right' ? x - boxW : x;
+  const slideY = (1 - p) * 28;
 
   return (
     <div

@@ -83,8 +83,8 @@ export const CrtMonitorStage: React.FC<{
         <div
           style={{
             position: 'absolute',
-            left: 0,
-            top: 0,
+            left: -27,
+            top: -21,
             width: worldWidth,
             height: worldHeight,
             transformOrigin: '0 0',

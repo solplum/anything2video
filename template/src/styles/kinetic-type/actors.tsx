@@ -38,11 +38,8 @@ export function registerKineticBlock(
   for (const ch of chars) {
     w += /[\u4e00-\u9fff]/.test(ch) ? fontSize * 1.02 : ch === ' ' ? fontSize * 0.34 : fontSize * 0.62;
   }
-  const h = Math.round(fontSize * 1.12);
-  const x0 = Math.max(0, Math.round(align === 'center' ? x - w / 2 : align === 'right' ? x - w : x));
-  const x1 = Math.min(1920, Math.max(x0 + 10, Math.round(x0 + w)));
-  const y0 = Math.max(0, Math.round(y - h / 2));
-  const y1 = Math.min(908, Math.max(y0 + 10, Math.round(y0 + h)));
+  const h = fontSize * 1.12;
+  const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   manifest.text({
     id,
     text,
@@ -50,7 +47,7 @@ export function registerKineticBlock(
     writeEndFrame,
     toFrame,
     fontSize,
-    box: [x0, y0, x1, y1],
+    box: [Math.round(left), Math.round(y - h / 2), Math.round(left + w), Math.round(y + h / 2)],
     pass,
   });
 }

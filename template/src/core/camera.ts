@@ -117,6 +117,20 @@ export function worldToScreen(
   return [width / 2 + dx * cos - dy * sin, height / 2 + dx * sin + dy * cos];
 }
 
+export function projectRectToScreen(
+  [left, top, right, bottom]: [number, number, number, number],
+  cam?: CameraState
+): [number, number, number, number] {
+  if (!cam) return [Math.floor(left), Math.floor(top), Math.ceil(right), Math.ceil(bottom)];
+  const corners = [
+    worldToScreen(left, top, cam), worldToScreen(right, top, cam),
+    worldToScreen(left, bottom, cam), worldToScreen(right, bottom, cam),
+  ];
+  const xs = corners.map(([x]) => x);
+  const ys = corners.map(([, y]) => y);
+  return [Math.floor(Math.min(...xs)), Math.floor(Math.min(...ys)), Math.ceil(Math.max(...xs)), Math.ceil(Math.max(...ys))];
+}
+
 export function screenToWorld(
   sx: number,
   sy: number,

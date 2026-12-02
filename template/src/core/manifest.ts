@@ -1,16 +1,59 @@
-import type {FilmManifest, SoundEvent, TextBlock} from './types';
+import {handwritingSchedule} from '../styles/handwriting';
+import {layoutStrokeLine, type HersheyFontName} from './strokes';
+import type {FilmManifest, HanziCharData, SoundEvent, TextBlock} from './types';
+
+type ManifestMeta = Pick<FilmManifest, 'style' | 'slug' | 'durationInFrames'> &
+  Partial<Pick<FilmManifest, 'fps' | 'width' | 'height'>>;
+type GlyphData = Record<string, HanziCharData>;
+
+interface HandwritingLine {
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+  hersheyFont?: HersheyFontName;
+  startFrame: number;
+  endFrame: number;
+}
+
+interface DeclaredHandwriting {
+  text: string;
+  sounds: (hanziData: GlyphData) => SoundEvent[];
+}
+
+function checkedEvent(ev: SoundEvent): SoundEvent {
+  if (typeof ev.type !== 'string' || !ev.type.trim()) throw new Error('SoundEvent type must be non-empty');
+  if (!Number.isInteger(ev.frame) || ev.frame < 1) throw new Error(`Invalid frame ${ev.frame} for event ${ev.type}`);
+  for (const key of ['gain', 'pan', 'pitch', 'duration'] as const) {
+    if (key in ev && !Number.isFinite(ev[key])) throw new Error(`Invalid ${key} for event ${ev.type}`);
+  }
+  return {...ev};
+}
 
 export class ManifestBuilder {
-  private readonly events: SoundEvent[] = [];
+  private readonly entries: (SoundEvent | DeclaredHandwriting)[] = [];
   private readonly texts: TextBlock[] = [];
 
   event(ev: SoundEvent): this {
-    if (typeof ev.type !== 'string' || !ev.type.trim()) throw new Error('SoundEvent type must be non-empty');
-    if (!Number.isInteger(ev.frame) || ev.frame < 1) throw new Error(`Invalid frame ${ev.frame} for event ${ev.type}`);
-    for (const key of ['gain', 'pan', 'pitch', 'duration'] as const) {
-      if (key in ev && !Number.isFinite(ev[key])) throw new Error(`Invalid ${key} for event ${ev.type}`);
-    }
-    this.events.push({...ev});
+    this.entries.push(checkedEvent(ev));
+    return this;
+  }
+
+  handwriting(
+    {text, x, y, size, hersheyFont, startFrame, endFrame}: HandwritingLine,
+    sound: (index: number, spanInFrames: number) => Omit<SoundEvent, 'frame'>
+  ): this {
+    if (!Number.isInteger(startFrame) || !Number.isInteger(endFrame) || startFrame < 1 || endFrame < startFrame)
+      throw new Error(`Invalid handwriting frames ${startFrame}..${endFrame} for "${text}"`);
+    this.entries.push({
+      text,
+      sounds: (hanziData) => {
+        const {items} = layoutStrokeLine(text, {x, y, size, hersheyFont, hanziData});
+        return handwritingSchedule(items, startFrame, endFrame).flatMap(({item, start, end, onset}, index) =>
+          item.hanzi || item.hershey?.paths.length ? [checkedEvent({...sound(index, end - start), frame: onset})] : []
+        );
+      },
+    });
     return this;
   }
 
@@ -44,14 +87,21 @@ export class ManifestBuilder {
     return this;
   }
 
-  build(meta: {
-    style: string;
-    slug: string;
-    durationInFrames: number;
-    fps?: number;
-    width?: number;
-    height?: number;
-  }): FilmManifest {
+  get handwritingTexts(): string[] {
+    return this.entries.flatMap((entry) => 'sounds' in entry ? [entry.text] : []);
+  }
+
+  // Explicit glyph collectors can inspect the registered texts and already-authored events.
+  declaredManifest(meta: ManifestMeta): FilmManifest {
+    return this.toManifest(meta, this.entries.filter((entry): entry is SoundEvent => !('sounds' in entry)));
+  }
+
+  build(meta: ManifestMeta, hanziData: GlyphData = {}): FilmManifest {
+    const events = this.entries.flatMap((entry) => 'sounds' in entry ? entry.sounds(hanziData) : [entry]);
+    return this.toManifest(meta, events);
+  }
+
+  private toManifest(meta: ManifestMeta, events: SoundEvent[]): FilmManifest {
     const {durationInFrames} = meta;
     for (const key of ['style', 'slug'] as const) {
       if (typeof meta[key] !== 'string' || !meta[key].trim()) throw new Error(`Film ${key} must be non-empty`);
@@ -59,7 +109,7 @@ export class ManifestBuilder {
     if (!Number.isInteger(durationInFrames) || durationInFrames < 1)
       throw new Error(`Invalid durationInFrames: ${durationInFrames}`);
     if (meta.fps !== undefined && meta.fps !== 30) throw new Error('Manifest requires 30 fps');
-    for (const ev of this.events) {
+    for (const ev of events) {
       if (ev.frame > durationInFrames)
         throw new Error(`Event ${ev.type} at ${ev.frame} exceeds ${durationInFrames} frames`);
     }
@@ -72,7 +122,7 @@ export class ManifestBuilder {
       fps: meta.fps ?? 30,
       width: meta.width ?? 1920,
       height: meta.height ?? 1080,
-      events: [...this.events].sort((a, b) => a.frame - b.frame),
+      events: events.sort((a, b) => a.frame - b.frame),
       texts: [...this.texts].sort((a, b) => a.fromFrame - b.fromFrame),
     };
   }

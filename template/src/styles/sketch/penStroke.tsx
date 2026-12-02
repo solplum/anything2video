@@ -1,11 +1,13 @@
 import React from 'react';
+import {handwritingSchedule} from '../handwriting';
+import {pathMaskBounds, revealDash} from '../pathGeometry';
 import {
   ManifestBuilder,
   hashSeed,
   layoutStrokeLine,
   seg,
   useFilm,
-  worldToScreen,
+  projectRectToScreen,
   type CameraState,
   type HersheyFontName,
 } from '../../core';
@@ -45,6 +47,7 @@ export function emitSketchLineEvents(
     startFrame: number;
     endFrame: number;
     toFrame: number;
+    hersheyFont?: HersheyFontName;
     align?: 'left' | 'center' | 'right';
     pan?: number;
     pass?: boolean;
@@ -68,35 +71,24 @@ export function emitSketchLineEvents(
     cam,
   } = opts;
 
-  const chars = Array.from(text);
-  const totalSpan = Math.max(2, endFrame - startFrame);
-  const perChar = totalSpan / Math.max(1, chars.length);
-
-  chars.forEach((ch, idx) => {
-    if (/\s/.test(ch)) return;
-    const f0 = Math.round(startFrame + idx * perChar);
-    const durSec = Math.max(0.06, Math.min(0.28, (perChar / 30) * 0.85));
-    manifest.event({
-      frame: f0,
-      type: 'pen_stroke',
-      gain: size >= 110 ? 0.72 : 0.55,
-      pan,
-      duration: durSec,
-      pitch: 0.94 + (hashSeed(id, idx) % 16) / 100,
-    });
-  });
+  manifest.handwriting(opts, (idx, span) => ({
+    type: 'pen_stroke',
+    gain: size >= 110 ? 0.72 : 0.55,
+    pan,
+    duration: Math.max(0.06, Math.min(0.28, (span / 30) * 0.85)),
+    pitch: 0.94 + (hashSeed(id, idx) % 16) / 100,
+  }));
 
   if (registerText) {
     let w = 0;
-    for (const ch of chars) {
+    for (const ch of text) {
       w += /[\u3400-\u4dbf\u4e00-\u9fff]/u.test(ch) ? size * 1.04 : ch === ' ' ? size * 0.36 : size * 0.62;
     }
     const wx0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
     const wy0 = y;
     const wx1 = wx0 + w;
     const wy1 = wy0 + size;
-    const [sx0, sy0] = cam ? worldToScreen(wx0, wy0, cam) : [wx0, wy0];
-    const [sx1, sy1] = cam ? worldToScreen(wx1, wy1, cam) : [wx1, wy1];
+    const box = projectRectToScreen([wx0, wy0, wx1, wy1], cam);
     const screenSize = cam ? size * cam.zoom : size;
     manifest.text({
       id,
@@ -105,7 +97,7 @@ export function emitSketchLineEvents(
       toFrame,
       writeEndFrame: endFrame,
       fontSize: Math.round(screenSize),
-      box: [Math.round(sx0), Math.round(sy0), Math.round(sx1), Math.round(sy1)],
+      box,
       pass,
     });
   }
@@ -123,45 +115,31 @@ export const PenText: React.FC<PenTextProps> = ({
   hersheyFont = 'futural',
   strokeWidthScale = 1,
   showNib = false,
-  seed = 401,
 }) => {
   const {frame, hanziData} = useFilm();
+  const instanceId = React.useId();
   if (frame < startFrame) return null;
 
   const col = resolveSketchColor(tone);
   const layout = layoutStrokeLine(text, {x, y, size, hanziData, hersheyFont, align});
   const chars = layout.items;
 
-  const weights = chars.map((item) => {
-    if (item.kind === 'hanzi' && item.hanzi) return Math.max(1, item.hanzi.strokes.length);
-    if (item.hershey && item.hershey.paths.length > 0) return Math.max(0.8, item.hershey.paths.length * 0.7);
-    return 0.25;
-  });
-  const totalWeight = Math.max(1, weights.reduce((a, b) => a + b, 0));
-  const span = Math.max(1, endFrame - startFrame);
-
-  let wCursor = 0;
   const nodes: React.ReactNode[] = [];
   let activeNib: {x: number; y: number} | null = null;
 
-  chars.forEach((item, idx) => {
-    const w = weights[idx];
-    const c0 = startFrame + (wCursor / totalWeight) * span;
-    const c1 = startFrame + ((wCursor + w) / totalWeight) * span;
-    wCursor += w;
-
-    if (frame < c0) return;
+  handwritingSchedule(chars, startFrame, endFrame).forEach(({item, start: c0, end: c1, onset}, idx) => {
+    if (frame < onset) return;
 
     if (showNib && frame >= c0 && frame <= c1 + 2) {
       activeNib = {x: item.x + item.size * 0.55, y: item.y + item.size * 0.55};
     }
 
     const scale = item.size / 1024;
-    const clipPrefix = `sk-${hashSeed(text, idx, seed, Math.round(x), Math.round(y))}`;
+    const clipPrefix = `sk-${instanceId}-${idx}`;
 
     if (item.kind === 'hanzi' && item.hanzi) {
       const strokes = item.hanzi.strokes;
-      const strokeSpan = Math.max(0.5, (c1 - c0) / Math.max(1, strokes.length));
+      const strokeSpan = (c1 - c0) / strokes.length;
       const baseMedianW = Math.max(88, (3.5 / Math.max(0.04, scale)) * strokeWidthScale);
 
       nodes.push(
@@ -208,7 +186,7 @@ export const PenText: React.FC<PenTextProps> = ({
     } else if (item.hershey && item.hershey.paths.length > 0) {
       const paths = item.hershey.paths;
       const lengths = item.hershey.lengths;
-      const pSpan = Math.max(0.5, (c1 - c0) / Math.max(1, paths.length));
+      const pSpan = (c1 - c0) / paths.length;
       const sw = Math.max(58, (3.4 / Math.max(0.04, scale)) * strokeWidthScale);
 
       nodes.push(
@@ -257,25 +235,25 @@ export const PenPath: React.FC<{
   nibLine?: [number, number, number, number];
 }> = ({d, length, startFrame, endFrame, tone = 'ink', strokeWidth = 4.5, dashed = false, nibLine}) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
   const p = seg(frame, startFrame, endFrame);
   if (p <= 0) return null;
   const col = resolveSketchColor(tone);
-  const dashLen = length + 20;
-  const maskId = dashed ? `pen-dash-${hashSeed(d, startFrame, endFrame)}` : undefined;
+  const reveal = revealDash(d, length, p);
+  const maskId = `pen-dash-${instanceId}`;
 
   return (
     <g>
       {dashed ? (
         <>
           <defs>
-            <mask id={maskId}>
+            <mask id={maskId} maskUnits="userSpaceOnUse" {...pathMaskBounds(d, strokeWidth * 1.25)}>
               <path
                 d={d}
                 fill="none"
                 stroke="#ffffff"
                 strokeWidth={strokeWidth * 2.5}
-                strokeDasharray={dashLen}
-                strokeDashoffset={dashLen * (1 - p)}
+                {...reveal}
               />
             </mask>
           </defs>
@@ -297,8 +275,7 @@ export const PenPath: React.FC<{
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
-          strokeDasharray={dashLen}
-          strokeDashoffset={dashLen * (1 - p)}
+          {...reveal}
         />
       )}
       {nibLine && frame >= startFrame && frame <= endFrame ? (

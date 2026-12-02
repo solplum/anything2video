@@ -9,7 +9,7 @@ import {
   easeOutExpo,
   seg,
   useFilm,
-  worldToScreen,
+  projectRectToScreen,
   type CameraState,
 } from '../../core';
 import {DARK_TECH_COLORS, resolveDarkTechColor, type DarkTechToneKey} from './palette';
@@ -65,8 +65,7 @@ export function emitDarkTechTextEvents(
   }
   const wx0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   const wy0 = y;
-  const [sx0, sy0] = cam ? worldToScreen(wx0, wy0, cam) : [wx0, wy0];
-  const [sx1, sy1] = cam ? worldToScreen(wx0 + w, wy0 + size * 1.15, cam) : [wx0 + w, wy0 + size * 1.15];
+  const box = projectRectToScreen([wx0, wy0, wx0 + w, wy0 + size * 1.15], cam);
   const screenSize = cam ? size * cam.zoom : size;
 
   manifest.text({
@@ -76,7 +75,7 @@ export function emitDarkTechTextEvents(
     toFrame,
     writeEndFrame: endFrame,
     fontSize: Math.round(screenSize),
-    box: [Math.round(sx0), Math.round(sy0), Math.round(sx1), Math.round(sy1)],
+    box,
     pass,
   });
 }

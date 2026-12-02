@@ -196,3 +196,26 @@ assert np.flatnonzero(signal).tolist() == [0,41600] + list(range(43200,44800))
     out,
   ]);
 });
+
+test('public Foley CLI renders three repeatable distinct stereo stems at the requested pan', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foley-timbres-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const events = path.join(dir, 'events.json');
+  const out = path.join(dir, 'out.wav');
+  const stems = new Set();
+  for (const type of ['crt_hum', 'pop', 'swipe']) {
+    fs.writeFileSync(events, JSON.stringify([{type, frame: 1, duration: 0.4, pitch: 1, pan: 1}]));
+    const render = () => {
+      execFileSync(path.join(TEMPLATE_DIR, '.venv/bin/python'), [path.join(REPO_ROOT, 'scripts/foley.py'),
+        '--frames', '12', '--seed', '470', '--style', 'flat', '--events', events, '--out', out]);
+      return fs.readFileSync(out).subarray(44);
+    };
+    const pcm = render();
+    assert.deepEqual(render(), pcm);
+    assert.equal(pcm.length, 19200 * 4);
+    for (let i = 0; i < pcm.length; i += 4) assert.equal(pcm.readInt16LE(i), 0);
+    assert.ok(pcm.some(Boolean));
+    stems.add(pcm.toString('base64'));
+  }
+  assert.equal(stems.size, 3);
+});

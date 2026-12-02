@@ -191,8 +191,19 @@ def _synth_event(ev: dict, style: str, rng: np.random.Generator) -> np.ndarray:
             sig = noise * chop * np.sin(np.pi * np.clip(t / d, 0, 1)) * 0.3
         elif etype == "ink_bloom":
             sig = _lp(rng.standard_normal(n), 750) * np.sin(np.pi * np.clip(t / d, 0, 1)) * 0.25
-        else:
-            sig = _bp(rng.standard_normal(n), 500, 3200) * np.exp(-t * 18) * 0.28
+        elif etype == "crt_hum":
+            phase = 2 * np.pi * 60 * pitch * t
+            sig = 0.16 * (np.sin(phase) + 0.32 * np.sin(2 * phase) + 0.13 * np.sin(3 * phase))
+        elif etype == "pop":
+            # A falling resonant pitch as the initial pressure pulse dissipates.
+            phase = 2 * np.pi * pitch * (230 * t + 4 * (1 - np.exp(-70 * t)))
+            sig = 0.46 * np.sin(phase) * np.exp(-48 * t)
+        else:  # swipe
+            noise = rng.standard_normal(n)
+            progress = t / d
+            low = _bp(noise, 300 * pitch, 1500 * pitch)
+            high = _bp(noise, 1800 * pitch, 6500 * pitch)
+            sig = 0.36 * ((1 - progress) * low + progress * high) * np.sin(np.pi * progress)
         return _fade(sig, 0.002, 0.015)
 
     raise ValueError(f"Unsupported foley event type '{etype}' for style '{style}'")

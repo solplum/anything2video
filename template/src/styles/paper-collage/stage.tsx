@@ -46,7 +46,7 @@ export const LayeredParallaxStage: React.FC<{
           pointerEvents: 'none',
         }}
       >
-        <svg width={worldWidth} height={worldHeight} viewBox={`0 0 ${worldWidth} ${worldHeight}`} style={{overflow: 'visible'}}>
+        <svg width={worldWidth} height={worldHeight} viewBox={`0 0 ${worldWidth} ${worldHeight}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
           <defs>
             <pattern id="collage-paper-grain" width="120" height="120" patternUnits="userSpaceOnUse">
               <rect width="120" height="120" fill="transparent" />
@@ -62,7 +62,7 @@ export const LayeredParallaxStage: React.FC<{
           <rect x={-600} y={-600} width={worldWidth + 1200} height={worldHeight + 1200} fill="url(#collage-paper-grain)" />
           <rect x={-600} y={-600} width={worldWidth + 1200} height={worldHeight + 1200} fill="url(#cutting-mat-grid)" />
         </svg>
-        {farLayer}
+        <div style={{position: 'absolute', left: 0, top: 0, width: worldWidth, height: worldHeight}}>{farLayer}</div>
       </div>
 
       {/* Layer 2: Mid primary collage table */}

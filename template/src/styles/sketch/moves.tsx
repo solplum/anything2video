@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeInOutCubic, easeOutCubic, hashSeed, seg, useFilm} from '../../core';
+import {easeInOutCubic, easeOutCubic, seg, useFilm} from '../../core';
 import {SKETCH_COLORS, resolveSketchColor, type SketchToneKey} from './palette';
 import {PenPath, PenText} from './penStroke';
 
@@ -178,6 +178,8 @@ export const CircledIndex: React.FC<{
   );
 };
 
+const HATCH_GEOMETRY_BUDGET = 10_000;
+
 /** Native move 4: Deterministic 45/135° cross-hatching section shading clipped cleanly to rect or circle */
 export const CrossHatch: React.FC<{
   id: string;
@@ -192,7 +194,6 @@ export const CrossHatch: React.FC<{
   tone?: SketchToneKey | string;
   clipPathD?: string;
 }> = ({
-  id,
   x,
   y,
   width,
@@ -205,17 +206,25 @@ export const CrossHatch: React.FC<{
   clipPathD,
 }) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
+  if (!Number.isFinite(spacing) || spacing <= 0) throw new Error('spacing must be finite and positive');
+  if (!Number.isFinite(width) || width < 0) throw new Error('width must be finite and nonnegative');
+  if (!Number.isFinite(height) || height < 0) throw new Error('height must be finite and nonnegative');
+  const intervals = (width + 2 * height) / spacing;
+  const count = Math.floor(intervals) + 1;
+  if (count * (cross ? 2 : 1) > HATCH_GEOMETRY_BUDGET) {
+    throw new Error(`spacing exceeds the hatch geometry budget of ${HATCH_GEOMETRY_BUDGET}`);
+  }
   const p = seg(frame, startFrame, endFrame);
   if (p <= 0) return null;
 
   const col = resolveSketchColor(tone);
-  const clipId = `hatch-clip-${hashSeed(id, x, y, width, height)}`;
-  const span = width + height;
+  const clipId = `hatch-clip-${instanceId}`;
+  const total = Math.max(1, Math.ceil(intervals));
   const lines: React.ReactNode[] = [];
 
-  for (let offset = -height; offset <= span; offset += spacing) {
-    const idx = Math.round((offset + height) / spacing);
-    const total = Math.max(1, Math.ceil((span + height) / spacing));
+  for (let idx = 0; idx < count; idx++) {
+    const offset = idx * spacing - height;
     const localP = seg(p, (idx / total) * 0.7, (idx / total) * 0.7 + 0.3);
     if (localP <= 0) continue;
     const x0 = x + offset;
@@ -281,6 +290,7 @@ export const NotebookPageTurn: React.FC<{
   nextContent,
 }) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
   const p = easeInOutCubic(seg(frame, turnStart, turnEnd));
   if (p <= 0.005) return null;
 
@@ -290,11 +300,11 @@ export const NotebookPageTurn: React.FC<{
   return (
     <g>
       <defs>
-        <clipPath id={`page-turn-clip-${turnStart}`}>
+        <clipPath id={`page-turn-clip-${instanceId}`}>
           <rect x={splitX} y={y} width={Math.max(1, x + width - splitX)} height={height} />
         </clipPath>
       </defs>
-      <g clipPath={`url(#page-turn-clip-${turnStart})`}>
+      <g clipPath={`url(#page-turn-clip-${instanceId})`}>
         <rect x={x} y={y} width={width} height={height} fill={SKETCH_COLORS.paper} />
         <rect x={x} y={y} width={width} height={height} fill="url(#sketch-mm-grid)" />
         {nextContent}

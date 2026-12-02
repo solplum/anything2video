@@ -1,4 +1,5 @@
 import React from 'react';
+import {brushNormal, pathMaskBounds} from '../pathGeometry';
 import {easeInOutCubic, easeOutBack, easeOutCubic, hashSeed, mulberry32, seg, useFilm} from '../../core';
 import {GUOFENG_COLORS, resolveInkColor, type InkToneKey} from './palette';
 
@@ -12,6 +13,7 @@ export const ScrollUnroll: React.FC<{
   children: React.ReactNode;
 }> = ({worldWidth = 5400, openStart, openEnd, closeStart, closeEnd, children}) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
   const openP = easeInOutCubic(seg(frame, openStart, openEnd));
   const closeP = closeStart !== undefined && closeEnd !== undefined ? easeInOutCubic(seg(frame, closeStart, closeEnd)) : 0;
   const visibleFactor = Math.max(0.08, openP * (1 - 0.72 * closeP));
@@ -22,12 +24,12 @@ export const ScrollUnroll: React.FC<{
   return (
     <g>
       <defs>
-        <clipPath id={`scroll-clip-${worldWidth}`}>
+        <clipPath id={`scroll-clip-${instanceId}`}>
           <rect x={leftEdge} y={32} width={Math.max(20, rightEdge - leftEdge)} height={1016} />
         </clipPath>
       </defs>
 
-      <g clipPath={`url(#scroll-clip-${worldWidth})`}>{children}</g>
+      <g clipPath={`url(#scroll-clip-${instanceId})`}>{children}</g>
 
       {/* Left brocade cap + wooden dowel */}
       <g transform={`translate(${(leftEdge - 36).toFixed(1)}, 0)`}>
@@ -208,23 +210,25 @@ export const DryBrushConnector: React.FC<{
   strokeWidth?: number;
 }> = ({d, length, startFrame, endFrame, tone = 'heavy', strokeWidth = 10}) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
   const p = easeInOutCubic(seg(frame, startFrame, endFrame));
   if (p <= 0) return null;
 
   const col = resolveInkColor(tone);
   const dash = length + 30;
-  const maskId = `drybrush-mask-${hashSeed(d, startFrame, endFrame)}`;
+  const maskId = `drybrush-mask-${instanceId}`;
+  const [nx, ny] = brushNormal(d);
   const filaments = [
-    {dy: -strokeWidth * 0.42, w: strokeWidth * 0.28, op: 0.78, gap: `${Math.round(length * 0.16)} 14 ${Math.round(length * 0.22)} 10`},
-    {dy: -strokeWidth * 0.08, w: strokeWidth * 0.42, op: 0.92, gap: undefined},
-    {dy: strokeWidth * 0.26, w: strokeWidth * 0.24, op: 0.65, gap: `${Math.round(length * 0.28)} 18 ${Math.round(length * 0.12)} 12`},
-    {dy: strokeWidth * 0.5, w: strokeWidth * 0.18, op: 0.5, gap: `${Math.round(length * 0.12)} 22`},
+    {offset: -strokeWidth * 0.42, w: strokeWidth * 0.28, op: 0.78, gap: `${Math.round(length * 0.16)} 14 ${Math.round(length * 0.22)} 10`},
+    {offset: -strokeWidth * 0.08, w: strokeWidth * 0.42, op: 0.92, gap: undefined},
+    {offset: strokeWidth * 0.26, w: strokeWidth * 0.24, op: 0.65, gap: `${Math.round(length * 0.28)} 18 ${Math.round(length * 0.12)} 12`},
+    {offset: strokeWidth * 0.5, w: strokeWidth * 0.18, op: 0.5, gap: `${Math.round(length * 0.12)} 22`},
   ];
 
   return (
     <g>
       <defs>
-        <mask id={maskId}>
+        <mask id={maskId} maskUnits="userSpaceOnUse" {...pathMaskBounds(d, strokeWidth * 1.6)}>
           <path
             d={d}
             fill="none"
@@ -238,7 +242,7 @@ export const DryBrushConnector: React.FC<{
       </defs>
       <g mask={`url(#${maskId})`}>
         {filaments.map((f, idx) => (
-          <g key={idx} transform={`translate(0, ${f.dy.toFixed(1)})`}>
+          <g key={idx} transform={`translate(${(nx * f.offset).toFixed(2)}, ${(ny * f.offset).toFixed(2)})`}>
             <path
               d={d}
               fill="none"

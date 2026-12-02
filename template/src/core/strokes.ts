@@ -30,7 +30,7 @@ export function collectHanziFromStrings(texts: Iterable<string | undefined | nul
 
 export type HanziLoader = (ch: string) => Promise<HanziCharData>;
 
-const rawGlyphs = new WeakMap<HanziLoader, Map<string, Promise<HanziCharData>>>();
+const rawGlyphs = new WeakMap<HanziLoader | typeof fetch, Map<string, Promise<HanziCharData>>>();
 
 function validateGlyph(char: string, data: HanziCharData) {
   if (
@@ -54,11 +54,7 @@ function validateGlyph(char: string, data: HanziCharData) {
   }
 }
 
-async function defaultHanziLoader(ch: string): Promise<HanziCharData> {
-  if (typeof fetch !== 'function') {
-    throw new Error(`No fetch() available in this runtime; pass a custom loader to loadHanziChars() for "${ch}"`);
-  }
-  const url = staticFile(`hanzi/${ch}.json`);
+async function fetchGlyph(ch: string, url: string): Promise<HanziCharData> {
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Missing hanzi-writer-data for "${ch}" (${res.status} at ${url})`);
@@ -66,32 +62,36 @@ async function defaultHanziLoader(ch: string): Promise<HanziCharData> {
   return res.json();
 }
 
+async function loadGlyph(ch: string, loader?: HanziLoader): Promise<HanziCharData> {
+  const source = loader ?? globalThis.fetch;
+  if (!source) {
+    throw new Error(`No fetch() available in this runtime; pass a custom loader to loadHanziChars() for "${ch}"`);
+  }
+  let cache = rawGlyphs.get(source);
+  if (!cache) rawGlyphs.set(source, cache = new Map());
+  const key = loader ? ch : staticFile(`hanzi/${ch}.json`);
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  const pending = (loader ? loader(ch) : fetchGlyph(ch, key)).then((data) => {
+    validateGlyph(ch, data);
+    return data;
+  });
+  cache.set(key, pending);
+  try {
+    return await pending;
+  } catch (error) {
+    cache.delete(key);
+    throw error;
+  }
+}
+
 export async function loadHanziChars(
   chars: Iterable<string>,
-  loader: HanziLoader = defaultHanziLoader
+  loader?: HanziLoader
 ): Promise<Record<string, HanziCharData>> {
-  let cache = rawGlyphs.get(loader);
-  if (!cache) rawGlyphs.set(loader, (cache = new Map()));
-  const byChar = cache;
-  const entries = await Promise.all(
-    [...new Set(chars)].filter(isHanzi).map(async (ch) => {
-      let pending = byChar.get(ch);
-      if (!pending) {
-        pending = loader(ch)
-          .then((data) => {
-            validateGlyph(ch, data);
-            return data;
-          })
-          .catch((error) => {
-            byChar.delete(ch);
-            throw error;
-          });
-        byChar.set(ch, pending);
-      }
-      return [ch, await pending] as const;
-    })
-  );
-  return Object.fromEntries(entries);
+  const unique = [...new Set(chars)].filter(isHanzi);
+  return Object.fromEntries(await Promise.all(unique.map(async (ch) => [ch, await loadGlyph(ch, loader)] as const)));
 }
 
 export interface PreparedHanziStroke {

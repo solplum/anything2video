@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeInOutCubic, hashSeed, seg, useFilm} from '../../core';
+import {easeInOutCubic, seg, useFilm} from '../../core';
 import {ChalkPath, ChalkText, makeHandCirclePath, makeHandRectPath} from './chalkStroke';
 import {CHALK_COLORS, resolveChalkColor, type ChalkColorKey} from './slate';
 
@@ -23,7 +23,6 @@ export const WriteWipeRewrite: React.FC<{
   rightColor?: ChalkColorKey;
   align?: 'left' | 'center' | 'right';
 }> = ({
-  id,
   x,
   y,
   width,
@@ -42,10 +41,11 @@ export const WriteWipeRewrite: React.FC<{
   align = 'left',
 }) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
   const wipeP = seg(frame, wipeStart, wipeEnd);
   const easedWipe = easeInOutCubic(wipeP);
   const boxX = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
-  const clipId = `wipe-clip-${hashSeed(id)}`;
+  const clipId = `wipe-clip-${instanceId}`;
   const wipeX = boxX + (width + 120) * easedWipe - 60;
 
   return (

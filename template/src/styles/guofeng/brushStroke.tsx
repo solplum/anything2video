@@ -1,11 +1,12 @@
 import React from 'react';
+import {handwritingSchedule} from '../handwriting';
 import {
   ManifestBuilder,
   hashSeed,
   layoutStrokeLine,
   seg,
   useFilm,
-  worldToScreen,
+  projectRectToScreen,
   type CameraState,
   type HersheyFontName,
 } from '../../core';
@@ -39,6 +40,7 @@ export function emitBrushLineEvents(
     endFrame: number;
     toFrame: number;
     orientation?: 'horizontal' | 'vertical-rl';
+    hersheyFont?: HersheyFontName;
     align?: 'left' | 'center' | 'right';
     pan?: number;
     pass?: boolean;
@@ -63,23 +65,13 @@ export function emitBrushLineEvents(
     cam,
   } = opts;
 
-  const chars = Array.from(text.replace(/\n/g, ''));
-  const totalSpan = Math.max(2, endFrame - startFrame);
-  const perChar = totalSpan / Math.max(1, chars.length);
-
-  chars.forEach((ch, idx) => {
-    if (/\s/.test(ch)) return;
-    const f0 = Math.round(startFrame + idx * perChar);
-    const durSec = Math.max(0.08, Math.min(0.36, (perChar / 30) * 0.92));
-    manifest.event({
-      frame: f0,
-      type: 'brush_stroke',
-      gain: size >= 110 ? 0.78 : 0.58,
-      pan,
-      duration: durSec,
-      pitch: 0.9 + (hashSeed(id, idx) % 16) / 100,
-    });
-  });
+  manifest.handwriting(orientation === 'vertical-rl' ? {...opts, text: text.replace(/\n/g, '')} : opts, (idx, span) => ({
+    type: 'brush_stroke',
+    gain: size >= 110 ? 0.78 : 0.58,
+    pan,
+    duration: Math.max(0.08, Math.min(0.36, (span / 30) * 0.92)),
+    pitch: 0.9 + (hashSeed(id, idx) % 16) / 100,
+  }));
 
   if (registerText) {
     let wx0: number;
@@ -98,7 +90,7 @@ export function emitBrushLineEvents(
       wy1 = y + maxRows * rowStep;
     } else {
       let w = 0;
-      for (const ch of chars) {
+      for (const ch of text) {
         w += /[\u3400-\u4dbf\u4e00-\u9fff]/u.test(ch) ? size * 1.04 : ch === ' ' ? size * 0.36 : size * 0.62;
       }
       wx0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
@@ -107,8 +99,7 @@ export function emitBrushLineEvents(
       wy1 = wy0 + size;
     }
 
-    const [sx0, sy0] = cam ? worldToScreen(wx0, wy0, cam) : [wx0, wy0];
-    const [sx1, sy1] = cam ? worldToScreen(wx1, wy1, cam) : [wx1, wy1];
+    const box = projectRectToScreen([wx0, wy0, wx1, wy1], cam);
     const screenSize = cam ? size * cam.zoom : size;
     manifest.text({
       id,
@@ -117,7 +108,7 @@ export function emitBrushLineEvents(
       toFrame,
       writeEndFrame: endFrame,
       fontSize: Math.round(screenSize),
-      box: [Math.round(sx0), Math.round(sy0), Math.round(sx1), Math.round(sy1)],
+      box,
       pass,
     });
   }
@@ -136,19 +127,18 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
   hersheyFont = 'futural',
   strokeWidthScale = 1,
   bleed = 1,
-  seed = 509,
 }) => {
   const {frame, hanziData} = useFilm();
+  const instanceId = React.useId();
   if (frame < startFrame) return null;
 
   const inkColor = resolveInkColor(tone);
-  const items: Array<{item: ReturnType<typeof layoutStrokeLine>['items'][number]; idx: number}> = [];
+  const items: ReturnType<typeof layoutStrokeLine>['items'] = [];
 
   if (orientation === 'vertical-rl') {
     const cols = text.split('\n');
     const colStep = size * 1.32;
     const rowStep = size * 1.15;
-    let cursor = 0;
     cols.forEach((colStr, cIdx) => {
       const colCenterX = x - cIdx * colStep;
       Array.from(colStr).forEach((ch, rIdx) => {
@@ -161,42 +151,27 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
           align: 'center',
         });
         if (res.items[0]) {
-          items.push({item: res.items[0], idx: cursor});
+          items.push(res.items[0]);
         }
-        cursor++;
       });
     });
   } else {
     const res = layoutStrokeLine(text, {x, y, size, hanziData, hersheyFont, align});
-    res.items.forEach((it, idx) => items.push({item: it, idx}));
+    items.push(...res.items);
   }
 
-  const weights = items.map(({item}) => {
-    if (item.kind === 'hanzi' && item.hanzi) return Math.max(1, item.hanzi.strokes.length);
-    if (item.hershey && item.hershey.paths.length > 0) return Math.max(0.8, item.hershey.paths.length * 0.7);
-    return 0.25;
-  });
-  const totalWeight = Math.max(1, weights.reduce((a, b) => a + b, 0));
-  const span = Math.max(1, endFrame - startFrame);
-
-  let wCursor = 0;
   const nodes: React.ReactNode[] = [];
 
-  items.forEach(({item, idx}) => {
-    const w = weights[idx];
-    const c0 = startFrame + (wCursor / totalWeight) * span;
-    const c1 = startFrame + ((wCursor + w) / totalWeight) * span;
-    wCursor += w;
-
-    if (frame < c0) return;
+  handwritingSchedule(items, startFrame, endFrame).forEach(({item, start: c0, end: c1, onset}, idx) => {
+    if (frame < onset) return;
 
     const scale = item.size / 1024;
-    const clipPrefix = `gf-${hashSeed(text, idx, seed, Math.round(x), Math.round(y))}`;
+    const clipPrefix = `gf-${instanceId}-${idx}`;
     const dryFade = 0.14 + 0.14 * (1 - seg(frame, c1, c1 + 18));
 
     if (item.kind === 'hanzi' && item.hanzi) {
       const strokes = item.hanzi.strokes;
-      const strokeSpan = Math.max(0.5, (c1 - c0) / Math.max(1, strokes.length));
+      const strokeSpan = (c1 - c0) / strokes.length;
       const baseMedianW = Math.max(108, (4.3 / Math.max(0.04, scale)) * strokeWidthScale);
 
       nodes.push(
@@ -257,7 +232,7 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
     } else if (item.hershey && item.hershey.paths.length > 0) {
       const paths = item.hershey.paths;
       const lengths = item.hershey.lengths;
-      const pSpan = Math.max(0.5, (c1 - c0) / Math.max(1, paths.length));
+      const pSpan = (c1 - c0) / paths.length;
       const sw = Math.max(66, (3.8 / Math.max(0.04, scale)) * strokeWidthScale);
 
       nodes.push(

@@ -29,6 +29,8 @@ function buildDustMotes(worldWidth: number, worldHeight: number): DustMote[] {
   return motes;
 }
 
+const GRID_GEOMETRY_BUDGET = 10_000;
+
 export const DarkTechStage: React.FC<{
   cam: CameraState;
   worldWidth?: number;
@@ -37,12 +39,20 @@ export const DarkTechStage: React.FC<{
   children: React.ReactNode;
 }> = ({cam, worldWidth = 3400, worldHeight = 1900, gridStep = 180, children}) => {
   const {frame} = useFilm();
+  if (!Number.isFinite(gridStep) || gridStep <= 0) throw new Error('gridStep must be finite and positive');
+  if (!Number.isFinite(worldWidth) || worldWidth <= 0) throw new Error('worldWidth must be finite and positive');
+  if (!Number.isFinite(worldHeight) || worldHeight <= 0) throw new Error('worldHeight must be finite and positive');
+  const columns = Math.max(0, Math.ceil(worldWidth / gridStep) - 1);
+  const rows = Math.max(0, Math.ceil(worldHeight / gridStep) - 1);
+  const marks = Math.floor(columns / 2) * Math.floor(rows / 2);
+  const geometryCount = columns + rows + marks;
+  if (!Number.isFinite(geometryCount) || geometryCount > GRID_GEOMETRY_BUDGET) {
+    throw new Error(`gridStep exceeds the grid geometry budget of ${GRID_GEOMETRY_BUDGET}`);
+  }
   const motes = React.useMemo(() => buildDustMotes(worldWidth, worldHeight), [worldWidth, worldHeight]);
 
-  const vLines: number[] = [];
-  for (let gx = gridStep; gx < worldWidth; gx += gridStep) vLines.push(gx);
-  const hLines: number[] = [];
-  for (let gy = gridStep; gy < worldHeight; gy += gridStep) hLines.push(gy);
+  const vLines = Array.from({length: columns}, (_, i) => (i + 1) * gridStep);
+  const hLines = Array.from({length: rows}, (_, i) => (i + 1) * gridStep);
 
   return (
     <div

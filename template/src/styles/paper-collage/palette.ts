@@ -1,3 +1,5 @@
+import {pillTextColor} from '../../core/Subtitles';
+
 export const COLLAGE_COLORS = {
   desk: '#dfd2bc',
   cuttingMat: '#cbb99c',
@@ -35,5 +37,21 @@ export function resolvePaperColor(tone?: PaperToneKey | string): string {
       return COLLAGE_COLORS.cream;
     default:
       return tone;
+  }
+}
+
+export function paperForeground(background: string): string {
+  switch (background.toLowerCase()) {
+    case COLLAGE_COLORS.espresso:
+    case COLLAGE_COLORS.terracotta:
+    case COLLAGE_COLORS.prussian:
+    case COLLAGE_COLORS.sage:
+      return COLLAGE_COLORS.cream;
+    case COLLAGE_COLORS.cream:
+    case COLLAGE_COLORS.newsprint:
+    case COLLAGE_COLORS.ochre:
+      return COLLAGE_COLORS.espresso;
+    default:
+      return pillTextColor(background);
   }
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import {FONT_SERIF, easeInOutCubic, easeOutBack, easeOutCubic, hashSeed, seg, useFilm} from '../../core';
+import {FONT_SERIF, easeInOutCubic, easeOutBack, easeOutCubic, seg, useFilm} from '../../core';
 import {PRINT_COLORS, resolvePrintColor, type PrintToneKey} from './palette';
 
 /** Native move 1: Misregistered crimson & black ink plates snapping crisply into 0px alignment */
@@ -44,10 +44,11 @@ export const PressRollerPrint: React.FC<{
   children: React.ReactNode;
 }> = ({x, y, width, height, startFrame, endFrame, direction = 'down', children}) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
   const p = easeInOutCubic(seg(frame, startFrame, endFrame));
   if (p <= 0.005) return null;
 
-  const clipId = `roller-clip-${hashSeed(x, y, width, height, startFrame)}`;
+  const clipId = `roller-clip-${instanceId}`;
   const active = frame >= startFrame && frame <= endFrame;
   const rx = direction === 'right' ? x + width * p : x;
   const ry = direction === 'down' ? y + height * p : y;

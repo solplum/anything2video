@@ -8,7 +8,7 @@ export const ChalkSubtitles: React.FC<{
 }> = ({highlights, emphasis}) => (
   <Subtitles
     theme={{
-      bandBg: 'rgba(10, 20, 15, 0.94)',
+      bandBg: '#0a140f',
       borderTop: '3px dashed rgba(237, 241, 236, 0.28)',
       textColor: CHALK_COLORS.white,
       accentColor: CHALK_COLORS.accent,

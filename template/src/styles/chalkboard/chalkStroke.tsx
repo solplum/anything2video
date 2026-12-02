@@ -1,4 +1,5 @@
 import React from 'react';
+import {handwritingSchedule} from '../handwriting';
 import {
   ManifestBuilder,
   clamp01,
@@ -8,7 +9,7 @@ import {
   mulberry32,
   seg,
   useFilm,
-  worldToScreen,
+  projectRectToScreen,
   type CameraState,
   type HersheyFontName,
 } from '../../core';
@@ -55,6 +56,7 @@ export function emitChalkLineEvents(
     startFrame: number;
     endFrame: number;
     toFrame: number;
+    hersheyFont?: HersheyFontName;
     align?: 'left' | 'center' | 'right';
     pan?: number;
     pass?: boolean;
@@ -78,23 +80,13 @@ export function emitChalkLineEvents(
     cam,
   } = opts;
 
-  const chars = Array.from(text);
-  const totalSpan = Math.max(2, endFrame - startFrame);
-  const perChar = totalSpan / Math.max(1, chars.length);
-
-  chars.forEach((ch, idx) => {
-    if (/\s/.test(ch)) return;
-    const f0 = Math.round(startFrame + idx * perChar);
-    const durSec = Math.max(0.08, Math.min(0.32, (perChar / 30) * 0.9));
-    manifest.event({
-      frame: f0,
-      type: 'chalk_stroke',
-      gain: size >= 150 ? 0.85 : 0.65,
-      pan,
-      duration: durSec,
-      pitch: 0.92 + ((hashSeed(id, idx) % 18) / 100),
-    });
-  });
+  manifest.handwriting(opts, (idx, span) => ({
+    type: 'chalk_stroke',
+    gain: size >= 150 ? 0.85 : 0.65,
+    pan,
+    duration: Math.max(0.08, Math.min(0.32, (span / 30) * 0.9)),
+    pitch: 0.92 + (hashSeed(id, idx) % 18) / 100,
+  }));
 
   manifest.event({
     frame: Math.round(endFrame),
@@ -107,15 +99,14 @@ export function emitChalkLineEvents(
   if (registerText) {
     // Estimate layout box using average CJK/Latin advances and map through camera if provided
     let w = 0;
-    for (const ch of chars) {
+    for (const ch of text) {
       w += /[\u4e00-\u9fff]/.test(ch) ? size * 1.04 : ch === ' ' ? size * 0.36 : size * 0.62;
     }
     const wx0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
     const wy0 = y;
     const wx1 = wx0 + w;
     const wy1 = wy0 + size;
-    const [sx0, sy0] = cam ? worldToScreen(wx0, wy0, cam) : [wx0, wy0];
-    const [sx1, sy1] = cam ? worldToScreen(wx1, wy1, cam) : [wx1, wy1];
+    const box = projectRectToScreen([wx0, wy0, wx1, wy1], cam);
     const screenSize = cam ? size * cam.zoom : size;
     manifest.text({
       id,
@@ -124,7 +115,7 @@ export function emitChalkLineEvents(
       toFrame,
       writeEndFrame: endFrame,
       fontSize: Math.round(screenSize),
-      box: [Math.round(sx0), Math.round(sy0), Math.round(sx1), Math.round(sy1)],
+      box,
       pass,
     });
   }
@@ -145,38 +136,24 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
   seed = 101,
 }) => {
   const {frame, hanziData} = useFilm();
+  const instanceId = React.useId();
   if (frame < startFrame) return null;
 
   const strokeColor = resolveChalkColor(color);
   const layout = layoutStrokeLine(text, {x, y, size, hanziData, hersheyFont, align});
   const chars = layout.items;
 
-  // Allocate frame budget proportional to stroke count
-  const weights = chars.map((item) => {
-    if (item.kind === 'hanzi' && item.hanzi) return Math.max(1, item.hanzi.strokes.length);
-    if (item.hershey && item.hershey.paths.length > 0) return Math.max(0.8, item.hershey.paths.length * 0.7);
-    return 0.25;
-  });
-  const totalWeight = Math.max(1, weights.reduce((a, b) => a + b, 0));
-  const span = Math.max(1, endFrame - startFrame);
-
-  let wCursor = 0;
   const nodes: React.ReactNode[] = [];
 
-  chars.forEach((item, idx) => {
-    const w = weights[idx];
-    const c0 = startFrame + (wCursor / totalWeight) * span;
-    const c1 = startFrame + ((wCursor + w) / totalWeight) * span;
-    wCursor += w;
-
-    if (frame < c0) return;
+  handwritingSchedule(chars, startFrame, endFrame).forEach(({item, start: c0, end: c1, onset}, idx) => {
+    if (frame < onset) return;
 
     const scale = item.size / 1024;
-    const clipPrefix = `ck-${hashSeed(text, idx, seed, Math.round(x), Math.round(y))}`;
+    const clipPrefix = `ck-${instanceId}-${idx}`;
 
     if (item.kind === 'hanzi' && item.hanzi) {
       const strokes = item.hanzi.strokes;
-      const strokeSpan = Math.max(0.5, (c1 - c0) / Math.max(1, strokes.length));
+      const strokeSpan = (c1 - c0) / strokes.length;
       const baseMedianW = Math.max(92, (3.6 / Math.max(0.04, scale)) * strokeWidthScale);
 
       nodes.push(
@@ -234,7 +211,7 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
     } else if (item.hershey && item.hershey.paths.length > 0) {
       const paths = item.hershey.paths;
       const lengths = item.hershey.lengths;
-      const pSpan = Math.max(0.5, (c1 - c0) / Math.max(1, paths.length));
+      const pSpan = (c1 - c0) / paths.length;
       // Ensure >= 3.2px stroke at 1080p even for 44px labels
       const sw = Math.max(58, (3.5 / Math.max(0.04, scale)) * strokeWidthScale);
 

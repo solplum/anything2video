@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeInOutCubic, easeOutCubic, hashSeed, mulberry32, seg, useFilm} from '../../core';
+import {easeInOutCubic, easeOutCubic, mulberry32, seg, useFilm} from '../../core';
 import {SAND_COLORS, resolveSandStrokeColor, type SandToneKey} from './palette';
 import {FingerTracePath} from './sandStroke';
 
@@ -15,7 +15,6 @@ export const PalmSweep: React.FC<{
   direction?: 'right' | 'left';
   intensity?: number;
 }> = ({
-  id = 'sweep',
   x,
   y,
   width,
@@ -26,13 +25,14 @@ export const PalmSweep: React.FC<{
   intensity = 0.85,
 }) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
   const p = easeInOutCubic(seg(frame, startFrame, endFrame));
   if (p <= 0.005) return null;
 
   const revealW = width * p;
   const rx = direction === 'right' ? x : x + (width - revealW);
   const edgeX = direction === 'right' ? x + revealW : x + (width - revealW);
-  const clipId = `palm-clip-${hashSeed(id, x, y, width)}`;
+  const clipId = `palm-clip-${instanceId}`;
   const active = frame >= startFrame && frame <= endFrame;
 
   return (
@@ -142,11 +142,12 @@ export const SandPour: React.FC<{
   seed = 901,
 }) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
   const p = easeInOutCubic(seg(frame, startFrame, endFrame));
   if (p <= 0.005) return null;
 
   const rng = mulberry32(seed);
-  const pourId = `sand-pour-${hashSeed(seed, x, y, width, height)}`;
+  const pourId = `sand-pour-${instanceId}`;
   const coverH = direction === 'down' ? height * p : height;
   const coverW = direction === 'right' ? width * p : width;
 
@@ -263,6 +264,7 @@ export const SandBlow: React.FC<{
   seed?: number;
 }> = ({x, y, width, height, startFrame, endFrame, directionDeg = -10, seed = 733}) => {
   const {frame} = useFilm();
+  const instanceId = React.useId();
   const p = easeInOutCubic(seg(frame, startFrame, endFrame));
   if (p <= 0.005) return null;
 
@@ -270,7 +272,7 @@ export const SandBlow: React.FC<{
   const dx = Math.cos(rad);
   const dy = Math.sin(rad);
   const rng = mulberry32(seed);
-  const blowId = `sand-blow-${hashSeed(seed, x, y, width, height)}`;
+  const blowId = `sand-blow-${instanceId}`;
   const grains: React.ReactNode[] = [];
 
   for (let i = 0; i < 72; i++) {

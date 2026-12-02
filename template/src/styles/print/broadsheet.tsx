@@ -17,6 +17,7 @@ export const BroadsheetStage: React.FC<{
   masthead?: string;
   issueLabel?: string;
   columns?: number[];
+  columnRuleEndY?: number;
   children: React.ReactNode;
 }> = ({
   cam,
@@ -25,6 +26,7 @@ export const BroadsheetStage: React.FC<{
   masthead = '格 物 印 报',
   issueLabel = '第四十二期 · 第七卷 · 铅字版',
   columns = [1150, 2260],
+  columnRuleEndY = worldHeight - 64,
   children,
 }) => {
   return (
@@ -117,7 +119,7 @@ export const BroadsheetStage: React.FC<{
               x1={cx}
               y1={128}
               x2={cx}
-              y2={worldHeight - 64}
+              y2={columnRuleEndY}
               stroke={PRINT_COLORS.rule}
               strokeWidth={2}
               opacity={0.78}

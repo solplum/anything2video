@@ -71,9 +71,10 @@ export function defineFilm(options: DefineFilmOptions): {
     const time = createTimeHelper(timeline);
     const builder = new ManifestBuilder();
     buildManifest({script, timeline, time, fps: time.fps, width: 1920, height: 1080, manifest: builder});
-    const manifest = builder.build({style, slug: resolvedSlug, durationInFrames: time.totalFrames});
-    const strokeTexts = collectHanziChars?.({script, timeline, time, manifest}) ?? [];
-    const hanziData = await loadHanziChars(collectHanziFromStrings(strokeTexts));
+    const meta = {style, slug: resolvedSlug, durationInFrames: time.totalFrames};
+    const additional = collectHanziChars?.({script, timeline, time, manifest: builder.declaredManifest(meta)}) ?? [];
+    const hanziData = await loadHanziChars(collectHanziFromStrings([...builder.handwritingTexts, ...additional]));
+    const manifest = builder.build(meta, hanziData);
     return {...props, style, slug: resolvedSlug, script, timeline, manifest, hanziData};
   }
 
