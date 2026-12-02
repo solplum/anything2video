@@ -23,10 +23,10 @@
 
 - 配音：MiniMax `Chinese (Mandarin)_Reliable_Executive`，语速约 `6.30 字/s`，14 句共 251 字。
 - Foley（`events.json` 共 11 条事件）：`PressRollerPrint` 触发连续滚筒 `roll`；`RegistrationSnap` 归零瞬间与文字落地触发 `click`；B04 剪报滑入触发 `paper_tear`；B01 与 B05 印章触发 `stamp`。
-- 配乐：`knowledge` 情绪，双遍 `loudnorm` 实测 `-16.1 LUFS`、真峰值 `-1.7 dBFS`。
+- 配乐：`knowledge` 情绪，母带 WAV `-2.0 dBTP` 限幅，实测 `-16.11 LUFS`、真峰值 `-1.96 dBTP`。
 
 ## 实测指标与校验
 
-- 渲染：`49.73s`（`34.6 ms/frame`，原生 1080p 30fps）
-- 丰富度：`meanDiff = 20.292`（阈值 `7.0`），最长连续低变化区间 `0s`
-- 8 项硬门禁全过（确定性 3 帧 SHA-256 一致、9 个文本块 readcheck 全过、无黑屏、无超窗）。
+- 渲染：`46.4 ms/frame`（原生 1080p 30fps，1436 帧）
+- 丰富度：`meanDiff = 18.574`（阈值 `7.0`），最长连续低变化区间 `0s`
+- 8 项硬门禁全过（冷/暖双模式 3 帧 SHA-256 一致、9 个文本块 readcheck 全过、无黑屏、无超窗）。

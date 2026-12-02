@@ -23,10 +23,10 @@
 
 - 配音：MiniMax `Chinese (Mandarin)_Reliable_Executive`，语速约 `6.21 字/s`，16 句共 246 字。
 - Foley（`events.json` 共 67 条事件）：开卷触发 `scroll_unroll`；每笔书法与飞白连线触发 `brush_stroke`；两次转场墨晕触发 `ink_bloom`；末幕两枚朱砂方印分别在 `f1312`、`f1348` 触发实沉 `stamp`。
-- 配乐：`epic` 情绪，双遍 `loudnorm` 实测成品 `-16.0 LUFS`、真峰值 `-1.8 dBFS`。
+- 配乐：`epic` 情绪，母带 WAV `-2.0 dBTP` 限幅，实测成品 `-16.07 LUFS`、真峰值 `-1.94 dBTP`。
 
 ## 实测指标与校验
 
-- 渲染：`51.19s`（`35.8 ms/frame`，原生 1080p 30fps）
-- 丰富度：`meanDiff = 7.129`（阈值 `7.0`），最长连续低变化区间 `0s`
-- 8 项硬门禁全过（确定性 3 帧 SHA-256 一致、11 个文本块 readcheck 全过、无黑屏、无超窗）。
+- 渲染：`38.8 ms/frame`（原生 1080p 30fps，1428 帧）
+- 丰富度：`meanDiff = 7.006`（阈值 `7.0`），最长连续低变化区间 `2.5s`（`<= 5.0s`）
+- 8 项硬门禁全过（冷/暖双模式 3 帧 SHA-256 一致、11 个文本块 readcheck 全过、无黑屏、无超窗）。

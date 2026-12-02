@@ -23,10 +23,10 @@
 
 - 配音：MiniMax `Chinese (Mandarin)_Reliable_Executive`，语速约 `6.37 字/s`，15 句共 244 字。
 - Foley（`events.json` 共 17 条事件）：光扫与主题词触发 `data_pulse`；大读数锁帧与实体成型触发 `hit`；`BlurPushTransition` 推进与跨区横移配 `whoosh`。
-- 配乐：`tech` 情绪，双遍 `loudnorm` 实测 `-16.0 LUFS`、真峰值 `-1.8 dBFS`。
+- 配乐：`tech` 情绪，母带 WAV `-2.0 dBTP` 限幅，实测成品 `-16.05 LUFS`、真峰值 `-1.97 dBTP`。
 
 ## 实测指标与校验
 
-- 渲染：`46.71s`（`33.2 ms/frame`，原生 1080p 30fps）
-- 丰富度：`meanDiff = 8.123`（阈值 `7.0`），最长连续低变化区间 `0s`
-- 8 项硬门禁全过（确定性 3 帧 SHA-256 一致、11 个文本块 readcheck 全过、无黑屏、无超窗）。
+- 渲染：`35.4 ms/frame`（原生 1080p 30fps，1405 帧）
+- 丰富度：`meanDiff = 7.543`（阈值 `7.0`），最长连续低变化区间 `2.5s`（`< 5.0s`）
+- 8 项硬门禁全过（冷/暖双模式 3 帧 SHA-256 一致、12 个文本块 readcheck 全过、无黑屏、无超窗）。

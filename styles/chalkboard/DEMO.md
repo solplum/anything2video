@@ -24,10 +24,10 @@
 
 - 配音：MiniMax `Chinese (Mandarin)_Reliable_Executive`，语速 `1.15`，共 18 句、278 字，经 `compress_internal_pauses` 气口压缩。
 - Foley（`events.json` 共 102 条事件）：每笔粉笔写字触发 `chalk_stroke` 与收尾 `chalk_tap`；`ChalkRuler` 触发 6 次 `chalk_tick`；B04/B06 触发 `panel_slide`；B06 擦板触发 `chalk_wipe`；开场与结尾点缀极轻 `bell`。
-- 配乐：`knowledge` 情绪（`classical-vibes-2-684.mp3`），`-19dB` 侧链闪避，实测成品 `-15.9 LUFS`、真峰值 `-1.5 dBFS`。
+- 配乐：`knowledge` 情绪（`classical-vibes-2-684.mp3`），`-19dB` 侧链闪避，母带 WAV `-2.0 dBTP` 限幅，实测成品 `-15.99 LUFS`、真峰值 `-1.97 dBTP`。
 
 ## 实测指标与校验
 
-- 渲染：`123.4s`（`75.8 ms/frame`，原生 1080p 30fps）
-- 丰富度：`meanDiff = 9.672`（阈值 `7.0`），最长低变化区间 `2.5s`（`< 5.0s`）
-- 8 项硬门禁全过（确定性 3 帧 SHA-256 一致、15 个文本块 readcheck 全过、无黑屏、无超窗）。
+- 渲染：`43.9 ms/frame`（原生 1080p 30fps，1629 帧）
+- 丰富度：`meanDiff = 9.744`（阈值 `7.0`），最长低变化区间 `2.5s`（`< 5.0s`）
+- 8 项硬门禁全过（冷/暖双模式 3 帧 SHA-256 一致、15 个文本块 readcheck 全过、无黑屏、无超窗）。

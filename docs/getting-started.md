@@ -21,7 +21,16 @@ node scripts/a2v.mjs doctor
 
 入口：`/anything2video 主题 风格 [内容] [音乐：auto|none|文件]`
 
-详见 [SKILL.md](../SKILL.md)、[DIRECTOR.md](../DIRECTOR.md) 与 [TECHNIQUE.md](../TECHNIQUE.md)。核心 CLI 子命令为 `node scripts/a2v.mjs <init|research|check-script|voice|music|stills|render|check|index>`。
+详见 [SKILL.md](../SKILL.md)、[DIRECTOR.md](../DIRECTOR.md) 与 [TECHNIQUE.md](../TECHNIQUE.md)。核心 CLI 子命令为 `node scripts/a2v.mjs <doctor|init|research|check-script|voice|music|render|check|stills|index|catalog>`。
+
+## 本地预览与回归测试
+
+```bash
+npm --prefix template run studio     # 在 Remotion Studio 预览 10 套风格示范片（含 demo-audio）
+npm --prefix template run typecheck
+node --test tests/*.test.mjs
+./template/.venv/bin/python -m unittest discover -s tests -p "test_*.py"
+```
 
 ## 许可说明
 

@@ -24,10 +24,10 @@
 
 - 配音：MiniMax `Chinese (Mandarin)_Reliable_Executive`，语速 `1.15`，共 14 句、230 字。
 - Foley（`events.json` 共 18 条事件）：每次主字入场与数字锁定配 `slam`，次要拆字与校准配 `click`/`tick`，三次整屏极性翻转配 `band_wipe`，`O` 穿孔缩放配长 `whoosh`。
-- 配乐：`upbeat` 情绪（`tapis-615.mp3`），`-19dB` 侧链闪避，实测 `-16.0 LUFS`、真峰值 `-1.5 dBFS`。
+- 配乐：`upbeat` 情绪（`tapis-615.mp3`），`-19dB` 侧链闪避，母带 WAV `-2.0 dBTP` 限幅，实测 `-16.07 LUFS`、真峰值 `-1.96 dBTP`。
 
 ## 实测指标与校验
 
-- 渲染：`36.27s`（`26.5 ms/frame`，原生 1080p 30fps）
-- 丰富度：`meanDiff = 56.692`（阈值 `7.0`），最长低变化区间 `2.5s`（`< 5.0s`）
-- 8 项硬门禁全过（确定性 3 帧 SHA-256 一致、10 个文本块 readcheck 全过、零超窗）。
+- 渲染：`25.2 ms/frame`（原生 1080p 30fps，1371 帧）
+- 丰富度：`meanDiff = 55.934`（阈值 `7.0`），最长低变化区间 `2.5s`（`< 5.0s`）
+- 8 项硬门禁全过（冷/暖双模式 3 帧 SHA-256 一致、11 个文本块 readcheck 全过、零超窗）。

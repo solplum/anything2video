@@ -23,10 +23,10 @@
 
 - 配音：MiniMax `Chinese (Mandarin)_Reliable_Executive`，语速约 `5.86 字/s`，15 句共 234 字。
 - Foley（`events.json` 共 33 条事件）：开机与 4 次换屏触发 `degauss` + `glitch`；命令行打字连串触发 `tick`；菜单跳转触发 `click`；自检完成与结论回车触发 `beep`；最后 `14` 帧精确对齐 `power_off` 关机下行音。
-- 配乐：`tech` 情绪，双遍 `loudnorm` 实测 `-16.1 LUFS`、真峰值 `-1.8 dBFS`。
+- 配乐：`tech` 情绪，母带 WAV `-2.0 dBTP` 限幅，实测 `-16.15 LUFS`、真峰值 `-1.97 dBTP`。
 
 ## 实测指标与校验
 
-- 渲染：`74.87s`（`52 ms/frame`，原生 1080p 30fps）
-- 丰富度：`meanDiff = 10.512`（阈值 `7.0`），最长连续低变化区间 `0s`
-- 8 项硬门禁全过（确定性 3 帧 SHA-256 一致、9 个文本块 readcheck 全过、无黑屏超时、无超窗）。
+- 渲染：`56.7 ms/frame`（原生 1080p 30fps，1439 帧）
+- 丰富度：`meanDiff = 10.573`（阈值 `7.0`），最长连续低变化区间 `0s`
+- 8 项硬门禁全过（冷/暖双模式 3 帧 SHA-256 一致、10 个文本块 readcheck 全过、无黑屏超时、无超窗）。

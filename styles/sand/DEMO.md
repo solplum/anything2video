@@ -23,10 +23,10 @@
 
 - 配音：MiniMax `Chinese (Mandarin)_Reliable_Executive`，语速约 `6.28 字/s`，18 句共 242 字。
 - Foley（`events.json` 共 63 条事件）：`sand_trace` 随刻字与画线 X 轴声像平移；B01/B02/B05 调度 4 次 `sand_sweep`；转场触发 3 次 `sand_pour`；粒子堆积触发 3 次 `sand_sift`；B04 触发 `sand_blow`。
-- 配乐：`epic` 情绪，双遍 `loudnorm`（`TP=-1.8` 裕量）实测成品 `-16.0 LUFS`、真峰值 `-1.8 dBFS`。
+- 配乐：`epic` 情绪，母带 WAV `-2.0 dBTP` 限幅，实测成品 `-16.04 LUFS`、真峰值 `-1.94 dBTP`。
 
 ## 实测指标与校验
 
-- 渲染：`123.72s`（`87.5 ms/frame`，原生 1080p 30fps）
-- 丰富度：`meanDiff = 21.836`（阈值 `7.0`），最长连续低变化区间 `0s`
-- 8 项硬门禁全过（确定性 3 帧 SHA-256 一致、12 个文本块 readcheck 全过、无黑屏、无超窗）。
+- 渲染：`46.3 ms/frame`（原生 1080p 30fps，1414 帧）
+- 丰富度：`meanDiff = 21.738`（阈值 `7.0`），最长连续低变化区间 `0s`
+- 8 项硬门禁全过（冷/暖双模式 3 帧 SHA-256 一致、12 个文本块 readcheck 全过、无黑屏、无超窗）。
