@@ -309,19 +309,19 @@ def align_bounds(chunks_cnt, pauses, speech_sec, total_sec):
 
 def fix_subtitles(sentences, *, clamp_chars=False):
     """修整字幕边界：相邻句不重叠；同句块间连续。"""
-    all_subs = []
-    for s in sentences:
-        for sb in s['subs']:
-            if sb['to'] < sb['from']:
-                sb['to'] = sb['from']
-            all_subs.append(dict(sb))
-    for i in range(len(all_subs) - 1):
-        if all_subs[i]['to'] >= all_subs[i + 1]['from']:
-            all_subs[i]['to'] = all_subs[i + 1]['from'] - 1
-    if clamp_chars:
-        for sb in all_subs:
-            if sb.get('chars'):
-                sb['chars'] = [min(c, sb['to']) for c in sb['chars']]
+    all_subs = [sub for sentence in sentences for sub in sentence['subs']]
+    ends = [min(sub['to'], after['from'] - 1) for sub, after in zip(all_subs, all_subs[1:])]
+    if all_subs:
+        ends.append(all_subs[-1]['to'])
+    for sub, end in zip(all_subs, ends):
+        if end < sub['from']:
+            raise ValueError(f"Subtitle split cannot receive one frame: {sub['text']} at {sub['from']}")
+    for sub, end in zip(all_subs, ends):
+        # Quantization can put the last onset on the exclusive audio boundary.
+        chars = sub.get('chars', [])
+        if chars and (clamp_chars or chars[0] < sub['from'] or chars[-1] > end):
+            sub['chars'] = [max(sub['from'], min(c, end)) for c in chars]
+        sub['to'] = end
     return all_subs
 
 

@@ -80,8 +80,10 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
   const narWav = checkedPath(path.join(inputDir, 'audio_narration.wav'));
   if (!fs.existsSync(narWav)) throw new Error(`Missing narration audio: ${narWav}`);
 
-  const durNum = timeline.totalFrames / (timeline.fps || 30);
-  const dur = durNum.toFixed(3);
+  if (timeline.fps !== 30 || !Number.isInteger(timeline.totalFrames) || timeline.totalFrames < 1)
+    throw new Error('Music requires 30 fps and positive integer totalFrames');
+  const durNum = timeline.totalFrames / timeline.fps;
+  const dur = String(durNum);
   const events = fs.existsSync(evFile) ? JSON.parse(fs.readFileSync(evFile, 'utf8')) : [];
   const foleyEvents = fs.existsSync(evFile) ? evFile : path.join(workDir, 'events.json');
   if (!fs.existsSync(foleyEvents)) fs.writeFileSync(foleyEvents, '[]\n');
@@ -95,8 +97,10 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
       path.join(REPO_ROOT, 'scripts/foley.py'),
       '--events',
       foleyEvents,
-      '--duration',
-      dur,
+      '--frames',
+      String(timeline.totalFrames),
+      '--fps',
+      String(timeline.fps),
       '--style',
       film.style,
       '--out',

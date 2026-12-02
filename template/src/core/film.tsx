@@ -4,7 +4,7 @@ import {ManifestBuilder} from './manifest';
 import {collectHanziFromStrings, loadHanziChars} from './strokes';
 import {Fonts} from './text';
 import {createTimeHelper, type TimeHelper} from './time';
-import type {FilmManifest, FilmProps, HanziCharData, ScriptJson, Timeline} from './types';
+import type {FilmManifest, FilmProps, ResolvedFilmProps, HanziCharData, ScriptJson, Timeline} from './types';
 
 export interface FilmContextValue extends FilmProps {
   frame: number;
@@ -42,58 +42,54 @@ export interface DefineFilmOptions {
   slug: string;
   defaultScript: ScriptJson;
   defaultTimeline: Timeline;
-  collectHanziChars?: (ctx: {script: ScriptJson; timeline: Timeline; time: TimeHelper}) => Iterable<string>;
+  collectHanziChars?: (ctx: {
+    script: ScriptJson;
+    timeline: Timeline;
+    time: TimeHelper;
+    manifest: FilmManifest;
+  }) => Iterable<string>;
   buildManifest: (ctx: BuildManifestContext) => void;
   Component: React.FC;
 }
 
 export function defineFilm(options: DefineFilmOptions): {
-  Root: React.FC;
-  FilmView: React.FC<FilmProps>;
+  Root: React.FC<{compositionId?: string}>;
+  FilmView: React.FC<ResolvedFilmProps>;
+  resolveProps: (props?: Partial<FilmProps>) => Promise<ResolvedFilmProps>;
   defaultProps: FilmProps;
 } {
-  const {
-    style,
-    slug,
-    defaultScript,
-    defaultTimeline,
-    collectHanziChars,
-    buildManifest,
-    Component,
-  } = options;
+  const {style, slug, defaultScript, defaultTimeline, collectHanziChars, buildManifest, Component} = options;
 
-  const computeManifest = (script: ScriptJson, timeline: Timeline): FilmManifest => {
-    const fps = 30;
-    const width = 1920;
-    const height = 1080;
+  const defaultProps: FilmProps = {style, slug, script: defaultScript, timeline: defaultTimeline};
+
+  async function resolveProps(props: Partial<FilmProps> = {}): Promise<ResolvedFilmProps> {
+    const resolvedSlug = props.slug === undefined ? slug : props.slug;
+    if (props.style !== undefined && props.style !== style)
+      throw new Error(`Expected style ${style}, received ${props.style}`);
+    const script = props.script === undefined ? defaultScript : props.script;
+    const timeline = props.timeline === undefined ? defaultTimeline : props.timeline;
     const time = createTimeHelper(timeline);
     const builder = new ManifestBuilder();
-    buildManifest({script, timeline, time, fps, width, height, manifest: builder});
-    return builder.build({
-      style,
-      slug,
-      durationInFrames: Math.max(1, timeline.totalFrames),
-      fps,
-      width,
-      height,
-    });
-  };
+    buildManifest({script, timeline, time, fps: time.fps, width: 1920, height: 1080, manifest: builder});
+    const manifest = builder.build({style, slug: resolvedSlug, durationInFrames: time.totalFrames});
+    const strokeTexts = collectHanziChars?.({script, timeline, time, manifest}) ?? [];
+    const hanziData = await loadHanziChars(collectHanziFromStrings(strokeTexts));
+    return {...props, style, slug: resolvedSlug, script, timeline, manifest, hanziData};
+  }
 
   const FilmView: React.FC<FilmProps> = (props) => {
-    const frame = useCurrentFrame();
+    const remotionFrame = useCurrentFrame();
+    const frame = remotionFrame + 1;
     const {fps, width, height} = useVideoConfig();
     const time = useMemo(() => createTimeHelper(props.timeline), [props.timeline]);
-    const manifest = useMemo(
-      () => props.manifest ?? computeManifest(props.script, props.timeline),
-      [props.manifest, props.script, props.timeline]
-    );
-    const hanziData = props.hanziData ?? {};
+    const {manifest, hanziData} = props;
+    if (!manifest || !hanziData) throw new Error('FilmView requires props from resolveProps() or calculateMetadata');
 
     const value = useMemo<FilmContextValue>(
       () => ({
         ...props,
         frame,
-        t: frame / fps,
+        t: remotionFrame / fps,
         fps,
         width,
         height,
@@ -101,71 +97,34 @@ export function defineFilm(options: DefineFilmOptions): {
         manifest,
         hanziData,
       }),
-      [props, frame, fps, width, height, time, manifest, hanziData]
+      [props, remotionFrame, frame, fps, width, height, time, manifest, hanziData]
     );
 
     return (
       <FilmContext.Provider value={value}>
-        <Fonts />
         <Audio src={staticFile(props.audioSrc || 'audio.wav')} />
-        <Component />
+        <Fonts>
+          <Component />
+        </Fonts>
       </FilmContext.Provider>
     );
   };
 
-  const defaultProps: FilmProps = {
-    style,
-    slug,
-    script: defaultScript,
-    timeline: defaultTimeline,
-  };
-
-  const Root: React.FC = () => (
+  const Root: React.FC<{compositionId?: string}> = ({compositionId = 'Film'} = {}) => (
     <Composition
-      id="Film"
+      id={compositionId}
       component={FilmView}
-      durationInFrames={Math.max(1, defaultTimeline.totalFrames)}
+      durationInFrames={defaultTimeline.totalFrames}
       fps={30}
       width={1920}
       height={1080}
       defaultProps={defaultProps}
       calculateMetadata={async ({props}) => {
-        const script = props.script ?? defaultScript;
-        const timeline = props.timeline ?? defaultTimeline;
-        const time = createTimeHelper(timeline);
-        const manifest = computeManifest(script, timeline);
-
-        const baseTexts: Array<string | undefined> = [
-          script.title,
-          ...script.beats.flatMap((b) => b.narration),
-          ...manifest.texts.map((tb) => tb.text),
-        ];
-        const charSet = new Set<string>(collectHanziFromStrings(baseTexts));
-        if (collectHanziChars) {
-          for (const ch of collectHanziChars({script, timeline, time})) {
-            for (const c of Array.from(ch)) charSet.add(c);
-          }
-        }
-        const hanziData = await loadHanziChars(charSet);
-
-        return {
-          durationInFrames: Math.max(1, timeline.totalFrames),
-          fps: 30,
-          width: 1920,
-          height: 1080,
-          props: {
-            ...props,
-            style: props.style ?? style,
-            slug: props.slug ?? slug,
-            script,
-            timeline,
-            manifest,
-            hanziData,
-          },
-        };
+        const resolved = await resolveProps(props);
+        return {durationInFrames: resolved.timeline.totalFrames, fps: 30, width: 1920, height: 1080, props: resolved};
       }}
     />
   );
 
-  return {Root, FilmView, defaultProps};
+  return {Root, FilmView, resolveProps, defaultProps};
 }

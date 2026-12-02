@@ -198,24 +198,42 @@ def _synth_event(ev: dict, style: str, rng: np.random.Generator) -> np.ndarray:
     raise ValueError(f"Unsupported foley event type '{etype}' for style '{style}'")
 
 
-def synthesize_foley(events: list, duration_sec: float, style: str, out_wav: Path, meta_path: Path | None = None, seed: int = 2026) -> dict:
-    total_samples = max(1, int(math.ceil(duration_sec * SR)))
+def synthesize_foley(
+    events: list, duration_sec: float | None, style: str, out_wav: Path,
+    meta_path: Path | None = None, seed: int = 2026, *, total_frames: int | None = None, fps: float = 30,
+) -> dict:
+    if not math.isfinite(fps) or fps <= 0:
+        raise ValueError("fps must be finite and positive")
+    if total_frames is None:
+        if duration_sec is None or not math.isfinite(duration_sec) or duration_sec <= 0:
+            raise ValueError("duration must be finite and positive")
+        frames = duration_sec * fps
+        total_frames = round(frames)
+        if not math.isclose(frames, total_frames, abs_tol=1e-8, rel_tol=0):
+            raise ValueError("duration must align to a whole frame")
+    elif duration_sec is not None:
+        raise ValueError("specify either frames or duration")
+    if type(total_frames) is not int or total_frames < 1:
+        raise ValueError("frames must be a positive integer")
+    total_samples = round(total_frames * SR / fps)
     buf = np.zeros((total_samples, 2), dtype=np.float64)
-    fps = 30.0
     rendered = 0
 
     for idx, ev in enumerate(events):
-        frame = int(ev.get("frame", 0))
-        gain = float(ev.get("gain") if ev.get("gain") is not None else 0.7)
-        pan = float(ev.get("pan") if ev.get("pan") is not None else 0.0)
-        pan = max(-1.0, min(1.0, pan))
+        frame = ev.get("frame")
+        if type(frame) not in (int, float) or not 1 <= frame <= total_frames or frame != int(frame):
+            raise ValueError(f"Invalid frame {frame} for event {idx} ({ev.get('type')}), expected 1..{total_frames}")
+        frame = int(frame)
+        for name in ("gain", "pan", "duration", "pitch"):
+            if name in ev and (type(ev[name]) not in (int, float) or not math.isfinite(ev[name])):
+                raise ValueError(f"Invalid {name} for event {idx} ({ev.get('type')})")
+        gain = ev.get("gain", 0.7)
+        pan = max(-1.0, min(1.0, ev.get("pan", 0.0)))
         ev_seed = (seed * 1315423911 + idx * 1009 + frame * 97) & 0xFFFFFFFF
         rng = np.random.default_rng(ev_seed)
         mono = _synth_event(ev, style, rng) * gain
 
-        start = max(0, int(round((max(0, frame - 1) / fps) * SR)))
-        if start >= total_samples:
-            continue
+        start = round((frame - 1) * SR / fps)
         end = min(total_samples, start + len(mono))
         seg = mono[: end - start]
         l_gain = math.cos((pan + 1.0) * math.pi * 0.25)
@@ -240,7 +258,9 @@ def synthesize_foley(events: list, duration_sec: float, style: str, out_wav: Pat
     digest = hashlib.sha256(out_wav.read_bytes()).hexdigest()
     meta = {
         "style": style,
-        "durationSec": duration_sec,
+        "durationSec": total_frames / fps,
+        "frames": total_frames,
+        "fps": fps,
         "inputEvents": len(events),
         "renderedEvents": rendered,
         "sha256": digest,
@@ -253,7 +273,10 @@ def synthesize_foley(events: list, duration_sec: float, style: str, out_wav: Pat
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--events", required=True)
-    ap.add_argument("--duration", type=float, required=True)
+    length = ap.add_mutually_exclusive_group(required=True)
+    length.add_argument("--frames", type=int)
+    length.add_argument("--duration", type=float)
+    ap.add_argument("--fps", type=float, default=30)
     ap.add_argument("--style", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--meta", required=False)
@@ -269,7 +292,7 @@ def main():
         args.style,
         Path(args.out),
         Path(args.meta) if args.meta else None,
-        args.seed,
+        args.seed, total_frames=args.frames, fps=args.fps,
     )
     print(f"[foley.py] rendered={meta['renderedEvents']} sha256={meta['sha256'][:12]} -> {args.out}")
 

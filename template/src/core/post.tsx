@@ -9,7 +9,8 @@ export const Vignette: React.FC<{strength?: number; color?: string}> = ({
       position: 'absolute',
       inset: 0,
       pointerEvents: 'none',
-      background: `radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 54%, ${color.replace(/[\d.]+\)$/, `${strength})`)} 100%)`,
+      opacity: strength,
+      background: `radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 54%, ${color} 100%)`,
     }}
   />
 );

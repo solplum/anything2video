@@ -2,7 +2,7 @@ import React from 'react';
 import {
   FONT_MONO,
   cameraCssTransform,
-  clamp01,
+  seg,
   easeOutCubic,
   easeOutExpo,
   useFilm,
@@ -31,7 +31,7 @@ export const CrtMonitorStage: React.FC<{
   const totalFrames = timeline.totalFrames;
   const sweepY = ((frame * 7) % 1160) - 80;
 
-  // Classic CRT collapse: keep luminous core alive through totalFrames - 3 so black tail < 0.35s
+  // Classic CRT collapse: leave one dim dot on the final authored frame
   let scaleX = 1;
   let scaleY = 1;
   let beamFlash = 0;
@@ -40,8 +40,7 @@ export const CrtMonitorStage: React.FC<{
 
   if (powerOffStart !== undefined && frame >= powerOffStart) {
     offCollapse = true;
-    const span = Math.max(8, totalFrames - powerOffStart - 2);
-    const p = clamp01((frame - powerOffStart) / span);
+    const p = seg(frame, powerOffStart, totalFrames - 2);
     if (p < 0.52) {
       const yp = easeOutExpo(p / 0.52);
       scaleY = Math.max(0.014, 1 - 0.986 * yp);
@@ -51,7 +50,7 @@ export const CrtMonitorStage: React.FC<{
       scaleY = 0.014;
       scaleX = Math.max(0.018, 1 - 0.982 * xp);
       beamFlash = Math.max(0, 0.95 - xp * 0.55);
-      coreDotOpacity = frame <= totalFrames - 2 ? 0.96 : 0.15;
+      coreDotOpacity = frame < totalFrames ? 0.96 : 0.15;
     }
   }
 

@@ -1,5 +1,8 @@
 import React from 'react';
-import {continueRender, delayRender, staticFile} from 'remotion';
+import {flushSync} from 'react-dom';
+import {cancelRender, continueRender, delayRender, staticFile} from 'remotion';
+
+import {isHanzi} from './hanzi';
 
 export const FONT_SANS = `'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', sans-serif`;
 export const FONT_SERIF = `'Noto Serif SC', 'Songti SC', 'STSong', serif`;
@@ -11,6 +14,7 @@ export const wlen = (s: string): number =>
 
 /** DP line wrapping at clause punctuation without dropping trailing period. */
 export const wrapLines = (text: string, maxEm: number): string[] => {
+  if (!Number.isFinite(maxEm) || maxEm <= 0) throw new Error('maxEm must be finite and positive');
   const src = text.trim();
   if (!src) return [''];
   type Atom = {s: string; sep: string};
@@ -38,6 +42,7 @@ export const wrapLines = (text: string, maxEm: number): string[] => {
   for (let i = 0; i < atoms.length; i++) {
     if (rowW(atoms[i].s) <= fit) continue;
     const arr = Array.from(atoms[i].s);
+    if (arr.length === 1) throw new Error(`Glyph "${arr[0]}" cannot fit maxEm ${maxEm}`);
     let best = -1;
     let sep = '';
     for (let j = 1; j < arr.length - 1; j++) {
@@ -86,7 +91,7 @@ export const wrapLines = (text: string, maxEm: number): string[] => {
       return r;
     };
     const top = best(0, nRows);
-    if (Number.isFinite(top.w)) {
+    if (Number.isFinite(top.w) && top.w <= fit) {
       const cuts = [...top.cuts, atoms.length - 1];
       const rows: string[] = [];
       let lo = 0;
@@ -97,7 +102,7 @@ export const wrapLines = (text: string, maxEm: number): string[] => {
       return rows;
     }
   }
-  return [src];
+  throw new Error(`Text cannot fit maxEm ${maxEm}`);
 };
 
 export function countCjkAndOther(text: string): {cjk: number; other: number} {
@@ -105,7 +110,7 @@ export function countCjkAndOther(text: string): {cjk: number; other: number} {
   let other = 0;
   for (const ch of Array.from(text)) {
     if (/\s/.test(ch)) continue;
-    if (/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(ch)) {
+    if (isHanzi(ch) || /[\u3000-\u303f\uff00-\uffef]/.test(ch)) {
       cjk++;
     } else {
       other++;
@@ -124,30 +129,46 @@ let fontsPromise: Promise<void> | null = null;
 export function ensureFontsLoaded(): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve();
   if (!fontsPromise) {
+    const load = async (family: string, filename: string, weight = 'normal') => {
+      const url = staticFile(`fonts/${filename}`);
+      try {
+        return await new FontFace(family, `url(${url})`, {weight}).load();
+      } catch (cause) {
+        throw new Error(`Failed to load ${family} at ${url}`, {cause});
+      }
+    };
     fontsPromise = Promise.all([
-      new FontFace('Noto Sans SC', `url(${staticFile('fonts/NotoSansSC.ttf')})`, {weight: '100 900'} as FontFaceDescriptors).load(),
-      new FontFace('Audiowide', `url(${staticFile('fonts/Audiowide-Regular.ttf')})`).load(),
-      new FontFace('Orbitron', `url(${staticFile('fonts/Orbitron[wght].ttf')})`, {weight: '400 900'} as FontFaceDescriptors).load(),
-      new FontFace('Noto Serif SC', `url(${staticFile('fonts/NotoSerifSC[wght].ttf')})`, {weight: '100 900'} as FontFaceDescriptors).load(),
+      load('Noto Sans SC', 'NotoSansSC.ttf', '100 900'),
+      load('Audiowide', 'Audiowide-Regular.ttf'),
+      load('Orbitron', 'Orbitron[wght].ttf', '400 900'),
+      load('Noto Serif SC', 'NotoSerifSC[wght].ttf', '100 900'),
     ])
       .then((loaded) => {
         loaded.forEach((f) => (document.fonts as unknown as {add: (font: FontFace) => void}).add(f));
         return document.fonts.ready.then(() => undefined);
       })
       .catch((err) => {
-        console.error('[core/text] Failed to load self-hosted fonts:', err);
+        fontsPromise = null;
         throw err;
       });
   }
   return fontsPromise;
 }
 
-export const Fonts: React.FC = () => {
-  const [handle] = React.useState(() => delayRender('fonts'));
-  React.useEffect(() => {
+export const Fonts: React.FC<{children?: React.ReactNode}> = ({children}) => {
+  const [ready, setReady] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const handle = delayRender('fonts');
+    let mounted = true;
     ensureFontsLoaded()
-      .then(() => continueRender(handle))
-      .catch(() => continueRender(handle));
-  }, [handle]);
-  return null;
+      .then(() => {
+        if (mounted) flushSync(() => setReady(true));
+        continueRender(handle);
+      })
+      .catch(cancelRender);
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  return ready ? children : null;
 };

@@ -42,8 +42,16 @@ export const smooth = (t: number): number => {
 };
 
 export const springClosed = (sec: number, w = 15, z = 0.72): number => {
+  if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(z) || z < 0)
+    throw new Error('springClosed requires finite w > 0 and z >= 0');
   if (sec <= 0) return 0;
-  if (z >= 1) {
+  if (z > 1) {
+    const factor = z + Math.sqrt(z - 1) * Math.sqrt(z + 1);
+    const slow = -w / factor;
+    const fast = -w * factor;
+    return 1 - Math.exp(slow * sec) + (Math.exp(fast * sec) - Math.exp(slow * sec)) / (factor * factor - 1);
+  }
+  if (z === 1) {
     return clamp01(1 - Math.exp(-w * sec) * (1 + w * sec));
   }
   const wd = w * Math.sqrt(1 - z * z);
@@ -79,135 +87,113 @@ export interface TimeHelper {
   cueAt: (frame: number) => CueMatch | null;
 }
 
-interface IndexedSub {
-  sentenceIdx: number;
-  sentenceId: string;
-  beatId: string;
-  sub: TimelineSub;
-}
+type TimedChar = {ch: string; sub: TimelineSub; offset: number};
 
-function findPhraseMatch(
-  timeline: Timeline,
-  phrase: string,
-  opts?: {beatId?: string; nth?: number}
-): {sub: TimelineSub; startIdx: number; endIdx: number} {
-  if (!phrase) throw new Error('mark() phrase must be non-empty');
-  const nth = opts?.nth ?? 0;
-  if (nth < 0) throw new Error(`mark() nth must be >= 0, got ${nth}`);
-
-  const candidates: IndexedSub[] = [];
-  timeline.sentences.forEach((sent, sentenceIdx) => {
-    if (opts?.beatId && sent.beatId !== opts.beatId) return;
-    for (const sub of sent.subs) {
-      candidates.push({sentenceIdx, sentenceId: sent.id, beatId: sent.beatId, sub});
-    }
-  });
-
-  // Search within individual subs first
-  let count = 0;
-  for (const item of candidates) {
-    let fromIdx = 0;
-    while (fromIdx < item.sub.text.length) {
-      const hit = item.sub.text.indexOf(phrase, fromIdx);
-      if (hit < 0) break;
-      if (count === nth) {
-        return {sub: item.sub, startIdx: hit, endIdx: hit + phrase.length - 1};
-      }
-      count++;
-      fromIdx = hit + 1;
-    }
-  }
-
-  // Fallback: search across concatenated subs inside each sentence (handles phrases split by '|')
-  for (const sent of timeline.sentences) {
-    if (opts?.beatId && sent.beatId !== opts.beatId) continue;
-    const flatChars: number[] = [];
-    let flatText = '';
-    for (const sub of sent.subs) {
-      flatText += sub.text;
-      for (let i = 0; i < sub.text.length; i++) {
-        flatChars.push(sub.chars[i] ?? sub.from);
-      }
-    }
-    let fromIdx = 0;
-    while (fromIdx < flatText.length) {
-      const hit = flatText.indexOf(phrase, fromIdx);
-      if (hit < 0) break;
-      if (count === nth) {
-        const startFrame = flatChars[hit] ?? sent.from;
-        const endFrame = flatChars[hit + phrase.length - 1] ?? sent.to;
-        return {
-          sub: {from: sent.from, to: sent.to, text: flatText, chars: flatChars},
-          startIdx: hit,
-          endIdx: hit + phrase.length - 1,
-        };
-      }
-      count++;
-      fromIdx = hit + 1;
-    }
-  }
-
-  const scope = opts?.beatId ? ` in beat "${opts.beatId}"` : '';
-  throw new Error(`mark phrase not found${scope}: "${phrase}" (nth=${nth})`);
+function checkSpan(span: {from: number; to: number}, first: number, last: number, label: string) {
+  if (![span.from, span.to].every(Number.isInteger) || !(first <= span.from && span.from <= span.to && span.to <= last))
+    throw new Error(`Invalid ${label} span [${span.from},${span.to}] within [${first},${last}]`);
 }
 
 export function createTimeHelper(timeline: Timeline): TimeHelper {
-  const fps = timeline.fps || 30;
+  const {fps, totalFrames} = timeline;
+  if (fps !== 30) throw new Error('Timeline requires 30 fps');
+  if (!Number.isInteger(totalFrames) || totalFrames < 1) throw new Error(`Invalid totalFrames: ${totalFrames}`);
+  const beats = new Map<string, TimelineBeat>();
+  let previousEnd = 0;
+  let nextSentence = 0;
+  for (const beat of timeline.beats) {
+    checkSpan(beat, previousEnd + 1, totalFrames, `beat ${beat.id}`);
+    if (beats.has(beat.id)) throw new Error(`Duplicate beat ${beat.id}`);
+    if (beat.sentenceStartIdx !== nextSentence || !Number.isInteger(beat.sentenceCount) || beat.sentenceCount < 0)
+      throw new Error(`Invalid sentence indices for beat ${beat.id}`);
+    nextSentence += beat.sentenceCount;
+    beats.set(beat.id, beat);
+    previousEnd = beat.to;
+  }
+
+  if (nextSentence !== timeline.sentences.length) throw new Error('Beat sentence counts do not match timeline');
+  const cues: CueMatch[] = [];
+  previousEnd = 0;
+  const sentences = timeline.sentences.map((sent, index) => {
+    const beat = beats.get(sent.beatId);
+    if (!beat || index < beat.sentenceStartIdx || index >= beat.sentenceStartIdx + beat.sentenceCount)
+      throw new Error(`Invalid beat for sentence ${sent.id}`);
+    checkSpan(sent, Math.max(beat.from, previousEnd + 1), beat.to, `sentence ${sent.id}`);
+    previousEnd = sent.to;
+    let nextStart = sent.from;
+    const chars: TimedChar[] = [];
+    for (const sub of sent.subs) {
+      checkSpan(sub, nextStart, sent.to, `cue in ${sent.id}`);
+      nextStart = sub.to + 1;
+      if (typeof sub.text !== 'string' || !Array.isArray(sub.chars)) throw new Error(`Invalid subtitle in ${sent.id}`);
+      const points = Array.from(sub.text);
+      if (points.length !== sub.chars.length)
+        throw new Error(`Expected one timestamp per code point in ${sent.id}: ${sub.text}`);
+      let lastOnset = sub.from;
+      points.forEach((ch, offset) => {
+        const onset = sub.chars[offset];
+        if (!Number.isInteger(onset) || onset < lastOnset || onset > sub.to)
+          throw new Error(`Invalid onset in ${sent.id}: ${sub.text}`);
+        lastOnset = onset;
+        chars.push({ch, sub, offset});
+      });
+      cues.push({...sub, sentenceId: sent.id, beatId: sent.beatId});
+    }
+    return {beatId: sent.beatId, chars};
+  });
+  function match(phrase: string, opts?: {beatId?: string; nth?: number}) {
+    const needle = Array.from(phrase);
+    if (!needle.length) throw new Error('mark() phrase must be non-empty');
+    let remaining = opts?.nth ?? 0;
+    if (!Number.isInteger(remaining) || remaining < 0) throw new Error('mark() nth must be a non-negative integer');
+    for (const {beatId, chars} of sentences) {
+      if (opts?.beatId !== undefined && beatId !== opts.beatId) continue;
+      for (let i = 0; i <= chars.length - needle.length; i++) {
+        if (!needle.every((ch, j) => ch === chars[i + j].ch)) continue;
+        if (remaining === 0) return {first: chars[i], last: chars[i + needle.length - 1]};
+        remaining--;
+      }
+    }
+    throw new Error(`mark phrase not found: "${phrase}" (nth=${opts?.nth ?? 0}, beat=${opts?.beatId ?? 'all'})`);
+  }
+
   return {
     fps,
-    totalFrames: timeline.totalFrames,
-    beat(idOrIndex: string | number): BeatHandle {
-      const found =
-        typeof idOrIndex === 'number'
-          ? timeline.beats[idOrIndex]
-          : timeline.beats.find((b) => b.id === idOrIndex);
-      if (!found) {
-        throw new Error(`Beat not found: ${String(idOrIndex)}`);
+    totalFrames,
+    beat(idOrIndex) {
+      const found = typeof idOrIndex === 'number' ? timeline.beats[idOrIndex] : beats.get(idOrIndex);
+      if (!found) throw new Error(`Beat not found: ${idOrIndex}`);
+      return {...found, duration: found.to - found.from + 1, progress: (frame) => seg(frame, found.from, found.to)};
+    },
+    mark(phrase, opts) {
+      const {sub, offset} = match(phrase, opts).first;
+      return sub.chars[offset];
+    },
+    markEnd(phrase, opts) {
+      const {sub, offset} = match(phrase, opts).last;
+      const onset = sub.chars[offset];
+      for (let i = offset + 1; i < sub.chars.length; i++) {
+        if (sub.chars[i] > onset) return sub.chars[i] - 1;
       }
-      const duration = Math.max(1, found.to - found.from + 1);
-      return {
-        ...found,
-        duration,
-        progress: (frame: number) => seg(frame, found.from, found.to),
-      };
+      return sub.to;
     },
-    mark(phrase: string, opts?: {beatId?: string; nth?: number}): number {
-      const {sub, startIdx} = findPhraseMatch(timeline, phrase, opts);
-      return sub.chars[startIdx] ?? sub.from;
+    charFrame(sentenceIdx, charIdx) {
+      const sentence = sentences[sentenceIdx];
+      if (!Number.isInteger(sentenceIdx) || !sentence) throw new Error(`charFrame: invalid sentenceIdx ${sentenceIdx}`);
+      const char = sentence.chars[charIdx];
+      if (!Number.isInteger(charIdx) || !char) throw new Error(`charFrame: invalid charIdx ${charIdx}`);
+      return char.sub.chars[char.offset];
     },
-    markEnd(phrase: string, opts?: {beatId?: string; nth?: number}): number {
-      const {sub, endIdx} = findPhraseMatch(timeline, phrase, opts);
-      const charF = sub.chars[endIdx] ?? sub.to;
-      const nextF = sub.chars[endIdx + 1];
-      if (typeof nextF === 'number' && nextF > charF) return nextF - 1;
-      return Math.max(charF, sub.to);
-    },
-    charFrame(sentenceIdx: number, charIdx: number): number {
-      const sent = timeline.sentences[sentenceIdx];
-      if (!sent) throw new Error(`charFrame: sentenceIdx ${sentenceIdx} out of range`);
-      const flat: number[] = [];
-      for (const sub of sent.subs) {
-        for (const f of sub.chars) flat.push(f);
-      }
-      if (charIdx < 0 || charIdx >= flat.length) {
-        throw new Error(`charFrame: charIdx ${charIdx} out of range (len=${flat.length})`);
-      }
-      return flat[charIdx];
-    },
-    cueAt(frame: number): CueMatch | null {
-      for (const sent of timeline.sentences) {
-        for (const sub of sent.subs) {
-          if (frame >= sub.from && frame <= sub.to) {
-            return {
-              text: sub.text,
-              from: sub.from,
-              to: sub.to,
-              chars: sub.chars,
-              sentenceId: sent.id,
-              beatId: sent.beatId,
-            };
-          }
-        }
+    cueAt(frame) {
+      if (!Number.isInteger(frame) || frame < 1 || frame > totalFrames) return null;
+      let lo = 0;
+      let hi = cues.length - 1;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        const cue = cues[mid];
+        if (frame < cue.from) hi = mid - 1;
+        else if (frame > cue.to) lo = mid + 1;
+        else return cue;
       }
       return null;
     },

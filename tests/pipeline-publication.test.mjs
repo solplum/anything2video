@@ -254,6 +254,21 @@ test('publication, replay, invalidation and clean retry through the CLI stage en
     writeJson(p('report.json'), accepted);
     assert.equal(status(), 'PASS');
   }
+  // A pre-alignment render can have intact provenance and incorrect exclusive ends.
+  const srtName = 'example-flat.srt';
+  const originalSrt = fs.readFileSync(p(srtName), 'utf8');
+  const oldSrt = originalSrt.replace('00:00:08,000', '00:00:07,967');
+  assert.notEqual(oldSrt, originalSrt);
+  for (const target of [dir, archive]) fs.writeFileSync(path.join(target, srtName), oldSrt);
+  const outdated = structuredClone(meta);
+  outdated.digests.files[srtName] = fileDigest(p(srtName));
+  for (const target of [dir, archive]) writeJson(path.join(target, 'render.meta.json'), outdated);
+  await assert.rejects(check(), /SRT cue 1/);
+  assert.equal(currentReport().stage, 'subtitles');
+  for (const target of [dir, archive]) {
+    fs.writeFileSync(path.join(target, srtName), originalSrt);
+    writeJson(path.join(target, 'render.meta.json'), meta);
+  }
   // A target that cannot accept the poster causes a failed report, even after all gates passed.
   fs.unlinkSync(p('poster.jpg'));
   fs.mkdirSync(p('poster.jpg'));

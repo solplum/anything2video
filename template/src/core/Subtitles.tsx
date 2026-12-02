@@ -19,93 +19,191 @@ export interface SubtitleTheme {
   bandDecor?: React.ReactNode;
 }
 
-function pillTextColor(bg: string): string {
-  const hex = bg.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (!hex) return '#ffffff';
-  const raw = hex[1];
-  const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum > 0.56 ? '#18130e' : '#ffffff';
+export function pillTextColor(background: string): string {
+  const color = background.trim();
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(color);
+  const rgb = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i.exec(color);
+  let channels: number[];
+  if (hex) {
+    const full = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1];
+    channels = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  } else if (rgb && rgb.slice(1).every((n) => Number(n) <= 255)) {
+    channels = rgb.slice(1).map(Number);
+  } else {
+    const unresolved = () => new Error(`Specify an explicit accent text color for "${background}"`);
+    if (typeof document === 'undefined' || /var\(|currentcolor/i.test(color)) throw unresolved();
+    // Transparent sentinel also detects unsupported CSS assignments (canvas leaves its old fillStyle intact).
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.fillStyle = 'transparent';
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, alpha] = ctx.getImageData(0, 0, 1, 1).data;
+    if (alpha !== 255) throw unresolved();
+    channels = [r, g, b];
+  }
+  const luminance = (values: number[]) =>
+    values.reduce((sum, channel, i) => {
+      const v = channel / 255;
+      return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    }, 0);
+  const lum = luminance(channels);
+  const dark = luminance([24, 19, 14]);
+  const darkContrast = (Math.max(lum, dark) + 0.05) / (Math.min(lum, dark) + 0.05);
+  return darkContrast >= 1.05 / (lum + 0.05) ? '#18130e' : '#ffffff';
 }
 
-function renderStyledTokens(
-  text: string,
-  theme: SubtitleTheme
-): React.ReactNode {
-  const highlights = theme.highlights ?? [];
-  const emphasis = theme.emphasis ?? [];
-  if (highlights.length === 0 && emphasis.length === 0) return text;
+type Role = 'A' | 'B' | 'em' | 'plain';
+type Token = {text: string; role: Role};
+const segments = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+const isPill = (role: Role) => role === 'A' || role === 'B';
+const contentWidth = 1752;
 
-  const entries: Array<{word: string; kind: 'A' | 'B' | 'em'}> = [
-    ...highlights.map((h) => ({word: h.text, kind: h.role})),
-    ...emphasis.map((w) => ({word: w, kind: 'em' as const})),
-  ]
-    .filter((e) => e.word.length > 0)
-    .sort((a, b) => b.word.length - a.word.length);
-
-  const nodes: React.ReactNode[] = [];
-  let i = 0;
-  let k = 0;
-  while (i < text.length) {
-    const match = entries.find((e) => text.startsWith(e.word, i));
-    if (match) {
-      if (match.kind === 'A' || match.kind === 'B') {
-        const bg = match.kind === 'A' ? theme.accentColor : (theme.accent2Color ?? theme.accentColor);
-        const fg =
-          (match.kind === 'A' ? theme.accentTextColor : theme.accent2TextColor) ?? pillTextColor(bg);
-        nodes.push(
-          <span
-            key={k++}
-            style={{
-              backgroundColor: bg,
-              color: fg,
-              textShadow: 'none',
-              padding: '2px 12px',
-              margin: '0 4px',
-              borderRadius: 4,
-              display: 'inline-block',
-            }}
-          >
-            {match.word}
-          </span>
-        );
-      } else {
-        nodes.push(
-          <span
-            key={k++}
-            style={{
-              borderBottom: `5px solid ${theme.accentColor}`,
-              paddingBottom: 2,
-            }}
-          >
-            {match.word}
-          </span>
-        );
-      }
-      i += match.word.length;
+function tokenize(text: string, highlights: SubtitleTheme['highlights'] = [], emphasis: string[] = []): Token[] {
+  const words = [...highlights, ...emphasis.map((word) => ({text: word, role: 'em' as const}))]
+    .filter((entry) => entry.text)
+    .sort((a, b) => b.text.length - a.text.length);
+  const tokens: Token[] = [];
+  for (let i = 0; i < text.length; ) {
+    const hit = words.find((entry) => text.startsWith(entry.text, i));
+    if (hit) {
+      tokens.push(hit);
+      i += hit.text.length;
     } else {
-      let nextHit = text.length;
-      for (const e of entries) {
-        const idx = text.indexOf(e.word, i + 1);
-        if (idx >= 0 && idx < nextHit) nextHit = idx;
+      let end = text.length;
+      for (const word of words) {
+        const at = text.indexOf(word.text, i + 1);
+        if (at >= 0) end = Math.min(end, at);
       }
-      nodes.push(text.slice(i, nextHit));
-      i = nextHit;
+      tokens.push({text: text.slice(i, end), role: 'plain'});
+      i = end;
     }
   }
-  return nodes;
+  return tokens;
+}
+
+export function layoutSubtitle(
+  text: string,
+  highlights: SubtitleTheme['highlights'],
+  emphasis: SubtitleTheme['emphasis'],
+  measure: (text: string) => number
+): Token[][] {
+  const tokens = tokenize(text, highlights, emphasis);
+  const widths = new Map<string, number>();
+  const width = (row: Token[]) =>
+    row.reduce((sum, token) => {
+      let w = widths.get(token.text);
+      if (w === undefined) {
+        w = measure(token.text);
+        widths.set(token.text, w);
+      }
+      return sum + w + (isPill(token.role) ? 32 : 0);
+    }, 0);
+  if (width(tokens) <= contentWidth) return [tokens];
+
+  // Prefer a break between whole words/pills. Allow a grapheme break when the two rows need it.
+  let best: Token[][] | undefined;
+  let bestCost = Infinity;
+  for (const [i, token] of tokens.entries()) {
+    for (const {index} of segments.segment(token.text)) {
+      if (!i && !index) continue;
+      const left = tokens.slice(0, i);
+      if (index) left.push({...token, text: token.text.slice(0, index)});
+      const right = [{...token, text: token.text.slice(index)}, ...tokens.slice(i + 1)];
+      const a = width(left),
+        b = width(right);
+      if (Math.max(a, b) > contentWidth) continue;
+      const splitWord =
+        index > 0 &&
+        (token.role !== 'plain' ||
+          (/[\p{Script=Latin}\d]$/u.test(token.text.slice(0, index)) &&
+            /^[\p{Script=Latin}\d]/u.test(token.text.slice(index))));
+      const cost = (splitWord ? contentWidth : 0) + Math.abs(a - b);
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = [left, right];
+      }
+    }
+  }
+  if (!best) throw new Error(`Subtitle cannot fit in two rows of ${contentWidth}px: "${text}"`);
+  return best;
+}
+
+function Caption({text, theme}: {text: string; theme: SubtitleTheme}) {
+  const size = Math.max(56, theme.fontSize ?? 58);
+  if (!Number.isFinite(size)) throw new Error('Subtitle font size must be finite');
+  const weight = theme.fontWeight ?? 700;
+  const family = theme.fontFamily ?? FONT_SANS;
+  // Theme wrappers recreate their arrays while seeking. Key the layout by their values.
+  const decorations = JSON.stringify([theme.highlights ?? [], theme.emphasis ?? []]);
+  const rows = React.useMemo(() => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.font = `${weight} ${size}px ${family}`;
+    ctx.letterSpacing = `${size * 0.02}px`;
+    const [highlights, emphasis] = JSON.parse(decorations);
+    return layoutSubtitle(text, highlights, emphasis, (s) => ctx.measureText(s).width);
+  }, [text, size, weight, family, decorations]);
+
+  const caption = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const el = caption.current!;
+    if (el.offsetHeight > el.parentElement!.clientHeight || el.scrollWidth > contentWidth)
+      throw new Error(`Subtitle exceeds its ${contentWidth}×170 content box: "${text}"`);
+  }, [rows, theme.borderTop]);
+
+  // Cap 2-row captions at 56 px (preserving the >=56 px minimum) so tall CJK ascenders/descenders fit inside the 170 px band.
+  const renderSize = rows.length > 1 ? Math.min(size, 56) : size;
+
+  return (
+    <div
+      ref={caption}
+      style={{
+        position: 'relative',
+        width: contentWidth,
+        fontFamily: family,
+        fontWeight: weight,
+        fontSize: renderSize,
+        lineHeight: 1.25,
+        letterSpacing: '0.02em',
+        color: theme.textColor,
+        textShadow: theme.textShadow,
+      }}
+    >
+      {rows.map((row, i) => (
+        <div key={i} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'pre'}}>
+          {row.map(({text: word, role}, j) => {
+            let style: React.CSSProperties = {flexShrink: 0};
+            if (isPill(role)) {
+              const bg = role === 'A' ? theme.accentColor : (theme.accent2Color ?? theme.accentColor);
+              const fg = role === 'A' ? theme.accentTextColor : theme.accent2TextColor;
+              style = {
+                ...style,
+                backgroundColor: bg,
+                color: fg ?? pillTextColor(bg),
+                textShadow: 'none',
+                padding: '2px 12px',
+                margin: '0 4px',
+                borderRadius: 4,
+              };
+            } else if (role === 'em') {
+              style.borderBottom = `5px solid ${theme.accentColor}`;
+              style.paddingBottom = 2;
+            }
+            return (
+              <span key={j} style={style}>
+                {word}
+              </span>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export const Subtitles: React.FC<{theme: SubtitleTheme}> = ({theme}) => {
   const {frame, time, noSubtitles} = useFilm();
   if (noSubtitles) return null;
-
   const cue = time.cueAt(frame);
-  const fontSize = Math.max(56, theme.fontSize ?? 58);
-
   return (
     <div
       style={{
@@ -122,28 +220,10 @@ export const Subtitles: React.FC<{theme: SubtitleTheme}> = ({theme}) => {
         padding: '0 84px',
         boxSizing: 'border-box',
         pointerEvents: 'none',
-        overflow: 'hidden',
       }}
     >
       {theme.bandDecor}
-      {cue ? (
-        <div
-          style={{
-            position: 'relative',
-            fontFamily: theme.fontFamily ?? FONT_SANS,
-            fontWeight: theme.fontWeight ?? 700,
-            fontSize,
-            lineHeight: 1.25,
-            color: theme.textColor,
-            textAlign: 'center',
-            whiteSpace: 'nowrap',
-            letterSpacing: '0.02em',
-            textShadow: theme.textShadow,
-          }}
-        >
-          {renderStyledTokens(cue.text, theme)}
-        </div>
-      ) : null}
+      {cue && <Caption text={cue.text} theme={theme} />}
     </div>
   );
 };

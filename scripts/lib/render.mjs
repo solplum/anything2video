@@ -15,8 +15,8 @@ import {
   verifySelection,
 } from './remotion-host.mjs';
 
-function fmtSrtTime(frame, fps = 30) {
-  const ms = Math.max(0, Math.round(((frame - 1) / fps) * 1000));
+function fmtSrtTime(boundary, fps) {
+  const ms = Math.round(boundary * 1000 / fps);
   const h = String(Math.floor(ms / 3600000)).padStart(2, '0');
   const m = String(Math.floor((ms % 3600000) / 60000)).padStart(2, '0');
   const s = String(Math.floor((ms % 60000) / 1000)).padStart(2, '0');
@@ -25,12 +25,13 @@ function fmtSrtTime(frame, fps = 30) {
 }
 
 export function writeSrt(timeline, outPath) {
+  if (timeline.fps !== 30) throw new Error('SRT requires a 30 fps timeline');
   const blocks = [];
   let n = 1;
   for (const s of timeline.sentences) {
     for (const sub of s.subs) {
       blocks.push(
-        `${n++}\n${fmtSrtTime(sub.from, timeline.fps || 30)} --> ${fmtSrtTime(sub.to, timeline.fps || 30)}\n${sub.text}\n`
+        `${n++}\n${fmtSrtTime(sub.from - 1, timeline.fps)} --> ${fmtSrtTime(sub.to, timeline.fps)}\n${sub.text}\n`
       );
     }
   }

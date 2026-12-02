@@ -77,7 +77,7 @@ test('both mix branches preserve over-range float samples before normalization i
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const write = (name, data) => fs.writeFileSync(path.join(dir, name), JSON.stringify(data));
   write('script.json', {mood: 'tech'});
-  write('timeline.json', {fps: 30, totalFrames: 120});
+  write('timeline.json', {fps: 30, totalFrames: 119});
   const wav = path.join(dir, 'audio_narration.wav');
   execFileSync('ffmpeg', [
     '-v',
@@ -100,6 +100,7 @@ test('both mix branches preserve over-range float samples before normalization i
       ? runMusicStage({film: {style: 'flat', music: {mode}}, runDir: dir})
       : runMusic(['--film', dir]);
     assert.ok(fs.existsSync(mix.wavPath));
+    assert.equal(fs.statSync(path.join(dir, 'audio_foley.wav')).size, 44 + 119 * 1600 * 4);
     const raw = path.join(dir, 'audio_raw_mix.wav');
     assert.match(
       execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', raw], {
@@ -156,4 +157,42 @@ test('both loudnorm passes require finite output and clean process termination',
   }
   fs.unlinkSync(executable);
   assert.throws(() => twoPassLoudnorm('in', 'out'), /ENOENT/);
+});
+
+test('Foley places the first sample on the authored frame and trims the final event at sample N×1600', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foley-clock-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const py = path.join(TEMPLATE_DIR, '.venv/bin/python');
+  const script = path.join(REPO_ROOT, 'scripts/foley.py');
+  const events = path.join(dir, 'events.json'),
+    out = path.join(dir, 'stem.wav');
+  const args = [script, '--events', events, '--out', out, '--style', 'flat', '--frames', '28', '--fps', '30'];
+  for (const frame of [0, -1, 29, 1.5, '2', false, null]) {
+    fs.writeFileSync(events, JSON.stringify([{frame, type: 'click'}]));
+    assert.throws(() => execFileSync(py, args, {stdio: 'pipe'}), /Invalid frame/);
+    assert.equal(fs.existsSync(out), false);
+  }
+  fs.writeFileSync(events, JSON.stringify([{frame: 28, type: 'click', gain: 0, duration: 1}]));
+  const meta = path.join(dir, 'meta.json');
+  execFileSync(py, [...args, '--meta', meta]);
+  assert.equal(fs.statSync(out).size, 44 + 28 * 1600 * 4);
+  assert.equal(JSON.parse(fs.readFileSync(meta)).renderedEvents, 1);
+  execFileSync(py, [
+    '-c',
+    `
+import sys, wave, numpy as np
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import foley
+foley._synth_event = lambda event,style,rng: np.ones(48000) if event['frame'] == 28 else np.ones(1)
+out = Path(sys.argv[2])
+foley.synthesize_foley([{'frame':1},{'frame':27},{'frame':28}], None, 'flat', out, total_frames=28, fps=30)
+with wave.open(str(out)) as wav:
+    assert wav.getnframes() == 44800
+    signal = np.frombuffer(wav.readframes(wav.getnframes()), dtype='<i2').reshape(-1,2)[:,0]
+assert np.flatnonzero(signal).tolist() == [0,41600] + list(range(43200,44800))
+`,
+    path.dirname(script),
+    out,
+  ]);
 });

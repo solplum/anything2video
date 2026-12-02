@@ -18,7 +18,7 @@ export function countTextChars(text) {
   let other = 0;
   for (const ch of Array.from(String(text ?? ''))) {
     if (/\s/.test(ch)) continue;
-    if (/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(ch)) cjk++;
+    if (/[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u.test(ch)) cjk++;
     else other++;
   }
   return {cjk, other};
@@ -29,7 +29,7 @@ export function checkReadability(texts, fps = 30, durationInFrames = null) {
   if (!Array.isArray(texts) || texts.length === 0) {
     return {passed: false, count: 0, violations: ['texts.json is empty (at least 1 non-subtitle text block required)']};
   }
-  if (!Number.isFinite(fps) || fps <= 0) violations.push('Invalid readability fps');
+  if (fps !== 30) violations.push('Readability requires 30 fps');
   let eligible = 0;
   for (const [index, tb] of texts.entries()) {
     const id = typeof tb?.id === 'string' && tb.id.trim() ? tb.id : `#${index}`;
@@ -49,18 +49,15 @@ export function checkReadability(texts, fps = 30, durationInFrames = null) {
       violations.push(`text ${id}: invalid box`);
     if (
       ![tb.fromFrame, tb.writeEndFrame, tb.toFrame].every(Number.isInteger) ||
-      tb.fromFrame < (durationInFrames === null ? 0 : 1) ||
+      tb.fromFrame < 1 ||
       tb.fromFrame > tb.writeEndFrame ||
       tb.writeEndFrame > tb.toFrame ||
       (durationInFrames !== null && (!Number.isInteger(durationInFrames) || tb.toFrame > durationInFrames))
     ) {
       violations.push(`text ${id}: invalid frame bounds for ${durationInFrames ?? 'unspecified'} duration`);
     }
+    if (typeof tb.text !== 'string' || (!tb.pass && !tb.text.trim())) violations.push(`text ${id}: invalid text`);
     if (violations.length !== before || tb.pass === true) continue;
-    if (typeof tb.text !== 'string' || !tb.text.trim()) {
-      violations.push(`text ${id}: empty text`);
-      continue;
-    }
     eligible++;
     if (tb.fontSize < 40) {
       violations.push(`text "${tb.id}": fontSize ${tb.fontSize} < 40px`);
@@ -80,6 +77,54 @@ export function checkReadability(texts, fps = 30, durationInFrames = null) {
   }
   if (!eligible) violations.push('At least one non-exempt text block required');
   return {passed: violations.length === 0, count: texts.length, violations};
+}
+
+export function checkSrt(contents, timeline) {
+  if (timeline.fps !== 30) throw new Error('SRT requires a 30 fps timeline');
+  const cues = timeline.sentences.flatMap((sentence) => sentence.subs);
+  const body = contents.replace(/\r\n/g, '\n').replace(/\n+$/, '');
+  const blocks = body ? body.split(/\n\n+/) : [];
+  if (blocks.length !== cues.length) throw new Error(`SRT cue count ${blocks.length}, expected ${cues.length}`);
+  const milliseconds = (time) => {
+    const m = /^(\d{2,}):([0-5]\d):([0-5]\d),(\d{3})$/.exec(time);
+    return m ? ((Number(m[1]) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000 + Number(m[4]) : NaN;
+  };
+  let previousEnd = 0;
+  for (const [index, cue] of cues.entries()) {
+    const [number, interval, ...lines] = blocks[index].split('\n');
+    const bounds = interval?.split(' --> ') ?? [];
+    const [start, end] = bounds.map(milliseconds);
+    if (
+      number !== String(index + 1) ||
+      bounds.length !== 2 ||
+      lines.join('\n') !== cue.text ||
+      start !== Math.round(((cue.from - 1) * 1000) / timeline.fps) ||
+      end !== Math.round((cue.to * 1000) / timeline.fps) ||
+      start < previousEnd ||
+      end <= start
+    )
+      throw new Error(`SRT cue ${index + 1} disagrees with timeline: ${blocks[index]}`);
+    previousEnd = end;
+  }
+}
+
+export function validateEvents(events, totalFrames) {
+  if (!Number.isInteger(totalFrames) || totalFrames < 1) throw new Error('Invalid event durationInFrames');
+  if (!Array.isArray(events)) throw new Error('Expected an array of events');
+  for (const [index, ev] of events.entries()) {
+    if (
+      typeof ev?.type !== 'string' ||
+      !ev.type.trim() ||
+      !Number.isInteger(ev.frame) ||
+      ev.frame < 1 ||
+      ev.frame > totalFrames
+    )
+      throw new Error(`Invalid event #${index} (${ev?.type}) at frame ${ev?.frame}`);
+    for (const key of ['gain', 'pan', 'pitch', 'duration']) {
+      if (key in ev && !Number.isFinite(ev[key])) throw new Error(`Invalid ${key} for event #${index} (${ev.type})`);
+    }
+    if (index && events[index - 1].frame > ev.frame) throw new Error(`Unordered event #${index} (${ev.type})`);
+  }
 }
 
 export function measureRichness(mp4Path, threshold = RICHNESS_THRESHOLD, stripOutPath = null) {
@@ -312,7 +357,7 @@ export async function runCheck(argv) {
 async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   setPhase('provenance');
   const {meta: renderMeta, archive} = verifyProvenance(runDir, film);
-  const {timeline} = renderMeta.renderProps;
+  const timeline = JSON.parse(fs.readFileSync(path.join(runDir, 'timeline.json'), 'utf8'));
   const outBase = `${film.slug}-${film.style}`;
   const mp4Path = path.join(runDir, outBase + '.mp4');
   const textsPath = path.join(runDir, 'texts.json'),
@@ -320,6 +365,9 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   const mixMetaPath = path.join(runDir, 'mix.meta.json'),
     filmSrcDir = path.join(runDir, 'film-src');
   const violations = [];
+
+  setPhase('subtitles');
+  checkSrt(fs.readFileSync(path.join(runDir, outBase + '.srt'), 'utf8'), timeline);
 
   setPhase('streams');
   const probeRaw = execFileSync('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', mp4Path], {
@@ -407,6 +455,7 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
 
   // 7. Event count parity
   const events = JSON.parse(fs.readFileSync(eventsPath, 'utf8'));
+  validateEvents(events, timeline.totalFrames);
   const mixMeta = JSON.parse(fs.readFileSync(mixMetaPath, 'utf8'));
   if (events.length === 0) violations.push('events.json has 0 foley events');
   if (events.length !== mixMeta.foleyEventCount) {

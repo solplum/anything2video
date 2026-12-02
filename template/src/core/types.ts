@@ -1,5 +1,6 @@
 export type Mood = 'tech' | 'upbeat' | 'knowledge' | 'epic' | 'calm';
 
+/** Authored spans include both endpoints. chars holds one onset per Unicode code point. */
 export interface TimelineSub {
   from: number;
   to: number;
@@ -56,6 +57,7 @@ export interface ScriptJson {
 }
 
 export interface SoundEvent {
+  /** Authored frame in 1..durationInFrames. */
   frame: number;
   type: string;
   gain?: number;
@@ -102,4 +104,9 @@ export interface FilmProps extends Record<string, unknown> {
   noSubtitles?: boolean;
   manifest?: FilmManifest;
   hanziData?: Record<string, HanziCharData>;
+}
+
+export interface ResolvedFilmProps extends FilmProps {
+  manifest: FilmManifest;
+  hanziData: Record<string, HanziCharData>;
 }

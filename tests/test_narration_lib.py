@@ -23,6 +23,21 @@ class NarrationLibTest(unittest.TestCase):
         self.assertEqual(len(sents), 2)
         self.assertEqual(sents[0]['raw'], '第一句话先说重点|第二块紧跟其后。')
 
+    def test_overlap_repair_updates_canonical_cues_and_anchors(self):
+        first = {'from': 1, 'to': 15, 'text': '甲乙', 'chars': [1, 15]}
+        second = {'from': 10, 'to': 10, 'text': '丙', 'chars': [10]}
+        sentences = [{'id': 'S', 'from': 1, 'to': 15, 'subs': [first, second]}]
+        flat = narration_lib.fix_subtitles(sentences, clamp_chars=False)
+        self.assertIs(flat[0], sentences[0]['subs'][0])
+        self.assertEqual((first['to'], first['chars']), (9, [1, 9]))
+        self.assertEqual(flat[1]['to'], 10)
+        self.assertEqual(narration_lib.build_anchor_frames([], sentences, [('end', 0, 0, 1)])['end'], 9)
+
+    def test_unrepresentable_subtitle_split_fails(self):
+        for subs in [[{'from': 5, 'to': 5}, {'from': 5, 'to': 6}], [{'from': 6, 'to': 5}]]:
+            with self.subTest(subs=subs), self.assertRaisesRegex(ValueError, 'one frame'):
+                narration_lib.fix_subtitles([{'subs': [dict(sub, text='甲') for sub in subs]}])
+
     def test_text_em_accounts_for_cjk_and_ascii(self):
         cjk = narration_lib.text_em('中文')
         ascii_w = narration_lib.text_em('Kindle')

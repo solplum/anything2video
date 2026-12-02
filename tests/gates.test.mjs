@@ -2,10 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {REPO_ROOT} from '../scripts/lib/catalog.mjs';
-import {RICHNESS_THRESHOLD, checkReadability, measureRichness, assessRichness, audioLevels, coversVideo, detectIntervals, measureAudio, runCheck} from '../scripts/lib/check.mjs';
+import {validateEvents, countTextChars, RICHNESS_THRESHOLD, checkReadability, measureRichness, assessRichness, audioLevels, coversVideo, detectIntervals, measureAudio, runCheck} from '../scripts/lib/check.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
+import {loadTemplate} from './fixtures/load-template.mjs';
 
 test('checkReadability enforces visible hold time, fontSize >= 40, and 170px subtitle exclusion', () => {
   const passRes = checkReadability(
@@ -115,7 +116,7 @@ test('readability validates all fields before granting an exemption', () => {
     assert.equal(checkReadability([block], 30, 90).passed, false, JSON.stringify(block));
   }
   assert.equal(checkReadability([ok], 30, 90).passed, true);
-  assert.equal(checkReadability([{...ok, fromFrame: 0}]).passed, true);
+  assert.equal(checkReadability([{...ok, fromFrame: 0}]).passed, false);
   assert.equal(checkReadability([{...ok, pass: true}], 30, 90).passed, false);
   assert.equal(checkReadability([ok, {...ok, pass: true, fontSize: -1}], 30, 90).passed, false);
   assert.equal(
@@ -246,4 +247,72 @@ test('the first delivered AAC stream is measured even if a longer secondary stre
   const {packets} = query('-select_streams', 'a:0', '-show_packets');
   assert.equal(coversVideo(streams[1], streams[0], packets), false);
   assert.ok(measureAudio(mp4).integrated < -40);
+});
+
+
+test('manifest producer and persisted gate reject the same invalid text and event records', () => {
+  const {ManifestBuilder} = loadTemplate('core/manifest.ts');
+  const meta = {style: 'flat', slug: 'probe', durationInFrames: 90};
+  const valid = {
+    id: 'title',
+    text: '天',
+    fromFrame: 1,
+    writeEndFrame: 1,
+    toFrame: 90,
+    box: [20, 20, 300, 100],
+    fontSize: 64,
+  };
+  for (const props of [
+    {fromFrame: 0},
+    {fromFrame: 2.5},
+    {fromFrame: 1000, writeEndFrame: 1000, toFrame: 3000},
+    {writeEndFrame: 91},
+    {toFrame: 91},
+    {writeEndFrame: 0},
+    {box: [0, 0, 1]},
+    {box: [0, 0, NaN, 40]},
+    {box: [2, 0, 2, 2]},
+    {fontSize: 0},
+    {fontSize: Infinity},
+  ]) {
+    const block = {...valid, ...props};
+    assert.throws(() => new ManifestBuilder().text(block).build(meta), /title/);
+    assert.equal(checkReadability([JSON.parse(JSON.stringify(block))], 30, 90).passed, false);
+  }
+  assert.deepEqual(countTextChars('⺮㐀𠮷 A'), {cjk: 3, other: 1});
+  for (const props of [
+    {frame: 0},
+    {frame: 91},
+    {frame: 2.5},
+    {gain: NaN},
+    {pan: Infinity},
+    {pitch: null},
+    {duration: '1'},
+  ]) {
+    const ev = {type: 'tap', frame: 90, ...props};
+    assert.throws(() => new ManifestBuilder().event(ev).build(meta), /tap/);
+    assert.throws(() => validateEvents([JSON.parse(JSON.stringify(ev))], 90), /tap/);
+  }
+  const ordered = new ManifestBuilder()
+    .eventsMany([
+      {type: 'tap', frame: 90},
+      {type: 'zero', gain: 0, frame: 90},
+      {type: 'start', frame: 1},
+    ])
+    .text(valid)
+    .text({...valid, id: 'second'})
+    .build(meta);
+  assert.deepEqual(
+    ordered.events.map((x) => x.type),
+    ['start', 'tap', 'zero']
+  );
+  assert.deepEqual(
+    ordered.texts.map((x) => x.id),
+    ['title', 'second']
+  );
+  validateEvents(ordered.events, 90);
+  for (const n of [0, 90.5, Infinity]) {
+    assert.throws(() => new ManifestBuilder().build({...meta, durationInFrames: n}), /duration/);
+    assert.throws(() => validateEvents([], n), /duration/);
+  }
 });

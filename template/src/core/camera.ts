@@ -14,14 +14,21 @@ export interface CameraKeyframe extends CameraState {
   ease?: CameraEase;
 }
 
+function positive(value: number, label: string): number {
+  if (!Number.isFinite(value) || value <= 0) throw new Error(`Camera ${label} must be finite and positive`);
+  return value;
+}
+
 export function zlerp(z0: number, z1: number, p: number): number {
-  const safe0 = Math.max(1e-4, z0);
-  const safe1 = Math.max(1e-4, z1);
-  return safe0 * Math.pow(safe1 / safe0, clamp01(p));
+  positive(z0, 'zoom');
+  positive(z1, 'zoom');
+  if (p <= 0) return z0;
+  if (p >= 1) return z1;
+  return Math.exp((1 - p) * Math.log(z0) + p * Math.log(z1));
 }
 
 export function coverZoom(radius: number, width = 1920, height = 1080): number {
-  return Math.hypot(width / 2, height / 2) / Math.max(1, radius);
+  return Math.hypot(width / 2, height / 2) / positive(radius, 'radius');
 }
 
 function applyEase(p: number, ease: CameraEase = 'inOutCubic'): number {
@@ -42,9 +49,33 @@ function applyEase(p: number, ease: CameraEase = 'inOutCubic'): number {
   }
 }
 
-export function cameraAt(frame: number, keys: CameraKeyframe[]): CameraState {
+type PreparedTrack = {
+  sorted: CameraKeyframe[];
+  source: {key: CameraKeyframe; frame: number; zoom: number}[];
+};
+const tracks = new WeakMap<readonly CameraKeyframe[], PreparedTrack>();
+
+function prepareTrack(keys: readonly CameraKeyframe[]) {
+  const cached = tracks.get(keys);
+  if (
+    cached &&
+    cached.source.length === keys.length &&
+    cached.source.every(({key, frame, zoom}, i) => key === keys[i] && key.frame === frame && key.zoom === zoom)
+  )
+    return cached.sorted;
   if (keys.length === 0) throw new Error('cameraAt requires at least one keyframe');
   const sorted = [...keys].sort((a, b) => a.frame - b.frame);
+  sorted.forEach((key, i) => {
+    positive(key.zoom, 'zoom');
+    if (!Number.isFinite(key.frame) || (i && key.frame === sorted[i - 1].frame))
+      throw new Error(`Invalid or duplicate camera key at ${key.frame}`);
+  });
+  tracks.set(keys, {sorted, source: keys.map((key) => ({key, frame: key.frame, zoom: key.zoom}))});
+  return sorted;
+}
+
+export function cameraAt(frame: number, keys: readonly CameraKeyframe[]): CameraState {
+  const sorted = prepareTrack(keys);
   if (frame <= sorted[0].frame) {
     return {cx: sorted[0].cx, cy: sorted[0].cy, zoom: sorted[0].zoom, rot: sorted[0].rot ?? 0};
   }
@@ -57,9 +88,6 @@ export function cameraAt(frame: number, keys: CameraKeyframe[]): CameraState {
     const a = sorted[i];
     const b = sorted[i + 1];
     if (frame >= a.frame && frame <= b.frame) {
-      if (b.frame === a.frame) {
-        return {cx: b.cx, cy: b.cy, zoom: b.zoom, rot: b.rot ?? 0};
-      }
       const rawP = (frame - a.frame) / (b.frame - a.frame);
       const p = applyEase(rawP, b.ease ?? 'inOutCubic');
       return {
@@ -80,6 +108,7 @@ export function worldToScreen(
   width = 1920,
   height = 1080
 ): [number, number] {
+  positive(cam.zoom, 'zoom');
   const dx = (wx - cam.cx) * cam.zoom;
   const dy = (wy - cam.cy) * cam.zoom;
   const rad = ((cam.rot ?? 0) * Math.PI) / 180;
@@ -102,13 +131,13 @@ export function screenToWorld(
   const sin = Math.sin(rad);
   const rx = dx * cos - dy * sin;
   const ry = dx * sin + dy * cos;
-  const z = Math.max(1e-4, cam.zoom);
+  const z = positive(cam.zoom, 'zoom');
   return [cam.cx + rx / z, cam.cy + ry / z];
 }
 
 export function cameraCssTransform(cam: CameraState, width = 1920, height = 1080): string {
   const rot = cam.rot ? ` rotate(${cam.rot.toFixed(4)}deg)` : '';
-  return `translate(${(width / 2).toFixed(2)}px, ${(height / 2).toFixed(2)}px)${rot} scale(${cam.zoom.toFixed(6)}) translate(${(-cam.cx).toFixed(2)}px, ${(-cam.cy).toFixed(2)}px)`;
+  return `translate(${(width / 2).toFixed(2)}px, ${(height / 2).toFixed(2)}px)${rot} scale(${positive(cam.zoom, 'zoom')}) translate(${(-cam.cx).toFixed(2)}px, ${(-cam.cy).toFixed(2)}px)`;
 }
 
 export function applyCanvasCamera(
@@ -117,6 +146,7 @@ export function applyCanvasCamera(
   width = 1920,
   height = 1080
 ): void {
+  positive(cam.zoom, 'zoom');
   ctx.translate(width / 2, height / 2);
   if (cam.rot) ctx.rotate((cam.rot * Math.PI) / 180);
   ctx.scale(cam.zoom, cam.zoom);
