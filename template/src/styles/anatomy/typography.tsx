@@ -40,14 +40,13 @@ export function AnatomyLeaderCallout(props: LeaderLabel) {
   const onRight = ax > x + width / 2;
   const headX = onRight ? x + width : x;
   const elbowX = headX + (onRight ? 30 : -30);
-  const length = Math.hypot(ax - elbowX, ay - headY);
-  const angle = Math.atan2(ay - headY, ax - elbowX);
   return <>
-    <div aria-hidden style={{position: 'absolute', left: Math.min(elbowX, headX), top: headY, width: 30, height: 2, background: color}} />
-    <div aria-hidden style={{position: 'absolute', left: elbowX, top: headY, width: length, height: 2, background: color,
-      transformOrigin: 'left center', transform: `rotate(${angle}rad)`}} />
-    <div aria-hidden style={{position: 'absolute', left: ax - 5, top: ay - 5, width: 10, height: 10,
-      borderRadius: '50%', background: color, boxShadow: `0 0 0 3px ${ANATOMY.night}`}} />
+    <svg width={screenWidth} height={height} viewBox={`0 0 ${screenWidth} ${height}`} aria-hidden="true"
+      style={{position: 'absolute', left: 0, top: 0, pointerEvents: 'none'}}>
+      <polyline points={`${headX.toFixed(2)},${headY.toFixed(2)} ${elbowX.toFixed(2)},${headY.toFixed(2)} ${ax.toFixed(2)},${ay.toFixed(2)}`}
+        fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
+      <circle cx={ax.toFixed(2)} cy={ay.toFixed(2)} r={5} fill={color} stroke={ANATOMY.night} strokeWidth={3} />
+    </svg>
     <div style={{...titleStyle, position: 'absolute', left: x, top: y, width, boxSizing: 'border-box', padding: '10px 12px',
       background: ANATOMY.label, borderLeft: `2px solid ${color}`, color: ANATOMY.ink, fontSize: size,
       outline: `1px solid ${ANATOMY.gridAxis}`}}>{text}</div>

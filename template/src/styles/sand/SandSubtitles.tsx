@@ -8,7 +8,7 @@ export const SandSubtitles: React.FC<{
 }> = ({highlights, emphasis}) => (
   <Subtitles
     theme={{
-      bandBg: 'linear-gradient(180deg, rgba(36, 20, 9, 0.80) 0%, rgba(44, 25, 12, 0.96) 100%)',
+      bandBg: SAND_COLORS.sandRidge,
       borderTop: '2px solid rgba(246, 196, 106, 0.35)',
       fontFamily: FONT_SERIF,
       fontSize: 58,

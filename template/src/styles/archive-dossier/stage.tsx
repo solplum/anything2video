@@ -1,13 +1,6 @@
 import React from 'react';
-import {cameraCssTransform, FONT_MONO, hashSeed, useFilm, type CameraState} from '../../core';
+import {cameraCssTransform, FONT_MONO, useFilm, type CameraState} from '../../core';
 import {DOSSIER_COLORS as C} from './palette';
-
-const corkFlecks = Array.from({length: 220}, (_, i) => ({
-  x: hashSeed(i, 'x') % 280,
-  y: hashSeed(i, 'y') % 192,
-  rx: 0.6 + (hashSeed(i, 'size') % 28) / 10,
-  angle: hashSeed(i, 'angle') % 180,
-}));
 
 export const DossierCorkStage: React.FC<{
   cam?: CameraState;
@@ -15,7 +8,6 @@ export const DossierCorkStage: React.FC<{
   children: React.ReactNode;
 }> = ({cam, timecodeOffsetFrames = 0, children}) => {
   const {width, height, safeBottom, fps, frame} = useFilm();
-  const cork = React.useId();
   const camera = cam ?? {cx: width / 2, cy: height / 2, zoom: 1};
   const ticks = Math.max(0, frame - 1 + Math.round(timecodeOffsetFrames));
   const seconds = Math.floor(ticks / fps);
@@ -29,20 +21,17 @@ export const DossierCorkStage: React.FC<{
           position: 'absolute', inset: 0, transformOrigin: '0 0',
           transform: cameraCssTransform(camera, width, height),
         }}>
-          <svg aria-hidden="true" width={width} height={height}
-            style={{position: 'absolute', inset: 0, overflow: 'visible'}}>
-            <defs>
-              <pattern id={cork} width={280} height={192} patternUnits="userSpaceOnUse">
-                <rect width={280} height={192} fill={C.desk} />
-                {corkFlecks.map(({x, y, rx, angle}, i) => (
-                  <ellipse key={i} cx={x} cy={y} rx={rx} ry={rx * 0.48}
-                    transform={`rotate(${angle} ${x} ${y})`}
-                    fill={i % 3 === 0 ? '#16100d' : '#b28862'} opacity={i % 3 === 0 ? 0.55 : 0.16} />
-                ))}
-              </pattern>
-            </defs>
-            <rect x={-width * 2} y={-height * 2} width={width * 5} height={height * 5} fill={`url(#${cork})`} />
-          </svg>
+          <div aria-hidden="true" style={{
+            position: 'absolute', left: -width * 2, top: -height * 2, width: width * 5, height: height * 5,
+            backgroundColor: C.desk,
+            backgroundImage: [
+              'radial-gradient(circle at 24px 18px, rgba(178,136,98,0.18) 1.5px, transparent 2px)',
+              'radial-gradient(circle at 96px 64px, rgba(22,16,13,0.45) 2px, transparent 2.5px)',
+              'radial-gradient(circle at 168px 132px, rgba(178,136,98,0.14) 1.8px, transparent 2.2px)',
+              'radial-gradient(circle at 228px 44px, rgba(22,16,13,0.38) 1.6px, transparent 2.2px)',
+            ].join(', '),
+            backgroundSize: '280px 192px',
+          }} />
           {children}
         </div>
         <div aria-hidden="true" style={{

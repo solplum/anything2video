@@ -25,6 +25,7 @@ export interface FingerTraceTextProps {
   align?: 'left' | 'center' | 'right';
   hersheyFont?: HersheyFontName;
   trenchScale?: number;
+  luminous?: boolean;
   seed?: number;
 }
 
@@ -136,6 +137,7 @@ export const FingerTraceText: React.FC<FingerTraceTextProps> = ({
   align = 'left',
   hersheyFont = 'futural',
   trenchScale = 1,
+  luminous = false,
   seed = 307,
 }) => {
   const {frame, hanziData} = useFilm();
@@ -181,21 +183,28 @@ export const FingerTraceText: React.FC<FingerTraceTextProps> = ({
                       <path d={st.outlinePath} />
                     </clipPath>
                   </defs>
-                  {/* Dark pushed sand ridge flanking the carved stroke */}
-                  <path
-                    d={st.medianPath}
-                    fill="none"
-                    stroke={SAND_COLORS.sandRidge}
-                    strokeWidth={baseW * 1.75}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeDasharray={dashLen}
-                    strokeDashoffset={offset}
-                    opacity={0.72}
-                  />
+                  {!luminous && (
+                    <path
+                      d={st.medianPath}
+                      fill="none"
+                      stroke={SAND_COLORS.sandRidge}
+                      strokeWidth={baseW * 1.75}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeDasharray={dashLen}
+                      strokeDashoffset={offset}
+                      opacity={0.72}
+                    />
+                  )}
                   {/* Transmissive backlit warm trench */}
                   {p >= 0.999 ? (
-                    <path d={st.outlinePath} fill={coreColor} />
+                    <path
+                      d={st.outlinePath}
+                      fill={coreColor}
+                      stroke={luminous ? coreColor : undefined}
+                      strokeWidth={luminous ? 24 : undefined}
+                      strokeLinejoin={luminous ? 'round' : undefined}
+                    />
                   ) : (
                     <path
                       d={st.medianPath}
@@ -213,7 +222,7 @@ export const FingerTraceText: React.FC<FingerTraceTextProps> = ({
               );
             })}
           </g>
-          <SandEdgeGrains seed={hashSeed(seed, idx)} x={512} y={512} radius={440} count={4} />
+          {!luminous && <SandEdgeGrains seed={hashSeed(seed, idx)} x={512} y={512} radius={440} count={4} />}
         </g>
       );
     } else if (item.hershey && item.hershey.paths.length > 0) {
@@ -232,17 +241,19 @@ export const FingerTraceText: React.FC<FingerTraceTextProps> = ({
             const len = lengths[pIdx] + 24;
             return (
               <g key={pIdx}>
-                <path
-                  d={pd}
-                  fill="none"
-                  stroke={SAND_COLORS.sandRidge}
-                  strokeWidth={sw * 1.9}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeDasharray={len}
-                  strokeDashoffset={len * (1 - p)}
-                  opacity={0.72}
-                />
+                {!luminous && (
+                  <path
+                    d={pd}
+                    fill="none"
+                    stroke={SAND_COLORS.sandRidge}
+                    strokeWidth={sw * 1.9}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray={len}
+                    strokeDashoffset={len * (1 - p)}
+                    opacity={0.72}
+                  />
+                )}
                 <path
                   d={pd}
                   fill="none"
@@ -261,7 +272,11 @@ export const FingerTraceText: React.FC<FingerTraceTextProps> = ({
     }
   });
 
-  return <g>{nodes}</g>;
+  // Shadow the combined lettering so a later stroke cannot darken an earlier core.
+  const glow = luminous
+    ? `drop-shadow(0 1px 1.5px ${SAND_COLORS.sandRidge}) drop-shadow(0 0 7px ${SAND_COLORS.backlitMid}) drop-shadow(0 0 15px ${SAND_COLORS.backlitDeep})`
+    : undefined;
+  return <g style={glow ? {filter: glow} : undefined}>{nodes}</g>;
 };
 
 export const FingerTracePath: React.FC<{

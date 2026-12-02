@@ -95,7 +95,7 @@ export const ArticulatedPuppet: React.FC<{
 }> = ({x, y, scale, facing = 'right', distance = 32, lacquer = 'crimson', pose, rods = true}) => {
   const {frame, width, safeBottom} = useFilm();
   const light = usePuppetLight();
-  const silhouette = React.useId();
+  const silhouette = `${React.useId()}-f${frame}`;
   const size = scale ?? Math.min(width, safeBottom) / 505;
   const cx = x ?? width * 0.5;
   const cy = y ?? safeBottom * 0.42;

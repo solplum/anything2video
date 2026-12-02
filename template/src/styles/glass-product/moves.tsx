@@ -30,13 +30,15 @@ export const FloatingGlassWindow: React.FC<GlassBounds & {
   const {frame} = useFilm();
   if (frame < startFrame) return null;
   const p = easeOutCubic(seg(frame, startFrame, endFrame));
+  const depthScale = 1 / Math.max(0.6, 1 - depth / 2400);
+  const scale = depthScale * (0.94 + 0.06 * p);
   return (
     <div style={{
       position: 'absolute', left: x, top: y, width, height, boxSizing: 'border-box',
-      transform: `translate3d(0, ${(1 - p) * 42}px, ${depth - (1 - p) * 210}px) rotateX(${(1 - p) * -9}deg)`,
+      transform: p < 1 || depth !== 0 ? `translateY(${((1 - p) * 42).toFixed(2)}px) scale(${scale.toFixed(4)})` : undefined,
       opacity: p, display: 'flex', flexDirection: 'column', overflow: 'hidden',
       borderRadius: 25, border: `1px solid ${C.edge}`, borderTopColor: C.specular,
-      background: C.surface, backdropFilter: 'blur(12px)',
+      background: 'linear-gradient(155deg, rgba(196, 224, 255, 0.14) 0%, rgba(16, 24, 42, 0.84) 38%, rgba(10, 16, 30, 0.91) 100%)',
       boxShadow: 'inset 0 1px 0 #ffffff24, 0 24px 57px #030611a8, 0 2px 9px #0a101b85',
     }}>
       <div style={{
@@ -96,8 +98,8 @@ export const CursorSpotlight: React.FC<{targets: readonly CursorTarget[]; radius
         })}
       <svg width={39} height={45} viewBox="0 0 39 45" style={{
         position: 'absolute', left: x - 2, top: y - 2, overflow: 'visible',
-        filter: 'drop-shadow(0 4px 4px #020610cc)',
       }}>
+        <path d="M5 7L35 30 21 31 16 44Z" fill="#02061099" />
         <path d="M3 3L33 26 19 27 14 40Z" fill={C.ink} stroke="#10182d" strokeWidth={2.5} strokeLinejoin="round" />
         <path d="M5 6L21 19" stroke="#a8f3ff" strokeWidth={2} strokeLinecap="round" />
       </svg>

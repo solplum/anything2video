@@ -15,10 +15,12 @@ export function TiltShiftFocusBand({center = 0.47, halfWidth = 0.24, blur = 7, s
   const top = clamp01(center - halfWidth) * 100;
   const bottom = clamp01(center + halfWidth) * 100;
   const shutterAge = shutterFrame === undefined ? -1 : frame - shutterFrame;
+  const strength = clamp01(blur / 10);
+  const topAlpha = (0.36 * strength).toFixed(3);
+  const botAlpha = (0.38 * strength).toFixed(3);
   return <div aria-hidden style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
-    <div style={{position: 'absolute', inset: 0, backdropFilter: `blur(${blur}px)`,
-      maskImage: `linear-gradient(to bottom, #000 0%, transparent ${top}%, transparent ${bottom}%, #000 100%)`,
-      background: '#47372f12'}} />
+    <div style={{position: 'absolute', inset: 0,
+      background: `linear-gradient(to bottom, rgba(235,228,214,${topAlpha}) 0%, rgba(235,228,214,${(0.14 * strength).toFixed(3)}) ${(top * 0.65).toFixed(1)}%, transparent ${top.toFixed(1)}%, transparent ${bottom.toFixed(1)}%, rgba(71,55,47,${(0.16 * strength).toFixed(3)}) ${(bottom + (100 - bottom) * 0.35).toFixed(1)}%, rgba(71,55,47,${botAlpha}) 100%)`}} />
     {shutterAge >= 0 && shutterAge < 5 && <div style={{position: 'absolute', inset: 0,
       background: DIORAMA.cream, opacity: 0.15 * (1 - shutterAge / 5)}} />}
   </div>;

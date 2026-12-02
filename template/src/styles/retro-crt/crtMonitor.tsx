@@ -27,10 +27,12 @@ export const CrtMonitorStage: React.FC<{
   powerOffStart,
   children,
 }) => {
-  const {frame, timeline, width = 1920, height = 1080} = useFilm();
+  const {frame, timeline, width = 1920, height = 1080, safeBottom = 910} = useFilm();
   const camera = cam ?? {cx: width / 2, cy: height / 2, zoom: 1};
   const totalFrames = timeline.totalFrames;
-  const sweepY = ((frame * 7) % (height + 80)) - 80;
+  const screenTop = 18;
+  const screenBottom = safeBottom - 10;
+  const sweepY = ((frame * 7) % (screenBottom - screenTop + 80)) - 80;
 
   // Classic CRT collapse: leave one dim dot on the final authored frame
   let scaleX = 1;
@@ -69,9 +71,9 @@ export const CrtMonitorStage: React.FC<{
         style={{
           position: 'absolute',
           left: 24,
-          top: 18,
+          top: screenTop,
           right: 24,
-          bottom: 18,
+          bottom: height - screenBottom,
           borderRadius: 24,
           backgroundColor: CRT_COLORS.screen,
           backgroundImage: `radial-gradient(ellipse 76% 68% at 50% 45%, #082012 0%, ${CRT_COLORS.screen} 76%, #020805 100%)`,
@@ -85,7 +87,7 @@ export const CrtMonitorStage: React.FC<{
           style={{
             position: 'absolute',
             left: -27,
-            top: -21,
+            top: -screenTop - 3,
             width: worldWidth ?? width,
             height: worldHeight ?? height,
             transformOrigin: '0 0',
@@ -176,7 +178,7 @@ export const CrtMonitorStage: React.FC<{
           style={{
             position: 'absolute',
             left: '50%',
-            top: '50%',
+            top: (screenTop + screenBottom) / 2,
             width: 24,
             height: 24,
             marginLeft: -12,

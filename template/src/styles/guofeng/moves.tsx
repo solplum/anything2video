@@ -12,7 +12,7 @@ export const ScrollUnroll: React.FC<{
   closeEnd?: number;
   children: React.ReactNode;
 }> = ({worldWidth = 5400, openStart, openEnd, closeStart, closeEnd, children}) => {
-  const {frame, height = 1080} = useFilm();
+  const {frame, height = 1080, safeBottom = 910} = useFilm();
   const instanceId = React.useId();
   const openP = easeInOutCubic(seg(frame, openStart, openEnd));
   const closeP = closeStart !== undefined && closeEnd !== undefined ? easeInOutCubic(seg(frame, closeStart, closeEnd)) : 0;
@@ -20,6 +20,9 @@ export const ScrollUnroll: React.FC<{
   const spanW = worldWidth * visibleFactor;
   const leftEdge = Math.max(0, 80 * (1 - openP));
   const rightEdge = Math.min(worldWidth, leftEdge + spanW);
+  // The roller is in world space, so leave headroom for the camera's push-in.
+  const rollerBottom = safeBottom - 74;
+  const finialHeight = 44;
 
   return (
     <g>
@@ -33,18 +36,18 @@ export const ScrollUnroll: React.FC<{
 
       {/* Left brocade cap + wooden dowel */}
       <g transform={`translate(${(leftEdge - 36).toFixed(1)}, 0)`}>
-        <rect x={-52} y={8} width={60} height={height - 16} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
-        <rect x={-16} y={-28} width={28} height={height + 56} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
-        <rect x={-18} y={-34} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
-        <rect x={-18} y={height - 10} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
+        <rect x={-52} y={8} width={60} height={rollerBottom - 30} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
+        <rect x={-22} y={-28} width={40} height={rollerBottom + 18} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
+        <rect x={-26} y={-34} width={48} height={finialHeight} rx={6} fill={GUOFENG_COLORS.woodDark} />
+        <rect x={-26} y={rollerBottom - finialHeight} width={48} height={finialHeight} rx={6} fill={GUOFENG_COLORS.woodDark} />
       </g>
 
       {/* Right wooden dowel */}
       <g transform={`translate(${rightEdge.toFixed(1)}, 0)`}>
-        <rect x={-8} y={8} width={54} height={height - 16} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
-        <rect x={-12} y={-28} width={28} height={height + 56} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
-        <rect x={-14} y={-34} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
-        <rect x={-14} y={height - 10} width={32} height={44} rx={6} fill={GUOFENG_COLORS.woodDark} />
+        <rect x={-8} y={8} width={54} height={rollerBottom - 30} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2.5} />
+        <rect x={-18} y={-28} width={40} height={rollerBottom + 18} rx={12} fill={GUOFENG_COLORS.woodRoller} stroke={GUOFENG_COLORS.woodDark} strokeWidth={3} />
+        <rect x={-22} y={-34} width={48} height={finialHeight} rx={6} fill={GUOFENG_COLORS.woodDark} />
+        <rect x={-22} y={rollerBottom - finialHeight} width={48} height={finialHeight} rx={6} fill={GUOFENG_COLORS.woodDark} />
       </g>
     </g>
   );

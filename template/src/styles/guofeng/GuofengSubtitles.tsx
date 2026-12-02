@@ -8,7 +8,7 @@ export const GuofengSubtitles: React.FC<{
 }> = ({highlights, emphasis}) => (
   <Subtitles
     theme={{
-      bandBg: 'linear-gradient(180deg, rgba(242, 234, 217, 0.90) 0%, rgba(235, 224, 200, 0.98) 100%)',
+      bandBg: `linear-gradient(180deg, ${GUOFENG_COLORS.paper}, ${GUOFENG_COLORS.paperWarm})`,
       borderTop: '2px solid rgba(110, 104, 92, 0.38)',
       fontFamily: FONT_SERIF,
       fontSize: 58,

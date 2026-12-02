@@ -24,22 +24,26 @@ export const PalmSweep: React.FC<{
   direction = 'right',
   intensity = 0.85,
 }) => {
-  const {frame} = useFilm();
+  const {frame, safeBottom = 910} = useFilm();
   const instanceId = React.useId();
   const p = easeInOutCubic(seg(frame, startFrame, endFrame));
-  if (p <= 0.005) return null;
+  // Leave room for the camera push-in and the lip and shadow below the sweep.
+  const depth = safeBottom - 114 - y;
+  const sweepHeight = Math.min(height, depth - 24, depth / 1.08);
+  if (p <= 0.005 || sweepHeight <= 0) return null;
 
   const revealW = width * p;
   const rx = direction === 'right' ? x : x + (width - revealW);
   const edgeX = direction === 'right' ? x + revealW : x + (width - revealW);
   const clipId = `palm-clip-${instanceId}`;
   const active = frame >= startFrame && frame <= endFrame;
+  const centerY = y + sweepHeight * 0.5;
 
   return (
     <g>
       <defs>
         <clipPath id={clipId}>
-          <rect x={rx} y={y - 24} width={Math.max(1, revealW)} height={height + 48} rx={height * 0.25} />
+          <rect x={rx} y={y - 24} width={Math.max(1, revealW)} height={sweepHeight + 48} rx={sweepHeight * 0.25} />
         </clipPath>
       </defs>
 
@@ -47,9 +51,9 @@ export const PalmSweep: React.FC<{
       <g clipPath={`url(#${clipId})`}>
         <ellipse
           cx={x + width * 0.5}
-          cy={y + height * 0.5}
+          cy={centerY}
           rx={width * 0.56}
-          ry={height * 0.62}
+          ry={sweepHeight * 0.62}
           fill="url(#sand-sweep-light)"
           opacity={intensity}
         />
@@ -57,8 +61,8 @@ export const PalmSweep: React.FC<{
           x={x}
           y={y}
           width={width}
-          height={height}
-          rx={height * 0.24}
+          height={sweepHeight}
+          rx={sweepHeight * 0.24}
           fill={SAND_COLORS.backlitWarm}
           opacity={0.28 * intensity}
         />
@@ -66,7 +70,7 @@ export const PalmSweep: React.FC<{
 
       {/* Displaced dark sand ridge accumulated on leading/outer rim */}
       <path
-        d={`M ${edgeX.toFixed(1)} ${(y - 10).toFixed(1)} Q ${(edgeX + (direction === 'right' ? 22 : -22)).toFixed(1)} ${(y + height * 0.5).toFixed(1)} ${(edgeX - (direction === 'right' ? 10 : -10)).toFixed(1)} ${(y + height + 10).toFixed(1)}`}
+        d={`M ${edgeX.toFixed(1)} ${(y - 10).toFixed(1)} Q ${(edgeX + (direction === 'right' ? 22 : -22)).toFixed(1)} ${centerY.toFixed(1)} ${(edgeX - (direction === 'right' ? 10 : -10)).toFixed(1)} ${(y + sweepHeight + 10).toFixed(1)}`}
         fill="none"
         stroke={SAND_COLORS.sandRidge}
         strokeWidth={26}
@@ -78,9 +82,9 @@ export const PalmSweep: React.FC<{
       {active ? (
         <ellipse
           cx={edgeX + (direction === 'right' ? 32 : -32)}
-          cy={y + height * 0.5}
+          cy={centerY}
           rx={62}
-          ry={height * 0.58}
+          ry={sweepHeight * 0.58}
           fill="#160c05"
           opacity={0.42 * Math.sin(Math.PI * p)}
         />

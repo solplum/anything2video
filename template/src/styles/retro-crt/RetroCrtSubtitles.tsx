@@ -1,14 +1,15 @@
 import React from 'react';
-import {FONT_MONO, FONT_SANS, Subtitles} from '../../core';
+import {FONT_SANS, Subtitles} from '../../core';
 import {CRT_COLORS} from './palette';
 
 export const RetroCrtSubtitles: React.FC<{
   highlights?: Array<{text: string; role: 'A' | 'B'}>;
   emphasis?: string[];
+  channelLabel?: string;
 }> = ({highlights, emphasis}) => (
   <Subtitles
     theme={{
-      bandBg: CRT_COLORS.subBand,
+      bandBg: '#171a18',
       borderTop: '2px solid rgba(125, 255, 138, 0.45)',
       fontFamily: FONT_SANS,
       fontSize: 58,
@@ -21,21 +22,6 @@ export const RetroCrtSubtitles: React.FC<{
       highlights,
       emphasis,
       textShadow: '0 0 12px rgba(125, 255, 138, 0.28)',
-      bandDecor: (
-        <div
-          style={{
-            position: 'absolute',
-            left: 26,
-            top: 10,
-            fontFamily: FONT_MONO,
-            fontSize: 16,
-            color: CRT_COLORS.phosphorDim,
-            letterSpacing: '0.12em',
-          }}
-        >
-          CH01 // DECODER_OUT
-        </div>
-      ),
     }}
   />
 );

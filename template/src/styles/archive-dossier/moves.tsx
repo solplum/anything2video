@@ -21,8 +21,10 @@ export const ManilaFolderOpen: React.FC<DossierPoint & FrameSpan & {
   const {frame} = useFilm();
   const progress = easeInOutCubic(seg(frame, startFrame, endFrame));
   const tab = 'polygon(0 0, 29% 0, 35% 8%, 100% 8%, 100% 100%, 0 100%)';
+  const cosAngle = Math.cos(Math.PI * progress);
+  const frontVisible = cosAngle >= 0;
   return (
-    <div style={{position: 'absolute', left: x, top: y, width, height, perspective: width * 2.4}}>
+    <div style={{position: 'absolute', left: x, top: y, width, height}}>
       <div style={{
         position: 'absolute', inset: 0, clipPath: tab, background: '#a88b61',
       }} />
@@ -41,23 +43,24 @@ export const ManilaFolderOpen: React.FC<DossierPoint & FrameSpan & {
         }} />
         {children}
       </div>
-      <div style={{
-        position: 'absolute', inset: 0, transformStyle: 'preserve-3d',
-        transformOrigin: 'left center', transform: `rotateY(${-180 * progress}deg)`,
-      }}>
+      {frontVisible ? (
         <div style={{
-          position: 'absolute', inset: 0, clipPath: tab, backfaceVisibility: 'hidden',
+          position: 'absolute', inset: 0, clipPath: tab,
+          transformOrigin: 'left center',
+          transform: `scaleX(${Math.max(0.001, cosAngle).toFixed(4)})`,
           background: `linear-gradient(90deg, #b69b72, ${C.manila} 8%, #dbcdaf)`,
         }}>
           <div aria-hidden="true" style={{position: 'absolute', inset: '14% 4% 6%', border: '1px solid #a68c65'}} />
           {cover}
         </div>
+      ) : (
         <div aria-hidden="true" style={{
           position: 'absolute', inset: 0, clipPath: 'polygon(100% 0, 71% 0, 65% 8%, 0 8%, 0 100%, 100% 100%)',
-          backfaceVisibility: 'hidden', transform: 'rotateY(180deg)',
+          transformOrigin: 'left center',
+          transform: `scaleX(${Math.min(-0.001, cosAngle).toFixed(4)})`,
           background: 'linear-gradient(90deg, #cdb992, #dfcfac 83%, #9b805a)',
         }} />
-      </div>
+      )}
     </div>
   );
 };

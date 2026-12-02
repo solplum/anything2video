@@ -1,6 +1,5 @@
 import React from 'react';
-import {easeInCubic, hashSeed, jitter, seg, smooth, springClosed, stepFrame, useFilm, type ManifestBuilder} from '../../core';
-import {ScaleDiveLayer} from '../flat';
+import {clamp01, easeInCubic, easeInOutCubic, hashSeed, jitter, seg, smooth, springClosed, stepFrame, useFilm, type ManifestBuilder} from '../../core';
 import {CEL_COLORS as colors, CEL_PAINT, type CelTone} from './palette';
 
 interface MotionFrames {
@@ -100,6 +99,31 @@ export const CelAnticipationSlide: React.FC<MotionFrames & {
     ? -pullback * easeInCubic(seg(p, 0, slideRelease))
     : 1 - (1 + pullback) * (1 - springClosed(travel * 0.58, 14, 0.48)) * (1 - travel);
   return <div style={{transform: `translate(${dx * distance}px,${dy * distance}px)`}}>{children}</div>;
+};
+
+const ScaleDiveLayer: React.FC<MotionFrames & {
+  cx: number;
+  cy: number;
+  scaleTo?: number;
+  mode: 'dive-out' | 'emerge-in';
+  worldWidth: number;
+  worldHeight: number;
+  children: React.ReactNode;
+}> = ({startFrame, endFrame, cx, cy, scaleTo = 2.6, mode, worldWidth, worldHeight, children}) => {
+  const {frame} = useFilm();
+  const diving = mode === 'dive-out';
+  if (diving ? frame > endFrame : frame < startFrame) return null;
+
+  const p = clamp01(easeInOutCubic(seg(frame, startFrame, endFrame)));
+  const scale = diving ? 1 + (scaleTo - 1) * p : 0.45 + 0.55 * p;
+  const opacity = diving ? 1 - Math.pow(p, 1.8) : Math.min(1, p * 1.45);
+
+  return <div style={{
+    position: 'absolute', left: 0, top: 0, width: worldWidth, height: worldHeight,
+    transformOrigin: `${cx}px ${cy}px`,
+    transform: Math.abs(scale - 1) > 0.002 ? `scale(${scale.toFixed(4)})` : undefined,
+    opacity: Number(opacity.toFixed(3)), pointerEvents: 'none',
+  }}>{children}</div>;
 };
 
 export const CelMacroZoom: React.FC<MotionFrames & {

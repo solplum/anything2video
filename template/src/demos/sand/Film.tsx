@@ -381,13 +381,13 @@ const SandDemoScene: React.FC = () => {
             {/* Left schematic: vertical fluid column pressure arrows to bottom */}
             <FingerTrace d="M 330 220 L 330 690 L 690 690 L 690 220" length={1300} startFrame={352} endFrame={406} tone="amber" strokeWidth={9} />
             <FingerTrace d="M 510 260 L 510 640 M 470 595 L 510 645 L 550 595" length={520} startFrame={390} endFrame={436} tone="warm" strokeWidth={11} />
-            <FingerTraceText text="水压直抵底端" x={510} y={715} size={58} align="center" startFrame={402} endFrame={446} tone="warm" />
+            <FingerTraceText text="水压直抵底端" x={530} y={704} size={80} align="center" startFrame={402} endFrame={446} tone="bright" luminous />
 
             {/* Right schematic: rough sand grains with lateral friction contacts */}
             <SandSift cx={1400} cy={430} rx={210} ry={175} startFrame={442} endFrame={508} count={95} tone="light" seed={442} />
             <FingerTrace d="M 1220 220 L 1220 690 L 1580 690 L 1580 220" length={1300} startFrame={442} endFrame={488} tone="bright" strokeWidth={9} />
             <FingerTrace d="M 1400 320 L 1255 445 M 1400 320 L 1545 445" length={380} startFrame={486} endFrame={525} tone="bright" strokeWidth={10} />
-            <FingerTraceText text="沙粒满是摩擦" x={1400} y={715} size={58} align="center" startFrame={446} endFrame={492} tone="bright" />
+            <FingerTraceText text="沙粒满是摩擦" x={1380} y={704} size={80} align="center" startFrame={446} endFrame={492} tone="bright" luminous />
           </g>
         ) : null}
 
@@ -656,9 +656,9 @@ export const {Root} = defineFilm({
     emitSandLineEvents(manifest, {
       id: 'b2-hydro',
       text: '水压直抵底端',
-      x: 510,
-      y: 715,
-      size: 58,
+      x: 530,
+      y: 704,
+      size: 80,
       startFrame: 402,
       endFrame: 446,
       toFrame: 544,
@@ -670,9 +670,9 @@ export const {Root} = defineFilm({
     emitSandLineEvents(manifest, {
       id: 'b2-fric',
       text: '沙粒满是摩擦',
-      x: 1400,
-      y: 715,
-      size: 58,
+      x: 1380,
+      y: 704,
+      size: 80,
       startFrame: 446,
       endFrame: 492,
       toFrame: 584,

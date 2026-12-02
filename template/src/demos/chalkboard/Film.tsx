@@ -273,6 +273,7 @@ const DEFAULT_TIMELINE: Timeline = {
 
 const HOLD_END = {reverse: 254, quotient: 795, noSolution: 1100, manySolutions: 1356};
 const ZERO_TICKS = [588, 605, 622, 639, 656, 673];
+const EACH_ZERO_Y = 670;
 
 const CAM_KEYS: CameraKeyframe[] = [
   {frame: 1, cx: 700, cy: 480, zoom: 1.15},
@@ -338,7 +339,7 @@ const ChalkDemoScene: React.FC = () => {
       <ChalkText text="6 ÷ 3 = 2" x={1180} y={300} size={118} startFrame={245} endFrame={295} color="white" />
       <ChalkText text="6 - 3 - 3 = 0" x={1180} y={470} size={88} startFrame={330} endFrame={390} color="white" />
       <TrackedAccentBox kind="circle" x={1698} y={468} w={80} h={96} startFrame={392} endFrame={416} seed={19} />
-      <ChalkText text="每次减 0" x={1180} y={625} size={86} startFrame={430} endFrame={478} color="accent" />
+      <ChalkText text="每次减 0" x={1180} y={EACH_ZERO_Y} size={86} startFrame={430} endFrame={478} color="accent" />
 
       {/* B03: Chalk as measuring ruler */}
       <ChalkText text="拿 0 去量 6" x={960} y={850} size={92} startFrame={495} endFrame={555} color="white" />
@@ -478,7 +479,7 @@ export const {Root} = defineFilm({
       id: 'each-0',
       text: '每次减 0',
       x: 1180,
-      y: 625,
+      y: EACH_ZERO_Y,
       size: 86,
       startFrame: 430,
       endFrame: 478,
