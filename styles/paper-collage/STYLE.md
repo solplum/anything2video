@@ -1,6 +1,6 @@
 # 纸艺拼贴（Paper Craft Collage）— 风格书
 
-> 铺展在手工裁切垫板上的三层物理视差剪纸世界：手撕毛边卡纸、半透美纹胶带、报刊网点剪报与真实纸层投影彼此叠合，**所有剪贴元素按 12fps 逐格定格步进，同时摄像机保持 30fps 丝滑游走**，形成独特的多平面手工定格质感。
+> 铺展在手工裁切垫板上的三层物理视差剪纸世界：手撕毛边卡纸、半透美纹胶带、报刊网点剪报与真实纸层投影彼此叠合，**剪贴动作以 12fps 步进，相机以 30fps 游走**，形成独特的多平面手工定格质感。
 > 语法参考（仅限语法）：Terry Gilliam 式手工剪纸定格短片、多平面立体书（Pop-up Book）纸艺演示；严禁抄袭具体角色、恶搞幽默路线或外部摄影照片。
 
 ## 1. 本质与非我边界（Essence, and what it is not）
@@ -16,17 +16,17 @@
 ## 2. 材质与渲染（Materials & rendering）
 
 - **三层视差桌面（`LayeredParallaxStage`）**：
-  - **底层桌面**：暖牛皮纸/切割垫肌底 `#dfd2bc`，带微弱纸纤维 SVG 噪点纹与克制的 `6%` 裁切辅助刻度线，按最慢视差系数移动。
-  - **中层卡纸剪报（`1.0x` 主层）**：米白、陶土红、普鲁士蓝、芥末黄等饱和哑光卡纸片（带确定性 `hashSeed` 生成的非对称锯齿撕边 `TornPaperCutout` + 底层微偏移纸影）。
-  - **前景粘合件（`1.18x` 浅视差）**：微半透和纸胶带（`MaskingTapeStrip`，锯齿断端斜压纸角）与翻折立体页（`PaperFoldFlip`）。
+  - 底层桌面用 9% 的裁切网格提供尺度。farLayer 与背景共用世界原点，平移/缩放差量系数为 0.65。
+  - 普通 children 位于中层，按 1 倍跟随相机，用于主要卡纸和剪报。
+  - 前景装饰传入 nearLayer，以 1.15 倍产生差速。前景胶带可斜压纸角。
 - **文字安全律**：剪贴纸条内的中文主标题全部用 HTML `<div>`（`FONT_SERIF` / `FONT_SANS` `fontWeight: 700`）渲染于纸条正中，绝不在缩放 SVG 中放置大字 `<text fontWeight={900}>`。
 
 ## 3. 色彩逻辑（Colour logic）
 
 - **手工哑光卡纸秩序**：
   - **中性背景桌垫**：暖灰牛皮色 `#dfd2bc` 与手工米白卡纸 `#f7f1e3`，给足深浅对照而不刺眼。
-  - **墨炭主体线条**：深咖啡黑 `#261f1a`（替代刺目纯黑），所有纸片内结构线、插图描边和字幕正文均依托温暖墨色。
-  - **手作三彩卡纸**：陶土红 `#d65745`（热端 / 焦点问题）、普鲁士蓝 `#2f5d8c`（冷端 / 解决原理）、芥末黄 `#e2a63b`（美纹胶带 / 高亮重点词）。
+  - 墨炭色用于纸件线条，字幕则用深咖底和米白字。
+  - 陶土红与普鲁士蓝区分两条叙事线，芥末黄突出重点。默认胶带是半透明浅色。
 - **克制原则**：禁止发光荧光色、玻璃拟态、纯黑电子底；网点剪报区（`HalftoneCollageBlock`）仅用作局部纹理饰片，不可铺成整张背景。
 - **示例色板（仅作参考）**：牛皮垫 `#dfd2bc` / 卡纸白 `#f7f1e3` / 墨炭 `#261f1a` / 陶土红 `#d65745` / 普鲁士蓝 `#2f5d8c` / 芥末黄 `#e2a63b`。
 
@@ -34,14 +34,14 @@
 
 - **字体栈**：卡纸剪裁大标题首选温润有力的 `Noto Serif SC`（`FONT_SERIF`，有手作纸本温度）；步骤标签与数值可选 `Noto Sans SC`（`FONT_SANS`）配裁切字条框。
 - **字号规范（1080p）**：剪报主标题 `60–86px`；纸条步骤标题 `48–62px`；图解注解 `>= 42px`（硬底线 `>= 40px`）。
-- **字幕带融合**：底部 `170px`（`y = 910..1080`）化为一条压在桌面最前方的深咖色裁切卡纸底带（`#261f1a` 配暖牛皮金线顶边），米白 `FONT_SERIF` `58px` 字幕，陶土红与芥末黄高亮块自动匹配高对比文字；任何剪纸角与胶带底边严禁垂落进 `y >= 900`。
-- **阅读时长底线**：各纸条自完整落定起保留 `>= max(1.8s, 汉字数/4.5 + 其他字符/15 + 1.0s)`。
+- **字幕带融合**：底部 `170px`（`y = 910..1080`）化为一条压在桌面最前方的深咖色裁切卡纸底带（`#261f1a` 配暖牛皮金线顶边），米白 `FONT_SERIF` `58px` 字幕，陶土红与芥末黄高亮块分别用白字和深咖字；任何剪纸角与胶带底边严禁垂落进 `y >= 900`。
+- **阅读时间**。从字写完、数字稳定或遮挡解除起，制作时留足 `max(1.8, CJK/4.5 + 其他/15 + 1)` 秒。1.8 秒是风格要求，check 只核对登记区间与公式。运镜、裁切和字幕遮挡须看画面。
 
 ## 5. 运动质感（Motion quality）
 
 - **12fps 步进美学（`step12(frame)`）**：
-  - 所有剪纸零件入场平移、斜角拍落、微微手工呼吸偏转（`±1.1°`）均经过时间步进取整，让每个物件自带手工定格动画的轻快节奏与真实物理重量。
-  - 美纹胶带从一端斜扫拍牢瞬间伴随轻微纸面下压定格；翻页组件以立体透视翻折展开。
+  - `boilTilt` 默认幅度 0.8°，手撕纸块使用 0.55°，纸件微转与相机运动分开。
+  - 胶带自行展开；需要纸面下压时另行编排。
 - **30fps 平滑摄像机**：镜头推拉与三层视差保持原生 `30fps` 纵深巡游，与 `12fps` 零件步进形成迷人的「定格部件 × 流畅摄影机」张力，保证画面既有手感又不卡顿、丰富度充沛。
 
 ## 6. 镜头语法（Camera grammar）
@@ -55,39 +55,70 @@
 
 ## 7. 声音与拟音（Sound palette）
 
-- **自动配乐**：固定选用 `calm` 情绪轻松温暖原声木吉他/轻打击配乐（双遍 `-16 ± 1 LUFS`，真峰值 `<= -1.5 dBFS`）。
-- **程序化 Foley（`scripts/foley.py`）**：
-  - `paper_tear`：干脆清冽的手撕厚卡纸声，绑定每片 `TornPaperCutout` 落桌生成帧；
-  - `tape_pull`：细微粘胶带拉扯撕断质感声，精准落在 `MaskingTapeStrip` 贴合角边帧；
-  - `paper_flip`：较厚纸页翻折扑动声，绑定 `PaperFoldFlip` 翻开瞬间；
-  - `thud` / `click`：零件按压落桌轻叩与开关卡扣声，随纸片所在世界 X 坐标映射左右声像。
+建议 `script.mood` 取 `calm`。`emitCollageTextEvents` 登记标题，`sound` 可选 `paper_tear`、`paper_flip`、`tape_pull`、`click`、`thud`、`none`，默认在 `startFrame` 发一次 `paper_tear`。独立贴胶带、翻页等动作直接调用 `manifest.event`，同一落点避免重复登记。
+
+| Foley 事件 | 合成与登记 |
+|---|---|
+| `paper_tear`、`paper_flip` | 两者与 `page_turn` 共用 1200–5600 Hz 纸响与稀疏裂响算法；按撕纸或翻折节拍登记。 |
+| `tape_pull` | 1800–6800 Hz 带通噪声，带 38 Hz 脉动；在贴胶带动作起点登记。 |
+| `thud` | 与 `slam`、`hit` 共用下滑低音和瞬态；在纸件落桌时登记。 |
+| `click` | 1650 × `pitch` Hz 衰减短音叠高通噪声；用于卡扣。 |
+
+自动配乐按稿件的 mood 选曲，−19 dB 是侧链压缩前的基础增益。Foley 合成按 type 选择算法，pan 默认居中；需要声像偏移时显式登记。
 
 ## 8. 介质独有动作（Native moves）
 
 1. **手撕毛边卡纸块（`TornPaperCutout`）**：由确定性 `hashSeed` 生成真实起伏锯齿纸缘配实体投影，以 `12fps` 轻跳拍落桌面并伴 `paper_tear`。适用举例：热端蒸发器纸片登场；散射分子剪纸圆阵；历史工具拆解零件卡。
 2. **美纹纸胶带封角（`MaskingTapeStrip`）**：微半透和纸胶带自一端斜向抹平粘住两片剪纸交界处，锁固因果联系。适用举例：把「压缩升温」与「散热片」黏合串联；固定「观测窗口」相框；标封关键误差结论条。
-3. **卡纸折页翻开（`PaperFoldFlip`）**：带透视立体折痕的封面卡片沿中缝一格一格 `12fps` 翻折打开，揭露内层机关插图。适用举例：揭开冰箱背板露出冷凝管；翻开表层蓝天揭露背后分子碰撞；折页展开前后阶段对比。
+3. **翻折纸件**。`PaperFoldFlip` 让子项绕左边或上边从 −86° 翻平。中缝、底页和合拢过程由作者安排。
 4. **网点剪报拼贴片（`HalftoneCollageBlock`）**：带老式印刷圆点底纹的斜放小纸片作为材质衬托贴块，增加拼贴丰富层次。适用举例：阳光光谱色阶裁剪带；压力梯度密度切片；纹理质感垫底标签。
 5. **三层桌面视差（`LayeredParallaxStage`）**：底层桌面、中景卡纸与前景贴饰按不同倍率随镜头位移错落流动，呈现真实纵深厚度。适用举例：跨区巡游展现整套物理循环桌景；多阶段时间线铺陈。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
 - **纸片叠太多层导致文字看糊或被投影挡住**：斜压胶带或相邻撕边卡片边缘若盖住文字起笔就会触发阅读障碍；**修法**：胶带仅贴在纸片外四角且远离文字安全框（留足 `>= 40px` 内边距）。
-- **全片都斜 15° 变得杂乱难读**：过多乱斜角度会让人眼晕；**修法**：单块纸片微倾斜控制在 `±1°..±3.5°` 之间，确保主要中文标题横平易读，斜度感交由胶带和拼贴角饰承担。
+- **全片都斜 15° 变得杂乱难读**：过多乱斜角度会让人眼晕；**修法**：单块纸片微倾斜控制在 `±1°..±3.5°` 之间，把较大倾角留给胶带和角饰。
 - **12fps 步进与静态持留造成局部丰富度不足**：若单幕停顿过久无翻页或新纸条拍落，像素差会跌落；**修法**：合理编排手撕零件依次贴合、折页展开与 30fps 镜头平滑视差，确保每 2.5s 皆有鲜活手工变化。
 
 ## 10. 引擎接口（Engine）
 
-- 模块目录：`template/src/styles/paper-collage/`
-  - `palette.ts`（`COLLAGE_COLORS`）、`stage.tsx`（`LayeredParallaxStage` 含远/中/近三层视差插槽）、`typography.tsx`（`CutoutHeadline`、`emitCollageTextEvents`）、`moves.tsx`（`step12`、`boilTilt`、`TornPaperCutout`、`MaskingTapeStrip`、`PaperFoldFlip`、`HalftoneCollageBlock`）、`PaperCollageSubtitles.tsx`。
+[风格导出](../../template/src/styles/paper-collage/index.ts)。将示例保存为本片 `Film.tsx` 同目录的 `Scene.tsx`，在 `Film.tsx` 导入 Scene 与 buildManifest，传给 `defineFilm({style, slug, defaultScript, defaultTimeline, buildManifest, Component: Scene})` 并移除未创作桩。示例时间轴为 145 帧，预览时设置相应的 defaultTimeline。实片将示例帧替换为本片语音标记。
+
+元数据阶段先调用 buildManifest 登记可读文字及独立拟音，再渲染 JSX。组件与清单共用 1 基创作帧（Remotion 物理帧加一）。
 
 ```tsx
-<LayeredParallaxStage cam={cam} worldWidth={5400} worldHeight={2200}>
-  <TornPaperCutout x={420} y={240} width={860} height={520} tiltDeg={-1.8} startFrame={12} endFrame={26} paper="cream">
-    <CutoutHeadline text="热量只能从高温流向低温？" x={40} y={36} size={62} />
-  </TornPaperCutout>
-  <MaskingTapeStrip x={410} y={228} length={160} angleDeg={-32} startFrame={28} endFrame={38} />
-</LayeredParallaxStage>
+import type {BuildManifestContext} from '../../core';
+import {
+  LayeredParallaxStage, TornPaperCutout, CutoutHeadline, MaskingTapeStrip,
+  PaperCollageSubtitles, emitCollageTextEvents,
+} from '../../styles/paper-collage';
+
+const cam = {cx: 960, cy: 540, zoom: 1};
+const entrance = {startFrame: 12, endFrame: 26};
+const title = {text: '热量只能从高温流向低温？', x: 40, y: 36, size: 62};
+
+export function buildManifest({manifest, timeline}: BuildManifestContext) {
+  emitCollageTextEvents(manifest, {
+    ...title, id: 'question', x: 420 + title.x + 32, y: 240 + title.y + 14,
+    startFrame: entrance.startFrame, endFrame: 28, toFrame: timeline.totalFrames,
+    cam, sound: 'paper_tear', pan: -0.4,
+  });
+  manifest.event({type: 'tape_pull', frame: 28, pan: -0.5});
+}
+
+export function Scene() {
+  const tape = <MaskingTapeStrip x={410} y={228} length={160} angleDeg={-32}
+    startFrame={28} endFrame={38} />;
+  return <>
+    <LayeredParallaxStage cam={cam} worldWidth={5400} worldHeight={2200} nearLayer={tape}>
+      <TornPaperCutout x={420} y={240} width={860} height={520} tiltDeg={-1.8}
+        {...entrance} paper="cream">
+        <CutoutHeadline {...title} {...entrance} />
+      </TornPaperCutout>
+    </LayeredParallaxStage>
+    <PaperCollageSubtitles />
+  </>;
+}
 ```
 
 ## 11. 变化空间（Variation space）
@@ -95,8 +126,8 @@
 每次创作须结合主题规划纸桌地图、折页层次与红蓝/双彩配色分工；以下远离示范片的路径仅供参考：
 - **3 种结构**：1）正反翻页拆解结构（一张巨大主图居中，三次 `PaperFoldFlip` 逐层剥开表皮看到底层机制）；2）手撕清单排雷结构（桌左侧列满剪报误区并逐个撕边划去，右侧用胶带拼出正确链路）；3）双桌对比拼贴（上半桌蓝纸页 vs 下半桌红纸页平行展开最终由长胶带桥接合并）。
 - **3 种开场**：1）空白牛皮桌面上大片标题卡纸「啪」一声由远及近 `12fps` 落定并被两条斜胶带黏牢；2）一只折叠信封式的 `PaperFoldFlip` 缓缓打开吐出全片首张问题卡片；3）先贴近某个局部网点剪报，随即拉远揭晓整个桌面全景。
-- **3 种结尾**：1）所有手工零件用一条横贯全幅的美纹胶带闭环锁定并略收桌面全景；2）合上最后一个 `PaperFoldFlip` 折页，只余封面上干净印着一句话结论；3）镜头滑到桌面最右端空白处，贴上一枚小型手撕总结便签微晃定格。
+- **3 种结尾**：1）所有手工零件用一条横贯全幅的美纹胶带闭环锁定并略收桌面全景；2）另编合页动作收起末页，只余封面上干净印着一句话结论；3）镜头滑到桌面最右端空白处，贴上一枚小型手撕总结便签微晃定格。
 
 ---
 
-示范片拆解：见 [DEMO.md](DEMO.md)（写完 `treatment.md` 后再阅读）。
+示范片拆解：见 [DEMO.md](DEMO.md)（写好 treatment 初稿后再阅读）。

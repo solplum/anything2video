@@ -33,7 +33,7 @@
       "id": "sketch",
       "name": "线稿图解",
       "family": "medium",
-      "summary": "浅色制图纸研究笔记，钢笔笔尖跟随按长度描出，配引线圆点、尺寸线与排线阴影",
+      "summary": "浅色制图纸研究笔记，钢笔逐笔描线，可选笔尖指示，配引线圆点、尺寸线与排线阴影",
       "poster": "posters/sketch.jpg",
       "posterExists": true,
       "implemented": true
@@ -87,7 +87,7 @@
       "id": "print",
       "name": "印刷质感",
       "family": "editorial",
-      "summary": "整版多栏报纸深绯红加墨黑全衬线排版，套印错位对准、滚筒逐行印出与网点插图",
+      "summary": "整版多栏报纸深绯红与墨黑衬线标题，套印错位对准、滚筒逐行印出与网点插图",
       "poster": "posters/print.jpg",
       "posterExists": true,
       "implemented": true

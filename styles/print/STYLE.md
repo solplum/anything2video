@@ -1,22 +1,22 @@
 # 印刷质感（Swiss Print & Broadsheet）— 风格书
 
-> 一张全衬线排版的多栏大幅报纸版面：深绯红与浓墨黑印在微泛旧的米色新闻纸上，镜头沿着直栏深潜、横跳栏线、贴近粗细分割线；以网点矩阵替代表面照片，借双色套印错位对准和滚筒压印完成视觉聚焦。
-> 语法参考（仅限语法）：瑞士国际版式（Swiss Typography）、百年胶印报刊头版与孔版（Risograph）双色套印工艺；严守全衬线、新闻纸米底配墨黑与深绯红，禁用现代无衬线 UI 与悬浮卡片。
+> 一张以衬线字为主的多栏大幅报纸版面：深绯红与浓墨黑印在微泛旧的米色新闻纸上，镜头沿着直栏深潜、横跳栏线、贴近粗细分割线；以网点矩阵替代表面照片，借双色套印错位对准和滚筒压印完成视觉聚焦。
+> 语法参考（仅限语法）：瑞士国际版式（Swiss Typography）、百年胶印报刊头版与孔版（Risograph）双色套印工艺；以衬线字排版，新闻纸米底配墨黑与深绯红，禁用现代无衬线 UI 与悬浮卡片。
 
 ## 1. 本质与非我边界（Essence, and what it is not）
 
 - **整版多栏报纸宇宙**：全片是一张严丝合缝的高密度报纸全版（如 `3400×2400`），设有报头双线、分栏竖线、栏题横杠、裁切十字靶标与边注编码；镜头不再一屏一张居中卡，而是**顺着栏位往下潜、横跃栏分隔线、俯冲放大引语框**。
-- **严格双墨全衬线纪律**：全片文字 **100% 使用衬线体（`FONT_SERIF`）**；色彩严守**新闻纸米底 + 浓油墨黑 + 深绯红**三元结构，绝不乱入科技青、亮橙或荧光紫。
-- **网点替代表像（Halftone Graphics）**：报纸上没有矢量光滑渐变块或照片——光线分布、立体明暗或数据柱形全部通过**规律斜角且大小随密度变化的印刷网点（Ben-Day dots）**呈现。
+- **报刊字阶**。正文、数字与主标题以衬线排版建立报纸层次；印章可使用汉字轮廓。
+- **双色套印**。以错位后套准表现校对，用交错网点模拟连续灰阶。
 - **非我边界**：不是暗色科技或扁平卡片，也不是大字排版（`kinetic-type`）的纯平切页，而是带着机械滚筒压痕、油墨套准和纸纤维的铅字印刷美学。
 
 ## 2. 材质与渲染（Materials & rendering）
 
 - **新闻纸世界坐标（随跨栏镜头深度游走）**：
   - 基底呈温暖微旧新闻纸米黄（`#efe7d5`），叠加静态纸纤与轻微油墨斑点 `<pattern>`，版面四角点缀传统校对十字靶标（`RegistrationMark`）。
-  - **多栏分割体系**：用 `1px–4px` 实线与双线划分主报头、头版栏、跨栏通栏与正文栏，栏间保持严谨印刷栏距（gutter）。
+  - 栏线包含 5 px 与 1.8 px 线宽；BroadsheetStage.columnRuleEndY 指定竖栏线的世界坐标终点，默认 worldHeight − 64。
 - **双板叠加逻辑**：黑色主版（`#171514`）承载正文、衬线标题、栏线与主体网点；深绯红专色版（`#9b1d20`）专职高潮数字、引语框粗横线、套印靶与编辑印章。
-- **性能优化**：网点阵列以确定性小圆点绘制（单组 `<= 180` 点），禁用大半径卷积滤镜，确保单帧 `<= 110ms`。
+- 网点以小圆绘制。每组 180 点和平均 110 ms/帧均为作者的性能预算。
 - **屏幕固定层**：底部 `170px` 字幕带以印刷边栏条贴底固定。
 
 ## 3. 色彩逻辑（Colour logic）
@@ -30,18 +30,18 @@
 
 ## 4. 字体与字幕（Type & subtitles）
 
-- **100% 全衬线纪律**：
-  - **报头与通栏标题（72–148px）**：全部采用厚重醒目全衬线宋体（`FONT_SERIF`）配粗细分割线。
+- **衬线字阶与印记**
+  - 创作通栏标题可用 72–148 px，舞台装饰报头与期号分别为 38 和 22 px。
   - **引语与数字（44–108px）**：使用全衬线大号数字与上下粗横杠（`PullQuoteBox`），禁用无衬线几何字或圆角徽章。
   - **栏内摘要（40–56px）**：所有声明进屏上文字块的字号一律 `>= 40px`（不堆砌看不清的 18px 假小字）。
 - **字幕带规范**：
-  - 底部 `170px`（`y = 910..1080`）为新闻纸色带配双细线顶边，`FONT_SERIF` `>= 58px` 墨黑字，关键词用深绯红（`#9b1d20`）高亮；非字幕内容严禁进入 `y >= 910`。
-  - 文本块印出后的完整停留时长须 `>= max(1.8s, 汉字数 / 4.5 + 其他字符 / 15 + 1.0s)`。
+  - 新闻纸字幕带配双线顶边，墨黑衬线字，A/B 高亮分别为深绯红和炭灰。
+- **阅读时间**。从字写完、数字稳定或遮挡解除起，制作时留足 `max(1.8, CJK/4.5 + 其他/15 + 1)` 秒。1.8 秒是风格要求，check 只核对登记区间与公式。运镜、裁切和字幕遮挡须看画面。
 
 ## 5. 运动质感（Motion quality）
 
-- **机械压印的顿挫感**：文字与网点不是漂浮淡入，而是由**压印滚筒匀速扫压印出**或**双色印版精准咬合对准（`easeOutCubic` 短促锁位）**。
-- **套印对齐节奏**：红黑两版先保留明显错位（约 `±14px`）停顿 0.15s，随后在 `0.28s` 内啪地归零咬合，制造强烈的聚焦感。
+- 滚筒按三次缓动扫印；标题及引语的内置进场也会改变透明度。
+- 红版默认错位 (16,−10)，黑版向反向移动该偏移的 35%。用 startFrame、snapStart、snapEnd 安排停顿与套准。
 - **剪报与盖章**：剪报带锯齿纸边小角度滑入卡位（无果冻回弹），盖章干脆垂直压纸停顿。
 
 ## 6. 镜头语法（Camera grammar）
@@ -51,58 +51,86 @@
   - **下潜深读（Column Dive）**：垂直向下沿单栏推进（如 `cy 480 → 1450`）读取标题、网点图与引语；
   - **跨栏跳切（Column Jump）**：干脆横向跃过分栏竖线（`cx 820 → 1950`）转入邻栏对照；
   - **对焦推近与全版俯瞰**：推至 `zoom 1.25–1.35` 看网点细节或套印对齐，结尾拉远俯瞰多栏全版。
-- **硬约束**：主体占比 `>= 1/3`；禁用模糊推镜或粉笔擦除，只用跨栏横跳、纵向潜栏、滚筒压印与剪报贴合转场。
+- **硬约束**：主体高度占全画幅高度 `>= 1/3`；禁用模糊推镜或粉笔擦除，只用跨栏横跳、纵向潜栏、滚筒压印与剪报贴合转场。
 
 ## 7. 声音与拟音（Sound palette）
 
-- **配乐**：默认 `knowledge` 情绪，兼具理性节拍与编纂厚重度；成片 `-16 ± 1 LUFS` / `<= -1.5 dBTP`，旁白闪避 `-19 dB`（`release = 1400ms`）。
-- **程序化 Foley（`scripts/foley.py`）**：
-  - `roll`：低沉持续的印刷滚筒扫纸摩擦加终位轻扣；
-  - `click`：活字卡位与套印双版对齐的清脆机械卡扣音；
-  - `paper_tear`：锯齿剪报裁纸纤维脆裂声；
-  - `stamp`：深绯红编辑校对章砸纸顿响；
-  - `page_turn`：大幅报纸翻页厚纸沙响。
+建议 `script.mood` 取 `knowledge`。`emitPrintTextEvents` 登记文字，`sound` 可选 `roll`、`click`、`stamp`、`none`，默认在文字的 `startFrame` 发 `click`。若声音应在**完成套准**时响，标题取 `sound:'none'`，再在 `snapEnd` 对应位置直接登记。
+
+| Foley 事件 | 合成与登记 |
+|---|---|
+| `roll` | 95–420 Hz 滚动噪声，末段叠 130 Hz 停靠声；可随滚筒标题登记。 |
+| `click` | 1650 × `pitch` Hz 短音叠高频瞬态；在套准完成时直接登记。 |
+| `paper_tear`、`page_turn` | 与 `paper_flip` 共用滤波纸响加裂响；剪报、翻页动作直接登记。这两个名称不属于文字助手的 `sound` 选项。 |
+| `stamp` | 下坠低音叠 500–2400 Hz 纸响；用文字助手或在着纸帧直接登记一次。 |
+
+自动配乐按稿件的 mood 选曲，−19 dB 是侧链压缩前的基础增益。Foley 合成按 type 选择算法，pan 默认居中；需要声像偏移时显式登记。
 
 ## 8. 介质独有动作（Native moves）
 
-1. **套印错位后对准聚焦（`RegistrationSnap`）**：深绯红与油墨黑两版错开 `±14px` 随后迅速咬合归零并触发 `click`，瞬间聚拢视觉焦点。
+1. **套印聚焦**。`RegistrationSnap` 调用 renderPlate(tone) 绘两版，回调需用 tone 着色。示例从 96 到 112 帧完成套准，共 16 个帧间隔。
    - **适用举例**：① 把含糊直觉“啪”地校对成精准物理量；② 重点数据说出瞬间套准定格；③ 纠正谬误的视觉校正。
-2. **滚筒逐行印出（`PressRollerPrint`）**：压印滚筒杆纵向/横向扫过版面，扫过处标题与栏线瞬间显影并触发 `roll`。
+2. **逐行印出**。`PressRollerPrint` 让滚筒与裁切边同步推进，适合通栏标题。
    - **适用举例**：① 头版通栏巨型报头压印诞生；② 随旁白逐段“新印上版”；③ 对比栏逐行出字。
-3. **网点长大显影（`HalftoneGrow`）**：斜角 `45°` 印刷网点阵列按目标密度函数逐帧从针点长大成饱满圆点，用疏密取代照片或渐变。
+3. **网点显影**。`HalftoneGrow` 默认 16×10 个交错行列的圆点。数量由 cols、rows 控制，斜网角度需另行编排。
    - **适用举例**：① 演示报纸照片用网点大小模拟灰阶；② 上下网点对比散射强弱或人眼敏度；③ 绘出球体或弧面光影。
-4. **剪报拼入（`ClippingCutout`）**：带锯齿裁切边、略深纸色的剪报块滑入栏位卡紧并触发 `paper_tear`。
+4. **剪报拼入**。`ClippingCutout` 将带锯齿边缘的剪报移入栏位。
    - **适用举例**：① 引入历史实验数据；② 把关键反例做成醒目剪报压在辅栏；③ 印刷风核心摘要区块。
-5. **红印编辑盖章（`EditorialStamp`）**：双线粗框深绯红印章压落版心或剪报角，落定判定字并触发 `stamp`。
+5. **编辑印章（`EditorialStamp`）**。印文可用显式收集的汉字笔画轮廓，配合压印用于定论。
    - **适用举例**：① 给误区猜想盖「谬」章；② 给核心定律批「证」；③ 全版拉远后红印封版定论。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
 - **塞 18px 假报纸小字导致不可读**：`readcheck` 硬性要求文字 `>= 40px`；应把版面做成海报级大幅头版，正文提炼为 `42–56px` 粗衬线句，配 `>= 100px` 报头与大片网点图。
-- **混入无衬线或圆角卡片**：一旦用 `FONT_SANS` 或阴影圆角框即刻退化成网页；全片严守 `FONT_SERIF` 与直角分割线。
+- **混入无衬线或圆角卡片**：一旦用 `FONT_SANS` 或阴影圆角框即刻退化成网页；标题用 `FONT_SERIF` 与直角栏线，印章可按笔画轮廓绘制。
 - **单栏死盯不变（`richness < 7`）**：靠跨栏跳切、潜栏下移、滚筒压印和网点动态长大保持充沛画面变化。
 - **错位长期不归零**：`RegistrationSnap` 错位态仅作短促悬念（`0.2–0.5s`），必须迅速归零锁死。
 
 ## 10. 引擎接口（Engine）
 
-引擎源码位于 [template/src/styles/print/](../template/src/styles/print/index.ts)：
+[风格导出](../../template/src/styles/print/index.ts)。将示例保存为本片 `Film.tsx` 同目录的 `Scene.tsx`，在 `Film.tsx` 导入 Scene 与 buildManifest，传给 `defineFilm({style, slug, defaultScript, defaultTimeline, buildManifest, Component: Scene})` 并移除未创作桩。示例时间轴为 181 帧，预览时设置相应的 defaultTimeline。实片将示例帧替换为本片语音标记。
 
-- `BroadsheetStage`（`broadsheet.tsx`）：新闻纸大版面、纸纤底纹、校对十字靶标、报头分割与多栏竖线辅助。
-- `PressHeadline` / `PullQuoteBox` & `emitPrintTextEvents`（`typography.tsx`）：全衬线标题、双线引语框及 `readcheck` + 音效注册。
-- 5 大动作（`moves.tsx`）：`RegistrationSnap`、`PressRollerPrint`、`HalftoneGrow`、`ClippingCutout`、`EditorialStamp`。
-- `PrintSubtitles`（`PrintSubtitles.tsx`）：新闻纸双细线全衬线底部字幕带。
+元数据阶段先调用 buildManifest 登记可读文字及独立拟音，再渲染 JSX。组件与清单共用 1 基创作帧（Remotion 物理帧加一）。
 
 ```tsx
-<BroadsheetStage cam={cam} worldWidth={3400} worldHeight={2200}>
-  <PressRollerPrint x={120} y={140} width={1500} height={240} startFrame={12} endFrame={46}>
-    <PressHeadline text="小圆点里的大世界" x={870} y={185} size={118} align="center" />
-  </PressRollerPrint>
-  <RegistrationSnap dx={14} dy={-8} snapStart={96} snapEnd={112}>
-    <PressHeadline text="半色调网点" x={620} y={420} size={86} tone="crimson" />
-  </RegistrationSnap>
-  <HalftoneGrow x={180} y={560} width={560} height={300} cols={18} rows={10} mode="gradient-lr" startFrame={120} endFrame={180} />
-</BroadsheetStage>
-<PrintSubtitles highlights={[{text: '网点', role: 'A'}]} />
+import type {BuildManifestContext} from '../../core';
+import {
+  BroadsheetStage, PressRollerPrint, PressHeadline, RegistrationSnap,
+  HalftoneGrow, PrintSubtitles, emitPrintTextEvents,
+} from '../../styles/print';
+
+const cam = {cx: 960, cy: 540, zoom: 1};
+const headline = {text: '小圆点里的大世界', x: 870, y: 185, size: 118, align: 'center'} as const;
+const register = {text: '半色调网点', x: 620, y: 420, size: 86};
+const roller = {startFrame: 12, endFrame: 46};
+const snap = {startFrame: 90, snapStart: 96, snapEnd: 112};
+
+export function buildManifest({manifest, timeline}: BuildManifestContext) {
+  const toFrame = timeline.totalFrames;
+  emitPrintTextEvents(manifest, {
+    ...headline, id: 'headline', cam, toFrame, startFrame: roller.startFrame,
+    endFrame: roller.endFrame, sound: 'roll', pan: -0.1,
+  });
+  emitPrintTextEvents(manifest, {
+    ...register, id: 'register', cam, toFrame, startFrame: snap.startFrame,
+    endFrame: snap.snapEnd, sound: 'none',
+  });
+  manifest.event({frame: snap.snapEnd, type: 'click', pan: -0.15});
+}
+
+export function Scene() {
+  return <>
+    <BroadsheetStage cam={cam} columnRuleEndY={1320} worldWidth={3400} worldHeight={2200}>
+      <PressRollerPrint x={120} y={140} width={1500} height={240} {...roller}>
+        <PressHeadline {...headline} {...roller} />
+      </PressRollerPrint>
+      <RegistrationSnap {...snap} renderPlate={tone => <PressHeadline {...register} tone={tone} />} />
+      <HalftoneGrow x={180} y={560} width={560} height={300} cols={18} rows={10}
+        mode="gradient-lr" startFrame={120} endFrame={180} />
+    </BroadsheetStage>
+    <PrintSubtitles highlights={[{text: '网点', role: 'A'}]} />
+  </>;
+}
 ```
 
 ## 11. 变化空间（Variation space）
@@ -113,4 +141,4 @@
 
 ---
 
-示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写完 `treatment.md` 后再阅读）。
+示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写好 treatment 初稿后再阅读）。

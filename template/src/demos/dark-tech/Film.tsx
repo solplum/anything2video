@@ -248,16 +248,16 @@ const CAM_KEYS: CameraKeyframe[] = [
   {frame: 1, cx: 1000, cy: 500, zoom: 0.96},
   {frame: 255, cx: 1000, cy: 500, zoom: 1.05, ease: 'inOutCubic'},
   // Act 2 (Zone 3600, 500): Blur push across to satellite wireframe -> solid (Special Relativity)
-  {frame: 274, cx: 3600, cy: 500, zoom: 1.0, ease: 'outExpo'},
+  {frame: 270, cx: 3600, cy: 500, zoom: 1.0, ease: 'cut'},
   {frame: 510, cx: 3600, cy: 500, zoom: 1.07, ease: 'inOutCubic'},
   // Act 3 (Zone 3600, 2200): Vertical optical drop into gravity well focus rack (General Relativity)
-  {frame: 540, cx: 3600, cy: 2200, zoom: 1.02, ease: 'inOutCubic'},
+  {frame: 518, cx: 3600, cy: 2200, zoom: 1.02, ease: 'cut'},
   {frame: 780, cx: 3600, cy: 2200, zoom: 1.07, ease: 'inOutCubic'},
-  // Act 4 (Zone 6200, 500): Pan to glowing net divergence curves & 11.4 km error
-  {frame: 810, cx: 6200, cy: 500, zoom: 0.98, ease: 'inOutCubic'},
+  // Act 4 (Zone 6200, 500): Cut to glowing net divergence curves & 11.4 km error
+  {frame: 792, cx: 6200, cy: 500, zoom: 0.98, ease: 'cut'},
   {frame: 1068, cx: 6200, cy: 500, zoom: 1.03, ease: 'inOutCubic'},
   // Act 5 (Zone 6200, 2200): Vertical drop into 4-satellite convergence lock
-  {frame: 1100, cx: 6200, cy: 2200, zoom: 1.0, ease: 'inOutCubic'},
+  {frame: 1077, cx: 6200, cy: 2200, zoom: 1.0, ease: 'cut'},
   {frame: 1405, cx: 6200, cy: 2200, zoom: 0.94, ease: 'linear'},
 ];
 
@@ -284,9 +284,9 @@ const DarkTechDemoScene: React.FC = () => {
   // Orbiting satellite beacon in Act 1
   const orbitAngle = -0.9 + (frame - 1) * 0.014;
   const satOrbX = 1000 + Math.cos(orbitAngle) * 305;
-  const satOrbY = 470 + Math.sin(orbitAngle) * 305;
+  const satOrbY = 355 + Math.sin(orbitAngle) * 305;
 
-  const act1Targets = React.useMemo(() => ringTargets(1000, 470, 305, 28), []);
+  const act1Targets = React.useMemo(() => ringTargets(1000, 355, 305, 28), []);
   const act5Targets = React.useMemo(() => ringTargets(6200, 2210, 225, 24), []);
 
   // Telemetry curves for Act 4 (x: 5620..6500, baseline y=500)
@@ -317,12 +317,12 @@ const DarkTechDemoScene: React.FC = () => {
 
   // Gravity gradient line in Act 3
   const gravPts: Array<[number, number]> = [
-    [3320, 2460],
-    [3440, 2340],
-    [3560, 2225],
-    [3680, 2125],
-    [3820, 2040],
-    [3960, 1985],
+    [2920, 2460],
+    [3022, 2350],
+    [3124, 2248],
+    [3230, 2160],
+    [3335, 2100],
+    [3440, 2055],
   ];
 
   const act2MotionOffset = (frame - 280) * 1.4;
@@ -349,8 +349,8 @@ const DarkTechDemoScene: React.FC = () => {
             height={WORLD_HEIGHT}
             style={{position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none'}}
           >
-            <circle cx={1000} cy={470} r={305} fill="rgba(45, 226, 230, 0.08)" stroke={DARK_TECH_COLORS.cyan} strokeWidth={2.5} opacity={0.8} />
-            <circle cx={1000} cy={470} r={190} fill="rgba(16, 27, 48, 0.65)" stroke={DARK_TECH_COLORS.hairline} strokeWidth={2.5} strokeDasharray="8 10" />
+            <circle cx={1000} cy={355} r={305} fill="rgba(45, 226, 230, 0.08)" stroke={DARK_TECH_COLORS.cyan} strokeWidth={2.5} opacity={0.8} />
+            <circle cx={1000} cy={355} r={190} fill="rgba(16, 27, 48, 0.65)" stroke={DARK_TECH_COLORS.hairline} strokeWidth={2.5} strokeDasharray="8 10" />
             <circle cx={satOrbX} cy={satOrbY} r={18} fill={DARK_TECH_COLORS.amber} opacity={0.35} />
             <circle cx={satOrbX} cy={satOrbY} r={7.5} fill="#ffffff" stroke={DARK_TECH_COLORS.amber} strokeWidth={3} />
           </svg>
@@ -361,7 +361,7 @@ const DarkTechDemoScene: React.FC = () => {
             suffix=" μs"
             caption="每日原子钟净误差"
             x={1000}
-            y={340}
+            y={225}
             size={122}
             startFrame={1}
             lockFrame={Math.max(40, f38)}
@@ -386,8 +386,8 @@ const DarkTechDemoScene: React.FC = () => {
         </BlurPushTransition>
 
         {/* ================= ACT 2 (B02): WIREFRAME -> SOLID -7 us ================= */}
-        {frame >= 260 && frame <= 550 ? (
-          <BlurPushTransition startFrame={262} endFrame={288} direction="in" originX={3600} originY={500}>
+        {frame >= 246 && frame <= 550 ? (
+          <BlurPushTransition startFrame={246} endFrame={270} direction="in" originX={3600} originY={500}>
             <svg
               width={WORLD_WIDTH}
               height={WORLD_HEIGHT}
@@ -412,8 +412,8 @@ const DarkTechDemoScene: React.FC = () => {
             <WireframeToSolid
               d={SAT_PATH}
               length={2100}
-              startFrame={276}
-              wireEndFrame={342}
+              startFrame={250}
+              wireEndFrame={318}
               solidStartFrame={352}
               solidEndFrame={394}
               tone="cyan"
@@ -452,9 +452,9 @@ const DarkTechDemoScene: React.FC = () => {
         ) : null}
 
         {/* ================= ACT 3 (B03): FOCUS RACK +45 us ================= */}
-        {frame >= 515 && frame <= 815 ? (
+        {frame >= 495 && frame <= 815 ? (
           <g>
-            <FocusRack focusStart={535} focusEnd={575} mode="out" maxBlur={6} minOpacity={0.22}>
+            <FocusRack focusStart={495} focusEnd={532} mode="out" maxBlur={6} minOpacity={0.22}>
               <svg
                 width={WORLD_WIDTH}
                 height={WORLD_HEIGHT}
@@ -466,10 +466,10 @@ const DarkTechDemoScene: React.FC = () => {
               </svg>
             </FocusRack>
 
-            <FocusRack focusStart={535} focusEnd={575} mode="in" maxBlur={6} minOpacity={0.2}>
+            <FocusRack focusStart={495} focusEnd={532} mode="in" maxBlur={6} minOpacity={0.2}>
               <GlowDataLine
                 points={gravPts}
-                startFrame={545}
+                startFrame={496}
                 endFrame={735}
                 tone="amber"
                 strokeWidth={5}
@@ -483,8 +483,8 @@ const DarkTechDemoScene: React.FC = () => {
                 x={3600}
                 y={1865}
                 size={62}
-                startFrame={545}
-                endFrame={595}
+                startFrame={500}
+                endFrame={550}
                 align="center"
                 tone="silver"
                 width={1020}
@@ -521,7 +521,7 @@ const DarkTechDemoScene: React.FC = () => {
             </svg>
             <GlowDataLine
               points={genRelCurve}
-              startFrame={805}
+              startFrame={785}
               endFrame={868}
               tone="amber"
               strokeWidth={4}
@@ -591,11 +591,11 @@ const DarkTechDemoScene: React.FC = () => {
         ) : null}
 
         {/* ================= ACT 5 (B05): 4-SATELLITE LOCK & CRYSTAL OFFSET ================= */}
-        {frame >= 1075 ? (
+        {frame >= 1048 ? (
           <g>
             <ParticleAssemble
               targets={act5Targets}
-              startFrame={1088}
+              startFrame={1048}
               endFrame={1175}
               spreadRadius={280}
               dotRadius={4.5}
@@ -608,8 +608,8 @@ const DarkTechDemoScene: React.FC = () => {
             <WireframeToSolid
               d={LOCK_HEX_PATH}
               length={960}
-              startFrame={1145}
-              wireEndFrame={1205}
+              startFrame={1052}
+              wireEndFrame={1175}
               solidStartFrame={1212}
               solidEndFrame={1255}
               tone="cyan"
@@ -620,9 +620,11 @@ const DarkTechDemoScene: React.FC = () => {
             <div
               style={{
                 position: 'absolute',
-                left: 6000,
+                left: 6460,
                 top: 2165,
-                width: 400,
+                width: 430,
+                lineHeight: 1.05,
+                whiteSpace: 'nowrap',
                 textAlign: 'center',
                 fontFamily: FONT_NUM,
                 fontWeight: 700,
@@ -632,9 +634,9 @@ const DarkTechDemoScene: React.FC = () => {
                 pointerEvents: 'none',
               }}
             >
-              10.229999995 MHz
+              10.229999995<br />MHz
             </div>
-            <LightSweepReveal x={5640} y={1900} width={1120} height={130} startFrame={1098} endFrame={1152} tone="cyan">
+            <LightSweepReveal x={5640} y={1815} width={1120} height={130} startFrame={1098} endFrame={1152} tone="cyan">
               <TechHeadline
                 text="出厂刻意调慢晶体振荡器频率"
                 subLabel="FACTORY FREQUENCY OFFSET // LOCKED"
@@ -651,7 +653,7 @@ const DarkTechDemoScene: React.FC = () => {
             <TechHeadline
               text="每次精准转弯 · 相对论在算账"
               x={6200}
-              y={2395}
+              y={2480}
               size={64}
               startFrame={1210}
               endFrame={1265}
@@ -699,6 +701,7 @@ void FONT_SANS;
 export const {Root} = defineFilm({
   style: 'dark-tech',
   slug: 'demo-dark-tech',
+  defaultAudioSrc: 'demo-audio/dark-tech.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   buildManifest: ({timeline, time, manifest}) => {
@@ -714,11 +717,11 @@ export const {Root} = defineFilm({
       id: 'b1-38us',
       text: '+38 μs',
       x: 1000,
-      y: 340,
+      y: 225,
       size: 122,
       startFrame: 1,
       endFrame: Math.max(40, f38),
-      toFrame: 268,
+      toFrame: 258,
       align: 'center',
       sound: 'hit',
       cam: camAt(80),
@@ -731,14 +734,14 @@ export const {Root} = defineFilm({
       size: 58,
       startFrame: 42,
       endFrame: 92,
-      toFrame: 268,
+      toFrame: 258,
       align: 'center',
       sound: 'data_pulse',
       cam: camAt(120),
     });
 
     // Act 2
-    manifest.event({frame: 262, type: 'whoosh', gain: 0.78, duration: 0.4, pan: 0});
+    manifest.event({frame: 270, type: 'whoosh', gain: 0.78, duration: 0.4, pan: 0});
     emitDarkTechTextEvents(manifest, {
       id: 'b2-speed',
       text: '3.87 km/s 绕地飞驰',
@@ -747,7 +750,7 @@ export const {Root} = defineFilm({
       size: 44,
       startFrame: 315,
       endFrame: 365,
-      toFrame: 525,
+      toFrame: 517,
       align: 'left',
       pan: 0.15,
       sound: 'click',
@@ -761,26 +764,26 @@ export const {Root} = defineFilm({
       size: 112,
       startFrame: 360,
       endFrame: Math.max(395, f7us),
-      toFrame: 525,
+      toFrame: 517,
       align: 'center',
       sound: 'hit',
       cam: camAt(435),
     });
 
     // Act 3
-    manifest.event({frame: 530, type: 'whoosh', gain: 0.72, duration: 0.36, pan: 0});
+    manifest.event({frame: 518, type: 'whoosh', gain: 0.72, duration: 0.36, pan: 0});
     emitDarkTechTextEvents(manifest, {
       id: 'b3-grav-head',
       text: '高空弱引力 · 时间加速流逝',
       x: 3600,
       y: 1865,
       size: 62,
-      startFrame: 545,
-      endFrame: 595,
+      startFrame: 518,
+      endFrame: 550,
       toFrame: 790,
       align: 'center',
       sound: 'data_pulse',
-      cam: camAt(595),
+      cam: camAt(550),
     });
     emitDarkTechTextEvents(manifest, {
       id: 'b3-45us',
@@ -807,7 +810,7 @@ export const {Root} = defineFilm({
       size: 62,
       startFrame: 808,
       endFrame: 855,
-      toFrame: 1082,
+      toFrame: 1076,
       align: 'center',
       sound: 'data_pulse',
       cam: camAt(860),
@@ -820,7 +823,7 @@ export const {Root} = defineFilm({
       size: 104,
       startFrame: 888,
       endFrame: Math.max(925, f11km),
-      toFrame: 1082,
+      toFrame: 1076,
       align: 'center',
       sound: 'hit',
       cam: camAt(970),
@@ -833,7 +836,7 @@ export const {Root} = defineFilm({
       size: 44,
       startFrame: 940,
       endFrame: 985,
-      toFrame: 1082,
+      toFrame: 1076,
       align: 'left',
       pan: 0.25,
       sound: 'click',
@@ -841,12 +844,12 @@ export const {Root} = defineFilm({
     });
 
     // Act 5
-    manifest.event({frame: 1085, type: 'whoosh', gain: 0.75, duration: 0.35, pan: 0});
+    manifest.event({frame: 1077, type: 'whoosh', gain: 0.75, duration: 0.35, pan: 0});
     emitDarkTechTextEvents(manifest, {
       id: 'b5-osc',
       text: '出厂刻意调慢晶体振荡器频率',
       x: 6200,
-      y: 1908,
+      y: 1823,
       size: 60,
       startFrame: 1098,
       endFrame: 1152,
@@ -855,12 +858,21 @@ export const {Root} = defineFilm({
       sound: 'data_pulse',
       cam: camAt(1160),
     });
+    manifest.text({
+      id: 'b5-frequency',
+      text: '10.229999995 MHz',
+      fromFrame: 1210,
+      writeEndFrame: 1255,
+      toFrame: 1404,
+      fontSize: 41,
+      box: [1204, 505, 1636, 597],
+    });
     manifest.event({frame: 1212, type: 'hit', gain: 0.85, pan: 0});
     emitDarkTechTextEvents(manifest, {
       id: 'b5-finale',
       text: '每次精准转弯 · 相对论在算账',
       x: 6200,
-      y: 2395,
+      y: 2480,
       size: 64,
       startFrame: 1210,
       endFrame: 1265,

@@ -251,43 +251,40 @@ const CAM_KEYS: CameraKeyframe[] = [
 
 const FlatBikeSvg: React.FC<{
   wheelSpinDeg: number;
-  tiltDeg?: number;
   color: string;
   counterWheelDeg?: number;
-}> = ({wheelSpinDeg, tiltDeg = 0, color, counterWheelDeg}) => (
+}> = ({wheelSpinDeg, color, counterWheelDeg}) => (
   <svg width={440} height={280} viewBox="0 0 440 280" style={{overflow: 'visible'}}>
-    <g transform={`rotate(${tiltDeg.toFixed(1)} 220 230)`}>
-      {/* Rear wheel */}
-      <g transform={`translate(105, 200) rotate(${wheelSpinDeg.toFixed(1)})`}>
-        <circle cx={0} cy={0} r={62} fill="none" stroke={FLAT_COLORS.ink} strokeWidth={10} />
-        <line x1={-56} y1={0} x2={56} y2={0} stroke={color} strokeWidth={5} />
-        <line x1={0} y1={-56} x2={0} y2={56} stroke={color} strokeWidth={5} />
-      </g>
-      {/* Front wheel */}
-      <g transform={`translate(335, 200) rotate(${wheelSpinDeg.toFixed(1)})`}>
-        <circle cx={0} cy={0} r={62} fill="none" stroke={FLAT_COLORS.ink} strokeWidth={10} />
-        <line x1={-56} y1={0} x2={56} y2={0} stroke={color} strokeWidth={5} />
-        <line x1={0} y1={-56} x2={0} y2={56} stroke={color} strokeWidth={5} />
-        {counterWheelDeg !== undefined ? (
-          <g transform={`rotate(${counterWheelDeg.toFixed(1)})`}>
-            <circle cx={0} cy={0} r={34} fill={FLAT_COLORS.mustard} stroke={FLAT_COLORS.ink} strokeWidth={5} />
-            <line x1={-28} y1={0} x2={28} y2={0} stroke={FLAT_COLORS.ink} strokeWidth={5} />
-          </g>
-        ) : null}
-      </g>
-      {/* Diamond frame + fork */}
-      <polyline
-        points="105,200 185,112 292,112 200,200 105,200"
-        fill="none"
-        stroke={color}
-        strokeWidth={12}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      <line x1={284} y1={85} x2={335} y2={200} stroke={FLAT_COLORS.ink} strokeWidth={11} strokeLinecap="round" />
-      <line x1={266} y1={85} x2={316} y2={85} stroke={FLAT_COLORS.ink} strokeWidth={9} strokeLinecap="round" />
-      <line x1={164} y1={94} x2={206} y2={94} stroke={FLAT_COLORS.ink} strokeWidth={10} strokeLinecap="round" />
+    {/* Rear wheel */}
+    <g transform={`translate(105, 200) rotate(${wheelSpinDeg.toFixed(1)})`}>
+      <circle cx={0} cy={0} r={62} fill="none" stroke={FLAT_COLORS.ink} strokeWidth={10} />
+      <line x1={-56} y1={0} x2={56} y2={0} stroke={color} strokeWidth={5} />
+      <line x1={0} y1={-56} x2={0} y2={56} stroke={color} strokeWidth={5} />
     </g>
+    {/* Front wheel */}
+    <g transform={`translate(335, 200) rotate(${wheelSpinDeg.toFixed(1)})`}>
+      <circle cx={0} cy={0} r={62} fill="none" stroke={FLAT_COLORS.ink} strokeWidth={10} />
+      <line x1={-56} y1={0} x2={56} y2={0} stroke={color} strokeWidth={5} />
+      <line x1={0} y1={-56} x2={0} y2={56} stroke={color} strokeWidth={5} />
+      {counterWheelDeg !== undefined ? (
+        <g transform={`rotate(${counterWheelDeg.toFixed(1)})`}>
+          <circle cx={0} cy={0} r={34} fill={FLAT_COLORS.mustard} stroke={FLAT_COLORS.ink} strokeWidth={5} />
+          <line x1={-28} y1={0} x2={28} y2={0} stroke={FLAT_COLORS.ink} strokeWidth={5} />
+        </g>
+      ) : null}
+    </g>
+    {/* Diamond frame + fork */}
+    <polyline
+      points="105,200 185,112 292,112 200,200 105,200"
+      fill="none"
+      stroke={color}
+      strokeWidth={12}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    />
+    <line x1={284} y1={85} x2={335} y2={200} stroke={FLAT_COLORS.ink} strokeWidth={11} strokeLinecap="round" />
+    <line x1={266} y1={85} x2={316} y2={85} stroke={FLAT_COLORS.ink} strokeWidth={9} strokeLinecap="round" />
+    <line x1={164} y1={94} x2={206} y2={94} stroke={FLAT_COLORS.ink} strokeWidth={10} strokeLinecap="round" />
   </svg>
 );
 
@@ -295,7 +292,8 @@ const FlatDemoScene: React.FC = () => {
   const {frame} = useFilm();
   const cam = cameraAt(frame, CAM_KEYS);
 
-  const staticTipDeg = easeOutCubic(seg(frame, 40, 96)) * -52;
+  const staticTipDeg = easeOutCubic(seg(frame, 40, 96)) * -68;
+  const groundY = 620;
   const rollingDeg = frame * 9;
   const gyroRollDeg = (frame - 360) * 11;
 
@@ -331,7 +329,16 @@ const FlatDemoScene: React.FC = () => {
             worldHeight={WORLD_HEIGHT}
           >
             <SquashPop x={340} y={240} width={440} height={280} startFrame={4}>
-              <FlatBikeSvg wheelSpinDeg={0} tiltDeg={staticTipDeg} color={FLAT_COLORS.coral} />
+              <svg width={440} height={280} viewBox="0 0 440 280">
+                <line x1={40} y1={262} x2={400} y2={262} stroke={FLAT_COLORS.ink} strokeWidth={3} />
+                <g transform={`rotate(${staticTipDeg} 220 262)`}>
+                  <ellipse cx={220} cy={206} rx={13} ry={56} fill={FLAT_COLORS.ink} />
+                  <path d="M 203 205 L 201 166 Q 201 143 220 143 Q 239 143 239 166 L 237 205 M 220 143 V 90"
+                    fill="none" stroke={FLAT_COLORS.coral} strokeWidth={9} strokeLinecap="round" />
+                  <path d="M 164 83 H 181 L 195 95 H 245 L 259 83 H 276"
+                    fill="none" stroke={FLAT_COLORS.ink} strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" />
+                </g>
+              </svg>
             </SquashPop>
             <FlatHeadline
               text="松手就拍倒"
@@ -399,10 +406,10 @@ const FlatDemoScene: React.FC = () => {
 
             <GrowingBarChart
               bars={[
-                {label: '常规单车', value: 98, unitText: '98% 稳', tone: 'cobalt'},
-                {label: '无陀螺版', value: 95, unitText: '95% 稳', tone: 'mint'},
+                {label: '常规单车', value: 1, unitText: '可自扶正', tone: 'cobalt'},
+                {label: '反向飞轮', value: 1, unitText: '可自扶正', tone: 'mint'},
               ]}
-              maxValue={100}
+              maxValue={1}
               x={3640}
               y={175}
               width={660}
@@ -452,12 +459,16 @@ const FlatDemoScene: React.FC = () => {
               style={{position: 'absolute', left: 0, top: 0, overflow: 'visible', pointerEvents: 'none'}}
             >
               {/* Steering axis dashed extension hitting ground ahead of contact patch */}
-              <line x1={5760} y1={140} x2={6060} y2={620} stroke={FLAT_COLORS.ink} strokeWidth={5} strokeDasharray="12 10" />
-              <circle cx={5935} cy={470} r={125} fill="none" stroke={FLAT_COLORS.ink} strokeWidth={12} />
-              <circle cx={5935} cy={595} r={14} fill={FLAT_COLORS.coral} />
-              <circle cx={6060} cy={620} r={12} fill={FLAT_COLORS.cobalt} />
+              <line x1={5710} y1={groundY} x2={6210} y2={groundY} stroke={FLAT_COLORS.ink} strokeWidth={3} />
+              <line x1={5760} y1={140} x2={6060} y2={groundY} stroke={FLAT_COLORS.ink} strokeWidth={5} strokeDasharray="12 10" />
+              <circle cx={5935} cy={groundY - 131} r={125} fill="none" stroke={FLAT_COLORS.ink} strokeWidth={12} />
+              <circle cx={5935} cy={groundY} r={14} fill={FLAT_COLORS.coral} />
+              <circle cx={6060} cy={groundY} r={12} fill={FLAT_COLORS.cobalt} />
               {/* Caster trail distance indicator bracket */}
-              <line x1={5935} y1={635} x2={6060} y2={635} stroke={FLAT_COLORS.coral} strokeWidth={8} strokeLinecap="round" />
+              {[5935, 6060].map((x) => (
+                <line key={x} x1={x} y1={630} x2={x} y2={656} stroke={FLAT_COLORS.coral} strokeWidth={3} />
+              ))}
+              <line x1={5935} y1={650} x2={6060} y2={650} stroke={FLAT_COLORS.coral} strokeWidth={8} strokeLinecap="round" />
             </svg>
 
             <FlatNumberBadge
@@ -609,6 +620,7 @@ void FONT_SANS;
 export const {Root} = defineFilm({
   style: 'flat',
   slug: 'demo-flat',
+  defaultAudioSrc: 'demo-audio/flat.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   buildManifest: ({timeline, manifest}) => {
@@ -688,6 +700,17 @@ export const {Root} = defineFilm({
       sound: 'click',
       cam: camAt(530),
     });
+
+    for (const [index, x] of [3805, 4135].entries()) {
+      emitFlatTextEvents(manifest, {
+        id: `b2-bar-${index + 1}`,
+        text: '可自扶正',
+        x, y: 183, size: 42,
+        startFrame: 425 + index * 15,
+        endFrame: 510, toFrame: 625,
+        align: 'center', sound: 'none', cam: camAt(510),
+      });
+    }
 
     // Zone 3
     manifest.event({frame: 638, type: 'whoosh', gain: 0.72, duration: 0.32, pan: 0});

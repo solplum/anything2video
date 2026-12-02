@@ -18,87 +18,127 @@
   - 卷首卷尾设米褐织锦包首（`#d8cbb4`）与红木轴头（`#593c24`），在开卷与收卷大景别下立住器物真实感。
 - **吸墨湿边扩散（Wet-edge Ink Bleed）**：
   - 落笔最初数帧在主墨骨外侧叠加半透明淡墨水晕与凝重吸墨边沿（ink-bleed halo），模拟纸纤双向吞墨过程。
-  - 全部渗墨轮廓采用纯 SVG 分层几何描边，禁用高开销 `feTurbulence`，确保单帧 `<= 120ms`。
-- **屏幕固定层**：底部 `170px` 字幕带与轻微宣纸边角暗影固定在屏幕空间。
+  - 分层 SVG 描边构成墨边，120 ms/帧是本风格的调优目标。
+- 纸边暗影随世界层移动，字幕带固定在屏幕底部。
 
 ## 3. 色彩逻辑（Colour logic）
 
 - **基底与墨色秩序**：高明度生宣底占最大面积，墨色按“焦黑定论 → 浓墨正文 → 淡墨辅图 → 浅墨水晕”排列清晰秩序，辅助线绝不抢戏。
 - **朱砂印章独占高亮**：朱砂红（`#b8291e`）原则上仅保留给**终局印章、误区朱批或极少破题核心词**。
 - **克制矿物辅色**：仅在双轨对照或光学/物理机制必需时，允许少量低饱和石青灰（`#3d5960`）或淡赭石（`#8c6b43`），面积不超过 `12%`。
-- **参考示例色板**：生宣 `#f2ead9` · 纸影 `#e6dcc4` · 焦墨 `#171614` · 重墨 `#36332d` · 淡墨 `#6e685c` · 水晕 `#a79f8e` · 朱砂 `#b8291e` · 石青 `#3d5960` · 乌丝栏 `#c8bc9e`。
+- **参考示例色板**：生宣 `#f2ead9` · 纸影 `#ded1b4` · 焦墨 `#171614` · 重墨 `#36332d` · 淡墨 `#6e685c` · 水晕 `#a79f8e` · 朱砂 `#b8291e` · 石青 `#3d5960` · 乌丝栏 `#c8bc9e`。
 
 ## 4. 字体与字幕（Type & subtitles）
 
 - **汉字笔顺与双排版方向**：
-  - **书法大字（72–150px）**：由 `hanzi-writer-data` 按楷行笔顺逐笔写就，起落带微胀顿笔与回锋收势。
-  - **支持竖排从右到左（`vertical-rl`）与横排**：竖排句柱自右向左推进，呈现手卷书法的列序韵律（边界严守 `y < 910`）。
+  - 书法大字可取 72–150 px，按笔顺揭示，每笔在自己的区间内线性推进。
+  - 竖排从右向左，用显式换行符分列，按画面高度安排每列字数。
   - **西文与数字（42–88px）**：用 `hersheytext` 骨架配毛笔微晕外描边或衬线数字，字号不低于 `40px` 硬门禁。
 - **字幕带规范**：
-  - 底部 `170px`（`y = 910..1080`）铺浅宣纸托底与 1.5px 墨边，配 `Noto Serif SC` 浓墨字（`>= 58px`），关键词用朱砂红（`#b8291e`）标亮。
-  - 文本块写完后完整停留时长须 `>= max(1.8s, 汉字数 / 4.5 + 其他字符 / 15 + 1.0s)`。
+  - 浅宣纸字幕带有 2 px 墨边，A/B 高亮分别用朱砂和石青。
+- **阅读时间**。从字写完、数字稳定或遮挡解除起，制作时留足 `max(1.8, CJK/4.5 + 其他/15 + 1)` 秒。1.8 秒是风格要求，check 只核对登记区间与公式。运镜、裁切和字幕遮挡须看画面。
 
 ## 5. 运动质感（Motion quality）
 
-- **笔触动势**：每一笔呈现“起笔略顿 → 行笔疾走（`inOutCubic`）→ 收笔稳驻”的呼吸节拍。
-- **墨晕渗透速度**：水晕在前 0.35s 略快扩开，随后稳定渗色收干；禁止整帧周期性闪烁或无故抖屏。
-- **展卷与落印反差**：展卷横移宽缓平稳（`inOutCubic`），朱砂落印干脆短压定格（`outBack`，`<= 0.25s`），文柔武刚。
+- 共用手写时间表按笔画数量分配字间时长。
+- 湿边宽度固定，每字完成后在 18 帧内减淡。
+- 展卷横移平稳，印章在固定位置缩放 8 帧（约 0.267 秒）。
 
 ## 6. 镜头语法（Camera grammar）
 
 - **长卷展阅为主干（Horizontal Scroll Panning）**：
   - **开卷入画**：手卷随锦缎与木轴缓缓拉开（`ScrollUnroll`），第一组核心字在右侧或左侧生长而出；
-  - **横移展卷**：机位沿水平长卷推进，前段结论留在视口一角形成呼应，新段主干步入中心（视觉主体占比 `>= 1/3`）；
+  - **横移展卷**：机位沿水平长卷推进，前段结论留在视口一角形成呼应，新段主干步入中心（视觉主体高度占全画幅高度 `>= 1/3`）；
   - **局部俯推 / 回拉留白**：写竖排大字时微推显露墨边，汇合对照处略拉远透出大片留白；
   - **墨滴化入转场**：在时空跳跃或核心转折处以 `InkDropTransition` 浸润过渡。
 - **禁止动作**：禁用高频快切、3D 翻滚、或多块互不关联内容同屏平铺。
 
 ## 7. 声音与拟音（Sound palette）
 
-- **配乐**：默认 `epic` 或从 5 首 Mixkit 曲目择优；`-16 ± 1 LUFS`、`<= -1.5 dBTP`，旁白期 `-19 dB`（`release = 1400ms`）闪避。
-- **程序化 Foley（`scripts/foley.py`）**：
-  - `brush_stroke`：软毫毛笔摩擦纸面声（`380–1900 Hz` 带通噪点）；
-  - `ink_bloom`：水墨渗入纸纤的低频湿润呼声（`<= 750 Hz`）；
-  - `scroll_unroll`：绫锦舒展叠木轴轻落案几声（`scroll_unroll`）；
-  - `stamp`：朱砂印泥敦实敲纸声（`115 Hz` 低频下潜 + 纸响）。
+建议 `script.mood` 取 `epic`。`emitBrushLineEvents` 默认登记文字并为每个非空白字符发一个 `brush_stroke`。`registerText:false` 只关闭文字登记。卷轴、连线、墨滴和印章的独立声音直接调用 `manifest.event`。
+
+| Foley 事件 | 合成与登记 |
+|---|---|
+| `brush_stroke` | 380–1900 Hz 带通噪声，两个频率均随 `pitch` 缩放。文字用行助手，独立笔路直接登记。 |
+| `ink_bloom` | 截止频率 750 Hz 的低通噪声；在墨滴扩散起点登记。 |
+| `scroll_unroll` | 700–3200 Hz 绸纸噪声，后四分之一段加入 145 Hz 木轴声；在展开起点登记。 |
+| `stamp` | 下滑低音叠 500–2400 Hz 纸响；在印章接触帧登记。 |
+
+自动配乐按稿件的 mood 选曲，−19 dB 是侧链压缩前的基础增益。Foley 合成按 type 选择算法，pan 默认居中；需要声像偏移时显式登记。
 
 ## 8. 介质独有动作（Native moves）
 
-1. **手卷舒展 / 收束（`ScrollUnroll`）**：织锦包首与红木卷轴沿横轴推开，划定可见宣纸窗口并触发 `scroll_unroll`。
+1. **展开手卷**。`ScrollUnroll` 裁切传入的子树，默认宽 5400；自定义长卷时与舞台共用 worldWidth。
    - **适用举例**：① 开篇展开历史演化长卷；② 收束时微合手卷聚焦结尾定论印章；③ 分隔“古人误区”与“科学真相”双章。
-2. **墨滴晕开化入（`InkDropTransition`）**：墨珠落纸向四周呈有机多瓣晕染扩开，承接新段生发并触发 `ink_bloom`。
+2. **墨滴化入**。`InkDropTransition` 绘制多瓣墨晕，在其覆盖画面时安排新段。
    - **适用举例**：① 直观象征散射、扩散与混光过程；② 化解旧结论、切入新命题的墨韵转场；③ 烘托微观规律出场。
-3. **结论朱砂印章（`VermilionSeal`）**：阴文或阳文朱砂印自上方短促压纸落定，触发 `stamp`。
+3. **朱砂定论**。`VermilionSeal` 在 frameStamp 启动压印缩放。本例通过 collectHanziChars 单独声明印字。
    - **适用举例**：① 给物理定律或历法结论定锤；② 给正误对照项加盖朱批；③ 末幕连署主题名章。
 4. **枯笔飞白连线（`DryBrushConnector`）**：3–5 股并行断续丝毫横跨大片留白连接跨段节点。
    - **适用举例**：① 跨越卷面把现象连回根因；② 绘出轨道倾角或光程弧线；③ 串联多段演化节奏。
-5. **吸墨扩散边（`InkBleedRing` + `InkBrushText` 湿晕）**：主笔墨迹外渗出半透明湿润水晕并在数帧后稳住渗色边界。
+5. **吸墨扩散边**。以 `InkBleedRing` 呼应笔画外的淡墨湿边。
    - **适用举例**：① 强化开篇破题大字的纸墨厚度；② 让重音数字落地时产生水墨张力；③ 区分实墨主论与淡墨旁证。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
 - **画成“风景山水画”**：严守“不画山水”红线，全部表达必须由书法字、几何图示、墨晕、飞白、印章与乌丝栏完成。
-- **竖排与 `readcheck` 错位**：竖排文列须用 `emitBrushLineEvents` 精确计算屏幕投影包围盒，避免底端撞入 `y >= 910` 字幕区。
+- 用行助手估算指定 cam 下的竖排文字投影；运镜期间另查整段可见范围、卷轴裁切和字幕边界。
 - **塞太满丢了留白**：留白低于 40% 会立刻像浅黄底 PPT；字距、行距与屏间呼应必须敢于留空。
 - **长期静置导致 `richness < 7`**：要借持续缓速展卷、渐进墨晕收干与连续飞白引导保持画面活力。
 
 ## 10. 引擎接口（Engine）
 
-引擎源码位于 [template/src/styles/guofeng/](../template/src/styles/guofeng/index.ts)：
+[风格导出](../../template/src/styles/guofeng/index.ts)。将示例保存为本片 `Film.tsx` 同目录的 `Scene.tsx`，在 `Film.tsx` 导入 Scene、buildManifest 与 collectHanziChars，传给 `defineFilm({style, slug, defaultScript, defaultTimeline, collectHanziChars, buildManifest, Component: Scene})` 并移除未创作桩。示例时间轴为 280 帧，预览时设置相应的 defaultTimeline。实片将示例帧替换为本片语音标记。
 
-- `XuanScrollStage`（`paper.tsx`）：生宣长卷底面、纤维纹理、可选乌丝栏与展卷坐标包装。
-- `InkBrushText` / `InkBrushPath` & `emitBrushLineEvents`（`brushStroke.tsx`）：支持 `horizontal` 与 `vertical-rl`、笔顺写字、吸墨湿边渗色及 `readcheck` 上报。
-- 独有动作（`moves.tsx`）：`ScrollUnroll`、`InkDropTransition`、`VermilionSeal`、`DryBrushConnector`、`InkBleedRing`。
-- `GuofengSubtitles`（`GuofengSubtitles.tsx`）：宋明体底部字幕带与朱砂加亮。
+元数据阶段先调用 buildManifest 登记可读文字及独立拟音，再渲染 JSX。组件与清单共用 1 基创作帧（Remotion 物理帧加一）。 手写行的显墨和逐字拟音共用 handwritingSchedule，按汉字笔数与西文路径数分配帧，空白占时无声。
 
 ```tsx
-<XuanScrollStage cam={cam} worldWidth={5200}>
-  <ScrollUnroll x={120} width={1680} openStart={1} openEnd={38} />
-  <InkBrushText text="顺时而行" orientation="vertical-rl" x={1520} y={180} size={112} startFrame={32} endFrame={98} />
-  <DryBrushConnector d="M 1380 420 Q 1080 340 760 440" length={700} startFrame={104} endFrame={138} />
-  <VermilionSeal text="阳历定气" kind="yang" x={460} y={560} size={136} frameStamp={210} />
-</XuanScrollStage>
-<GuofengSubtitles highlights={[{text: '阳历', role: 'A'}]} />
+import type {BuildManifestContext} from '../../core';
+import {
+  XuanScrollStage, ScrollUnroll, InkBrushText, DryBrushConnector,
+  VermilionSeal, GuofengSubtitles, emitBrushLineEvents,
+} from '../../styles/guofeng';
+
+const cam = {cx: 960, cy: 540, zoom: 1};
+const scroll = {openStart: 1, openEnd: 38};
+const connector = {startFrame: 104, endFrame: 138};
+const title = {
+  startFrame: 32, endFrame: 98,
+  text: '顺时而行', orientation: 'vertical-rl' as const, x: 1520, y: 180, size: 112,
+};
+const seal = {text: '阳历定气', x: 460, y: 560, size: 160, frameStamp: 210};
+
+export const collectHanziChars = () => seal.text;
+
+export function buildManifest({manifest, timeline, fps}: BuildManifestContext) {
+  emitBrushLineEvents(manifest, {
+    ...title, id: 'title',
+    toFrame: timeline.totalFrames, cam, pan: 0.4,
+  });
+  manifest.event({type: 'scroll_unroll', frame: scroll.openStart,
+    duration: (scroll.openEnd - scroll.openStart) / fps, pan: 0.2});
+  manifest.event({type: 'brush_stroke', frame: connector.startFrame,
+    duration: (connector.endFrame - connector.startFrame) / fps});
+  manifest.event({type: 'stamp', frame: seal.frameStamp, pan: -0.4});
+  manifest.text({
+    id: 'seal', text: seal.text, fromFrame: seal.frameStamp, writeEndFrame: seal.frameStamp + 8,
+    toFrame: timeline.totalFrames, fontSize: 44, box: [430, 530, 650, 750],
+  });
+}
+
+export function Scene() {
+  return <>
+    <XuanScrollStage cam={cam} worldWidth={5200}>
+      <ScrollUnroll worldWidth={5200} {...scroll}>
+        <InkBrushText {...title} />
+        <DryBrushConnector d="M 1380 420 Q 1080 340 760 440" length={700}
+          {...connector} />
+        <VermilionSeal {...seal} kind="yang" />
+      </ScrollUnroll>
+    </XuanScrollStage>
+    <GuofengSubtitles highlights={[{text: '阳历', role: 'A'}]} />
+  </>;
+}
 ```
 
 ## 11. 变化空间（Variation space）
@@ -109,4 +149,4 @@
 
 ---
 
-示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写完 `treatment.md` 后再阅读）。
+示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写好 treatment 初稿后再阅读）。

@@ -2,7 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {REPO_ROOT, STYLES, VALID_STYLE_IDS, loadCatalog} from '../scripts/lib/catalog.mjs';
 
 test('catalog registers exact 10 styles and all implemented styles have complete assets', () => {
@@ -42,6 +44,21 @@ test('catalog registers exact 10 styles and all implemented styles have complete
     assert.ok(fs.existsSync(path.join(engineDir, 'index.ts')), `Missing engine index.ts for ${s.id}`);
     assert.ok(fs.existsSync(path.join(demoDir, 'Film.tsx')), `Missing demo Film.tsx for ${s.id}`);
     assert.ok(fs.existsSync(path.join(demoDir, 'entry.tsx')), `Missing demo entry.tsx for ${s.id}`);
+  }
+});
+
+test('regenerating the catalog reproduces the published README and gallery', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-docs-catalog-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  for (const input of ['scripts/lib/catalog.mjs', 'scripts/lib/files.mjs', 'styles/catalog.json', 'README.md', 'samples/posters']) {
+    const target = path.join(dir, input);
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.cpSync(path.join(REPO_ROOT, input), target, {recursive: true});
+  }
+  const {generateDocsAndSamples} = await import(pathToFileURL(path.join(dir, 'scripts/lib/catalog.mjs')).href);
+  generateDocsAndSamples();
+  for (const file of ['README.md', 'samples/manifest.json', 'samples/index.html']) {
+    assert.equal(fs.readFileSync(path.join(dir, file), 'utf8'), fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'), file);
   }
 });
 

@@ -265,11 +265,12 @@ const BINARY_ISOLATION_PLOT = [
   '  3.0V ─ 5.0V  [ LOGIC 1 ]  ████ 高电平稳态',
 ];
 
-const SUMMARY_BOX = [
+const VERIFY_END = 1360;
+const summaryBox = (verified: boolean) => [
   '  +--------------------------------------------+',
-  '  |   RULE_SIMPLE ===> NOISE_IMMUNE  [PASS]    |',
+  `  |   RULE_SIMPLE ===> NOISE_IMMUNE  ${verified ? '[PASS]' : '[RUN] '}    |`,
   '  |   BILLIONS OF GATES @ NANOSECOND CLOCK     |',
-  '  |   BINARY_STABILITY: 100% VERIFIED  [OK]    |',
+  `  |   BINARY_STABILITY: ${(verified ? '100% VERIFIED  [OK]' : 'VERIFYING').padEnd(23)}|`,
   '  +--------------------------------------------+',
 ];
 
@@ -480,11 +481,11 @@ const RetroCrtDemoScene: React.FC = () => {
                 typeEndFrame={1172}
               />
               <AsciiArtPlot
-                rows={SUMMARY_BOX}
+                rows={summaryBox(frame >= VERIFY_END)}
                 x={92}
                 y={200}
                 width={1740}
-                size={40}
+                size={42}
                 startFrame={1176}
                 rowStepFrames={12}
                 rowTones={{1: 'green', 3: 'amber'}}
@@ -514,7 +515,7 @@ const RetroCrtDemoScene: React.FC = () => {
                 segments={20}
                 size={46}
                 startFrame={1260}
-                endFrame={1360}
+                endFrame={VERIFY_END}
                 tone="green"
               />
             </>
@@ -541,6 +542,7 @@ void FONT_MONO;
 export const {Root} = defineFilm({
   style: 'retro-crt',
   slug: 'demo-retro-crt',
+  defaultAudioSrc: 'demo-audio/retro-crt.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   buildManifest: ({timeline, manifest}) => {
@@ -670,8 +672,14 @@ export const {Root} = defineFilm({
       startFrame: 1218,
       endFrame: 1236,
       toFrame: timeline.totalFrames,
-      sound: 'beep',
+      sound: 'none',
       cam: camAt(1250),
+    });
+    manifest.event({frame: VERIFY_END, type: 'beep', gain: 0.65, duration: 0.14, pan: 0});
+    manifest.text({
+      id: 's5-verified', text: '100% VERIFIED [OK]',
+      fromFrame: VERIFY_END, writeEndFrame: VERIFY_END, toFrame: timeline.totalFrames - 15,
+      fontSize: 41, box: [120, 420, 1855, 486],
     });
     manifest.event({frame: timeline.totalFrames - 14, type: 'power_off', gain: 0.78, duration: 0.38, pan: 0});
   },

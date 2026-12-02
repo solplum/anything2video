@@ -125,7 +125,7 @@ test('readability validates all fields before granting an exemption', () => {
   );
 });
 
-test('full precision loudness and richness limits are inclusive', () => {
+test('full precision loudness and richness limits are inclusive', (t) => {
   const ceiling = 10 ** (-1.5 / 20);
   assert.equal(audioLevels(-17, ceiling).passed, true);
   assert.equal(audioLevels(-15, ceiling - 1e-6).passed, true);
@@ -138,10 +138,31 @@ test('full precision loudness and richness limits are inclusive', () => {
   assert.throws(() => audioLevels(null, undefined));
   assert.equal(assessRichness({meanDiff: 6.9996, maxConsecLowPairs: 0}, 7).passed, false);
   assert.equal(assessRichness({meanDiff: 10, maxConsecLowPairs: 2}, 7).passed, false);
-  for (const style of ['chalkboard', 'kinetic-type']) {
-    const file = path.join(REPO_ROOT, 'runs', `demo-${style}`, style, `demo-${style}-${style}.mp4`);
-    assert.ok(measureAudio(file).truePeakLinear > ceiling);
-  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-peak-test-'));
+  t.after(() => fs.rmSync(tmp, {recursive: true, force: true}));
+  const synthAacMp4 = (name, amplitude) => {
+    const mp4 = path.join(tmp, `${name}.mp4`);
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `aevalsrc=${amplitude}*sin(2*PI*1000*t):s=48000:c=stereo:d=1`,
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      mp4,
+    ]);
+    return mp4;
+  };
+  const over = measureAudio(synthAacMp4('over', '0.9'));
+  assert.ok(over.truePeakLinear > ceiling);
+  assert.equal(audioLevels(-16, over.truePeakLinear).passed, false);
+  const under = measureAudio(synthAacMp4('under', '0.5'));
+  assert.ok(under.truePeakLinear <= ceiling);
+  assert.equal(audioLevels(-16, under.truePeakLinear).passed, true);
 });
 
 test('AAC coverage accounts for priming, gaps, trailing padding and a short audio track', () => {

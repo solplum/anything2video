@@ -15,25 +15,25 @@
 
 ## 2. 材质与渲染（Materials & rendering）
 
-- **世界坐标黑板舞台（`4800×1700`）**：黑板面、木框、粉笔槽、墙面、挂钟与淡印格子均锚定于世界坐标系，随 `cameraAt` 平移与缩放。
-- **石板底纹与光照**：深墨绿哑光底（`#0f1c15`），叠低对比程序化矿物颗粒（静态平铺噪声）与极柔和窗口侧光衰减；光照绝不在特写字上切出硬边。
-- **粉笔笔触**：汉字由 `prepareHanziGlyph` 按标准笔顺生成轮廓 `<clipPath>` 与变宽中线 `strokeDashoffset`，叠加精细颗粒遮罩形成粉笔沉积；单线英文与算符走 `getHersheyGlyph`；起收笔留 2–4 粒极细离散粉尘，严禁阴影模糊或发光。
-- **湿抹痕与板擦**：擦除只在专用可擦图层上沿一条顺滑弧线以模糊遮罩抹去错项并留极淡粉雾；湿抹痕用宽羽化柔和暗色遮罩渐干，禁止硬边。
+- `ChalkboardStage` 始终绘制教室背景，由相机决定可见范围。需要淡格子时在世界层放置 `TianziGrid`。
+- 墨绿石板用静态颗粒和柔和窗口侧光建立质感。
+- 汉字由中线在笔画轮廓内推进，完成后填实轮廓，移动粉粒附着在汉字上。西文按 Hershey 路径描线。
+- 板擦以矩形裁切移除错项，叠一层柔化的擦痕。
 
 ## 3. 色彩逻辑（Colour logic）
 
-- **黑板基底**：深墨绿石板 `#0f1c15`（暗部 `#0a140f`），暖木边框 `#6b472b`，教室暖白墙 `#ebe5d8` 与暗绿护墙板 `#263c30`。
+- **黑板基底**：深墨绿石板 `#14261c`（暗部 `#0e1b13`），暖木边框 `#6b472b`，教室暖白墙 `#e6dfd0` 与暗绿护墙板 `#263c30`。
 - **结构白粉笔**：所有正文、公式骨架、引线、箭头与标注用柔白粉笔 `#edf1ec`（禁用刺眼纯白 `#ffffff`）。
 - **唯一强调色（示例：橙粉笔 `#f08a38`）**：严格保留给全片持续追踪的那**一个**要素，严禁装饰普通箭头或无关标题。
 - **第二手笔迹（示例：淡黄 `#e8dfa0`）**：专用于第二视角、学生提问或错误试算。
-- **禁区**：禁用彩虹色、渐变、发光与灰影；底格线透明度 `<= 0.14`，确保粉笔字永远占视觉主导。
+- **禁区**：窗口侧光使用渐变；粉笔禁用彩虹色、渐变、发光与灰影；底格线透明度 `<= 0.14`，确保粉笔字永远占视觉主导。
 
 ## 4. 字体与字幕（Type & subtitles）
 
 - **板面写字**：中文全部走 `hanzi-writer-data` 笔顺生长，英文与算符走 `hersheytext` 粉笔着色器；小字号标注适当加粗，1080p 下笔画宽 `>= 3px`。
 - **字号层级**：核心大字 `220–420px`；板书主句 `72–110px`；辅助标签 `44–64px`（严格 `>= 40px`）。
-- **字幕带（底部 `170px`）**：深墨绿石板条配顶部粉笔虚线，字号 `>= 58px` 柔白粗体，追踪词标橙色；相邻字幕无缝切换不眨屏。
-- **读字时间**：从最后一笔落定起算，完整可见时长 `>= max(1.8s, 汉字数/4.5 + 其他字符/15 + 1.0s)`；板书绝不进 `y >= 910` 字幕禁区。
+- 深绿字幕带的顶缘是粉笔虚线，追踪词用橙色。相接的 cue 硬切，句间停顿可见空字幕带。
+- **阅读时间**。从字写完、数字稳定或遮挡解除起，制作时留足 `max(1.8, CJK/4.5 + 其他/15 + 1)` 秒。1.8 秒是风格要求，check 只核对登记区间与公式。运镜、裁切和字幕遮挡须看画面。
 
 ## 5. 运动质感（Motion quality）
 
@@ -62,15 +62,23 @@
 
 ## 7. 声音与拟音（Sound palette）
 
-- **旁白主导**：沉稳清晰的课堂讲解人声居前景核心，定论前留短促呼吸停顿。
-- **程序化粉笔 Foley（`foley.py`）**：`chalk_stroke`（颗粒擦板噪声，按笔画定时长与音高）、`chalk_tap`（落笔轻敲）、`chalk_wipe`（毛毡擦板声）、`panel_slide`（木轨滑动与止位轻顿）、`bell`（开场或收尾远景课铃）。
-- **配乐与混音**：`knowledge` 或 `calm` 情绪配乐，`-19dB` 侧链闪避（`release=1400ms`），成片 `-16 ± 1 LUFS`、真峰值 `<= -1.5 dBTP`。
+建议 `script.mood` 取 `knowledge` 或 `calm`。`emitChalkLineEvents` 默认登记文字，为每个非空白字符发一个 `chalk_stroke`，并在**整行结束**发一个 `chalk_tap`。`registerText:false` 可单独关闭文字登记。
+
+| Foley 事件 | 合成与登记 |
+|---|---|
+| `chalk_stroke` | 主摩擦频带 1400–5200 Hz 随 `pitch` 缩放，叠加粒噪和短促细响；行助手按字符登记。 |
+| `chalk_tap` | 620 × `pitch` Hz 衰减音叠高频噪声；行助手在 `endFrame` 登记。 |
+| `chalk_wipe` | 320–1700 Hz 擦拭噪声；在板擦动作起点调用 `manifest.event`。 |
+| `panel_slide` | 95–420 Hz 滑轨噪声，末段叠 130 Hz 止位声；在滑板起点直接登记。 |
+| `bell` | 880 × `pitch` Hz 基频叠衰减泛音；在课铃响起时直接登记。 |
+
+自动配乐按稿件的 mood 选曲，−19 dB 是侧链压缩前的基础增益。Foley 合成按 type 选择算法，pan 默认居中；需要声像偏移时显式登记。
 
 ## 8. 介质独有动作（Native moves）
 
 - **原地写-擦-重写（`WriteWipeRewrite`）**：同机位写出误解（淡黄粉笔），毛毡一笔扫过留淡粉雾，原地写正解。*适用：* 纠偏物理直觉；订正错年；改写错误公式项。
-- **强调色单一追踪（`TrackedAccent`）**：全片只把橙粉笔给同一个核心要素，跨板块保持唯一色相。*适用：* 同变量跨方程迁移；同偏旁跨字族演变；能量流转。
-- **推拉双板揭开（`SlidingPanel`）**：前置活动板横向滑开露出后板隐藏推导，需要时滑回。*适用：* 隐藏前提；表象背后机制；保留答案。
+- **强调色单一追踪（`TrackedAccentBox`）**：全片只把橙粉笔给同一个核心要素，跨板块保持唯一色相。*适用：* 同变量跨方程迁移；同偏旁跨字族演变；能量流转。
+- **推拉双板**。`SlidingPanel` 一次完成一段行程；需要滑回时另编回程。
 - **跨板缝连线（`SeamLine`）**：橙色粉笔线直接跨过木缝连向另一块板，镜头顺线横移。*适用：* 跨系统守恒量；历史因果；公式对应现象。
 - **湿抹痕渐干显影（`WetStreak`）**：湿抹布暗色湿痕沿软边渐干褪去，亮出笔记或网格。*适用：* 开场悬念；从模糊到清晰；课前提示。
 - **粉笔当量尺（`ChalkRuler`）**：橙粉笔沿白线连续标尺计数，直观示出倍数。*适用：* 度量由来；数量级对比；周期倍数。
@@ -82,22 +90,40 @@
 - **粉笔加发光滤镜**：哪怕微弱光晕也会变成霓虹科技风——彻底禁用光晕。
 - **湿抹痕硬边**：矩形硬边像贴胶布——必须使用宽羽化软边衰减。
 - **小字在手机消失**：`< 44px` 细粉笔缩到 480 宽会断裂——标签加粗并保证 `>= 44px`。
-- **写字中途移走镜头**：导致读字时间失败——等最后一笔落定并留够停留再动镜头。
+- **写字中途移走镜头**：会缩短观众实际阅读时间。等最后一笔落定并留够停留再动镜头。
 
 ## 10. 引擎接口（Engine）
 
-引擎实现位于 `template/src/styles/chalkboard/`：
-- `slate.tsx`：`ChalkboardStage`（世界坐标 `4800×1700` 黑板、木框、粉笔槽、墙面、挂钟、窗口光影、网格）。
-- `chalkStroke.tsx`：`ChalkText`、`ChalkPath`、`measureChalkLine`、`emitChalkEvents`（基于 `hanzi-writer-data` 与 `hersheytext` 的笔顺写入与粉笔颗粒）。
-- `moves.tsx`：6 种独有动作组件及事件辅助函数（`WriteWipeRewrite`、`SlidingPanel`、`SeamLine`、`WetStreak`、`ChalkRuler`、`TrackedAccentBox`）。
-- `ChalkSubtitles.tsx`：匹配黑板材质的底部 `170px` 字幕条。
+[风格导出](../../template/src/styles/chalkboard/index.ts)。将示例保存为本片 `Film.tsx` 同目录的 `Scene.tsx`，在 `Film.tsx` 导入 Scene 与 buildManifest，传给 `defineFilm({style, slug, defaultScript, defaultTimeline, buildManifest, Component: Scene})` 并移除未创作桩。示例时间轴为 150 帧，预览时设置相应的 defaultTimeline。实片将示例帧替换为本片语音标记。
 
-最小调用示例（仅示意接口用法，实际片子由导演重写场景）：
+元数据阶段先调用 buildManifest 登记可读文字及独立拟音，再渲染 JSX。组件与清单共用 1 基创作帧（Remotion 物理帧加一）。 手写行的显墨和逐字拟音共用 handwritingSchedule，按汉字笔数与西文路径数分配帧，空白占时无声。 用 measureChalkLineBox 量字，TrackedAccentBox 框出追踪要素。
+
 ```tsx
-<ChalkboardStage cam={cam} roomVisible>
-  <WetStreak x={300} y={240} width={920} height={360} dryStart={10} dryEnd={55} />
-  <ChalkText text="光线散射" x={420} y={320} size={92} startFrame={20} endFrame={62} color="white" />
-</ChalkboardStage>
+import type {BuildManifestContext} from '../../core';
+import {
+  ChalkboardStage, ChalkSubtitles, ChalkText, WetStreak, emitChalkLineEvents,
+} from '../../styles/chalkboard';
+
+const cam = {cx: 960, cy: 540, zoom: 1};
+const line = {text: '光线散射', x: 420, y: 320, size: 92, startFrame: 20, endFrame: 62};
+
+export function buildManifest({manifest, timeline}: BuildManifestContext) {
+  emitChalkLineEvents(manifest, {
+    ...line, id: 'scatter',
+    toFrame: timeline.totalFrames, cam, pan: -0.36,
+  });
+  manifest.event({type: 'bell', frame: 1, gain: 0.26, pan: 0});
+}
+
+export function Scene() {
+  return <>
+    <ChalkboardStage cam={cam}>
+      <ChalkText {...line} color="white" />
+      <WetStreak x={300} y={240} width={920} height={360} dryStart={10} dryEnd={55} />
+    </ChalkboardStage>
+    <ChalkSubtitles />
+  </>;
+}
 ```
 
 ## 11. 变化空间（Variation space）
@@ -110,4 +136,4 @@
 
 ---
 
-示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写完 `treatment.md` 后再阅读）。
+示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写好 treatment 初稿后再阅读）。

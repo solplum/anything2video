@@ -215,6 +215,14 @@ const DEFAULT_TIMELINE: Timeline = {
 const WORLD_WIDTH = 11600;
 const WORLD_HEIGHT = 1400;
 
+const EVAPORATOR_PATH = 'M 110 130 L 580 130 A 45 45 0 0 1 580 220 L 140 220 A 45 45 0 0 0 140 310 L 580 310 A 45 45 0 0 1 580 400 L 110 400';
+const STATIONS = [
+  {name: '毛细管', x: 220, y: 400, labelX: 282, baseline: 356, anchor: 'start', color: COLLAGE_COLORS.sage},
+  {name: '蒸发器', x: 220, y: 160, labelX: 282, baseline: 224, anchor: 'start', color: COLLAGE_COLORS.prussian},
+  {name: '压缩机', x: 1140, y: 160, labelX: 1078, baseline: 224, anchor: 'end', color: COLLAGE_COLORS.ochre},
+  {name: '冷凝器', x: 1140, y: 400, labelX: 1078, baseline: 356, anchor: 'end', color: COLLAGE_COLORS.terracotta},
+] as const;
+
 const CAM_KEYS: CameraKeyframe[] = [
   // Station 1: Cold inside vs hot back
   {frame: 1, cx: 1000, cy: 490, zoom: 0.96},
@@ -242,16 +250,9 @@ const PaperCollageDemoScene: React.FC = () => {
   const pistonP = seg(sf, 600, 725);
   const pistonX = Math.round(140 + pistonP * 320);
 
-  // 12fps stepped cycle dot in Station 5
-  const loopPhase = ((Math.floor((frame * 12) / 30) % 24) / 24);
-  const beadPos: [number, number] =
-    loopPhase < 0.25
-      ? [220 + (loopPhase / 0.25) * 920, 180]
-      : loopPhase < 0.5
-        ? [1140, 180 + ((loopPhase - 0.25) / 0.25) * 260]
-        : loopPhase < 0.75
-          ? [1140 - ((loopPhase - 0.5) / 0.25) * 920, 440]
-          : [220, 440 - ((loopPhase - 0.75) / 0.25) * 260];
+  const beadX = 220 + 920 * (seg(sf, 1125, 1165) - seg(sf, 1195, 1230));
+  const beadY = 400 - 240 * (seg(sf, 1075, 1125) - seg(sf, 1165, 1195));
+  const refrigerantOffset = -((Math.floor(((frame - 276) * 12) / 30) * 4) % 250);
 
   const farBackdrop = (
     <svg width={WORLD_WIDTH} height={WORLD_HEIGHT} style={{overflow: 'visible'}}>
@@ -317,18 +318,14 @@ const PaperCollageDemoScene: React.FC = () => {
             <PaperFoldFlip x={2640} y={115} width={720} height={540} axis="Y" paper="cream" startFrame={276} endFrame={316}>
               <svg width={720} height={540}>
                 <rect x={32} y={32} width={656} height={476} fill={COLLAGE_COLORS.prussian} opacity={0.14} rx={8} />
-                <path
-                  d="M 110 130 L 580 130 A 45 45 0 0 1 580 220 L 140 220 A 45 45 0 0 0 140 310 L 580 310 A 45 45 0 0 1 580 400 L 110 400"
-                  fill="none"
-                  stroke={COLLAGE_COLORS.prussian}
-                  strokeWidth={18}
-                  strokeLinecap="round"
-                />
-                {/* 12fps rising vapor bubbles */}
-                {[0, 1, 2, 3].map((b) => {
-                  const by = 380 - ((Math.floor((frame * 12) / 30) * 14 + b * 75) % 270);
-                  return <circle key={b} cx={190 + b * 115} cy={by} r={16} fill={COLLAGE_COLORS.ochre} stroke={COLLAGE_COLORS.espresso} strokeWidth={3} />;
-                })}
+                <g fill="none" strokeLinecap="round">
+                  <path d={EVAPORATOR_PATH} stroke={COLLAGE_COLORS.prussian} strokeWidth={40} />
+                  <path d={EVAPORATOR_PATH} stroke={COLLAGE_COLORS.cream} strokeWidth={29} />
+                  <g strokeDasharray="0 250" strokeDashoffset={refrigerantOffset}>
+                    <path d={EVAPORATOR_PATH} pathLength={1000} stroke={COLLAGE_COLORS.espresso} strokeWidth={22} />
+                    <path d={EVAPORATOR_PATH} pathLength={1000} stroke={COLLAGE_COLORS.ochre} strokeWidth={16} />
+                  </g>
+                </g>
               </svg>
             </PaperFoldFlip>
             <MaskingTapeStrip x={2615} y={102} length={160} angleDeg={-25} startFrame={308} endFrame={320} />
@@ -489,12 +486,40 @@ const PaperCollageDemoScene: React.FC = () => {
             <TornPaperCutout x={9880} y={115} width={1440} height={600} tiltDeg={-0.8} paper="cream" seed={55} startFrame={1050} endFrame={1074}>
               <svg width={1440} height={600}>
                 <rect x={220} y={160} width={920} height={240} rx={24} fill="none" stroke={COLLAGE_COLORS.espresso} strokeWidth={6} strokeDasharray="18 12" />
-                <circle cx={220} cy={160} r={34} fill={COLLAGE_COLORS.prussian} />
-                <circle cx={1140} cy={160} r={34} fill={COLLAGE_COLORS.ochre} />
-                <circle cx={1140} cy={400} r={34} fill={COLLAGE_COLORS.terracotta} />
-                <circle cx={220} cy={400} r={34} fill={COLLAGE_COLORS.sage} />
-                {/* 12fps traveling heat packet */}
-                <circle cx={beadPos[0]} cy={beadPos[1] - 20} r={24} fill={COLLAGE_COLORS.terracotta} stroke={COLLAGE_COLORS.espresso} strokeWidth={4} />
+                {STATIONS.map(({name, x, y, labelX, baseline, anchor, color}) => (
+                  <g key={name}>
+                    <circle cx={x} cy={y} r={34} fill={color} />
+                    {frame >= 1075 && (
+                      <foreignObject
+                        x={anchor === 'start' ? labelX : labelX - 240}
+                        y={baseline - 48}
+                        width={240}
+                        height={72}
+                        overflow="visible"
+                      >
+                        <div
+                          style={{
+                            fontFamily: FONT_SANS,
+                            fontWeight: 700,
+                            fontSize: 48,
+                            lineHeight: 1,
+                            color: COLLAGE_COLORS.espresso,
+                            textAlign: anchor === 'start' ? 'left' : 'right',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {name}
+                        </div>
+                      </foreignObject>
+                    )}
+                    {((name === '冷凝器' && frame >= 1260) || (name === '蒸发器' && frame >= 1323)) && (
+                      <circle cx={x} cy={y} r={46} stroke={color} strokeWidth={6} fill="none" />
+                    )}
+                  </g>
+                ))}
+                {frame >= 1075 && (
+                  <circle cx={beadX} cy={beadY} r={24} fill={COLLAGE_COLORS.terracotta} stroke={COLLAGE_COLORS.espresso} strokeWidth={4} />
+                )}
               </svg>
             </TornPaperCutout>
             <MaskingTapeStrip x={9860} y={102} length={165} angleDeg={-26} startFrame={1064} endFrame={1076} />
@@ -508,8 +533,8 @@ const PaperCollageDemoScene: React.FC = () => {
               paper="ochre"
               align="center"
               tiltDeg={-0.6}
-              startFrame={1125}
-              endFrame={1158}
+              startFrame={1240}
+              endFrame={1265}
             />
           </>
         ) : null}
@@ -532,6 +557,7 @@ const PaperCollageDemoScene: React.FC = () => {
 export const {Root} = defineFilm({
   style: 'paper-collage',
   slug: 'demo-paper-collage',
+  defaultAudioSrc: 'demo-audio/paper-collage.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   buildManifest: ({timeline, manifest}) => {
@@ -676,18 +702,26 @@ export const {Root} = defineFilm({
     manifest.event({frame: 1050, type: 'paper_tear', gain: 0.72, pan: 0});
     manifest.event({frame: 1064, type: 'tape_pull', gain: 0.56, pan: -0.35});
     manifest.event({frame: 1068, type: 'tape_pull', gain: 0.56, pan: 0.35});
+    for (const {name, labelX, baseline, anchor} of STATIONS) {
+      emitCollageTextEvents(manifest, {
+        id: `s5-${name}`, text: name,
+        x: 9880 + labelX, y: 115 + baseline - 48, size: 48,
+        startFrame: 1075, endFrame: 1075, toFrame: 1388,
+        align: anchor === 'start' ? 'left' : 'right', sound: 'none', cam: camAt(1075),
+      });
+    }
     emitCollageTextEvents(manifest, {
       id: 's5-loop',
       text: '毛细管降压 · 外暖内凉',
       x: 10600,
       y: 565,
       size: 64,
-      startFrame: 1125,
-      endFrame: 1158,
+      startFrame: 1240,
+      endFrame: 1265,
       toFrame: timeline.totalFrames,
       align: 'center',
       sound: 'thud',
-      cam: camAt(1165),
+      cam: camAt(1270),
     });
   },
   Component: PaperCollageDemoScene,

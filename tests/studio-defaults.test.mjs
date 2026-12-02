@@ -2,8 +2,15 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {REPO_ROOT, TEMPLATE_DIR, loadCatalog} from '../scripts/lib/catalog.mjs';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import showcase from './fixtures/showcase.json' with {type: 'json'};
+import {checkReadability, validateEvents} from '../scripts/lib/check.mjs';
+import {TEMPLATE_DIR, loadCatalog} from '../scripts/lib/catalog.mjs';
 import {loadTemplate, templateRequire} from './fixtures/load-template.mjs';
+
+const {createTimeHelper} = loadTemplate('core/time.ts');
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 function studioAssets(t) {
   const requests = [];
@@ -32,29 +39,37 @@ test('all ten catalog roots resolve empty Studio props and standalone Film overr
   for (const demo of demos) {
     const {id} = demo;
     const {durationInFrames, props} = await demo.calculateMetadata({props: {}});
-    const dir = path.join(REPO_ROOT, 'runs', 'demo-' + id, id);
-    for (const key of ['script', 'timeline']) {
-      assert.deepEqual(props[key], JSON.parse(fs.readFileSync(path.join(dir, key + '.json'))), id);
-    }
+    const fixture = showcase[id];
+    assert.equal(props.slug, 'demo-' + id);
+    assert.equal(props.script.title, fixture.title);
+    assert.equal(durationInFrames, fixture.frames);
     assert.equal(durationInFrames, props.timeline.totalFrames);
-    if (id === 'dark-tech') assert.equal(durationInFrames, 1405);
-    if (id === 'kinetic-type') assert.equal(durationInFrames, 1371);
+    assert.equal(createTimeHelper(props.timeline).mark(fixture.mark), fixture.markFrame);
+    assert.equal(digest(JSON.stringify([props.script, props.timeline])), fixture.inputsSha256, id);
+    assert.equal(props.audioSrc, `demo-audio/${id}.mp3`);
+    assert.equal(demo.defaultProps.audioSrc, props.audioSrc);
+    const audioPath = path.join(TEMPLATE_DIR, 'public', props.audioSrc);
+    assert.equal(digest(fs.readFileSync(audioPath)), fixture.audioSha256, id);
+    const pcm = execFileSync('ffmpeg', [
+      '-v', 'error', '-i', audioPath, '-map', '0:a:0', '-ac', '1', '-ar', '8000', '-f', 's16le', '-',
+    ], {maxBuffer: 2 * 1024 * 1024});
+    const samples = pcm.length / 2;
+    assert.ok(Math.abs(samples / 8000 - durationInFrames / 30) <= 1 / 30, id + ' audio duration');
+    const speech = props.timeline.sentences[0];
+    const start = Math.floor(((speech.from - 1) / 30) * 8000);
+    const end = Math.floor((speech.to / 30) * 8000);
+    let energy = 0;
+    for (let i = start; i < end; i++) energy += (pcm.readInt16LE(i * 2) / 32768) ** 2;
+    assert.ok(Math.sqrt(energy / (end - start)) > 0.01, id + ' first sentence is silent');
     assert.equal(props.manifest.slug, props.slug);
     assert.equal(props.manifest.style, id);
     assert.equal(props.manifest.durationInFrames, durationInFrames);
-    assert.ok(props.manifest.events.length && props.manifest.texts.length, id);
-    assert.ok(
-      props.manifest.events.every((e) => Number.isInteger(e.frame) && e.frame >= 1 && e.frame <= durationInFrames)
-    );
-    assert.ok(
-      props.manifest.texts.every(
-        (b) =>
-          b.fromFrame >= 1 &&
-          b.fromFrame <= b.writeEndFrame &&
-          b.writeEndFrame <= b.toFrame &&
-          b.toFrame <= durationInFrames
-      )
-    );
+    validateEvents(props.manifest.events, durationInFrames);
+    assert.equal(props.manifest.events.length, fixture.events, id);
+    assert.equal(digest(JSON.stringify(props.manifest.events)), fixture.eventsSha256, id + ' mix event list');
+    const read = checkReadability(props.manifest.texts, 30, durationInFrames);
+    assert.deepEqual(read.violations, [], id);
+    assert.equal(read.count, fixture.texts, id);
 
     let standalone;
     loadTemplate(`demos/${id}/entry.tsx`, {
@@ -79,6 +94,7 @@ test('all ten catalog roots resolve empty Studio props and standalone Film overr
     assert.equal(selected.props.slug, 'production');
     assert.equal(selected.props.manifest.slug, 'production');
     assert.equal(selected.props.noSubtitles, true);
+    assert.equal(selected.props.audioSrc, 'audio.wav');
     assert.deepEqual(selected.props.manifest.events, props.manifest.events);
     await assert.rejects(demo.calculateMetadata({props: {style: 'wrong'}}), /style/);
   }
@@ -132,6 +148,7 @@ test('resolved glyph data draws the authored scenes at the start, middle and end
   for (const element of Root({}).props.children) {
     const demo = element.type(element.props).props;
     const {props} = await demo.calculateMetadata({props: {noSubtitles: true}});
+    assert.equal(demo.component(props).props.children[0].props.src, '/' + props.audioSrc, demo.id);
     for (const beat of props.timeline.beats) {
       for (const frame of [beat.from, Math.round((beat.from + beat.to) / 2), beat.to]) {
         physical = frame - 1;
@@ -139,6 +156,60 @@ test('resolved glyph data draws the authored scenes at the start, middle and end
         // Mount the scene inside its real provider without the browser-only audio and font load barrier.
         const scene = provider.props.children[1].props.children;
         assert.ok(renderToStaticMarkup(React.cloneElement(provider, {}, scene)).length, demo.id + ' at ' + frame);
+      }
+    }
+  }
+});
+
+test('chalk and sand keep settled lettering on the visible board for the entire reading window', async (t) => {
+  studioAssets(t);
+  const {layoutStrokeLine, projectRectToScreen} = loadTemplate('core/index.ts');
+  const React = templateRequire('react');
+  let context;
+  const {Root} = loadTemplate('Root.tsx', {
+    react: {...React, useContext: () => context, useMemo: (fn) => fn()},
+    remotion: {
+      ...templateRequire('remotion'),
+      useCurrentFrame: () => 0,
+      useVideoConfig: () => ({fps: 30, width: 1920, height: 1080}),
+    },
+  });
+  const holds = {
+    chalkboard: [['倒推看看', 198, 254], ['无商!', 750, 795], ['无解!', 1055, 1100], ['无穷多解!', 1298, 1356]],
+    sand: [['始终匀速', 266, 322]],
+  };
+
+  function descendants(element) {
+    if (!React.isValidElement(element)) return [];
+    const {children, frontContent, backContent} = element.props;
+    return [element, ...React.Children.toArray([children, frontContent, backContent]).flatMap(descendants)];
+  }
+
+  for (const el of Root({}).props.children) {
+    const demo = el.type(el.props).props;
+    if (!holds[demo.id]) continue;
+    const {props} = await demo.calculateMetadata({props: {}});
+    const provider = demo.component(props);
+    const scene = provider.props.children[1].props.children;
+    for (const [text, start, end] of holds[demo.id]) {
+      const block = props.manifest.texts.find((b) => b.text === text);
+      assert.deepEqual([block.writeEndFrame, block.toFrame], [start, end], text);
+      for (let frame = start; frame <= end; frame++) {
+        context = {...provider.props.value, frame};
+        const nodes = descendants(scene.type());
+        const {cam} = nodes.find((n) => n.props.cam).props;
+        const label = nodes.find((n) => n.props.text === text).props;
+        assert.ok(label.endFrame <= frame, text);
+        const {box} = layoutStrokeLine(text, {...label, hanziData: props.hanziData});
+        const [x0, y0, x1, y1] = projectRectToScreen(box, cam);
+        assert.ok(x0 >= 0 && y0 >= 0 && x1 <= 1920 && y1 <= 910, text + ' at ' + frame);
+        if (demo.id === 'sand') {
+          assert.ok(!nodes.some((n) => n.type.name === 'SandPour' && n.props.startFrame <= frame));
+        } else {
+          const panel = nodes.find((n) => n.props.frontContent).props;
+          if (text === '无解!') assert.ok(frame >= panel.slideEnd && panel.slideDistance <= -panel.panelWidth);
+          if (text === '倒推看看' || text === '无商!') assert.ok(frame <= panel.slideStart);
+        }
       }
     }
   }
@@ -160,9 +231,18 @@ test('Chromium registers and selects all ten aggregate compositions with the Stu
   t.after(() => fs.rmSync(serveUrl, {recursive: true, force: true}));
   const all = await renderer.getCompositions(serveUrl, {inputProps: {}, puppeteerInstance: browser, browserExecutable});
   assert.equal(new Set(all.map(({id}) => id)).size, 10);
-  for (const {id, props, durationInFrames} of all) {
+  for (const composition of all) {
+    const {id, props, durationInFrames} = composition;
     assert.equal(id, props.style);
     assert.equal(props.manifest.durationInFrames, durationInFrames);
     assert.equal(props.timeline.totalFrames, durationInFrames);
+    assert.equal(props.audioSrc, `demo-audio/${id}.mp3`);
+    for (const frame of [0, Math.floor(durationInFrames / 2), durationInFrames - 1]) {
+      const {buffer} = await renderer.renderStill({
+        serveUrl, composition, frame, inputProps: {}, scale: 0.25,
+        imageFormat: 'png', browserExecutable, puppeteerInstance: browser,
+      });
+      assert.ok(buffer?.length, id + ' at ' + frame);
+    }
   }
 });

@@ -1,23 +1,23 @@
 # 线稿图解（Sketch Drafting）— 风格书
 
-> 一张摊开在案头的高精度浅色工程制图纸：细密蓝灰毫米网格托起暖米纸面，技术钢笔按路径长度逐笔描出结构、尺寸线与引线注释，笔尖实时随动；推进靠翻页与沿纸面游走完成，绝不擦除。
-> 语法参考（仅限语法）：Leonardo da Vinci 研究手稿与现代工业设计制图拆解片（exploded technical drafting）；只借鉴“精密线条生长、引线标注、剖面排线与多页翻阅”，严禁使用深色黑板或擦除重写。
+> 在浅色制图纸上逐笔画出结构、尺寸线与引线标注。镜头沿图纸游走，翻页后继续推演。
+> 参考研究手稿与工业设计拆解图的引线、排线与翻页顺序。
 
 ## 1. 本质与非我边界（Essence, and what it is not）
 
 - **浅色制图纸研究笔记**：画面是一整张（或多页装订的）微暖工程绘图纸，基底布满精细毫米网格、图幅角标与比例尺，呈现冷静、克制、重秩序的技术推演质感。
 - **不擦除、只追加与翻页**：技术笔记本上的错误猜测不是被板擦抹掉，而是保留淡淡石墨作废斜线或留在上一页，再靠**翻页（`NotebookPageTurn`）**揭示崭新一张空白图纸继续深挖。
-- **笔尖跟随生长**：每一段结构线与文字都由技术钢笔从零按真实长度绘出，重要线条移动时伴有极精炼的钢笔笔尖跟随（nib-follow）。
+- **笔尖指示**。重要标注可以显式开启笔尖，画面其余部分留给结构线与尺寸关系。
 - **非我边界**：不是深绿粉笔黑板（`chalkboard`）的换白底变体，不是歪斜随意的草稿涂鸦，也不是现代 SaaS 白底扁平卡片 PPT。
 
 ## 2. 材质与渲染（Materials & rendering）
 
 - **世界坐标图纸体系（随镜头沿着纸面游走与推近）**：
-  - 基底为 `1920×1080` 或更宽广的绘图台纸面（如 `3800×2000`），铺设世界坐标锚定的双层正交毫米网格（`25px` 细栅 + `125px` 主栅）与页边距裁切线框、坐标刻度（`A–F` / `1–4`）。
+  - 基底为 `1920×1080` 或更宽广的绘图台纸面（如 `3800×2000`），铺设世界坐标锚定的双层正交毫米网格（`25px` 细栅 + `125px` 主栅）与页边距裁切线框、坐标刻度（`A–G` / `1–4`）。
   - 纸面带极微弱纤维质感 `<pattern>` 与轻柔折叠页边阴影，保证第 1 帧明度清晰明亮。
 - **技术墨线与剖面（Ink & Hatching）**：
-  - 主体线条统一呈均匀、锐利、无毛刺的钢笔技术线宽；通过 SVG `strokeDasharray` / `strokeDashoffset` 按真实长度逐帧描出，配轻微铅笔辅助基准虚线（`graphite`）建立先草拟、后定稿的工程层次。
-  - **渲染性能**：全程纯 SVG 矢量与轻量裁剪蒙版，禁用大半径卷积滤镜，确保单帧渲染控制在 `<= 100ms`。
+  - 路径用 dashoffset 描出，附加笔尖沿给定的直线 nibLine 移动。
+  - 使用轻量裁切，平均 100 ms/帧为风格调优目标。
 - **屏幕固定层**：底部 `170px` 字幕带以半透绘图硫酸纸缘条形式固定在屏幕底部。
 
 ## 3. 色彩逻辑（Colour logic）
@@ -32,16 +32,16 @@
 ## 4. 字体与字幕（Type & subtitles）
 
 - **汉字与工程西文**：
-  - **图解标题与节点大字（64–128px）**：用 `hanzi-writer-data` 按笔顺绘出干净均匀的技术墨线，笔划等宽锐利，无粉笔断粒、无水墨晕边。
+  - 汉字按笔顺揭示，完成后填实轮廓。PenText 默认关闭笔尖，showNib 开启后在字形位置间移动。
   - **数字、尺寸标值与西文公式（40–84px）**：优先使用 `hersheytext` 单线字体（`futural` / `scripts`），天然还原工程制图仪（Leroy template）的单线机械字形；确保关键标注不低于 `40px` 硬门禁。
 - **字幕带规范**：
-  - 底部 `170px`（`y = 910..1080`）为浅硫酸纸磨砂底带配 `1.5px` 石墨细线边框，`Noto Sans SC` 深墨字（`>= 58px`），关键词以钴蓝或制图红高亮。
-  - 屏上文字写完后完整停留时长须 `>= max(1.8s, 汉字数 / 4.5 + 其他字符 / 15 + 1.0s)`，且外接矩形严格止步于 `y < 910`。
+  - 硫酸纸色字幕带配 2 px 石墨顶线，钴蓝和制图红分别用于两类高亮。
+- **阅读时间**。从字写完、数字稳定或遮挡解除起，制作时留足 `max(1.8, CJK/4.5 + 其他/15 + 1)` 秒。1.8 秒是风格要求，check 只核对登记区间与公式。运镜、裁切和字幕遮挡须看画面。
 
 ## 5. 运动质感（Motion quality）
 
-- **等速机械精准感 + 轻微笔尖顿点**：绘图线推进以流畅 `inOutCubic` / `linear` 为骨，拐角与落点收在 `0.06s` 干脆停顿上；尺寸延伸线与引线严格遵循“先锚点圆 → 再折线 → 后出字”的工整工程次序。
-- **翻页动效**：使用干净硬朗的折叠纸角扫过曲线（`inOutCubic`），页脊自带一道窄投影与翻折背纸三角，体现真纸物理厚度。
+- 引线的圆点、折线与标签的生长区间有重叠。按讲解需要把标签写完的帧对齐关键词。
+- 翻页沿移动的竖边揭开下页，新的内容与页码由场景提供。
 - **零擦除零闪烁**：已落墨的正确部件永久留在对应页面世界坐标内，禁止渐隐消失，靠移镜与翻页换新页维持画面呼吸。
 
 ## 6. 镜头语法（Camera grammar）
@@ -51,55 +51,98 @@
   - **局部解剖推近（Technical Zoom）**：从整机轮廓推至局部微观间隙（如 `zoom 1.0 → 1.45`）配尺寸线标出关键尺度；
   - **横移循线**：镜头紧跟带方向箭头的长导引线跨越纸面区域读懂因果；
   - **翻页切章**：前页推演饱和后触发 `NotebookPageTurn` 露出清晰下一页继续演进。
-- **构图与转场限制**：主体占画幅 `>= 1/3`；严禁黑板推拉和模糊光扫，**只允许纸面平移、局部缩放与翻页转场**。
+- **构图与转场限制**：主体高度占全画幅高度 `>= 1/3`；严禁黑板推拉和模糊光扫，**只允许纸面平移、局部缩放与翻页转场**。
 
 ## 7. 声音与拟音（Sound palette）
 
-- **配乐**：默认 `knowledge` 情绪（清晰理性的拨弦/钢琴脉冲），也可按题材选用其他已验证曲目；混音 `-16 ± 1 LUFS`、`<= -1.5 dBTP`，旁白闪避 `-19 dB`（`release = 1400ms`）。
-- **程序化 Foley（`scripts/foley.py`）**：
-  - `pen_stroke`：极细脆的钢笔笔尖划纸沙沙声（`2200–7000 Hz` 带通，随笔画 X 坐标调整声像）；
-  - `tick` / `click`：轻巧的尺规点按与尺寸落点提示音；
-  - `page_turn`：纸张翻折清脆滑响叠加细微纤维折裂声。
+建议 `script.mood` 取 `knowledge`。`emitSketchLineEvents` 按非空白字符登记 `pen_stroke`，默认同时登记可读文字。`registerText:false` 保留拟音。尺规、独立路径和翻页声由作者调用 `manifest.event`。
+
+| Foley 事件 | 合成与登记 |
+|---|---|
+| `pen_stroke` | 2200–7000 Hz 带通摩擦声，随 `pitch` 缩放；行助手按字符定时，独立曲线可直接登记。 |
+| `tick`、`click` | 分别为 1100、1650 × `pitch` Hz 短音叠高频瞬态；在尺规接触或定位时直接登记。 |
+| `page_turn` | 1200–5600 Hz 纸响叠裂响，与 `paper_tear`、`paper_flip` 共用算法；翻页起点登记。 |
+
+自动配乐按稿件的 mood 选曲，−19 dB 是侧链压缩前的基础增益。Foley 合成按 type 选择算法，pan 默认居中；需要声像偏移时显式登记。
 
 ## 8. 介质独有动作（Native moves）
 
 每部线稿图解片必须根据科学或原理结构调度核心制图动作，严禁简化成静态边框盒：
 
-1. **引线圆点（`CalloutLeader`）**：在结构解剖部位精准打下一枚实心/双环圆点，引出 `45°` 折角斜线接水平平台写明部件名称。
+1. **引线圆点**。`CalloutLeader` 从 ax/ay 连到 ex/ey，折角取决于端点，随后沿水平线写标签。
    - **适用举例**：① 标注机器内部隐蔽微部件；② 指向物理模型中引发转折的核心界面；③ 从密集中枢向外分流说明各要素。
-2. **双向尺寸线（`DimensionLine`）**：先拉出两条细垂直延伸界线，再同步向两侧推开双向箭头并居正中写出真实物理尺度或比例。
+2. **双向尺寸线**。`DimensionLine` 的延长线沿量测线段的法向伸出。
    - **适用举例**：① 对比波长 `400nm` 与 `760nm` 的尺度差；② 标定微小机械间隙或公差极限；③ 用比例长度直观比较两段时间或距离。
-3. **带圈编号（`CircledIndex`）**：手绘单圈圆环包住居中 `1 / 2 / 3` 编号，建立清晰的工程步骤或论证序次。
+3. **带圈编号**。给 `CircledIndex` 传 index={1}，以数字加外圈表达步骤。
    - **适用举例**：① 拆解三步连续物理传导过程；② 区分多种干扰因素的主次序列；③ 按顺序编排多阶段实验节点。
 4. **剖面排线阴影（`CrossHatch`）**：在目标轮廓内部按确定性间距逐条生长 `45°` 或交叉 `135°` 平行细线，表达实体截面、厚重层或暗影区。
    - **适用举例**：① 区分实心金属外壳与中空导流通道；② 给致密大气层或暗区赋予技术阴影质感；③ 在柱状或弧形分布里用单向/交叉排线区隔密度级差。
-5. **笔记本翻页（`NotebookPageTurn`）**：斜向折角掀页与微弱背纸高光扫过画幅，在不擦除前页的前提下彻底切换至新编号页面并触发 `page_turn`。
+5. **翻页**。`NotebookPageTurn` 在移动的竖边后露出 nextContent，新页图签随内容一同编排。
    - **适用举例**：① 从“宏观原理图页”翻至“微观机制放大页”；② 完成前置现象论证后翻入“核心公式求解页”；③ 收尾前翻回总装汇总页。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
 - **混淆成“白色版粉笔黑板”**：千万不要在浅米白纸上使用“抹掉改写”或粗糙噪点字——板书的魂是擦除和涂抹，制图纸的魂是**精确尺规、不擦除、引线圆点、尺寸线与翻页**。
-- **线条太细导致 480w 缩略图发虚**：工程细线如小于 `2px` 在缩放图会断线；主体结构至少保证 `3.5–5px` 主墨线、`>= 2px` 辅助排线与文字最小字号 `>= 40px`。
-- **网格和排线喧宾夺主**：底纸毫米网格透明度须压极低（`< 0.45` 极浅淡蓝灰），`CrossHatch` 排线使用 `graphite` 细线以免遮住前景引线或文字。
+- 缩略图下检查排线与主轮廓的对比。CrossHatch 的主、副排线宽分别为 2 和 1.8 px。
+- 毫米网格用浅蓝灰线色降低对比，避免网格与排线淹没前景标注。
 - **翻页转场滞后或静态停顿（`richness < 7`）**：确保相机沿着纸面连续缓慢读图移动或持续生长新标注，绝不在画完图后僵死超过 4 秒。
 
 ## 10. 引擎接口（Engine）
 
-引擎源码位于 [template/src/styles/sketch/](../template/src/styles/sketch/index.ts)：
+[风格导出](../../template/src/styles/sketch/index.ts)。将示例保存为本片 `Film.tsx` 同目录的 `Scene.tsx`，在 `Film.tsx` 导入 Scene 与 buildManifest，传给 `defineFilm({style, slug, defaultScript, defaultTimeline, buildManifest, Component: Scene})` 并移除未创作桩。示例时间轴为 277 帧，预览时设置相应的 defaultTimeline。实片将示例帧替换为本片语音标记。
 
-- `DraftingSheetStage`（`sheet.tsx`）：提供工程纸底面、毫米坐标网格、图框刻度、页号标角与相机变换。
-- `PenText` / `PenPath` & `emitSketchLineEvents`（`penStroke.tsx`）：提供等宽锐利笔顺字效、笔尖跟随徽标及 `readcheck` + `pen_stroke` 自动上报。
-- 5 大动作（`moves.tsx`）：`CalloutLeader`、`DimensionLine`、`CircledIndex`、`CrossHatch`、`NotebookPageTurn`。
-- `SketchSubtitles`（`SketchSubtitles.tsx`）：绘图纸硫酸纸底部字幕带。
+元数据阶段先调用 buildManifest 登记可读文字及独立拟音，再渲染 JSX。组件与清单共用 1 基创作帧（Remotion 物理帧加一）。 手写行的显墨和逐字拟音共用 handwritingSchedule，按汉字笔数与西文路径数分配帧，空白占时无声。
 
 ```tsx
-<DraftingSheetStage cam={cam} worldWidth={3800} worldHeight={1800}>
-  <CrossHatch id="wall" x={300} y={240} width={180} height={340} startFrame={24} endFrame={64} cross />
-  <PenText text="毛细供墨" x={620} y={220} size={96} startFrame={45} endFrame={105} showNib />
-  <DimensionLine x1={320} y1={630} x2={740} y2={630} label="0.5 mm" startFrame={110} endFrame={165} />
-  <CalloutLeader ax={500} ay={420} tx={860} ty={330} label="滚珠密封" startFrame={170} endFrame={220} />
-</DraftingSheetStage>
-<SketchSubtitles highlights={[{text: '毛细', role: 'A'}]} />
+import type {BuildManifestContext} from '../../core';
+import {
+  DraftingSheetStage, CrossHatch, PenText, DimensionLine, CalloutLeader,
+  SketchSubtitles, emitSketchLineEvents,
+} from '../../styles/sketch';
+
+const cam = {cx: 960, cy: 540, zoom: 1};
+const title = {text: '毛细供墨', x: 620, y: 165, size: 96, startFrame: 45, endFrame: 105};
+const dim = {
+  x1: 320, y1: 630, x2: 740, y2: 630, label: '0.5 mm',
+  labelSize: 46, startFrame: 110, endFrame: 165,
+};
+const call = {
+  ax: 500, ay: 420, ex: 860, ey: 330, label: '滚珠密封',
+  labelSize: 48, startFrame: 170, endFrame: 220,
+};
+
+export function buildManifest({manifest, timeline}: BuildManifestContext) {
+  const labels = [
+    {...title, id: 'title', pan: 0},
+    {
+      id: 'dimension', text: dim.label, x: 530, y: 572, size: dim.labelSize,
+      align: 'center' as const, startFrame: 136, endFrame: dim.endFrame, pan: -0.4,
+    },
+    {
+      id: 'callout', text: call.label, x: 872, y: 272, size: call.labelSize,
+      startFrame: 193, endFrame: call.endFrame, pan: 0.1,
+    },
+  ];
+  for (const line of labels) {
+    emitSketchLineEvents(manifest, {
+      ...line, cam, toFrame: timeline.totalFrames,
+    });
+  }
+  manifest.event({type: 'click', frame: call.startFrame, pan: -0.45});
+}
+
+export function Scene() {
+  return <>
+    <DraftingSheetStage cam={cam} worldWidth={3800} worldHeight={1800}>
+      <CrossHatch id="wall" x={300} y={240} width={180} height={340}
+        startFrame={24} endFrame={64} cross />
+      <PenText {...title} showNib />
+      <DimensionLine {...dim} />
+      <CalloutLeader {...call} />
+    </DraftingSheetStage>
+    <SketchSubtitles highlights={[{text: '毛细', role: 'A'}]} />
+  </>;
+}
 ```
 
 ## 11. 变化空间（Variation space）
@@ -107,9 +150,9 @@
 代理可依据题材结构自由设计纸面空间组织、分页时机与剖析视角：
 
 - **3 种结构方向**：① “整机三视图 → 局部公差特写 → 翻页动态原理”；② “单张大折页四象限沿编号 `①②③④` 顺时针游走”；③ “上页旧假设（用石墨细斜线批注不擦除）翻入下页正统图谱”。
-- **3 种开场方式**：① 先写页码与核心尺寸数字，再从数字向两边展开装置总图；② 由一个微距特写圆心启动，`CircledIndex ①` 落定后拉远露出全纸网格；③ 先在页面右侧立起斜向引线圆点发问，镜头左移铺陈对照模型。
+- **3 种开场方式**：① 先写页码与核心尺寸数字，再从数字向两边展开装置总图；② 由一个微距特写圆心启动，`CircledIndex index={1}` 落定后拉远露出全纸网格；③ 先在页面右侧立起斜向引线圆点发问，镜头左移铺陈对照模型。
 - **3 种结尾方式**：① 翻回 `Sheet 01` 概览全图并在右下角图签区落成主定论；② 镜头大幅拉远将双页并排全纸面与圆规刻度一并收入画面；③ 最终用 `DimensionLine` 把首末核心数量直接锁成一条终极比例关系。
 
 ---
 
-示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写完 `treatment.md` 后再阅读）。
+示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写好 treatment 初稿后再阅读）。

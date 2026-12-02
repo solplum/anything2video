@@ -40,6 +40,7 @@ export interface BuildManifestContext {
 export interface DefineFilmOptions {
   style: string;
   slug: string;
+  defaultAudioSrc?: string;
   defaultScript: ScriptJson;
   defaultTimeline: Timeline;
   collectHanziChars?: (ctx: {
@@ -60,7 +61,13 @@ export function defineFilm(options: DefineFilmOptions): {
 } {
   const {style, slug, defaultScript, defaultTimeline, collectHanziChars, buildManifest, Component} = options;
 
-  const defaultProps: FilmProps = {style, slug, script: defaultScript, timeline: defaultTimeline};
+  const defaultProps = {
+    style,
+    slug,
+    script: defaultScript,
+    timeline: defaultTimeline,
+    audioSrc: options.defaultAudioSrc ?? 'audio.wav',
+  };
 
   async function resolveProps(props: Partial<FilmProps> = {}): Promise<ResolvedFilmProps> {
     const resolvedSlug = props.slug === undefined ? slug : props.slug;
@@ -75,7 +82,10 @@ export function defineFilm(options: DefineFilmOptions): {
     const additional = collectHanziChars?.({script, timeline, time, manifest: builder.declaredManifest(meta)}) ?? [];
     const hanziData = await loadHanziChars(collectHanziFromStrings([...builder.handwritingTexts, ...additional]));
     const manifest = builder.build(meta, hanziData);
-    return {...props, style, slug: resolvedSlug, script, timeline, manifest, hanziData};
+    return {
+      ...props, style, slug: resolvedSlug, script, timeline, manifest, hanziData,
+      audioSrc: props.audioSrc ?? defaultProps.audioSrc,
+    };
   }
 
   const FilmView: React.FC<FilmProps> = (props) => {
@@ -103,7 +113,7 @@ export function defineFilm(options: DefineFilmOptions): {
 
     return (
       <FilmContext.Provider value={value}>
-        <Audio src={staticFile(props.audioSrc || 'audio.wav')} />
+        <Audio src={staticFile(props.audioSrc ?? defaultProps.audioSrc)} />
         <Fonts>
           <Component />
         </Fonts>

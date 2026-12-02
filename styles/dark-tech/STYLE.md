@@ -6,7 +6,7 @@
 ## 1. 本质与非我边界（Essence, and what it is not）
 
 - **光学暗室舞台**：无边际黑曜石暗室（`#070a12`–`#0d1322`），一切结构凭自身发光边缘、扫描光束与景深虚化建立空间层次，不依赖任何纸张或矩形底框。
-- **一屏一焦点**：单屏保留 `40%+` 暗色负空间，让主视觉体或单一光路曲线至少占据画面三分之一。
+- **一屏一焦点**：单屏保留 `40%+` 暗色负空间，让主视觉体或单一光路曲线的投影高度达到画幅高度的三分之一。
 - **数字与物理同频**：核心读数与物理单位在解说吐出该词的同一拍落定（`mark()` 同步），读数本身即视觉锚点。
 - **不是什么**：
   - 不是「暗底 PPT 卡片盒」——严禁把各段结论塞进圆角毛玻璃卡片并排罗列。
@@ -16,10 +16,10 @@
 ## 2. 材质与渲染（Materials & rendering）
 
 - **世界层材质（World Space，随镜头运动）**：
-  - 基底为极细透视参考微网格（`1px`、`8%` 青色微光）与中心径向地台辉光，用来锚定推拉、平移与 Z 轴穿行时的空间感。
+  - 世界层以 1.2 px、13% 的正交微网格交代平移和推拉。
   - 主体仅用两种表现态：**精密线框态**（`1.5–2.5px` 冷光轮廓）与**金属暗蓝实体态**（`#101b30` 实心填充 + 高亮边缘线）。
-  - 确定性 `mulberry32` 散落光学尘埃做慢速飘移，保持高分辨率通透感与像素活跃度。
-- **屏幕层材质（Screen Space）**：仅全局光学暗角（`Vignette`）与底部 `170px` 暗玻璃字幕带固定于屏幕空间，绝不把标题或图元写死在屏幕层躲避运镜。
+  - 远处漂移的确定性尘粒每七粒取一粒琥珀色。
+- 径向背景、暗角与字幕带固定于屏幕。
 
 ## 3. 色彩逻辑（Colour logic）
 
@@ -27,23 +27,25 @@
 - **分工铁律**：
   - **中性基底**：深空黑曜石与午夜蓝承托发光元素，绝不使用暖米白。
   - **单一结构主光色**：冷青（Cyber Cyan）专门代表标准系统、信号光路、精密轨道与正常读数。
-  - **单一警示强调色**：炽琥珀橙（Signal Amber）全场仅保留给误差、临界阈值、瓶颈与核心反例。
+  - 琥珀用来标记误差、临界值和核心反例，在背景尘粒中少量呼应。
   - **严禁多色杂糅**：同屏发光色相严禁超过 2 种；90% 注解维持冷静银白或灰蓝。
 - **示例色板（仅作参考）**：黑曜底 `#070a12` / 暗蓝体 `#101b30` / 银白字 `#eaf2ff` / 灰蓝字 `#88a0c6` / 冷青 `#2de2e6` / 琥珀 `#ff9f38`。
 
 ## 4. 字体与字幕（Type & subtitles）
 
-- **字体栈（开源自托管）**：
+- **字体栈**
   - 中文主标题与注解：`Noto Sans SC`（`FONT_SANS`，`fontWeight: 700`）。
-  - 核心数字与物理单位：`Orbitron` / `Audiowide`（`FONT_NUM`），与中文拉出视觉节奏；极少英文微标用 `IBM Plex Mono`（`FONT_MONO`）。
+  - 数字用 Orbitron / Audiowide，英文微标可用系统等宽栈（SF Mono、Menlo、Monaco）。
 - **字号约束（1080p）**：核心大数字 `88–136px`；主标题 `56–84px`；引线注解 `>= 40px`（硬底线）。
 - **渲染安全律**：在 CSS 缩放画布内，汉字与混排文本统一用 HTML `<div>`（`<foreignObject>` 或世界层绝对定位 `div`）渲染，严禁缩放 SVG `<text fontWeight={900}>`。
-- **字幕带规范**：底部 `170px`（`y = 910..1080`），深黑曜渐变底配 `1px` 冷青顶光丝，字号 `>= 58px`；高亮胶囊自动反算深色字确保对比度；所有文本自写完起完整可见时长须 `>= max(1.8s, 汉字数/4.5 + 其他字符/15 + 1.0s)` 且不侵入 `y > 910`。
+- 深黑曜字幕带配 1 px 青色顶线，高亮 A/B 分别指定深色字 #07111a、#1a0f04。
+
+- **阅读时间**。从字写完、数字稳定或遮挡解除起，制作时留足 `max(1.8, CJK/4.5 + 其他/15 + 1)` 秒。1.8 秒是风格要求，check 只核对登记区间与公式。运镜、裁切和字幕遮挡须看画面。
 
 ## 5. 运动质感（Motion quality）
 
 - **连续阻尼物理感**：原生 `30fps` 丝滑连续运动。核心进场与变焦统一采用高速起步、长尾平滑落位的 `easeOutExpo` 或 `easeOutCubic`，禁止卡通弹性过冲。
-- **入场与退场**：粒子凝聚于前 `0.45s` 快速收敛、末段稳稳锁位；数据曲线带高亮光标点持续生长；退场物体通过 `FocusRack` 散景虚化或 `BlurPushTransition` 穿过镜头自然交棒。
+- 用传入的帧区间调节粒子聚合和线框填充，让其完成时刻呼应讲解。
 - **静止节制**：远处微尘稳速低幅漂移，镜头停顿期绝无无因果的随机剧烈震动。
 
 ## 6. 镜头语法（Camera grammar）
@@ -53,43 +55,75 @@
   - `Orbital Lateral Drift`：沿 `3200px+` 宽舞台横移追踪因果或信号链路；
   - `Blur Push`：Z 轴急速推进模糊与后层线框对焦接棒；
   - `Stage Pull-Back`：收束全场揭示多子系统拓扑全貌。
-- **硬约束**：视觉主体占画面 `>= 1/3`；至少采用 4 种不同机位/景别调度；仅允许虚化推进、焦平面切换、光扫抹出与硬切，禁用纸张翻页或印章。
+- **硬约束**：视觉主体高度占全画幅高度 `>= 1/3`；至少采用 4 种不同机位/景别调度；仅允许虚化推进、焦平面切换、光扫抹出与硬切，禁用纸张翻页或印章。
 
 ## 7. 声音与拟音（Sound palette）
 
-- **自动配乐**：固定调用 `tech` 情绪电子脉动曲目（双遍响度 `-16 ± 1 LUFS`，真峰值 `<= -1.5 dBFS`）。
-- **程序化 Foley（`scripts/foley.py`）**：
-  - `data_pulse`：高频数字脉冲，用于光扫显影、数字锁定、数据激活；
-  - `whoosh`：宽频滤波气流掠声，用于 `BlurPushTransition` 与大幅推进；
-  - `hit` / `click` / `tick`：冷峻金属锁位敲击与微秒节拍滴答声，按世界 X 坐标做左右声像（`pan`）映射。
+建议 `script.mood` 取 `tech`。`emitDarkTechTextEvents` 登记文字，`sound` 可选 `data_pulse`、`hit`、`whoosh`、`click`、`none`，默认 `data_pulse`。有声时在 `startFrame` 发一次。独立动作和 `tick` 直接调用 `manifest.event`。
+
+| Foley 事件 | 合成与登记 |
+|---|---|
+| `data_pulse` | 920 和 1840 Hz 双频衰减，均随 `pitch` 缩放；可随标题登记。 |
+| `whoosh` | 220–1200 Hz 低频气流叠渐强的 900–3400 Hz 噪声；随文字或推进动作登记。 |
+| `hit` | 与 `slam`、`thud` 共用下滑低音与 450–2800 Hz 瞬态；可随标题登记。 |
+| `click`、`tick` | 分别为 1650、1100 × `pitch` Hz 短音，叠高通噪声。`tick` 直接登记。 |
+
+自动配乐按稿件的 mood 选曲，−19 dB 是侧链压缩前的基础增益。Foley 合成按 type 选择算法，pan 默认居中；需要声像偏移时显式登记。
 
 ## 8. 介质独有动作（Native moves）
 
 1. **光扫显影（`LightSweepReveal`）**：斜向高亮光束自左向右抹开隐藏文字或线框组件。适用举例：原子钟发射模块揭幕；芯片掩膜透光显影；光谱仪光栅揭示。
-2. **焦平面切换（`FocusRack`）**：前景与背景两层对称虚实互换，一屏瞬间转换主次焦点。适用举例：大气光路虚化推近视锥细胞；电池外壳淡虚切入内部隔膜。
+2. **焦点转移**。每个 `FocusRack` 控制单层，默认模糊量 6.5 px。分别安排两层可完成前后交焦。
 3. **粒子凝聚（`ParticleAssemble`）**：`mulberry32` 确定性星点按 `easeOutExpo` 聚拢为精确几何靶标或节点环。适用举例：四星信号交汇锁定坐标；光子聚焦视网膜；晶体点阵排布。
-4. **线框实体化（`WireframeToSolid`）**：细冷光轮廓描边完结后瞬间通电填充为带亮边的暗蓝金属实体。适用举例：卫星钟核心建模；声学腔体截面定型；芯片缓存分区装配。
-5. **发光数据曲线（`GlowDataLine` + `TelemetryCounter`）**：带外晕光尾的折线/面积波带光标点生长，极值点数字同步 `mark()` 稳锁。适用举例：每日 38 微秒误差累积；`1/λ⁴` 衰减斜率；电池热失控曲线。
-6. **光学虚化推进（`BlurPushTransition`）**：前幕放大虚化退散，后幕从微缩对焦迎面落定。适用举例：从万公里轨道卫星冲入原子能级；从宏观电网跨进单台变压器。
+4. **线框实体化**。`WireframeToSolid` 在指定填充区间内逐渐填实轮廓。
+5. **数据曲线与读数**。`GlowDataLine` 默认绘开放折线和端点，指定 `areaBaselineY` 可填充下方区域。`TelemetryCounter` 的整数读数可能在锁定前舍入到目标值。
+6. **虚化推进**。`BlurPushTransition` 每实例处理一个子层，默认模糊量 10 px。下一层的进场由场景安排。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
 - **圆角霓虹框变廉价模板**：严禁给每组文字画圆角矩形框；**修法**：只用细引导线或纯色地台投影建立对齐。
-- **全屏大模糊卡死无 GPU 渲染**：大面积 CSS/SVG 高斯滤镜会使单帧突破 `400ms`；**修法**：背景辉光改用 `radial-gradient`，`blur()` 只给局部小型变换层且控制在 `<= 10px`。
+- 全屏模糊会增加渲染时间。把辉光画进背景，局部变焦再用模糊层。
 - **单调纯黑低丰富度**：大块静止黑场容易连续低变化；**修法**：组合漂移微尘、生长曲线光标点与持续微推运镜，保持画面信息流动性。
 
 ## 10. 引擎接口（Engine）
 
-- 模块目录：`template/src/styles/dark-tech/`
-  - `palette.ts`（`DARK_TECH_COLORS`）、`stage.tsx`（`DarkTechStage`）、`typography.tsx`（`TechHeadline`、`TelemetryCounter`、`CalloutTag`、`emitDarkTechTextEvents`）、`moves.tsx`（6 大独有动作 + `ringTargets`/`gridTargets`）、`DarkTechSubtitles.tsx`。
+[风格导出](../../template/src/styles/dark-tech/index.ts)。将示例保存为本片 `Film.tsx` 同目录的 `Scene.tsx`，在 `Film.tsx` 导入 Scene 与 buildManifest，传给 `defineFilm({style, slug, defaultScript, defaultTimeline, buildManifest, Component: Scene})` 并移除未创作桩。示例时间轴为 240 帧，预览时设置相应的 defaultTimeline。实片将示例帧替换为本片语音标记。
+
+元数据阶段先调用 buildManifest 登记可读文字及独立拟音，再渲染 JSX。组件与清单共用 1 基创作帧（Remotion 物理帧加一）。
 
 ```tsx
-<DarkTechStage cam={cam} worldWidth={3400} worldHeight={1800}>
-  <LightSweepReveal x={180} y={140} width={960} height={150} startFrame={8} endFrame={44}>
-    <TechHeadline text="每日快 38 微秒" x={0} y={10} size={74} tone="cyan" />
-  </LightSweepReveal>
-  <GlowDataLine points={pts} startFrame={110} endFrame={210} tone="amber" />
-</DarkTechStage>
+import type {BuildManifestContext} from '../../core';
+import {
+  DarkTechStage, DarkTechSubtitles, GlowDataLine, LightSweepReveal,
+  TechHeadline, emitDarkTechTextEvents,
+} from '../../styles/dark-tech';
+
+const cam = {cx: 960, cy: 540, zoom: 1};
+const reveal = {startFrame: 8, endFrame: 44};
+const lineEnd = 210;
+const title = {text: '每日快 38 微秒', size: 74};
+const pts: [number, number][] = [[240, 650], [660, 550], [1060, 420], [1480, 300]];
+
+export function buildManifest({manifest, timeline}: BuildManifestContext) {
+  emitDarkTechTextEvents(manifest, {
+    ...title, ...reveal, id: 'clock', x: 180, y: 150,
+    toFrame: timeline.totalFrames, cam, sound: 'data_pulse', pan: -0.5,
+  });
+  manifest.event({type: 'tick', frame: lineEnd, gain: 0.48, pan: 0.54});
+}
+
+export function Scene() {
+  return <>
+    <DarkTechStage cam={cam} worldWidth={3400} worldHeight={1800}>
+      <LightSweepReveal x={180} y={140} width={960} height={150} {...reveal}>
+        <TechHeadline {...title} x={0} y={10} tone="cyan" {...reveal} />
+      </LightSweepReveal>
+      <GlowDataLine points={pts} startFrame={110} endFrame={lineEnd} tone="amber"
+        worldWidth={3400} worldHeight={1800} />
+    </DarkTechStage>
+    <DarkTechSubtitles />
+  </>;
+}
 ```
 
 ## 11. 变化空间（Variation space）
@@ -101,4 +135,4 @@
 
 ---
 
-示范片拆解：见 [DEMO.md](DEMO.md)（写完 `treatment.md` 后再阅读）。
+示范片拆解：见 [DEMO.md](DEMO.md)（写好 treatment 初稿后再阅读）。

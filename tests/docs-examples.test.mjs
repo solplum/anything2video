@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import {execFileSync, spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {REPO_ROOT, STYLES, TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
+import {validateScript} from '../scripts/lib/check-script.mjs';
+import {checkReadability, validateEvents} from '../scripts/lib/check.mjs';
+import {loadTemplate, templateRequire} from './fixtures/load-template.mjs';
+
+const read = (file) => fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
+
+function example(markdown, language) {
+  const fences = [...markdown.matchAll(new RegExp('^```' + language + '\\s*\\n([\\s\\S]*?)^```$', 'gm'))];
+  assert.equal(fences.length, 1, 'Expected one complete ' + language + ' example');
+  return fences[0][1];
+}
+
+for (const file of ['SKILL.md', 'TECHNIQUE.md']) {
+  test(file + ' publishes a valid, grounded v3 director script', () => {
+    const script = JSON.parse(example(read(file), 'json'));
+    const research = structuredClone(script.sources);
+    assert.ok(research.length > 0);
+    assert.deepEqual(validateScript(script, research), []);
+    const withoutMood = structuredClone(script);
+    delete withoutMood.mood;
+    assert.match(validateScript(withoutMood, research).join('\n'), /mood/);
+
+    const badSource = structuredClone(script);
+    const cited = badSource.beats[1].sourceIds[0];
+    const record = badSource.sources.find(({id}) => id === cited);
+    record.url = 'https://example.org/different-material';
+    assert.match(validateScript(badSource, research).join('\n'), /URL differs from research/);
+    record.url = 'invalid URL';
+    assert.match(validateScript(badSource, research).join('\n'), /invalid source record/);
+  });
+}
+
+test('documented check command reaches render provenance validation', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-docs-check-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'probe', style: 'flat'}));
+  const command = 'node scripts/a2v.mjs check --film <runDir-or-film.json>';
+  assert.ok(read('TECHNIQUE.md').includes('`' + command + '`'));
+  const args = command.split(' ').slice(1, -1).concat(dir);
+  const result = spawnSync(process.execPath, args, {cwd: REPO_ROOT, encoding: 'utf8'});
+  assert.equal(result.status, 1, result.stderr);
+  const report = JSON.parse(fs.readFileSync(path.join(dir, 'report.json'), 'utf8'));
+  assert.equal(report.stage, 'provenance');
+  assert.match(report.error, /render\.meta\.json/);
+});
+
+const expected = {
+  chalkboard: [['scatter'], 'bell'],
+  'dark-tech': [['clock'], 'tick'],
+  flat: [['base-label', 'compare-label', 'base-value', 'compare-value'], 'whoosh'],
+  guofeng: [['title', 'seal'], 'scroll_unroll'],
+  'kinetic-type': [['phrase', 'label', 'value'], 'slam'],
+  'paper-collage': [['question'], 'tape_pull'],
+  print: [['headline', 'register'], 'click'],
+  'retro-crt': [['command', 'meter'], 'power_off'],
+  sand: [['sand-title'], 'sand_pour'],
+  sketch: [['title', 'dimension', 'callout'], 'click'],
+};
+
+test('documented scenes compile and produce readable manifests', async (t) => {
+  const src = path.join(TEMPLATE_DIR, 'src');
+  // Match the import depth of films/<slug>__<style>/Scene.tsx.
+  const dir = fs.mkdtempSync(path.join(src, '.docs-examples-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const cases = STYLES.map(({id, styleDoc}) => {
+    const md = read(styleDoc);
+    const source = example(md, 'tsx');
+    assert.ok(source.includes("from '../../styles/" + id + "'"), styleDoc + ' must use the style barrel');
+    const frames = /示例时间轴为 (\d+) 帧/.exec(md);
+    assert.ok(frames, styleDoc + ' must specify a preview duration');
+    fs.mkdirSync(path.join(dir, id));
+    const scene = path.join(dir, id, 'Scene.tsx');
+    // Check the named exports in the move reference too, including those not used by Scene.
+    const moves = md.split(/^## 8\./m)[1].split(/^## 9\./m)[0];
+    const names = [...new Set([...moves.matchAll(/`([A-Z][a-z][A-Za-z0-9]+)`/g)].map((m) => m[1]))];
+    assert.ok(names.length, styleDoc + ' must name its native moves');
+    fs.writeFileSync(scene, source);
+    fs.writeFileSync(path.join(dir, id, 'moves.ts'), "export {" + names.join(', ') + "} from '../../styles/" + id + "';\n");
+    return {id, scene, totalFrames: Number(frames[1])};
+  });
+
+  const config = path.join(dir, 'tsconfig.json');
+  fs.writeFileSync(config, JSON.stringify({
+    extends: path.join(TEMPLATE_DIR, 'tsconfig.json'),
+    include: ['*/*.tsx', '*/*.ts'],
+  }));
+  execFileSync(process.execPath, [templateRequire.resolve('typescript/bin/tsc'), '--noEmit', '-p', config], {
+    stdio: 'inherit',
+  });
+
+  const {defineFilm} = loadTemplate('core/film.tsx');
+  const script = JSON.parse(example(read('SKILL.md'), 'json'));
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const filename = path.basename(decodeURIComponent(String(url)));
+    return Response.json(templateRequire('hanzi-writer-data/' + filename));
+  });
+  for (const {id, scene, totalFrames} of cases) {
+    await t.test(id, async () => {
+      const {Scene, buildManifest, collectHanziChars} = loadTemplate(path.relative(src, scene));
+      assert.equal(typeof Scene, 'function');
+      const film = defineFilm({
+        style: id, slug: 'docs', Component: Scene, buildManifest, collectHanziChars,
+        defaultScript: script,
+        defaultTimeline: {fps: 30, totalFrames, beats: [], sentences: []},
+      });
+      const {manifest} = await film.resolveProps();
+      const [ids, move] = expected[id];
+      assert.deepEqual(manifest.texts.map(({id}) => id).sort(), [...ids].sort());
+      assert.ok(manifest.texts.every((block) => !block.pass), 'All example labels must be readable');
+      const result = checkReadability(manifest.texts, manifest.fps, totalFrames);
+      assert.ok(result.passed, result.violations.join('\n'));
+      assert.ok(manifest.events.some(({type}) => type === move), 'Missing independent ' + move);
+      validateEvents(manifest.events, totalFrames);
+    });
+  }
+});

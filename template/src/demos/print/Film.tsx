@@ -230,14 +230,14 @@ const CAM_KEYS: CameraKeyframe[] = [
   {frame: 95, cx: 680, cy: 480, zoom: 1.0, ease: 'inOutCubic'},
   {frame: 385, cx: 680, cy: 520, zoom: 1.04, ease: 'inOutCubic'},
   // Dive down Column 1
-  {frame: 445, cx: 640, cy: 1160, zoom: 1.06, ease: 'inOutCubic'},
-  {frame: 630, cx: 640, cy: 1220, zoom: 1.08, ease: 'inOutCubic'},
+  {frame: 445, cx: 640, cy: 1110, zoom: 1.06, ease: 'inOutCubic'},
+  {frame: 630, cx: 640, cy: 1125, zoom: 1.08, ease: 'inOutCubic'},
   // Jump across column divider into Column 2
-  {frame: 690, cx: 1705, cy: 840, zoom: 1.02, ease: 'inOutCubic'},
-  {frame: 940, cx: 1705, cy: 860, zoom: 1.05, ease: 'inOutCubic'},
+  {frame: 690, cx: 1890, cy: 820, zoom: 1.21, ease: 'inOutCubic'},
+  {frame: 940, cx: 1890, cy: 825, zoom: 1.23, ease: 'inOutCubic'},
   // Jump into Column 3 clipping
-  {frame: 1000, cx: 2830, cy: 760, zoom: 1.0, ease: 'inOutCubic'},
-  {frame: 1165, cx: 2830, cy: 780, zoom: 1.02, ease: 'inOutCubic'},
+  {frame: 1000, cx: 2945, cy: 735, zoom: 1.28, ease: 'inOutCubic'},
+  {frame: 1165, cx: 2945, cy: 735, zoom: 1.30, ease: 'inOutCubic'},
   // Pull back across full multi-column broadsheet + bottom banner
   {frame: 1255, cx: 1700, cy: 960, zoom: 0.56, ease: 'inOutCubic'},
   {frame: 1436, cx: 1700, cy: 980, zoom: 0.54, ease: 'linear'},
@@ -252,6 +252,7 @@ const PrintDemoScene: React.FC = () => {
         cam={cam}
         worldWidth={WORLD_WIDTH}
         worldHeight={WORLD_HEIGHT}
+        columnRuleEndY={1320}
         masthead="印 刷 特 刊"
         issueLabel="第 108 期 · 半色调专版 · 铅字版"
       >
@@ -444,6 +445,7 @@ const PrintDemoWrapper: React.FC = () => {
 export const {Root} = defineFilm({
   style: 'print',
   slug: 'demo-print',
+  defaultAudioSrc: 'demo-audio/print.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   collectHanziChars: () => ['无灰度', '印证成立'],
@@ -529,7 +531,7 @@ export const {Root} = defineFilm({
       size: 84,
       startFrame: 805,
       endFrame: 872,
-      toFrame: 970,
+      toFrame: 968,
       align: 'center',
       sound: 'none',
       cam: camAt(875),

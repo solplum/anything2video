@@ -240,8 +240,8 @@ const CAM_KEYS: CameraKeyframe[] = [
 const SketchDemoScene: React.FC = () => {
   const {frame} = useFilm();
   const cam = cameraAt(frame, CAM_KEYS);
-  const rollingPhase = frame >= 600 ? ((frame - 600) * 9) % 360 : 0;
-  const ballTurnInkX = 480 + Math.min(1340, Math.max(0, (frame - 640) * 5.6));
+  const travel = 220 * seg(frame, 640, 885);
+  const rollingPhase = -(travel / 76) * 180 / Math.PI;
 
   const sheet1 = (
     <g>
@@ -335,18 +335,20 @@ const SketchDemoScene: React.FC = () => {
         endFrame={164}
         tone="ink"
       />
-      <CalloutLeader
-        ax={885}
-        ay={530}
-        ex={1120}
-        ey={615}
-        shelfWidth={250}
-        label="焊死不出墨"
-        labelSize={48}
-        startFrame={178}
-        endFrame={238}
-        tone="ink"
-      />
+      {frame < 602 && (
+        <CalloutLeader
+          ax={885}
+          ay={530}
+          ex={1120}
+          ey={615}
+          shelfWidth={250}
+          label="焊死不出墨"
+          labelSize={48}
+          startFrame={178}
+          endFrame={238}
+          tone="ink"
+        />
+      )}
 
       {/* B02 (f271..589): 0.5 mm ball + micron gap + surface tension seal */}
       <DimensionLine
@@ -360,17 +362,14 @@ const SketchDemoScene: React.FC = () => {
         endFrame={346}
         tone="red"
       />
-      <DimensionLine
-        x1={792}
-        y1={705}
-        x2={834}
-        y2={705}
-        label="微米间隙"
-        labelSize={46}
-        startFrame={362}
-        endFrame={424}
-        tone="red"
-      />
+      {frame >= 362 && (
+        <g fill="none" stroke={SKETCH_COLORS.red} strokeWidth={3} strokeLinecap="round">
+          <path d="M 820 542 L 836.1 553.9 M 839.85 515.13 L 855.9 527" />
+          <path d="M 836.1 553.9 L 855.9 527 M 838 543 L 836.1 553.9 L 846 549 M 846 532 L 855.9 527 L 854 538" />
+          <path d="M 846 540 L 925 705 H 1150" />
+        </g>
+      )}
+      <PenText text="微米间隙" x={937} y={649} size={46} startFrame={392} endFrame={424} tone="red" />
       <PenText
         text="表面张力锁死"
         x={1130}
@@ -391,26 +390,14 @@ const SketchDemoScene: React.FC = () => {
       />
 
       {/* B03 (f590..911): Rolling transfer onto paper + shear-thinning */}
-      <PenPath
-        d="M 420 760 L 1880 760"
-        length={1460}
-        startFrame={602}
-        endFrame={645}
-        tone="graphite"
-        strokeWidth={4}
-        dashed
-      />
-      {frame >= 640 ? (
-        <line
-          x1={480}
-          y1={756}
-          x2={ballTurnInkX}
-          y2={756}
-          stroke={SKETCH_COLORS.cobalt}
-          strokeWidth={8}
-          strokeLinecap="round"
-        />
-      ) : null}
+      {frame >= 602 && (
+        <line x1={865} y1={530} x2={865 + 250 * seg(frame, 602, 640)} y2={530}
+          stroke={SKETCH_COLORS.graphite} strokeWidth={4} strokeDasharray="12 10" strokeDashoffset={-travel} />
+      )}
+      {frame >= 640 && (
+        <line x1={885} y1={530} x2={885 + travel} y2={530}
+          stroke={SKETCH_COLORS.cobalt} strokeWidth={8} strokeLinecap="round" />
+      )}
       <CircledIndex index={1} cx={1500} cy={228} r={34} startFrame={654} endFrame={690} tone="cobalt" />
       <PenText
         text="摩擦搓转滚珠"
@@ -557,6 +544,7 @@ const SketchDemoScene: React.FC = () => {
 export const {Root} = defineFilm({
   style: 'sketch',
   slug: 'demo-sketch',
+  defaultAudioSrc: 'demo-audio/sketch.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   collectHanziChars: ({manifest}) => manifest.texts.map((line) => line.text),
@@ -596,7 +584,7 @@ export const {Root} = defineFilm({
       size: 48,
       startFrame: 205,
       endFrame: 238,
-      toFrame: 896,
+      toFrame: 601,
       pan: 0.25,
       cam: camAt(235),
     });
@@ -619,13 +607,13 @@ export const {Root} = defineFilm({
     emitSketchLineEvents(manifest, {
       id: 'b2-dim2',
       text: '微米间隙',
-      x: 813,
-      y: 647,
+      x: 937,
+      y: 649,
       size: 46,
       startFrame: 392,
       endFrame: 424,
       toFrame: 896,
-      align: 'center',
+      align: 'left',
       cam: camAt(420),
     });
     emitSketchLineEvents(manifest, {

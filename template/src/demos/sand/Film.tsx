@@ -262,6 +262,10 @@ const DEFAULT_TIMELINE: Timeline = {
   ],
 };
 
+const STEADY_SETTLED = 266;
+const FIRST_POUR = STEADY_SETTLED + 57;
+const FIRST_POUR_END = 345;
+
 const CAM_KEYS: CameraKeyframe[] = [
   {frame: 1, cx: 960, cy: 500, zoom: 0.94},
   {frame: 120, cx: 960, cy: 485, zoom: 0.99, ease: 'inOutCubic'},
@@ -287,7 +291,7 @@ const SandDemoScene: React.FC = () => {
     <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
       <SandLightboxStage cam={cam}>
         {/* B01 (f1..330): Water clock steep drop vs Hourglass steady line */}
-        {frame < 342 ? (
+        {frame < FIRST_POUR_END ? (
           <g>
             <PalmSweep id="b1-left" x={150} y={140} width={740} height={630} startFrame={4} endFrame={46} />
             <PalmSweep id="b1-right" x={1020} y={140} width={740} height={630} startFrame={32} endFrame={74} direction="left" />
@@ -346,7 +350,7 @@ const SandDemoScene: React.FC = () => {
               size={64}
               align="center"
               startFrame={215}
-              endFrame={266}
+              endFrame={STEADY_SETTLED}
               tone="bright"
             />
 
@@ -366,14 +370,14 @@ const SandDemoScene: React.FC = () => {
         ) : null}
 
         {/* Pour curtain resetting tray between B01 and B02 */}
-        {frame >= 295 && frame < 370 ? (
-          <SandPour startFrame={295} endFrame={334} direction="down" seed={108} />
+        {frame >= FIRST_POUR && frame < 370 ? (
+          <SandPour startFrame={FIRST_POUR} endFrame={FIRST_POUR_END} height={770} direction="down" seed={108} />
         ) : null}
 
         {/* B02 (f331..555): Hydrostatic depth pressure vs dry grain friction */}
-        {frame >= 332 && frame < 586 ? (
+        {frame >= FIRST_POUR_END && frame < 586 ? (
           <g>
-            <PalmSweep id="b2-open" x={180} y={130} width={1560} height={670} startFrame={334} endFrame={374} />
+            <PalmSweep id="b2-open" x={180} y={130} width={1560} height={670} startFrame={FIRST_POUR_END} endFrame={374} />
             {/* Left schematic: vertical fluid column pressure arrows to bottom */}
             <FingerTrace d="M 330 220 L 330 690 L 690 690 L 690 220" length={1300} startFrame={352} endFrame={406} tone="amber" strokeWidth={9} />
             <FingerTrace d="M 510 260 L 510 640 M 470 595 L 510 645 L 550 595" length={520} startFrame={390} endFrame={436} tone="warm" strokeWidth={11} />
@@ -389,7 +393,7 @@ const SandDemoScene: React.FC = () => {
 
         {/* Pour curtain before B03 central funnel */}
         {frame >= 544 && frame < 600 ? (
-          <SandPour startFrame={544} endFrame={576} direction="right" seed={544} />
+          <SandPour startFrame={544} endFrame={576} height={770} direction="right" seed={544} />
         ) : null}
 
         {/* B03 & B04 (f556..1074): Central hourglass hopper -> Janssen lateral arches -> Constant bottleneck zone */}
@@ -400,7 +404,7 @@ const SandDemoScene: React.FC = () => {
             {/* Upper & lower hourglass funnel contour carved cleanly above y=790 */}
             <FingerTrace
               d="M 580 250 L 1340 250 L 1012 560 L 1012 615 L 1280 790 L 640 790 L 908 615 L 908 560 Z"
-              length={2850}
+              length={3053}
               startFrame={584}
               endFrame={652}
               tone="warm"
@@ -471,13 +475,13 @@ const SandDemoScene: React.FC = () => {
                 />
                 <FingerTraceText
                   text="顶部无关"
-                  x={960}
-                  y={278}
+                  x={1530}
+                  y={175}
                   size={64}
                   align="center"
                   startFrame={870}
                   endFrame={912}
-                  tone="soft"
+                  tone="warm"
                 />
                 <FingerTraceText
                   text="恒定微区"
@@ -496,7 +500,7 @@ const SandDemoScene: React.FC = () => {
 
         {/* Pour reset to B05 full frame */}
         {frame >= 1072 && frame < 1122 ? (
-          <SandPour startFrame={1072} endFrame={1106} direction="down" seed={1072} />
+          <SandPour startFrame={1072} endFrame={1106} height={770} direction="down" seed={1072} />
         ) : null}
 
         {/* B05 (f1075..1414): Full wooden sandbox pullout, Magellan 18 hourglasses data cue, crisp backlit verdict */}
@@ -583,6 +587,7 @@ const SandDemoScene: React.FC = () => {
 export const {Root} = defineFilm({
   style: 'sand',
   slug: 'demo-sand',
+  defaultAudioSrc: 'demo-audio/sand.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   collectHanziChars: ({manifest}) => manifest.texts.map((line) => line.text),
@@ -638,16 +643,16 @@ export const {Root} = defineFilm({
       y: 665,
       size: 64,
       startFrame: 215,
-      endFrame: 266,
-      toFrame: 340,
+      endFrame: STEADY_SETTLED,
+      toFrame: FIRST_POUR - 1,
       align: 'center',
       pan: 0.35,
       cam: camAt(250),
     });
-    manifest.event({frame: 295, type: 'sand_pour', gain: 0.85, duration: 0.9, pan: 0});
+    manifest.event({frame: FIRST_POUR, type: 'sand_pour', gain: 0.85, duration: 0.9, pan: 0});
 
     // B02 events & texts
-    manifest.event({frame: 334, type: 'sand_sweep', gain: 0.75, duration: 0.8, pan: 0});
+    manifest.event({frame: FIRST_POUR_END, type: 'sand_sweep', gain: 0.75, duration: 0.8, pan: 0});
     emitSandLineEvents(manifest, {
       id: 'b2-hydro',
       text: '水压直抵底端',
@@ -699,14 +704,14 @@ export const {Root} = defineFilm({
     emitSandLineEvents(manifest, {
       id: 'b4-top',
       text: '顶部无关',
-      x: 960,
-      y: 278,
+      x: 1530,
+      y: 175,
       size: 64,
       startFrame: 870,
       endFrame: 912,
       toFrame: 1072,
       align: 'center',
-      pan: 0,
+      pan: 0.3,
       cam: camAt(900),
     });
     emitSandLineEvents(manifest, {

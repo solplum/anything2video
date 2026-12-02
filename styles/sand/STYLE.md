@@ -13,11 +13,11 @@
 ## 2. 材质与渲染（Materials & rendering）
 
 - **世界坐标灯箱体系（随镜头缩放与漂移）**：
-  - 基底为 `1920×1080`（外延木框至 `2160×1260` 供开合广角使用）背光磨砂玻璃，中心泛出暖琥珀辐射光场，边缘朝木框自然压暗。
-  - **沙厚层（Thickness Field）**：用 2–3 层大尺度有机暗斑与暖透底光表达铺沙不均的天然厚度，保证第 1 帧全画幅均值亮度清晰高于 `blackdetect` 门限。
-  - **沙粒肌理（Deterministic Grain）**：世界坐标锚定静态 `<pattern>` 细腻噪点，沿每道刻痕两侧生成由 `mulberry32` 确定性撒落的深暗沙脊（dark ridge）与零星透光漏点（pinhole flecks）。
-- **性能优化**：严禁在逐帧元素上叠加高开销 `<feTurbulence>`；颗粒子弹边通过双侧偏移暗沙描边 + 固定种子散点实现，确保单帧渲染 `<= 120ms`。
-- **屏幕固定层**：底部 `170px` 字幕带与 `post.tsx` 极细暗角位于屏幕空间。
+  - 灯箱玻璃 1920×1080，外部木框 2240×1360，世界 SVG 2400×1500。拉远机位可露出木框。
+  - 以暖透底光和深色沙层体现厚度。黑段按成片的暗像素比例检测，连续超过 0.5 秒失败。
+  - 静态颗粒图案锚定在世界层。沙脊用重叠描边绘成，汉字另带附着颗粒。
+- 避免逐帧大滤镜，平均 120 ms/帧为风格调优目标。
+- 灯箱渐变随世界层移动，字幕带固定在屏幕下方。
 
 ## 3. 色彩逻辑（Colour logic）
 
@@ -26,7 +26,7 @@
   - **基底遮光层**：暖褐与焦糖暗调负责沉底，保持砂质纹理可辨，拒绝纯黑（`#000000`）。
   - **结构与文字（抹开亮槽）**：暖琥珀至金黄高透光（`#f6c46a`、`#ffe4a3`）刻画主信息与核心汉字。
   - **唯一高亮（彻底清沙强透光）**：高纯度炽亮奶金（`#fff5d6`）配略宽暗沙外脊，仅保留给核心追踪量或终局定论。
-- **参考示例色板**：背光核心 `#fff5d6` · 高亮琥珀 `#ffd984` · 透光暖金 `#f6c46a` · 薄沙透底 `#7a4b24` · 厚沙底床 `#4e3018` · 暗沙棱脊 `#2c190c` · 木质沙框 `#4b2e1a`。
+- 背光核心 #fff5d6，厚沙 #351f0e，沙脊 #241409，中间调 #4e3018。
 
 ## 4. 字体与字幕（Type & subtitles）
 
@@ -35,16 +35,16 @@
   - **西文与数字符号（44–96px）**：采用 `hersheytext` 单线字体，维持“单指刻沙”槽道质感。
   - **结构标注（40–60px）**：硬门禁下限 `40px`，保证缩略图清晰可辨。
 - **字幕带规范**：
-  - 底部 `170px`（`y = 910..1080`）为半深暗沙木框缘条，配 `Noto Serif SC` / `Noto Sans SC` 暖米白字（`>= 58px`），关键词用背光亮金（`#ffdf8e`）标亮；所有非字幕画面严禁落入 `y >= 910`。
-  - 屏上文字自写完最后一笔起算完整停留时长须 `>= max(1.8s, 汉字数 / 4.5 + 其他字符 / 15 + 1.0s)`。
+  - 深暗沙色字幕带使用衬线字，A/B 高亮分别为 #ffdf8e 和 #fff5d6。
+- **阅读时间**。从字写完、数字稳定或遮挡解除起，制作时留足 `max(1.8, CJK/4.5 + 其他/15 + 1)` 秒。1.8 秒是风格要求，check 只核对登记区间与公式。运镜、裁切和字幕遮挡须看画面。
 
 ## 5. 运动质感（Motion quality）
 
 - **帧率与曲线**：原生 `30fps` 连续流畅推演（指尖匀速刻槽、掌扫 `inOutCubic` 挥过灯箱、倒沙沉降），借飘散细沙表达颗粒感。
 - **重力与阻尼**：
-  - 抹沙具有“压入—推进—收腕”三段速度；
-  - 倒沙带重力下落加速感，盖暗亮槽后留下浅沙丘弧脊；
-  - 吹沙呈定向风速差，细颗粒先飞散、粗颗粒滞后消退。
+  - 掌扫用移动的沙脊与亮区覆盖前景；场景控制旧文字何时退场。
+  - 倒沙沿 down 或 right 方向铺开沙幕。
+  - 吹沙的速度与粒子半径独立，气流角度可用 directionDeg 指定。
 - **静止锚点**：沙盘木框、灯箱底光场与未被新动作破坏的旧刻痕锚定在世界坐标里保持静止。
 
 ## 6. 镜头语法（Camera grammar）
@@ -54,54 +54,86 @@
   - **跟指漂移**：随刻线方向微幅平移并推近 `zoom 1.0 → 1.18` 放大机制节点；
   - **掌扫定格**：掌扫/倒沙前略微回中（`zoom ~ 0.96–1.0`），交代空间原位推平重组；
   - **全盘总览**：终局拉远露出木框与全局沙刻关系。
-- **硬约束**：主体占比 `>= 1/3`；禁用淡入淡出和几何切屏，**只用掌扫、倒沙、吹散或跟指横移转场**。
+- **硬约束**：主体高度占全画幅高度 `>= 1/3`；禁用淡入淡出和几何切屏，**只用掌扫、倒沙、吹散或跟指横移转场**。
 
 ## 7. 声音与拟音（Sound palette）
 
-- **配乐**：默认 `epic` 或从 5 首 Mixkit 曲目择优；成片 `-16 ± 1 LUFS`、`<= -1.5 dBTP`，旁白期 `-19 dB`（`release = 1400ms`）闪避。
-- **程序化 Foley（`scripts/foley.py`）**：
-  - `sand_trace`：颗粒摩擦嘶响（`900–4800 Hz`，声像随刻写 X 坐标移动）；
-  - `sand_sweep`：低中频宽带掌扫沙砾推移声；
-  - `sand_pour`：密集沙幕倾泻覆盖声；
-  - `sand_sift`：高通细沙韵律筛落声；
-  - `sand_blow`：低频气流叠加飞沙消散声。
+建议 `script.mood` 取 `epic`。`emitSandLineEvents` 按非空白字符登记 `sand_trace`，默认同时登记可读文字。`registerText:false` 只关闭文字登记。掌扫、倒沙、筛沙、吹沙各自调用 `manifest.event`。
+
+| Foley 事件 | 合成与登记 |
+|---|---|
+| `sand_trace` | 900–4800 Hz 带通摩擦声，随 `pitch` 缩放；文字用行助手，独立路径直接登记。 |
+| `sand_sweep`、`sand_pour` | 共用 1100–6200 Hz 带通噪声；按各自动作的起点、时长和声像登记。 |
+| `sand_sift` | 2600–7800 Hz 带通噪声叠周期性颗粒包络；筛沙起点登记。 |
+| `sand_blow` | 450–2100 Hz 风声叠逐渐加强的 2800–7400 Hz 颗粒噪声；吹沙起点登记。 |
+
+自动配乐按稿件的 mood 选曲，−19 dB 是侧链压缩前的基础增益。Foley 合成按 type 选择算法，pan 默认居中；需要声像偏移时显式登记。
 
 ## 8. 介质独有动作（Native moves）
 
-1. **掌扫显影 / 抹平（`PalmSweep`）**：半透明掌影弧线横扫灯箱，沿前沿堆起暗沙脊、抹开大块背光暖亮区或清掉旧错，触发 `sand_sweep`。
+1. **掌扫**。`PalmSweep` 绘制覆盖层；擦去旧结论时在遮挡下移除旧内容。
    - **适用举例**：① 抹掉误解公式重建真相；② 可视化大气/护盾扫过范围；③ 扫出开篇主标题窗口。
-2. **指尖刻线与信息沟槽（`FingerTrace` + `FingerTraceText`）**：按笔顺或路径长度刮出透光文字、圆弧与箭头，笔尖带强透光点与双侧推沙暗脊，触发 `sand_trace`。
+2. **指尖刻线**。`FingerTraceText` 刻出文字；独立路径 `FingerTrace` 需传 tipX/tipY 才有亮点。
    - **适用举例**：① 勾勒光学传播路径；② 在透光圆环内写出关键定式；③ 连接因果节点。
-3. **倒沙掩埋转场（`SandPour`）**：厚实沙帘自上落下把亮区盖暗，只留微弱旧沙棱脊，触发 `sand_pour`。
+3. **倒沙掩埋**。`SandPour` 覆盖下层，沙幕结束时由作者隐藏旧信息。
    - **适用举例**：① 表现年代沉积或覆盖效应；② 结束上一轮错误假设；③ 分隔宏观与微观两幕。
-4. **细沙筛落（`SandSift`）**：按确定性节拍落下密集细沙点阵，刻画密度增长或衰减分布，触发 `sand_sift`。
+4. **筛沙**。`SandSift` 逐步揭示固定种子生成的点阵，用密度表现数量差异。
    - **适用举例**：① 对比不同透光/散射概率；② 累积统计柱状或环形密度；③ 标示阻力区间。
-5. **气流吹散（`SandBlow`）**：定向气流将文字、边界或粒子吹成飞沙溶入边缘，触发 `sand_blow`。
+5. **吹沙**。`SandBlow` 叠加定向飞沙，场景自行替换需要吹散的内容。
    - **适用举例**：① 演示无护盾粒子的快速逸散；② 表现风蚀或消散过程；③ 收尾前吹散辅注只留主字。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
 - **陷进“黑底金字”**：底沙太暗会触发 `blackdetect`；务必保留暖褐底光透射（`#4e3018–#7a4b24`）与中心背光辉度。
-- **滤镜卡死帧速**：禁止逐笔画挂 `feTurbulence`，用静态图案 + 双层路径暗沙脊控在 `<= 120ms/frame`。
+- 长镜头可重用颗粒图案与沙脊描边，降低每帧开销。
 - **滑成故事连环画**：严禁拼画人物、山水，只做信息图与汉字。
 - **静态停滞（`richness < 7`）**：必须靠掌扫、倒沙、筛沙、跟指微推保持每 2.5 秒画面变化充足。
 
 ## 10. 引擎接口（Engine）
 
-引擎源码位于 [template/src/styles/sand/](../template/src/styles/sand/index.ts)：
+[风格导出](../../template/src/styles/sand/index.ts)。将示例保存为本片 `Film.tsx` 同目录的 `Scene.tsx`，在 `Film.tsx` 导入 Scene 与 buildManifest，传给 `defineFilm({style, slug, defaultScript, defaultTimeline, buildManifest, Component: Scene})` 并移除未创作桩。示例时间轴为 353 帧，预览时设置相应的 defaultTimeline。实片将示例帧替换为本片语音标记。
 
-- `SandLightboxStage`（`lightbox.tsx`）：背光沙盘世界舞台、木框、静态颗粒网纹与厚度斑。
-- `FingerTraceText` / `FingerTracePath` & `emitSandLineEvents`（`sandStroke.tsx`）：笔顺刮沙文字与线条，自动注册 `readcheck` 与 `sand_trace`。
-- 5 大动作（`moves.tsx`）：`PalmSweep`、`FingerTrace`、`SandPour`、`SandSift`、`SandBlow`。
-- `SandSubtitles`（`SandSubtitles.tsx`）：底部 170px 字幕带。
+元数据阶段先调用 buildManifest 登记可读文字及独立拟音，再渲染 JSX。组件与清单共用 1 基创作帧（Remotion 物理帧加一）。 手写行的显墨和逐字拟音共用 handwritingSchedule，按汉字笔数与西文路径数分配帧，空白占时无声。
 
 ```tsx
-<SandLightboxStage cam={cam}>
-  <PalmSweep x={180} y={240} width={1560} height={320} startFrame={12} endFrame={46} />
-  <FingerTraceText text="均匀漏落" x={960} y={360} size={118} align="center" startFrame={42} endFrame={108} tone="bright" />
-  <SandPour startFrame={310} endFrame={352} angleDeg={10} />
-</SandLightboxStage>
-<SandSubtitles highlights={[{text: '均匀', role: 'A'}]} />
+import {useFilm, type BuildManifestContext} from '../../core';
+import {
+  SandLightboxStage, PalmSweep, FingerTraceText, SandPour, SandSubtitles, emitSandLineEvents,
+} from '../../styles/sand';
+
+const cam = {cx: 960, cy: 540, zoom: 1};
+const sweep = {startFrame: 12, endFrame: 46};
+const writing = {
+  text: '均匀漏落', x: 960, y: 360, size: 118, align: 'center',
+  startFrame: 42, endFrame: 108, tone: 'bright',
+} as const;
+const pour = {startFrame: 310, endFrame: 352};
+
+export function buildManifest({manifest, fps}: BuildManifestContext) {
+  emitSandLineEvents(manifest, {
+    ...writing, id: 'sand-title', cam, pan: 0, toFrame: pour.startFrame - 1,
+  });
+  manifest.event({
+    type: 'sand_sweep', frame: sweep.startFrame,
+    duration: (sweep.endFrame - sweep.startFrame) / fps, pan: -0.3,
+  });
+  manifest.event({
+    type: 'sand_pour', frame: pour.startFrame,
+    duration: (pour.endFrame - pour.startFrame) / fps, pan: 0,
+  });
+}
+
+export function Scene() {
+  const {frame} = useFilm();
+  return <>
+    <SandLightboxStage cam={cam}>
+      <PalmSweep x={180} y={240} width={1560} height={320} {...sweep} />
+      {frame < pour.endFrame && <FingerTraceText {...writing} />}
+      <SandPour {...pour} direction="down" />
+    </SandLightboxStage>
+    <SandSubtitles highlights={[{text: '均匀', role: 'A'}]} />
+  </>;
+}
 ```
 
 ## 11. 变化空间（Variation space）
@@ -112,4 +144,4 @@
 
 ---
 
-示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写完 `treatment.md` 后再阅读）。
+示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写好 treatment 初稿后再阅读）。

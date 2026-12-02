@@ -95,15 +95,15 @@ export const CrtMonitorStage: React.FC<{
           <div
             style={{
               position: 'absolute',
-              left: 56,
+              left: 112,
               top: 26,
-              right: 56,
+              right: 112,
               display: 'flex',
               justifyContent: 'space-between',
               fontFamily: FONT_MONO,
               fontSize: 19,
               letterSpacing: '0.12em',
-              color: CRT_COLORS.phosphorDim,
+              color: CRT_COLORS.phosphorMid,
               borderBottom: `1px solid ${CRT_COLORS.phosphorDim}66`,
               paddingBottom: 8,
               pointerEvents: 'none',

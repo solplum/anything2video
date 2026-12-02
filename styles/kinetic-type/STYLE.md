@@ -7,7 +7,7 @@
 
 - **字就是演员**：关键词按逐字时间戳踩在重音或说出的那一帧砸入画面，文字本身承担起人物表演、冲突对比与情绪转折。
 - **绝对单焦点与巨幅字号差**：一屏只允许存在一个核心焦点；主词与辅助说明字号比至少 **`3:1`**（例如 `280px` 主字配 `52px` 辅句）。
-- **严苛三色纯平世界**：全片只使用 **米白、墨黑、朱红** 三种纯平色值（底色与字色可在三者间高对比反转），**零渐变、零投影、零磨砂玻璃、零发光**。
+- **严苛三色纯平世界**：主舞台使用 **米白、墨黑、朱红** 三种纯平色值（底色与字色可在三者间高对比反转），**零渐变、零投影、零磨砂玻璃、零发光**。
 - **硬切与推页**：页面切换依靠干净的硬切、朱红/墨黑实色带推屏、或穿过文字笔画内孔进入下一幕；**绝不用矩形框或圆角卡片把字包起来**。
 - **迅疾节奏与留白呼吸**：入场紧凑利落（`0.3–0.4s`），退场干脆利落（`~0.18s`），落定后留出短促呼吸停顿让观众看清。
 
@@ -16,26 +16,26 @@
 ## 2. 材质与渲染（Materials & rendering）
 
 - **矢量锐利平面**：全部文字与色带在原生 `1920×1080` SVG / HTML 矢量层直接光栅化，任意放大下边缘保持刀切般锐利，禁止位图缩放。
-- **无边框、无阴影、无噪音**：画面靠负空间比例、字重对比与几何分割线立住（最多 `2px` 细基准线或实心色带），严禁卡片容器或半透明蒙版。
-- **屏幕/世界双层坐标**：常规页面在 `1920×1080` 版心内完成入场与色带裁切；「穿过字母内孔」或「尺度阶梯」时挂载于 `camera.ts` 世界坐标，以 `zlerp` 与 `coverZoom` 连续穿越。
+- 主字靠负空间与字重对比突出。`ScaleLadder` 的辅助线宽为 4 px。
+- 常规页面在 1920×1080 版心排字，需要运镜时给 KineticScene 传入相机。
 
 ## 3. 色彩逻辑（Colour logic）
 
 - **唯一三色系统（示例色板）**：米白纸底 `#f5f0e6`、浓墨黑 `#141414`、朱红 `#d93829`。
 - **极性反转法则**：每一幕任选一色铺满全屏，其余两色承担主词与强调标记（米白底配黑字朱红标、墨黑底配白字朱红数、或高潮短切朱红底白巨字）。
-- **禁区**：严禁第四种色相、严禁线性/径向渐变、严禁半透明雾化叠层；色带推屏必须使用下一幕全屏底色完成极性翻转。
+- 布景沿用三色；字幕高亮前景按对比度可另用深色或白色。
 
 ## 4. 字体与字幕（Type & subtitles）
 
-- **字体栈（本地开源）**：主力大字用 `Noto Sans SC`（Black/Bold 800–900，字距 `-0.02em`），少数引用可用 `Noto Serif SC`；计量数字用 `Orbitron` / `Audiowide` 配 `tabular-nums`。
+- **字体栈（本地开源）**：主力大字用 `Noto Sans SC`（Black/Bold 800–900，字距 `-0.03em`），少数引用可用 `Noto Serif SC`；计量数字用 `Orbitron` / `Audiowide` 配 `tabular-nums`。
 - **字号层级（主辅比 `>= 3:1`）**：演员主字与巨型数字 `200–480px`（穿孔可达 `> 1200px`）；辅句与标注 `48–68px`（严格 `>= 40px`）；装饰性节拍索引标 `pass: true`。
-- **字幕带（底部 `170px`）**：沿用三色极性的高对比实色底条（配 `3px` 墨黑或朱红顶线），字号 `>= 58px` 粗黑体，重音词用朱红块反白；相邻字幕干脆切换不留空白帧。
-- **读字时间**：任何可读字块从落定帧起算，可见时长 `>= max(1.8s, 汉字数/4.5 + 其他字符/15 + 1.0s)`，主体不得跨入 `y >= 910` 字幕区。
+- 字幕底条随极性变化，朱红极性用米白顶线。相邻 cue 硬切，时间轴有空档时显示空带。
+- **阅读时间**。从字写完、数字稳定或遮挡解除起，制作时留足 `max(1.8, CJK/4.5 + 其他/15 + 1)` 秒。1.8 秒是风格要求，check 只核对登记区间与公式。运镜、裁切和字幕遮挡须看画面。
 
 ## 5. 运动质感（Motion quality）
 
-- **帧率与缓动**：`30fps` 丝滑矢量运动；入场用 `easeOutExpo` 或 `springClosed(t, 20, 0.72)`（`0.3–0.4s` 砸入定住），退场用 `easeInExpo` 或裁切收起（`~0.18s`）。
-- **落定必停**：主词与数字在说出帧砸到位后至少稳住 `0.5s` 让视线锚定，绝不刚停又滑走。
+- 建议在连续的 30 fps 画面上用短促入场和裁切退场建立重音。
+- 把需要同步的入场、冲击或锁值写进镜头表。词条的 frame 启动入场，落稳后再给读字时间。
 - **拒绝全片匀速与无脑淡入**：文字必须从字槽遮罩升起、缩放砸入、拆字重组或色带推进中出现。
 
 ## 6. 镜头语法（Camera grammar）
@@ -55,43 +55,75 @@
 
 ## 7. 声音与拟音（Sound palette）
 
-- **节奏卡点第一**：每个主词砸入、数字落定、色带推屏与硬切必须对齐旁白 `time.mark()` 或 `time.beat()`，误差控制在 `0–1` 帧。
-- **程序化排版 Foley（`foley.py`）**：
-  - `slam`：低频下潜重击配清脆瞬态，用于主词砸入与数字定格；
-  - `whoosh` / `band_wipe`：紧凑干净的气流横扫声，用于色带推屏与大幅位移；
-  - `click` / `tick`：机械清脆短音，用于拆字落位、节拍刻度与数字滚动步进。
-- **配乐与留白**：适配 `upbeat` 或 `tech` 情绪 BGM，`-19dB` 处侧链闪避（`release=1400ms`）；在关键反转前可用 `0.2–0.4s` 极短静默配合大字硬切制造屏息感。
+建议 `script.mood` 取 `upbeat` 或 `tech`。`registerKineticBlock` **只登记文字**。以下所有 Foley 均需调用 `manifest.event`。该助手保留估算框原始边界。
+
+| Foley 事件 | 合成与登记 |
+|---|---|
+| `slam` | 下滑低频叠 450–2800 Hz 瞬态；按每个主词的入场起点或选定的冲击点登记。 |
+| `whoosh`、`band_wipe` | 共用双层滤波气流；在推屏或长位移起点登记。 |
+| `click`、`tick` | 分别为 1650、1100 × `pitch` Hz 短音叠高通噪声；在锁值或节拍位置登记。 |
+
+自动配乐按稿件的 mood 选曲，−19 dB 是侧链压缩前的基础增益。Foley 合成按 type 选择算法，pan 默认居中；需要声像偏移时显式登记。
 
 ## 8. 介质独有动作（Native moves）
 
 - **按音节重音砸入（`SyllableSlam`）**：根据 `time.mark()` 逐词将主词按旁白说话节奏依次砸入字槽或舞台中心，配合 `slam` 音效与克制回弹。*适用内容：* 三词递进定义；强对比反问句；核心原理的三个关键词拆解。
-- **穿过字母内孔（`CounterAperture`）**：选取带封闭内孔的汉字或字母（如「口 / 日 / 目 / O / 0 / A / D」），使用 `coverZoom` 对数放大直接穿进字符内孔并无缝翻转成下一幕的全屏底色。*适用内容：* 深入事物内部机制；时间或微观尺度跃迁；打破表象看见内里。
-- **字拆开或叠起（`WordSplitStack`）**：一个复合词或数字从中心向两侧裂开露出中间插入的解释词，或若干短词按垂直节奏块精确堆叠锁定。*适用内容：* 词义拆解；条件叠加；因果关系链的合并。
-- **全屏色带推屏（`BandWipe`）**：一根或数根高饱和朱红/墨黑实色带高速横扫全屏，旧词随色带前沿被裁除，新极性与新主字在色带后方同步立起。*适用内容：* 「但是 / 然而」观点反转；进入下一阶段；否定前文假说。
-- **尺度阶梯（`ScaleLadder`）**：同一屏幕或连续镜头内通过 `3:1` 到 `10:1` 的极值字号落差或对数缩放阶梯，把微不足道的辅词与压倒性的主词并置对照。*适用内容：* 数量级悬殊；少数决定多数；核心本质与次要表象。
-- **数字随口播落定（`BeatCounter`）**：数字从基准值沿 `easeOutExpo` 快速滚动，在旁白正好念出那个数字的 `time.mark()` 帧刹那锁死定格并伴随 `click`/`slam` 震点。*适用内容：* 关键历史年份；物理常数与速度；百分比或倍差对比。
+- `CounterAperture` 为 O/0 合成环形，其他字形用居中孔径。选择开口中心来组织尺度穿越。
+- `WordSplitStack` 接收两个字符串及可选插词，适合从词义中拆出条件。
+- `BandWipe` 覆盖一层实色带。场景在色带遮满时更换旧词和极性。
+- `ScaleLadder` 以字号反差表现尺度。移动镜头另传 KineticScene.cam。
+- `BeatCounter` 水平居中，settleFrame 启动 6 帧锁值强调；此前的滚动值可能已舍入到终值。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
 - **退化成居中文字卡片**：给文字背后加圆角矩形底框就不再是大字排版——**绝对禁止卡片与边框**，只靠文字自身尺度、对齐轴线与色带分割建立秩序。
 - **字号比例拉不开**：主词 `100px` 配辅句 `60px` 会显得平庸像 PPT——主辅字号比必须拉开到 **`>= 3:1`**，该大就敢放大到 `240–400px`。
 - **换幕文字残留叠影**：退场超过 `0.22s` 会和下一幕入场字撞在一起——退场保持 `~0.18s` 利落出槽或被色带干净裁掉。
-- **数字还没念完就停了，或念过了还在滚**：必须反推 `startFrame = mark(数字词) - rollFrames`，保证念到数字的那一帧正好锁死终值。
-- **主体掉进底部 `170px` 字幕带**：巨型文字底部延伸或缩放位移很容易压到字幕——排版锚点中心放在 `y = 360..460` 附近，下方边界严格留在 `y <= 880`。
+- 将 settleFrame 对准数字的重音；若要观众看到锁定瞬间，借助锁值强调和对应的 click。
+- 登记原始锚点与对齐方式；助手保留未裁切的估算框。缩放时重新核查完整字形与底部字幕带。
 
 ## 10. 引擎接口（Engine）
 
-引擎实现位于 `template/src/styles/kinetic-type/`：
-- `palette.ts`：三色极性系统（`KINETIC_COLORS`、`getScreenPolarity(mode)`）。
-- `actors.tsx`：6 种独有动作原语组件与 manifest 事件辅助（`SyllableSlam`、`CounterAperture`、`WordSplitStack`、`BandWipe`、`ScaleLadder`、`BeatCounter`、`KineticScene`）。
-- `KineticSubtitles.tsx`：匹配三色极性的底部 `170px` 字幕带。
+[风格导出](../../template/src/styles/kinetic-type/index.ts)。将示例保存为本片 `Film.tsx` 同目录的 `Scene.tsx`，在 `Film.tsx` 导入 Scene 与 buildManifest，传给 `defineFilm({style, slug, defaultScript, defaultTimeline, buildManifest, Component: Scene})` 并移除未创作桩。示例时间轴为 160 帧，预览时设置相应的 defaultTimeline。实片将示例帧替换为本片语音标记。
 
-最小调用示例（仅示意接口用法，实际片子由导演重写场景）：
+元数据阶段先调用 buildManifest 登记可读文字及独立拟音，再渲染 JSX。组件与清单共用 1 基创作帧（Remotion 物理帧加一）。
+
 ```tsx
-<KineticScene polarity="cream">
-  <SyllableSlam words={['光', '散', '了']} frames={[12, 22, 34]} y={360} fontSize={260} />
-  <BeatCounter target={400} suffix=" nm" settleFrame={95} x={960} y={620} fontSize={120} />
-</KineticScene>
+import type {BuildManifestContext} from '../../core';
+import {
+  KineticScene, SyllableSlam, BeatCounter, KineticSubtitles, registerKineticBlock,
+} from '../../styles/kinetic-type';
+
+const words = [{text: '光', frame: 12}, {text: '散', frame: 22}, {text: '了', frame: 34}];
+const counter = {targetValue: 400, suffix: ' nm', label: '波长', startFrame: 65, settleFrame: 95};
+
+export function buildManifest({manifest, timeline}: BuildManifestContext) {
+  const center = {x: 960, toFrame: timeline.totalFrames};
+  registerKineticBlock(manifest, {
+    ...center, id: 'phrase', text: '光 散 了', y: 360, fontSize: 260,
+    fromFrame: words[0].frame, writeEndFrame: 55,
+  });
+  registerKineticBlock(manifest, {
+    ...center, id: 'label', text: counter.label, y: 550, fontSize: 54,
+    fromFrame: counter.startFrame, writeEndFrame: counter.startFrame,
+  });
+  registerKineticBlock(manifest, {
+    ...center, id: 'value', text: '400 nm', y: 660, fontSize: 120,
+    fromFrame: counter.startFrame, writeEndFrame: counter.settleFrame + 6,
+  });
+  for (const word of words) manifest.event({type: 'slam', frame: word.frame});
+  manifest.event({type: 'click', frame: counter.settleFrame});
+}
+
+export function Scene() {
+  return <>
+    <KineticScene polarity="cream">
+      <SyllableSlam words={words} y={360} fontSize={260} polarity="cream" />
+      <BeatCounter {...counter} y={620} fontSize={120} polarity="cream" />
+    </KineticScene>
+    <KineticSubtitles polarity="cream" />
+  </>;
+}
 ```
 
 ## 11. 变化空间（Variation space）
@@ -99,9 +131,9 @@
 每部片由代理依据主题重新求解：三色极性轮换顺序、开场打头阵的字效形式、穿过哪一个具体汉字或字母内孔、横排竖排与对齐轴线、硬切与色带推屏的节奏配比。
 
 - **三种迥异结构**：单句拆词逐层剖开概念；数字阶梯从小到大连续冲击再一口气翻转结论；正反两极黑底白底高频对切辩论。
-- **三种不同开场**：一个朱红巨型问号或反常数字在 0 帧直接砸满屏幕；三个短词按 12 帧节奏依次顶出屏幕再聚成一句话；镜头从「0」或「口」字的巨大内孔中拉出揭示全词。
+- **三种不同开场**：一个朱红巨型问号或反常数字在第 1 帧直接砸满屏幕；三个短词按 12 帧节奏依次顶出屏幕再聚成一句话；镜头从「0」或「口」字的巨大内孔中拉出揭示全词。
 - **三种不同结尾**：整句关键结论以超大粗黑字钉在米白底上留白 `1.5s` 收束；朱红全屏铺底白字定格并硬切黑屏静音落幕；多个散落词块高速叠压合为最终一个单字落锤。
 
 ---
 
-示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写完 `treatment.md` 后再阅读）。
+示范片拆解（剧情、镜头表、声音、构建记录）：见 [DEMO.md](DEMO.md)（写好 treatment 初稿后再阅读）。

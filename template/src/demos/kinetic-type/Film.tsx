@@ -329,7 +329,7 @@ const KineticDemoScene: React.FC = () => {
             heroText="钻进原子"
             subText="告别不稳定的地球自转"
             startFrame={b3.from + 6}
-            subFrame={f1967}
+            subFrame={b3.from + 18}
             exitFrame={f1967 + 20}
             heroSize={220}
             subSize={54}
@@ -337,8 +337,8 @@ const KineticDemoScene: React.FC = () => {
           />
           <CounterAperture
             glyph="O"
-            startFrame={f1967 + 16}
-            zoomStart={f1967 + 26}
+            startFrame={f1967 + 26}
+            zoomStart={f1967 + 36}
             zoomEnd={b4.from - 1}
             outerColor={KINETIC_COLORS.ink}
             innerColor={KINETIC_COLORS.cream}
@@ -451,6 +451,7 @@ const KineticDemoScene: React.FC = () => {
 export const {Root} = defineFilm({
   style: 'kinetic-type',
   slug: 'demo-kinetic-type',
+  defaultAudioSrc: 'demo-audio/kinetic-type.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   buildManifest: ({timeline, time, manifest}) => {
@@ -483,7 +484,7 @@ export const {Root} = defineFilm({
       {frame: f86400 + 8, type: 'slam', gain: 0.95},
       {frame: fEarth - 2, type: 'click', gain: 0.75},
       {frame: b3.from - 6, type: 'band_wipe', gain: 0.85, duration: 0.4},
-      {frame: f1967 + 26, type: 'whoosh', gain: 0.8, duration: 0.9},
+      {frame: f1967 + 36, type: 'whoosh', gain: 0.8, duration: 0.9},
       {frame: b4.from + 4, type: 'slam', gain: 0.8},
       {frame: f91bStart - 50, type: 'tick', gain: 0.5},
       {frame: f91bStart - 15, type: 'tick', gain: 0.55},
@@ -544,7 +545,18 @@ export const {Root} = defineFilm({
       toFrame: f1967 + 20,
       fontSize: 220,
       x: 140,
-      y: 360,
+      y: 396,
+      align: 'left',
+    });
+    registerKineticBlock(manifest, {
+      id: 'b3-support',
+      text: '告别不稳定的地球自转',
+      fromFrame: b3.from + 18,
+      writeEndFrame: b3.from + 28,
+      toFrame: f1967 + 20,
+      fontSize: 54,
+      x: 140,
+      y: 593,
       align: 'left',
     });
     registerKineticBlock(manifest, {
