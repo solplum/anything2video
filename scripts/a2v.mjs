@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {generateDocsAndSamples} from './lib/catalog.mjs';
+import {generateDocsAndSamples, isEntrypoint} from './lib/catalog.mjs';
 import {runCheck} from './lib/check.mjs';
 import {runCheckScript} from './lib/check-script.mjs';
 import {runDoctor} from './lib/doctor.mjs';
@@ -52,7 +50,7 @@ async function main(argv) {
   await COMMANDS[cmd](argv.slice(3));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isEntrypoint(import.meta.url)) {
   main(process.argv).catch((err) => {
     console.error(`[a2v ERROR] ${err?.stack || err}`);
     process.exit(1);

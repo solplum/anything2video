@@ -110,7 +110,8 @@ class VoiceEngineTest(unittest.TestCase):
             yield {'type': 'WordBoundary', 'offset': 4200000, 'duration': 3200000, 'text': 'there'}
 
         env = {'OPENAI_API_KEY': 'fixture', 'ELEVENLABS_API_KEY': 'fixture',
-               'OPENAI_API_BASE': 'https://fixture.invalid/v1', 'PATH': os.environ['PATH']}
+               'OPENAI_API_BASE': 'https://fixture.invalid/v1', 'PATH': os.environ['PATH'],
+               **{k: os.environ[k] for k in ('SYSTEMROOT', 'TEMP', 'TMP') if k in os.environ}}
         for engine, response in [('edge', b''), ('openai', audio), ('elevenlabs', eleven_response)]:
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as d:
                 root = Path(d)

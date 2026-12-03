@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import {REPO_ROOT, TEMPLATE_DIR} from './catalog.mjs';
+import {REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON} from './catalog.mjs';
 import {bundleAndSelect, scanSourceHygiene, selectBundle, verifySelection, remotionOptions} from './remotion-host.mjs';
 
 import {checkedPath, fileDigest, writeJson} from './files.mjs';
@@ -131,7 +131,7 @@ export function validateEvents(events, totalFrames) {
 
 export function measureRichness(mp4Path, threshold = RICHNESS_THRESHOLD, stripOutPath = null, aspect = '16:9') {
   const spec = getAspectSpec(aspect);
-  const pyBin = path.join(TEMPLATE_DIR, '.venv/bin/python');
+  const pyBin = VENV_PYTHON;
   const script = `
 import json, subprocess, sys
 import numpy as np
@@ -256,7 +256,7 @@ export function measureAudio(mp4Path, workDir = os.tmpdir()) {
     const pcm = path.join(dir, 'selected.wav');
     ffmpegLog(['-i', mp4Path, '-map', '0:a:0', '-c:a', 'pcm_f64le', pcm]);
     const result = execFileSync(
-      path.join(TEMPLATE_DIR, '.venv/bin/python'),
+      VENV_PYTHON,
       [path.join(REPO_ROOT, 'scripts/measure_ebu.py'), pcm],
       {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}
     );

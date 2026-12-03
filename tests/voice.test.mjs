@@ -7,6 +7,7 @@ import os from 'node:os';
 import {REPO_ROOT} from '../scripts/lib/catalog.mjs';
 import {readJson, writeJson, fileDigest} from '../scripts/lib/files.mjs';
 import {projectTimeline, voiceIdentity} from '../scripts/lib/voice.mjs';
+import {loadTemplate} from './fixtures/load-template.mjs';
 
 test('outer key describes the effective producer settings and ordered beat projection', () => {
   const beats = [
@@ -53,7 +54,10 @@ test('equal total sentence counts cannot conceal chapter drift or different word
 test('offline voice CLI reuses validated blocks, repairs either corrupted artifact and checks research before a hit', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-cache-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  const script = readJson(path.join(REPO_ROOT, 'runs/demo-chalkboard/chalkboard/script.json'));
+  const demoScriptPath = path.join(REPO_ROOT, 'runs/demo-chalkboard/chalkboard/script.json');
+  const script = fs.existsSync(demoScriptPath)
+    ? readJson(demoScriptPath)
+    : structuredClone(loadTemplate('demos/chalkboard/Film.tsx').Root({}).props.defaultProps.script);
   const p = (name) => path.join(dir, name);
   writeJson(p('film.json'), {slug: 'voice-test', style: 'cel-cartoon', researchPath: 'research.json'});
   writeJson(p('research.json'), {grounded: true, sources: script.sources});

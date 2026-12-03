@@ -9,8 +9,26 @@ import {escapeHtml, filterScript, galleryCss, worldFilter} from './gallery-html.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, '../..');
 export const TEMPLATE_DIR = path.join(REPO_ROOT, 'template');
+export const VENV_PYTHON = path.join(
+  TEMPLATE_DIR,
+  process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python'
+);
 export const BGM_DIR = path.join(REPO_ROOT, 'assets/audio/bgm');
 export const CATALOG_PATH = path.join(REPO_ROOT, 'styles/catalog.json');
+
+export function isEntrypoint(metaUrl, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  const canonical = (p) => {
+    let resolved;
+    try {
+      resolved = fs.realpathSync.native(p);
+    } catch {
+      resolved = path.resolve(p);
+    }
+    return process.platform === 'win32' ? resolved.replace(/^\\\\\?\\/, '').toLowerCase() : resolved;
+  };
+  return canonical(argv1) === canonical(fileURLToPath(metaUrl));
+}
 
 export const MOOD_TO_BGM = {
   tech: 'staring-at-the-night-sky-168.mp3',

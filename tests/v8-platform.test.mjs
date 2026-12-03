@@ -130,14 +130,19 @@ test('diorama Blender preflight rejects a missing executable and accepts a usabl
   const command = ['scripts/a2v.mjs', 'init', '--topic', 'Blender preflight',
     '--style', 'diorama', '--engine', 'blender', '--slug', `blender-${randomUUID()}`,
     '--out', path.join(root, 'run')];
+  const pathKey = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') || 'PATH';
   const run = () => spawnSync(process.execPath, command, {cwd: REPO_ROOT,
-    env: {...process.env, PATH: root}, encoding: 'utf8'});
+    env: {...process.env, [pathKey]: root}, encoding: 'utf8'});
   const missing = run();
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /Blender binary unavailable on PATH/);
   assert.equal(fs.existsSync(path.join(root, 'run')), false);
 
-  fs.writeFileSync(path.join(root, 'blender'), '#!/bin/sh\n[ "$1" = "--version" ]\n', {mode: 0o755});
+  if (process.platform === 'win32') {
+    fs.writeFileSync(path.join(root, 'blender.cmd'), '@echo off\r\nif "%~1"=="--version" exit /b 0\r\nexit /b 1\r\n');
+  } else {
+    fs.writeFileSync(path.join(root, 'blender'), '#!/bin/sh\n[ "$1" = "--version" ]\n', {mode: 0o755});
+  }
   const installed = run();
   assert.equal(installed.status, 0, installed.stderr);
   const {filmDir, style, engine} = readJson(path.join(root, 'run/film.json'));

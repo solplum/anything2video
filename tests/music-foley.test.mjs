@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
+import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON} from '../scripts/lib/catalog.mjs';
 import {resolveMusicTrack, runMusic, runMusicStage, twoPassLoudnorm} from '../scripts/lib/music.mjs';
 
 test('auto BGM mood table uses only 5 verified Mixkit tracks and excludes wx-*', () => {
@@ -27,7 +27,7 @@ test('resolveMusicTrack supports none, custom file, and fails fast on missing fi
 });
 
 test('foley.py synthesizes deterministic byte-identical WAV and fails fast on unknown event', () => {
-  const pyBin = path.join(TEMPLATE_DIR, '.venv/bin/python');
+  const pyBin = VENV_PYTHON;
   const foleyPy = path.join(REPO_ROOT, 'scripts/foley.py');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-foley-test-'));
   try {
@@ -73,7 +73,7 @@ test('foley.py synthesizes deterministic byte-identical WAV and fails fast on un
 });
 
 test('both mix branches preserve over-range float samples before normalization in quoted paths', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), '海报 "A" $5 '));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), process.platform === 'win32' ? "海报 'A' $5 " : '海报 "A" $5 '));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const write = (name, data) => fs.writeFileSync(path.join(dir, name), JSON.stringify(data));
   write('script.json', {mood: 'tech'});
@@ -123,7 +123,9 @@ test('both mix branches preserve over-range float samples before normalization i
 test('both loudnorm passes require finite output and clean process termination', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loudnorm-failure-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  const executable = path.join(dir, 'ffmpeg');
+  const isWin = process.platform === 'win32';
+  const executable = path.join(dir, isWin ? 'ffmpeg.cmd' : 'ffmpeg');
+  const scriptFile = path.join(dir, 'ffmpeg-mock.cjs');
   const values = Object.fromEntries(
     [
       'input_i',
@@ -137,22 +139,28 @@ test('both loudnorm passes require finite output and clean process termination',
       'output_thresh',
     ].map((k) => [k, '-2'])
   );
-  const originalPath = process.env.PATH;
+  const pathKey = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') || 'PATH';
+  const originalPath = process.env[pathKey];
   t.after(() => {
-    process.env.PATH = originalPath;
+    process.env[pathKey] = originalPath;
   });
-  process.env.PATH = dir;
+  process.env[pathKey] = dir;
   for (const [code, expected] of [
     ["m.input_i = 'NaN'", /pass 1/],
     ["if (process.argv.some(a=>a.includes('linear=true'))) m.output_i='-inf'", /pass 2/],
     ['process.exitCode=9', /exit 9/],
-    ["process.kill(process.pid,'SIGTERM')", /SIGTERM/],
+    ["process.kill(process.pid,'SIGTERM')", isWin ? /exit 1|SIGTERM/ : /SIGTERM/],
   ]) {
-    fs.writeFileSync(
-      executable,
-      `#!${process.execPath}\nconst m=${JSON.stringify(values)};\n${code};\nconsole.error(JSON.stringify(m));\n`,
-      {mode: 0o755}
-    );
+    if (isWin) {
+      fs.writeFileSync(scriptFile, `const m=${JSON.stringify(values)};\n${code};\nconsole.error(JSON.stringify(m));\n`);
+      fs.writeFileSync(executable, `@echo off\r\n"${process.execPath}" "${scriptFile}" %*\r\n`);
+    } else {
+      fs.writeFileSync(
+        executable,
+        `#!${process.execPath}\nconst m=${JSON.stringify(values)};\n${code};\nconsole.error(JSON.stringify(m));\n`,
+        {mode: 0o755}
+      );
+    }
     assert.throws(() => twoPassLoudnorm('in', 'out'), expected);
   }
   fs.unlinkSync(executable);
@@ -162,7 +170,7 @@ test('both loudnorm passes require finite output and clean process termination',
 test('Foley places the first sample on the authored frame and trims the final event at sample N×1600', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foley-clock-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  const py = path.join(TEMPLATE_DIR, '.venv/bin/python');
+  const py = VENV_PYTHON;
   const script = path.join(REPO_ROOT, 'scripts/foley.py');
   const events = path.join(dir, 'events.json'),
     out = path.join(dir, 'stem.wav');
@@ -206,7 +214,7 @@ test('public Foley CLI renders three repeatable distinct stereo stems at the req
   for (const type of ['crt_hum', 'pop', 'swipe']) {
     fs.writeFileSync(events, JSON.stringify([{type, frame: 1, duration: 0.4, pitch: 1, pan: 1}]));
     const render = () => {
-      execFileSync(path.join(TEMPLATE_DIR, '.venv/bin/python'), [path.join(REPO_ROOT, 'scripts/foley.py'),
+      execFileSync(VENV_PYTHON, [path.join(REPO_ROOT, 'scripts/foley.py'),
         '--frames', '12', '--seed', '470', '--style', 'cel-cartoon', '--events', events, '--out', out]);
       return fs.readFileSync(out).subarray(44);
     };

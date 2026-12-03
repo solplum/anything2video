@@ -1,7 +1,7 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR, sha256} from './catalog.mjs';
+import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, sha256} from './catalog.mjs';
 import {loadValidatedScript, spokenChunks} from './check-script.mjs';
 import {checkedPath, copyDirRecursive, fileDigest, readJson, writeJson} from './files.mjs';
 import {assertOwner, withRunStage} from './run-state.mjs';
@@ -11,7 +11,7 @@ import {argumentValue, TTS_ENGINES} from './init.mjs';
 import {validateBeatRanges} from './remotion-host.mjs';
 import {resolveMusicTrack} from './music.mjs';
 
-const python = path.join(TEMPLATE_DIR, '.venv/bin/python');
+const python = VENV_PYTHON;
 const aligner = path.join(REPO_ROOT, 'scripts/align_whisperx.py');
 const customGridProducer = path.join(REPO_ROOT, 'scripts/beat_grid.py');
 const producers = ['tts_build.py', 'narration_lib.py', 'audio_project.py', 'voice_fx.py'];

@@ -1,7 +1,7 @@
-import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta, resolveStyleId, topicSlug} from './catalog.mjs';
+import {spawnCommand} from './ffmpeg.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
@@ -75,7 +75,7 @@ export function parseInitArgs(argv) {
 }
 
 function ensureBlender() {
-  if (spawnSync('blender', ['--version'], {stdio: 'ignore'}).status !== 0)
+  if (spawnCommand('blender', ['--version'], {stdio: 'ignore'}).status !== 0)
     throw new Error('Blender binary unavailable on PATH; install Blender and add it to PATH');
 }
 

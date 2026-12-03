@@ -186,7 +186,7 @@ test('decoded AAC covers the video interval without gaps or a short final frame'
 });
 
 test('FFmpeg measures silence overlap and strictly more than 15 black frames through EOF', (t) => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), '海报 "A" $5 '));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), process.platform === 'win32' ? "海报 'A' $5 " : '海报 "A" $5 '));
   t.after(() => fs.rmSync(tmp, {recursive: true, force: true}));
   for (const blackFrames of [15, 16]) {
     const mp4 = path.join(tmp, blackFrames + '.mp4');

@@ -58,7 +58,7 @@ export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = 
     ]) {
       const src = path.join(TEMPLATE_DIR, rel);
       if (tag === 'render') copyDirRecursive(src, path.join(pubDir, name));
-      else fs.symlinkSync(src, path.join(pubDir, name));
+      else fs.symlinkSync(src, path.join(pubDir, name), process.platform === 'win32' ? 'junction' : 'dir');
     }
     const assetsManifest = stageAssetsToPublic(runDir, pubDir);
     execFileSync(
