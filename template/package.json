@@ -15,17 +15,24 @@
     "@remotion/renderer": "4.0.507",
     "@remotion/three": "4.0.507",
     "@types/three": "^0.187.0",
+    "d3-geo": "^3.1.2",
+    "d3-interpolate": "^3.0.2",
     "hanzi-writer-data": "^2.0.1",
     "hersheytext": "^2.0.0",
     "perfect-freehand": "^1.2.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "remotion": "4.0.507",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/d3-interpolate": "^3.0.4",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "@types/topojson-client": "^3.1.5",
     "typescript": "5.9.3"
   }
 }

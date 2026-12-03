@@ -88,6 +88,25 @@ export async function runDoctor() {
     return `hanzi-writer-data (${tian.strokes.length} strokes for 天) + hersheytext (${Object.keys(ht).length} fonts)`;
   });
 
+  await check('Geo vector data (d3-geo + world-atlas)', () => {
+    execFileSync(
+      process.execPath,
+      ['--input-type=module', '-e', "import 'd3-geo'; import 'd3-interpolate'; import 'topojson-client';"],
+      {cwd: TEMPLATE_DIR, stdio: 'pipe'},
+    );
+    const atlasFile = 'world-atlas/countries-110m.json';
+    const atlasPath = path.join(TEMPLATE_DIR, 'node_modules', atlasFile);
+    const {size} = fs.statSync(atlasPath);
+    if (size >= 200_000) throw new Error(`${atlasFile} is ${size} bytes, expected under 200 KB`);
+    const atlas = JSON.parse(fs.readFileSync(atlasPath, 'utf8'));
+    const countries = atlas?.objects?.countries;
+    if (atlas?.type !== 'Topology' || !Array.isArray(atlas.arcs) || !atlas.arcs.length ||
+        countries?.type !== 'GeometryCollection' || !Array.isArray(countries.geometries) || !countries.geometries.length) {
+      throw new Error(`invalid country topology in ${atlasFile}`);
+    }
+    return `d3-geo, d3-interpolate, topojson-client and ${atlasFile} (${size} bytes)`;
+  });
+
   await check('Remotion Browser', async () => {
     const out = execFileSync(
       process.execPath,

@@ -59,6 +59,8 @@ _STYLE_DURATIONS = {
     'folder_open': 0.55, 'pin_tack': 0.16, 'yarn_pull': 0.36, 'marker_sweep': 0.47, 'typewriter_clack': 0.27,
     'glass_tap': 0.56, 'ui_whoosh': 0.37, 'cursor_click': 0.08, 'code_type': 0.34,
     'projector_reel': 1.05, 'shutter_snap': 0.17, 'noir_sting': 0.90, 'rain_ambience': 2.2,
+    'war_drum': 0.55, 'horn_call': 0.95, 'hoof_beats': 0.68, 'map_unroll': 0.52,
+    'parchment_turn': 0.58, 'wax_seal': 0.34, 'archival_swell': 1.35, 'camera_focus': 0.42,
 }
 
 
@@ -228,6 +230,62 @@ def _style_sound(kind, duration, pitch, rng):
     elif kind == 'rain_ambience':
         drops = _bp(np.where(noise > 2.35, noise, 0), 870, 3450)
         sig = (.22 * grain(390, 3800) + .30 * drops + .09 * grain(95, 375)) * (.91 + .09 * tone(1.9))
+    elif kind == 'war_drum':
+        leather = grain(480, 2900)
+        sig = np.zeros_like(t)
+        for at, strength in ((0, .78), (.32 * d, 1.0)):
+            elapsed = np.maximum(0, t - at)
+            # Integrate the 96-to-58 Hz drop so the membrane starts in phase at each strike.
+            cycles = pitch * (58 * elapsed - (38 / 30) * np.expm1(-30 * elapsed))
+            membrane = .46 * np.sin(2 * np.pi * cycles) * decay(12, at)
+            shell = modes(((116, .13, 20), (184, .047, 31)), at)
+            sig += strength * (membrane + shell + .20 * leather * decay(105, at))
+    elif kind == 'horn_call':
+        bend = np.clip((u - .36) / .18, 0, 1)
+        hz = 220 + 110 * bend**2 * (3 - 2 * bend) + 2 * swell * np.sin(2 * np.pi * 5 * t)
+        harmonics = .72 * tone(hz) + .32 * tone(2 * hz) + .18 * tone(3 * hz) + .08 * tone(4 * hz)
+        articulation = 1 - .31 * np.exp(-((u - .45) / .055)**2)
+        sig = (.42 * np.tanh(1.6 * harmonics) + .08 * grain(420, 2800)) * swell**.68 * articulation
+    elif kind == 'hoof_beats':
+        dirt = grain(130, 950)
+        gravel = _bp(np.where(np.abs(noise) > 1.6, noise, 0), 1800 * pitch, 6400 * pitch)
+        sig = np.zeros_like(t)
+        for fraction, accent in ((.04, 1), (.15, .70), (.26, .83), (.48, .95), (.59, .65), (.71, .87)):
+            at = fraction * d
+            cup = modes(((340, .28, 49), (720, .15, 71), (1450, .08, 96)), at)
+            scatter = .16 * dirt * decay(82, at) + .14 * gravel * decay(57, at + .02 * d)
+            sig += accent * rng.uniform(.87, 1.0) * (cup + scatter)
+    elif kind == 'map_unroll':
+        weave = .74 + .26 * np.sin(2 * np.pi * (12 * t + 2 * u**2))**2
+        linen = .32 * grain(140, 1100) + .21 * (.48 + .52 * u) * grain(720, 4200)
+        sig = linen * weave * swell**1.2 * (1 - .68 * u)
+        at = .76 * d
+        sig += modes(((365, .20, 65), (890, .12, 108), (1710, .055, 145)), at)
+        sig += .13 * grain(1300, 4900) * decay(150, at)
+    elif kind == 'parchment_turn':
+        lift = .24 * grain(1550, 7800) * np.exp(-((u - .16) / .11)**2)
+        arc = .27 * grain(290, 2800) * swell**3
+        settle = .16 * grain(800, 6800) * np.exp(-((u - .77) / .10)**2)
+        sig = lift + arc + settle
+    elif kind == 'wax_seal':
+        pressure = np.exp(-((u - .24) / .19)**2)
+        squish = .31 * grain(115, 750) + .065 * tone(170 + 110 * np.exp(-9 * u))
+        sig = squish * pressure + modes(((94, .32, 37), (206, .14, 58), (368, .07, 83)), .34 * d)
+        at = .66 * d
+        sig += modes(((1520, .09, 51), (2680, .047, 74), (4030, .024, 102)), at)
+        sig += .09 * grain(750, 3300) * decay(118, at)
+    elif kind == 'archival_swell':
+        vibrato = 1 + .003 * swell * np.sin(2 * np.pi * 4.6 * t)
+        strings = .30 * tone(82.41 * vibrato) + .17 * tone(123.47 * vibrato)
+        upper = .07 * tone(246.94 * vibrato) * swell
+        rosin = .10 * grain(450, 2600) * (.60 + .40 * u)
+        sig = (strings + upper + rosin) * swell**2.2 * (.64 + .36 * u)
+    elif kind == 'camera_focus':
+        glide = np.sin(np.pi * np.minimum(u / .72, 1))**1.4
+        barrel = .20 * grain(200, 1500) + .09 * grain(1150, 3700) + .072 * tone(145 + 125 * glide)
+        at = .72 * d
+        sig = barrel * glide + modes(((1260, .22, 149), (3190, .13, 206), (4950, .06, 267)), at)
+        sig += .19 * grain(1800, 6900) * decay(240, at)
     else:
         raise ValueError(f'Unsupported style sound {kind!r}')
     return _fade(sig, 0.0015, 0.018)
