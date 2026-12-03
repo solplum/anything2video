@@ -35,7 +35,29 @@ function stagedImage(manifest: AssetsManifest | undefined, id: string | undefine
   return staticFile(asset.publicPath);
 }
 
-const pictureStyle: React.CSSProperties = {display: 'block', width: '100%', height: '100%'};
+const preloadImgStyle: React.CSSProperties = {
+  position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none',
+};
+
+function DeterministicStagedImage({src, width, height, fit}: {
+  src: string; width: number; height: number; fit: 'slice' | 'meet';
+}) {
+  return (
+    <>
+      <Img src={src} style={preloadImgStyle} />
+      <svg
+        aria-hidden="true"
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        style={{display: 'block'}}
+      >
+        <image href={src} width={width} height={height} preserveAspectRatio={`xMidYMid ${fit}`} />
+      </svg>
+    </>
+  );
+}
 const cornerRivets = ['0% 0%', '100% 0%', '0% 100%', '100% 100%'].map((point) =>
   `radial-gradient(circle at 50% 50%, #fff0b2 0.8px, #825a31 2.1px, transparent 2.7px) ${point} / 10px 10px no-repeat`,
 ).join(', ');
@@ -88,7 +110,7 @@ export function ArchivalKenBurns({
         <div style={{
           position: 'absolute', inset: 0, transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${scale})`,
         }}>
-          {src ? <Img src={src} style={{...pictureStyle, objectFit: 'cover'}} />
+          {src ? <DeterministicStagedImage src={src} width={pictureWidth} height={pictureHeight} fit="slice" />
             : children ?? <EngravingPlate variant={variant} />}
         </div>
         {rim > 0 && <div aria-hidden="true" style={{
@@ -130,7 +152,7 @@ export function ParallaxCutout({
         width: '100%', height: '100%',
         filter: `drop-shadow(0 -1px 0 ${contour}) drop-shadow(-1px 1px 0 ${contour}) drop-shadow(2px 1px 0 #8f6d43)`,
       }}>
-        {src ? <Img src={src} style={{...pictureStyle, objectFit: 'contain'}} /> : children ?? <SealRelief />}
+        {src ? <DeterministicStagedImage src={src} width={width} height={height} fit="meet" /> : children ?? <SealRelief />}
       </div>
     </div>
   );
