@@ -1,4 +1,4 @@
-# anything2video v8.0 技术契约
+# anything2video v8.1 技术契约
 
 ## 1. 文件与制作顺序
 
@@ -140,7 +140,7 @@ SRT 将闭区间 `[from,to]` 写作半开区间 `[(from-1)/fps, to/fps)`，两�
 
 从仓库根目录执行 `node scripts/a2v.mjs` 加以下子命令。顶层 `-h` / `--help` 退出 0，无子命令及普通错误退出 1。`doctor`、`index`、`catalog` 拒绝尾随参数。
 
-- `doctor` 核心项覆盖 Node ≥20、FFmpeg/ffprobe、基础 Python 包、Remotion CLI 与浏览器、内置 BGM 与静态网格、字体和字库。核心失败导致退出 1。按需项用 `[OPT]` 提示可选密钥、PDF 提取器、Three.js、Blender、WhisperX 和 librosa 的配置方式。
+- `doctor` 核心项覆盖 Node ≥20、FFmpeg/ffprobe、基础 Python 包、Remotion CLI 与浏览器、内置 BGM 与静态网格、字体、字库与离线地理矢量数据（`world-atlas`）。核心失败导致退出 1。按需项用 `[OPT]` 提示可选密钥、PDF 提取器、Three.js、Blender、WhisperX 和 librosa 的配置方式。
 - `init --topic "<主题>" --style <id> [--slug <slug>] [--out <runDir>] [--content <材料>] [--music auto|none|<文件>]`。默认目录 `runs/<slug>/<style>/`，`--out` 为运行目录本身。源码按 slug/style 共用；重跑保留 Film.tsx，重写 entry.tsx 与 film.json。自选音乐预检只检查存在性。可加 `--aspect 16:9|9:16`、`--duration standard|long`、`--lang <标签>`、`--tts <引擎>`、`--voice-file <干声>`、`--allow-real-assets`、`--assets-dir <目录>`、`--allow-ai-images`、`--image-provider <供应商>` 或 `--storyboard`。
 - `research --film <runDir> [--terms "词1,词2"] [--force]`。读取 init 记录的 HTTP(S) URL、现有文件或内联材料（trim 后长度 ≥20、无路径分隔符和文件式后缀）。缓存未命中时搜索主题和每个补充词，即使已有用户材料。可传零个或多个词；缺材料时建议 1–2 个。相同路径/URL 的内容变更后用 --force。结果可能为 grounded:false。末级目录名等于风格 ID 时 research.json 在父目录，否则在运行目录内。
 - `ingest --film <runDir> --content <输入> [--content <另一输入>] [--assets-dir <目录>]` 提取网页、PDF、GitHub、本地 Git 仓库、Markdown 与文本。

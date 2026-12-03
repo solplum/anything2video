@@ -28,11 +28,11 @@ Studio uses all 20 bundled MP3s in `template/public/demo-audio/`. Normal product
 
 1. **1-based frame clock.** `FilmView` sets `f = r + 1`. SRT uses `[(from - 1) / fps, to / fps)`. Foley uses `1..totalFrames`. Reliable beats and downbeats from `beat_grid.json` support deterministic music alignment without librosa for bundled tracks.
 2. **Aspect-aware layout.** Landscape is 1920×1080 with `safeBottom = 910`. Portrait is 1080×1920 with `safeBottom = 1600`. Project text bounds into the selected aspect. Readable text needs `fontSize >= 40`.
-3. **Chromium determinism.** Use HTML or `<foreignObject>` for lettering inside CSS-transformed SVG. Three.js camera, lights and transforms use pure current-`frame` math with zero `useFrame` and zero `backdropFilter`. Render Three.js compositions with ANGLE.
+3. **Chromium determinism.** Use HTML or `<foreignObject>` for lettering inside CSS-transformed SVG. Scale staged raster assets inside stateless `<svg><image>` rather than CSS-transformed `<img>` to avoid Blink `ImageQualityController` cold/warm drift. Three.js camera, lights and transforms use pure current-`frame` math with zero `useFrame` and zero `backdropFilter`. Render Three.js compositions with ANGLE.
 4. **Catalog source of truth.** Update [styles/catalog.json](styles/catalog.json) and run `node scripts/a2v.mjs catalog` to regenerate README and the samples manifest and gallery.
 5. **Acceptance.** The eight gates include richness `meanDiff >= 7.0`, final AAC within −17 to −15 LUFS and at most −1.5 dBTP, a −2.0 dBTP master WAV target, and three-frame cold/warm pixel identity.
 6. **Test contracts and git hygiene.** Changes to examples in `SKILL.md`, `TECHNIQUE.md`, and `styles/*/STYLE.md` must pass [tests/docs-examples.test.mjs](tests/docs-examples.test.mjs). `runs/` and `template/src/films/` are ignored. Keep `.audit/` untracked unless explicitly requested.
 
 ## Current State (2026-12-03)
 
-Branch `feat/v8.1-history` adds `history-geo` with `war-chronicle` and `archival-parallax`. Studio and the sample gallery cover all 20 catalog styles across seven worlds.
+Branch `main` carries the v8.1 release with 20 catalog styles across seven worlds (adding `history-geo`: `war-chronicle` and `archival-parallax`), backed by 143 Node tests and 25 Python tests. Studio and the sample gallery cover all 20 catalog styles.
