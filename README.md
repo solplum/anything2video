@@ -1,8 +1,8 @@
-# anything2video v8.0
+# anything2video v8.1
 
 给一个主题、网页、PDF 或代码仓库，再选一种视觉风格。AI Agent 会先查阅资料、撰写脚本，再用 Remotion 为这部片单独编写画面代码，导出带旁白、拟音、配乐和字幕的 30 fps MP4 视频。
 
-全套包含 6 个视觉世界共 18 种风格，覆盖黑板粉笔、沙画、皮影戏台、硬派漫画、像素游戏、Three.js 3D 剖视和微缩沙盘等不同媒介。
+全套包含 7 个视觉世界共 20 种风格，从黑板粉笔、沙画和皮影，到像素游戏、3D 剖视和微缩沙盘。新增的历史与地缘叙事（`history-geo`）包含史图兵推与史画视差，可用地图讲述战事，也可用分层镜头细看古画和档案。
 
 [风格展廊](samples/index.html) · [上手指南](docs/getting-started.md) · [创作技能](SKILL.md) · [导演法](DIRECTOR.md) · [技术契约](TECHNIQUE.md)
 
@@ -26,16 +26,16 @@
 
 ## 开始体验
 
-### 1. 免 API Key，在 Remotion Studio 试看 18 套示范片
+### 1. 免 API Key，在 Remotion Studio 试看 20 套示范片
 
-此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 18 部自带音频的示范片。
+此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 20 部自带音频的示范片。
 
 ```bash
 npm ci --prefix template
 npm --prefix template run studio
 ```
 
-如果只想先浏览静态画面，用浏览器打开 [风格展廊](samples/index.html) 即可按 6 个视觉世界筛选海报。
+如果只想先浏览静态画面，用浏览器打开 [风格展廊](samples/index.html) 即可按 7 个视觉世界筛选海报。
 
 ### 2. 用免费配音做你的第一部片
 
@@ -57,7 +57,7 @@ node scripts/a2v.mjs doctor
 若需要用命令行分步制作、输出 9:16 竖屏或长片、导入 PDF 与 GitHub 仓库、接入云端配音，或按需安装 `pypdf`、`whisperx`、`librosa` 和 Blender，请阅读 [上手指南](docs/getting-started.md)。
 
 <!-- style-catalog:start -->
-## 6 个视觉世界 · 18 种风格
+## 7 个视觉世界 · 20 种风格
 
 ### 手造物理介质（3 个）
 
@@ -106,6 +106,13 @@ node scripts/a2v.mjs doctor
 | <img src="samples/posters/archive-dossier.jpg" width="260" alt="档案调查 预览"> | **档案调查** | 档案袋掀开、地图推拉、红线证据软木板、荧光条扫过引文与时间码，支持嵌入真实论文与截图 | `archive-dossier` | [STYLE.md](styles/archive-dossier/STYLE.md) |
 | <img src="samples/posters/glass-product.jpg" width="260" alt="产品实演 预览"> | **产品实演** | 光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与仓库代码 | `glass-product` | [STYLE.md](styles/glass-product/STYLE.md) |
 | <img src="samples/posters/noir-cinema.jpg" width="260" alt="胶片电影 预览"> | **胶片电影** | 高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑 | `noir-cinema` | [STYLE.md](styles/noir-cinema/STYLE.md) |
+
+### 历史与地缘叙事（2 个）
+
+| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+|---|---|---|---|---|
+| <img src="samples/posters/war-chronicle.jpg" width="260" alt="史图兵推 预览"> | **史图兵推** | 离线矢量分层晕渲历史地图、对数抛物线飞掠镜头、Minard 兵力流向箭、战线推移与兵棋碰撞推演 | `war-chronicle` | [STYLE.md](styles/war-chronicle/STYLE.md) |
+| <img src="samples/posters/archival-parallax.jpg" width="260" alt="史画视差 预览"> | **史画视差** | 2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉、局部聚光批注与真实古画承接 | `archival-parallax` | [STYLE.md](styles/archival-parallax/STYLE.md) |
 
 <!-- style-catalog:end -->
 

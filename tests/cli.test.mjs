@@ -25,7 +25,7 @@ test('parseInitArgs fails fast on missing topic, unknown style, or unknown flags
   assert.throws(() => preflightMusicArg('/non/existent/bgm.mp3'), /Music file not found/);
 });
 
-test('resolveStyleId maps all 18 canonical IDs, names and aliases', () => {
+test('resolveStyleId maps all 20 canonical IDs, names and aliases', () => {
   const names = {
     chalkboard: '板书讲解', sand: '沙画', 'paper-collage': '纸艺拼贴',
     guofeng: '水墨', 'shadow-puppet': '皮影戏', 'woodcut-print': '印刷质感',
@@ -33,6 +33,7 @@ test('resolveStyleId maps all 18 canonical IDs, names and aliases', () => {
     'kinetic-type': '大字排版', 'sketch-plotter': '线稿图解', 'retro-crt': '复古电子',
     anatomy: '结构解剖', 'math-field': '暗色科技', diorama: '微缩沙盘',
     'archive-dossier': '卷宗', 'glass-product': '产品实演', 'noir-cinema': '黑白电影',
+    'war-chronicle': '史图兵推', 'archival-parallax': '史画视差',
   };
   for (const [id, name] of Object.entries(names)) {
     assert.equal(resolveStyleId(id), id);

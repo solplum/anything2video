@@ -1,15 +1,15 @@
-# anything2video v8.0 上手指南
+# anything2video v8.1 上手指南
 
 ## 零密钥 Studio 试看
 
-在仓库根目录执行以下命令。只需 Node.js ≥20 和模板依赖。Studio 左侧按风格 ID 选择成片，全部 18 部示范片均使用仓库中的配音与混音 MP3。
+在仓库根目录执行以下命令。只需 Node.js ≥20 和模板依赖。Studio 左侧按风格 ID 选择成片，全部 20 部示范片均使用仓库中的配音与混音 MP3。
 
 ```bash
 npm ci --prefix template
 npm --prefix template run studio
 ```
 
-也可以从 [风格展廊](../samples/index.html) 按 6 个视觉世界浏览海报与风格书。
+也可以从 [风格展廊](../samples/index.html) 按 7 个视觉世界浏览海报与风格书。
 
 ## 用 Edge TTS 做第一部片
 
@@ -62,4 +62,4 @@ node --test tests/*.test.mjs
 
 ## 许可
 
-代码与文档采用 MIT 许可。汉字笔画数据来自 `hanzi-writer-data`（Arphic Public License），单线字体来自 `hersheytext`（MIT）。5 首自动配乐及 1 首备用曲采用 Mixkit Free License。 [第三方许可](../LICENSE-THIRDPARTY/) · [音频署名](../assets/audio/ATTRIBUTION.md)
+代码与文档采用 MIT 许可。汉字笔画数据来自 `hanzi-writer-data`（Arphic Public License），单线字体来自 `hersheytext`（MIT）。史图兵推使用 `world-atlas`（ISC），其中的 Natural Earth 矢量数据属于公有领域（Public Domain）。5 首自动配乐及 1 首备用曲采用 Mixkit Free License。 [第三方许可](../LICENSE-THIRDPARTY/) · [音频署名](../assets/audio/ATTRIBUTION.md)

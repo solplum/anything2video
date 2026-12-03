@@ -18,6 +18,8 @@ import {Root as DioramaDemoRoot} from './demos/diorama/Film';
 import {Root as ArchiveDossierDemoRoot} from './demos/archive-dossier/Film';
 import {Root as GlassProductDemoRoot} from './demos/glass-product/Film';
 import {Root as NoirCinemaDemoRoot} from './demos/noir-cinema/Film';
+import {Root as WarChronicleDemoRoot} from './demos/war-chronicle/Film';
+import {Root as ArchivalParallaxDemoRoot} from './demos/archival-parallax/Film';
 
 const demos: Record<string, React.FC<{compositionId?: string}>> = {
   chalkboard: ChalkboardDemoRoot,
@@ -38,6 +40,8 @@ const demos: Record<string, React.FC<{compositionId?: string}>> = {
   'archive-dossier': ArchiveDossierDemoRoot,
   'glass-product': GlassProductDemoRoot,
   'noir-cinema': NoirCinemaDemoRoot,
+  'war-chronicle': WarChronicleDemoRoot,
+  'archival-parallax': ArchivalParallaxDemoRoot,
 };
 
 export const Root: React.FC = () => (

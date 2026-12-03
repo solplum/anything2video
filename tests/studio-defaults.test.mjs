@@ -24,14 +24,14 @@ function studioAssets(t) {
   return requests;
 }
 
-test('all 18 catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
+test('all 20 catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
   studioAssets(t);
   const {Root} = loadTemplate('Root.tsx');
   const demos = Root({}).props.children.map((element) => element.type(element.props).props);
   const ids = loadCatalog()
     .styles.filter((s) => s.implemented)
     .map((s) => s.id);
-  assert.equal(new Set(demos.map((d) => d.id)).size, 18);
+  assert.equal(new Set(demos.map((d) => d.id)).size, 20);
   assert.deepEqual(
     demos.map((d) => d.id),
     ids
@@ -218,7 +218,7 @@ test('chalk and sand keep settled lettering on the visible board for the entire 
   }
 });
 
-test('Chromium registers and selects all 18 aggregate compositions with the Studio public directory', async (t) => {
+test('Chromium registers and selects all 20 aggregate compositions with the Studio public directory', async (t) => {
   const {resolveBrowserExecutable} = await import('../scripts/lib/remotion-host.mjs');
   const browserExecutable = await resolveBrowserExecutable();
   const renderer = templateRequire('@remotion/renderer');
@@ -234,7 +234,7 @@ test('Chromium registers and selects all 18 aggregate compositions with the Stud
   });
   t.after(() => fs.rmSync(serveUrl, {recursive: true, force: true}));
   const all = await renderer.getCompositions(serveUrl, {inputProps: {}, puppeteerInstance: browser, browserExecutable, chromiumOptions});
-  assert.equal(new Set(all.map(({id}) => id)).size, 18);
+  assert.equal(new Set(all.map(({id}) => id)).size, 20);
   for (const composition of all) {
     const {id, props, durationInFrames} = composition;
     assert.equal(id, props.style);

@@ -1,6 +1,6 @@
 {
   "version": 8,
-  "count": 18,
+  "count": 20,
   "worlds": [
     {
       "id": "handcraft",
@@ -31,6 +31,11 @@
       "id": "real-cinema",
       "name": "真实媒介、档案与电影叙事",
       "description": "红线档案调查、光学玻璃产品实演与高反差黑白胶片电影"
+    },
+    {
+      "id": "history-geo",
+      "name": "历史与地缘叙事",
+      "description": "离线矢量历史制图与兵棋推演，以及 2.5D 多平面古画档案纪录片舞台"
     }
   ],
   "styles": [
@@ -409,6 +414,53 @@
       "summary": "高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑",
       "styleDoc": "styles/noir-cinema/STYLE.md",
       "poster": "posters/noir-cinema.jpg",
+      "posterExists": true,
+      "implemented": true
+    },
+    {
+      "id": "war-chronicle",
+      "name": "史图兵推",
+      "family": "history-geo",
+      "aliases": [
+        "史图",
+        "兵推",
+        "历史地图",
+        "战争地图",
+        "地缘",
+        "地图推演",
+        "历史调研室",
+        "war-map",
+        "chronicle",
+        "wargame"
+      ],
+      "requires3D": false,
+      "supportsBlender": false,
+      "summary": "离线矢量分层晕渲历史地图、对数抛物线飞掠镜头、Minard 兵力流向箭、战线推移与兵棋碰撞推演",
+      "styleDoc": "styles/war-chronicle/STYLE.md",
+      "poster": "posters/war-chronicle.jpg",
+      "posterExists": true,
+      "implemented": true
+    },
+    {
+      "id": "archival-parallax",
+      "name": "史画视差",
+      "family": "history-geo",
+      "aliases": [
+        "史画",
+        "视差",
+        "古画视差",
+        "老照片",
+        "2.5D",
+        "历史纪录片",
+        "立绘",
+        "parallax",
+        "archival"
+      ],
+      "requires3D": false,
+      "supportsBlender": false,
+      "summary": "2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉、局部聚光批注与真实古画承接",
+      "styleDoc": "styles/archival-parallax/STYLE.md",
+      "poster": "posters/archival-parallax.jpg",
       "posterExists": true,
       "implemented": true
     }

@@ -70,6 +70,8 @@ const expected = {
   'archive-dossier': [['field-note', 'finding'], 'yarn_pull'],
   'glass-product': [['code-0', 'code-1'], 'ui_whoosh'],
   'noir-cinema': [['intertitle'], 'noir_sting'],
+  'war-chronicle': [['west-pass', 'east-ford'], 'horn_call'],
+  'archival-parallax': [['gate-title', 'gate-detail'], 'parchment_turn'],
 };
 
 test('documented scenes compile and produce readable manifests', async (t) => {

@@ -146,19 +146,22 @@ test('diorama Blender preflight rejects a missing executable and accepts a usabl
   assert.equal(engine, 'blender');
 });
 
-const worldFilters = ['all', 'handcraft', 'eastern', 'toon-game', 'typo-retro', 'engineering-3d', 'real-cinema'];
+const worldFilters = ['all', 'handcraft', 'eastern', 'toon-game', 'typo-retro', 'engineering-3d', 'real-cinema', 'history-geo'];
 
-test('catalog gallery publishes six filterable worlds, Studio instructions and capability badges', () => {
+test('catalog gallery publishes seven filterable worlds, Studio instructions and capability badges', () => {
   const html = fs.readFileSync(path.join(REPO_ROOT, 'samples/index.html'), 'utf8');
   const $ = parse(html);
   const buttons = $('.filters button').toArray();
   assert.deepEqual(buttons.map((el) => el.attribs['data-world-filter']), worldFilters);
   assert.deepEqual(buttons.filter((el) => el.attribs['aria-pressed'] === 'true'), [buttons[0]]);
-  for (const world of worldFilters.slice(1)) assert.equal($(`.card[data-world="${world}"]`).length, 3, world);
+  for (const world of worldFilters.slice(1)) {
+    assert.equal($(`.card[data-world="${world}"]`).length, world === 'history-geo' ? 2 : 3, world);
+  }
   assert.match($('.studio').text(), /零密钥.*Studio/);
   assert.equal($('.studio code').text(), 'npm --prefix template run studio');
-  assert.equal($('.card img').length, 18);
-  assert.equal($('.card a').length, 18);
+  assert.equal($('.card').length, 20);
+  assert.equal($('.card img').length, 20);
+  assert.equal($('.card a').length, 20);
   assert.match($('.card').has('code:contains("woodcut-print")').find('.aliases').text(), /\bprint\b/);
   const diorama = $('.card').has('a[href="../styles/diorama/STYLE.md"]');
   assert.match(diorama.find('.badges').text(), /3D.*Blender/);
@@ -183,7 +186,8 @@ test('catalog gallery publishes six filterable worlds, Studio instructions and c
     const {worldFilter} = selected.dataset;
     click({target: {closest: () => selected}});
     const visible = cards.filter((card) => !card.hidden);
-    assert.equal(visible.length, worldFilter === 'all' ? 18 : 3, worldFilter);
+    const expectedCount = worldFilter === 'all' ? 20 : $(`.card[data-world="${worldFilter}"]`).length;
+    assert.equal(visible.length, expectedCount, worldFilter);
     assert.ok(visible.every((card) => worldFilter === 'all' || card.dataset.world === worldFilter));
     assert.deepEqual(filterButtons.filter((button) => button['aria-pressed'] === 'true'), [selected]);
     assert.equal(empty.hidden, true);

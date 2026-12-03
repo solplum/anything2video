@@ -154,11 +154,16 @@ export function ArchivalFocusRing({
         background: 'radial-gradient(ellipse at 49% 48%, #ffe3a84f, #f4bf6d26 32%, #ffcf6d0b 51%, transparent 70%)',
       }} />
       <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{overflow: 'visible'}}>
-        <g fill="none" opacity={Math.min(1, p * 9)} stroke={C[ink]} strokeLinecap="round" strokeLinejoin="round">
+        <g fill="none" opacity={Math.min(1, p * 9)} strokeLinecap="round" strokeLinejoin="round">
           <path d="M68 11C45-1 14 10 8 37S10 84 31 92 77 95 89 70 102 24 71 13"
-            pathLength="1" strokeDasharray="1 1" strokeDashoffset={1 - p} vectorEffect="non-scaling-stroke" strokeWidth="4" />
+            pathLength="1" strokeDasharray="1 1" strokeDashoffset={1 - p} vectorEffect="non-scaling-stroke"
+            stroke={C.parchment} strokeWidth="9.5" opacity="0.62" />
+          <path d="M68 11C45-1 14 10 8 37S10 84 31 92 77 95 89 70 102 24 71 13"
+            pathLength="1" strokeDasharray="1 1" strokeDashoffset={1 - p} vectorEffect="non-scaling-stroke"
+            stroke={C[ink]} strokeWidth="5.8" />
           <path d="M62 9C34 4 15 14 8 39M15 77Q22 91 39 94M76 92Q90 83 93 67"
-            pathLength="1" strokeDasharray="1 1" strokeDashoffset={1 - p} vectorEffect="non-scaling-stroke" strokeWidth="1.35" opacity="0.65" />
+            pathLength="1" strokeDasharray="1 1" strokeDashoffset={1 - p} vectorEffect="non-scaling-stroke"
+            stroke={C[ink]} strokeWidth="2.1" opacity="0.78" />
         </g>
       </svg>
     </div>

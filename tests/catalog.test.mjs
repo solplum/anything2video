@@ -7,7 +7,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {REPO_ROOT, STYLES, VALID_STYLE_IDS, loadCatalog, resolveStyleId} from '../scripts/lib/catalog.mjs';
 
-test('catalog v8 registers 18 styles across six worlds and each has complete assets', () => {
+test('catalog v8 registers 20 styles across seven worlds and each has complete assets', () => {
   const catalog = loadCatalog();
   const expected = {
     handcraft: ['chalkboard', 'sand', 'paper-collage'],
@@ -16,9 +16,10 @@ test('catalog v8 registers 18 styles across six worlds and each has complete ass
     'typo-retro': ['kinetic-type', 'sketch-plotter', 'retro-crt'],
     'engineering-3d': ['anatomy', 'math-field', 'diorama'],
     'real-cinema': ['archive-dossier', 'glass-product', 'noir-cinema'],
+    'history-geo': ['war-chronicle', 'archival-parallax'],
   };
   assert.equal(catalog.version, 8);
-  assert.equal(STYLES.length, 18);
+  assert.equal(STYLES.length, 20);
   assert.deepEqual(catalog.worlds.map(({id}) => id), Object.keys(expected));
   assert.deepEqual([...VALID_STYLE_IDS], Object.values(expected).flat());
   for (const [world, ids] of Object.entries(expected)) {
@@ -81,10 +82,14 @@ test('regenerating the catalog reproduces the published README and gallery', asy
 });
 
 test('no deleted Phase 2 or legacy reskinning symbols remain in repository files', () => {
-  const legacyPattern =
-    '(template/src/layouts|template/src/themes|SceneView|A2V_LLM_KEY|callLlm|validate\\.mjs|batch\\.mjs|make\\.mjs|clay-town|isometric-city|isometric-anatomy|amphora|tomb-wall|cave-wall|gold-leaf|gold-robe|lily-pond|swirl-oil|scream-warp|soft-clock|rubberhose|hanazi-916|porcelain-reveal|choice-quest|card-conflict|transit-story|lighttable|engraving|wx-night-drive|wx-hotel-night|wx-cos-walk|wx-meme-clip)';
+  const legacyPattern = [
+    'template/src/layouts|template/src/themes|SceneView|A2V_LLM_KEY|callLlm|validate\\.mjs|batch\\.mjs|make\\.mjs|clay-town|isometric-city|isometric-anatomy|amphora|tomb-wall|cave-wall|gold-leaf|gold-robe|lily-pond|swirl-oil|scream-warp|soft-clock|rubberhose|hanazi-916|porcelain-reveal|choice-quest|card-conflict|transit-story|lighttable|wx-night-drive|wx-hotel-night|wx-cos-walk|wx-meme-clip',
+    // The atlas demo also uses engraving as a local variable. Match style IDs and paths.
+    '[/\'"`]engraving\\b|\\bengraving/',
+  ].join('|');
+  let hit;
   try {
-    const hit = execFileSync(
+    hit = execFileSync(
       'rg',
       [
         '-n',
@@ -109,8 +114,9 @@ test('no deleted Phase 2 or legacy reskinning symbols remain in repository files
       ],
       {encoding: 'utf8'}
     ).trim();
-    assert.equal(hit, '', `Found legacy residue:\n${hit}`);
   } catch (err) {
     assert.equal(err.status, 1, `Unexpected rg error (${err.status}): ${err.stderr || err.message}`);
+    return;
   }
+  assert.equal(hit, '', `Found legacy residue:\n${hit}`);
 });

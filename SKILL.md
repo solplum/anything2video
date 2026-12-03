@@ -2,14 +2,14 @@
 name: anything2video
 description: Turn any topic and visual style into a bespoke, medium-authentic, subtitled 16:9 or 9:16 30fps MP4 via agent-authored Remotion code.
 metadata:
-  version: "8.0.0"
+  version: "8.1.0"
   author: "solplum"
   category: video-generation
 ---
 
 # anything2video
 
-入口为 `/anything2video 主题 风格 [内容] [音乐：auto|none|文件]`。从 6 个视觉世界的 18 种风格中选择。每部片按稿件重新求解构图、镜头与动作，现写场景代码。
+入口为 `/anything2video 主题 风格 [内容] [音乐：auto|none|文件]`。从 7 个视觉世界的 20 种风格中选择。每部片按稿件重新求解构图、镜头与动作，现写场景代码。
 
 ## 交互与默认值
 

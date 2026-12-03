@@ -196,5 +196,27 @@
     "inputsSha256": "559962b41b67b74659f4791c71559f17150e00f6a26ce836f3393411e3f88609",
     "audioSha256": "c5bf2a99119c9b34f7d9a38b5e4ac01c316f25084be84534b9fd13bf90131e75",
     "eventsSha256": "dd46d2551a255e2b9d0c503ed3f7e2fd76b7b47777050f5351476e9f80115e8a"
+  },
+  "war-chronicle": {
+    "title": "四十二万大军如何沿一条线消失",
+    "frames": 1758,
+    "mark": "博罗季诺",
+    "markFrame": 679,
+    "events": 30,
+    "texts": 14,
+    "inputsSha256": "7c4693ae1e8ada24167e46e58813d2f30273c12c1be8c92e45c890168a6ad105",
+    "audioSha256": "c41f788fe582e2ecfc50aef5950c73b92ca2e28511c7bc7e8f950c4a8d057fd8",
+    "eventsSha256": "4a231736d1d6ac04078f549a37be115e1fbd0d730e487e14bd0f40efd03cdf30"
+  },
+  "archival-parallax": {
+    "title": "虹桥一瞬间：画卷里的汴京秘密",
+    "frames": 1727,
+    "mark": "无柱拱跨",
+    "markFrame": 1260,
+    "events": 26,
+    "texts": 10,
+    "inputsSha256": "5e86dc9aaaf49675d3c6fc5b5a123abbf1d9b199acc8d1f139b4c215603f2249",
+    "audioSha256": "cea51ccba8243475ad642ac0428e77018b5a8d897dfb98e3342376c9cc7714fa",
+    "eventsSha256": "8dc2d5d4b47c6f066d985cba8682c59edfbc7dc72bdaeee205331161ff3f86f8"
   }
 }

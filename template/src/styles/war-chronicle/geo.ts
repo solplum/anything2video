@@ -142,19 +142,22 @@ export function createChronicleProjection(options: ChronicleProjectionOptions = 
   if (parallelKey?.some((value) => !Number.isFinite(value) || Math.abs(value) >= 90)) {
     throw new Error('Chronicle conic parallels must be finite and strictly between the poles');
   }
+  const padX = Math.max(worldWidth * 1.5, 1600);
+  const padY = Math.max(worldHeight * 1.5, 1200);
   const makeProjection = () => (parallelKey ? geoConicConformal().parallels(parallelKey)
     : kind === 'mercator' ? geoMercator() : geoNaturalEarth1())
     .rotate([-lon, 0])
     .center([0, lat])
     .scale(scale)
     .translate([worldWidth / 2, worldHeight / 2])
-    .precision(0.18);
+    .clipExtent([[-padX, -padY], [worldWidth + padX, worldHeight + padY]])
+    .precision(0.8);
   const atlasProjection = makeProjection();
 
   const key = JSON.stringify([kind, lon, lat, scale, worldWidth, worldHeight, parallelKey]);
   let paths = pathCache.get(key);
   if (!paths) {
-    const path = geoPath(atlasProjection).digits(4);
+    const path = geoPath(atlasProjection).digits(2);
     paths = Object.freeze({
       landPath: path(land) ?? '',
       borderPath: path(borders) ?? '',
