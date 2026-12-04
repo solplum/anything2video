@@ -5,7 +5,8 @@ import {
   ManifestBuilder,
   clamp01,
   hashSeed,
-  seg,
+  springStep,
+  SPRING,
   useFilm,
   projectRectToScreen,
   type CameraState,
@@ -143,11 +144,14 @@ export const CutoutHeadline: React.FC<{
   if (frame < startFrame) return null;
 
   const steppedF = Math.floor((frame * 12) / 30) * 2.5;
-  const p = clamp01(seg(steppedF, startFrame, endFrame));
+  const sp = springStep(Math.max(0, steppedF - startFrame) / 30, SPRING.bouncy);
   const bg = resolvePaperColor(paper);
   const col = textColor ?? paperForeground(bg);
   const left = align === 'center' ? x - boxW / 2 : align === 'right' ? x - boxW : x;
-  const slideY = (1 - p) * 28;
+  const airborne = 1 - clamp01(sp);
+  const slideY = (1 - sp) * -32;
+  const scale = 1 + 0.04 * airborne;
+  const boil = (((hashSeed('hl-boil', seed, Math.floor((frame * 12) / 30) % 6) % 100) / 50) - 1) * 0.45;
 
   return (
     <div
@@ -157,12 +161,12 @@ export const CutoutHeadline: React.FC<{
         top: y,
         width: boxW,
         height: boxH,
-        transform: `translateY(${slideY.toFixed(1)}px) rotate(${tiltDeg}deg)`,
+        transform: `translateY(${slideY.toFixed(1)}px) scale(${scale.toFixed(4)}) rotate(${(tiltDeg + boil).toFixed(2)}deg)`,
         pointerEvents: 'none',
       }}
     >
       <svg width={boxW} height={boxH} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
-        <g transform="translate(6, 8)" opacity={0.22}>
+        <g transform={`translate(${(6 + 12 * airborne).toFixed(1)}, ${(8 + 14 * airborne).toFixed(1)})`} opacity={0.22 + 0.06 * airborne}>
           <polygon points={poly} fill={COLLAGE_COLORS.espresso} />
         </g>
         <polygon points={poly} fill={bg} stroke={COLLAGE_COLORS.espresso} strokeWidth={2.5} strokeLinejoin="round" />

@@ -1,5 +1,5 @@
 import React from 'react';
-import {clamp01, easeOutCubic, hashSeed, seg, stepFrame, useFilm, type CameraState} from '../../core';
+import {clamp01, easeOutCubic, hashSeed, seg, springStep, SPRING, stepFrame, useFilm, type CameraState} from '../../core';
 import {COLLAGE_COLORS, resolvePaperColor, type PaperToneKey} from './palette';
 
 /** Snap continuous 30fps frame number onto a 12fps stop-motion clock */
@@ -75,10 +75,14 @@ export const TornPaperCutout: React.FC<{
   if (frame < startFrame) return null;
 
   const sf = step12(frame);
-  const p = clamp01(seg(sf, startFrame, endFrame));
+  const sp = springStep(Math.max(0, sf - startFrame) / 30, SPRING.bouncy);
   const bg = resolvePaperColor(paper);
-  const dy = (1 - p) * slideY;
-  const rot = tiltDeg + (boil ? boilTilt(frame, seed, 0.55) : 0);
+  const dy = (1 - sp) * -slideY;
+  const airborne = 1 - clamp01(sp);
+  const scale = 1 + 0.045 * airborne;
+  const shadowOffX = (8 + 18 * airborne).toFixed(1);
+  const shadowOffY = (10 + 20 * airborne).toFixed(1);
+  const rot = tiltDeg + (boil ? boilTilt(frame, seed, 0.65) : 0);
 
   return (
     <div
@@ -89,8 +93,7 @@ export const TornPaperCutout: React.FC<{
         width,
         height,
         transformOrigin: '50% 50%',
-        transform: `translateY(${dy.toFixed(1)}px) rotate(${rot.toFixed(2)}deg)`,
-        opacity: Math.min(1, p * 1.45),
+        transform: `translateY(${dy.toFixed(1)}px) scale(${scale.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`,
         pointerEvents: 'none',
       }}
     >
@@ -99,7 +102,7 @@ export const TornPaperCutout: React.FC<{
         height={height}
         style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}
       >
-        <g transform="translate(8, 10)" opacity={0.22}>
+        <g transform={`translate(${shadowOffX}, ${shadowOffY})`} opacity={0.22 + 0.08 * airborne}>
           <polygon points={poly} fill={COLLAGE_COLORS.espresso} />
         </g>
         <polygon points={poly} fill={bg} stroke={COLLAGE_COLORS.espresso} strokeWidth={2.5} />
@@ -168,7 +171,7 @@ export const PaperFoldFlip: React.FC<{
   if (frame < startFrame) return null;
 
   const sf = step12(frame);
-  const p = clamp01(seg(sf, startFrame, endFrame));
+  const p = clamp01(springStep(Math.max(0, sf - startFrame) / 30, SPRING.snappy));
   const deg = (1 - p) * -86;
   const origin = axis === 'Y' ? '0% 50%' : '50% 0%';
   const bg = resolvePaperColor(paper);
@@ -250,7 +253,12 @@ export const HalftoneCollageBlock: React.FC<{
   if (frame < startFrame) return null;
 
   const sf = step12(frame);
+  const sp = springStep(Math.max(0, sf - startFrame) / 30, SPRING.bouncy);
   const p = clamp01(seg(sf, startFrame, endFrame));
+  const airborne = 1 - clamp01(sp);
+  const dropY = (1 - sp) * -36;
+  const scale = 1 + 0.04 * airborne;
+  const rot = tiltDeg + boilTilt(frame, seed, 0.5);
   const dotCol = resolvePaperColor(dotTone);
   const bg = resolvePaperColor(paper);
   const dx = (width - 28) / cols;
@@ -286,12 +294,12 @@ export const HalftoneCollageBlock: React.FC<{
         top: y,
         width,
         height,
-        transform: `rotate(${tiltDeg}deg)`,
+        transform: `translateY(${dropY.toFixed(1)}px) scale(${scale.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`,
         pointerEvents: 'none',
       }}
     >
       <svg width={width} height={height} style={{overflow: 'visible'}}>
-        <g transform="translate(6, 8)" opacity={0.22}>
+        <g transform={`translate(${(6 + 14 * airborne).toFixed(1)}, ${(8 + 16 * airborne).toFixed(1)})`} opacity={0.22 + 0.06 * airborne}>
           <polygon points={poly} fill={COLLAGE_COLORS.espresso} />
         </g>
         <polygon points={poly} fill={bg} stroke={COLLAGE_COLORS.espresso} strokeWidth={2.5} />

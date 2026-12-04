@@ -1,5 +1,5 @@
 import React from 'react';
-import {LightFalloff, Vignette, cameraCssTransform, useFilm, type CameraState} from '../../core';
+import {LightFalloff, Vignette, cameraCssTransform, hashSeed, useFilm, type CameraState} from '../../core';
 import {COLLAGE_COLORS} from './palette';
 
 export const LayeredParallaxStage: React.FC<{
@@ -11,6 +11,8 @@ export const LayeredParallaxStage: React.FC<{
   children: React.ReactNode;
 }> = ({cam, worldWidth = 5800, worldHeight = 2200, farLayer, nearLayer, children}) => {
   const {width = 1920, height = 1080} = useFilm();
+  const uid = React.useId().replace(/:/g, '');
+  const gridId = `cutting-mat-grid-${uid}`;
   const centerX = width / 2;
   const centerY = height / 2;
   // Camera moves smoothly at 30fps while internal collage elements step at 12fps
@@ -26,6 +28,22 @@ export const LayeredParallaxStage: React.FC<{
     zoom: 1 + (cam.zoom - 1) * 1.15,
     rot: cam.rot,
   };
+
+  // Seeded non-repeating kraft-desk mottles & organic paper fibers (replaces tiled pattern dots)
+  const mottles = Array.from({length: 20}, (_, i) => ({
+    id: `desk-mottle-${uid}-${i}`,
+    cx: (hashSeed('dmx', i) % 1000) / 1000 * worldWidth,
+    cy: (hashSeed('dmy', i) % 1000) / 1000 * worldHeight,
+    r: 420 + (hashSeed('dmr', i) % 480),
+    warm: i % 2 === 0,
+  }));
+  const fibers = Array.from({length: 68}, (_, i) => {
+    const x = (hashSeed('dfx', i) % 1000) / 1000 * worldWidth;
+    const y = (hashSeed('dfy', i) % 1000) / 1000 * worldHeight;
+    const len = 180 + (hashSeed('dfl', i) % 240);
+    const arc = (hashSeed('dfa', i) % 40) - 20;
+    return `M${x.toFixed(0)} ${y.toFixed(0)} Q${(x + len * 0.5).toFixed(0)} ${(y + arc).toFixed(0)} ${(x + len).toFixed(0)} ${(y + arc * 0.35).toFixed(0)}`;
+  });
 
   return (
     <div
@@ -51,19 +69,25 @@ export const LayeredParallaxStage: React.FC<{
       >
         <svg width={worldWidth} height={worldHeight} viewBox={`0 0 ${worldWidth} ${worldHeight}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
           <defs>
-            <pattern id="collage-paper-grain" width="120" height="120" patternUnits="userSpaceOnUse">
-              <rect width="120" height="120" fill="transparent" />
-              <circle cx="18" cy="28" r="1.2" fill="#a89477" opacity="0.35" />
-              <circle cx="72" cy="44" r="1.0" fill="#8b775c" opacity="0.28" />
-              <circle cx="46" cy="94" r="1.3" fill="#a89477" opacity="0.32" />
-              <path d="M 10 64 L 36 62 M 80 18 L 104 20" stroke="#b39e80" strokeWidth="1" opacity="0.36" />
-            </pattern>
-            <pattern id="cutting-mat-grid" width="240" height="240" patternUnits="userSpaceOnUse">
-              <path d="M 240 0 L 0 0 0 240" fill="none" stroke="rgba(77, 67, 59, 0.09)" strokeWidth="1.5" />
+            {mottles.map((m) => (
+              <radialGradient key={m.id} id={m.id} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor={m.warm ? '#c2ab86' : '#f2e8d4'} stopOpacity={0.46} />
+                <stop offset="100%" stopColor={COLLAGE_COLORS.desk} stopOpacity={0} />
+              </radialGradient>
+            ))}
+            <pattern id={gridId} width="240" height="240" patternUnits="userSpaceOnUse">
+              <path d="M 240 0 L 0 0 0 240" fill="none" stroke="rgba(77, 67, 59, 0.16)" strokeWidth="1.9" />
             </pattern>
           </defs>
-          <rect x={-600} y={-600} width={worldWidth + 1200} height={worldHeight + 1200} fill="url(#collage-paper-grain)" />
-          <rect x={-600} y={-600} width={worldWidth + 1200} height={worldHeight + 1200} fill="url(#cutting-mat-grid)" />
+          {mottles.map((m) => (
+            <circle key={m.id} cx={m.cx} cy={m.cy} r={m.r} fill={`url(#${m.id})`} />
+          ))}
+          <g fill="none" stroke="#9e8767" strokeWidth={1.6} opacity={0.44}>
+            {fibers.map((d, idx) => (
+              <path key={idx} d={d} />
+            ))}
+          </g>
+          <rect x={-600} y={-600} width={worldWidth + 1200} height={worldHeight + 1200} fill={`url(#${gridId})`} />
         </svg>
         <div style={{position: 'absolute', left: 0, top: 0, width: worldWidth, height: worldHeight}}>{farLayer}</div>
       </div>

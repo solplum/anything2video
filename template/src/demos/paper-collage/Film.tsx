@@ -3,8 +3,10 @@ import {
   FONT_SANS,
   cameraAt,
   defineFilm,
+  hashSeed,
   seg,
   useFilm,
+  withHandheld,
   type CameraKeyframe,
   type ScriptJson,
   type Timeline,
@@ -241,18 +243,60 @@ const CAM_KEYS: CameraKeyframe[] = [
   {frame: 1389, cx: 10600, cy: 490, zoom: 0.93, ease: 'linear'},
 ];
 
+function tornPoly(x: number, y: number, w: number, h: number, seed: number, tooth = 5): string {
+  const cols = Math.max(4, Math.floor(w / 32));
+  const rows = Math.max(3, Math.floor(h / 28));
+  const dx = w / cols;
+  const dy = h / rows;
+  const pts: string[] = [];
+  for (let i = 0; i <= cols; i++) {
+    const j = i === 0 || i === cols ? 0 : ((hashSeed(seed, 't', i) % (tooth * 2)) - tooth);
+    pts.push(`${(x + i * dx).toFixed(1)},${(y + j).toFixed(1)}`);
+  }
+  for (let i = 1; i <= rows; i++) {
+    const j = i === rows ? 0 : ((hashSeed(seed, 'r', i) % (tooth * 2)) - tooth);
+    pts.push(`${(x + w + j).toFixed(1)},${(y + i * dy).toFixed(1)}`);
+  }
+  for (let i = cols - 1; i >= 0; i--) {
+    const j = i === 0 ? 0 : ((hashSeed(seed, 'b', i) % (tooth * 2)) - tooth);
+    pts.push(`${(x + i * dx).toFixed(1)},${(y + h + j).toFixed(1)}`);
+  }
+  for (let i = rows - 1; i >= 1; i--) {
+    const j = ((hashSeed(seed, 'l', i) % (tooth * 2)) - tooth);
+    pts.push(`${(x + j).toFixed(1)},${(y + i * dy).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
 const PaperCollageDemoScene: React.FC = () => {
   const {frame} = useFilm();
-  const cam = cameraAt(frame, CAM_KEYS);
+  const cam = withHandheld(cameraAt(frame, CAM_KEYS), 'collage-cam', frame, {amp: 4.5, rotDeg: 0.16, freq: 0.44});
   const sf = step12(frame);
 
-  // 12fps stepped piston squeeze progress in Station 3
-  const pistonP = seg(sf, 600, 725);
-  const pistonX = Math.round(140 + pistonP * 320);
+  // 12fps stepped piston squeeze + live thermal pressure vibration after peak in Station 3
+  const basePiston = seg(sf, 600, 720);
+  const pistonP = Math.min(1, Math.max(0, basePiston + (basePiston >= 0.92 ? 0.045 * Math.sin(sf * 0.45) : 0)));
+  const pistonX = Math.round(130 + pistonP * 320);
 
-  const beadX = 220 + 920 * (seg(sf, 1125, 1165) - seg(sf, 1195, 1230));
-  const beadY = 400 - 240 * (seg(sf, 1075, 1125) - seg(sf, 1165, 1195));
-  const refrigerantOffset = -((Math.floor(((frame - 276) * 12) / 30) * 4) % 250);
+  // Continuous 12fps refrigerant return bead cycling clockwise across all 4 Station 5 stops
+  const loopU = ((Math.max(0, sf - 1075)) % 120) / 120;
+  let beadX = 220;
+  let beadY = 400;
+  if (loopU < 0.18) {
+    beadX = 220;
+    beadY = 400 - (loopU / 0.18) * 240;
+  } else if (loopU < 0.5) {
+    beadX = 220 + ((loopU - 0.18) / 0.32) * 920;
+    beadY = 160;
+  } else if (loopU < 0.68) {
+    beadX = 1140;
+    beadY = 160 + ((loopU - 0.5) / 0.18) * 240;
+  } else {
+    beadX = 1140 - ((loopU - 0.68) / 0.32) * 920;
+    beadY = 400;
+  }
+  const activeStationIdx = loopU < 0.18 ? 0 : loopU < 0.5 ? 1 : loopU < 0.68 ? 2 : 3;
+  const refrigerantOffset = -((Math.floor(((frame - 276) * 12) / 30) * 6) % 250);
 
   const farBackdrop = (
     <svg width={WORLD_WIDTH} height={WORLD_HEIGHT} style={{overflow: 'visible'}}>
@@ -270,16 +314,46 @@ const PaperCollageDemoScene: React.FC = () => {
         {/* ================= STATION 1 (B01): COLD INSIDE vs HOT BACK ================= */}
         {frame <= 290 ? (
           <>
+            {/* Backing workbench paper sheet spanning desk with lively 12fps heat-conduction tokens */}
+            <TornPaperCutout x={620} y={108} width={720} height={540} tiltDeg={0.6} paper="newsprint" seed={9} startFrame={1} endFrame={14}>
+              <svg width={720} height={540}>
+                <polygon points={tornPoly(44, 52, 632, 436, 91, 5)} fill="none" stroke={COLLAGE_COLORS.espresso} strokeWidth={3} strokeDasharray="14 10" opacity={0.45} />
+                {[0, 1, 2, 3, 4].map((k) => {
+                  const mx = 110 + ((Math.floor(sf / 2.5) * 26 + k * 115) % 500);
+                  const my = 240 + Math.sin(mx * 0.03) * 58;
+                  return (
+                    <polygon
+                      key={k}
+                      points={tornPoly(mx - 18, my - 18, 36, 36, 95 + k, 4)}
+                      fill={mx > 360 ? COLLAGE_COLORS.terracotta : COLLAGE_COLORS.prussian}
+                      stroke={COLLAGE_COLORS.espresso}
+                      strokeWidth={2}
+                      opacity={0.78}
+                    />
+                  );
+                })}
+              </svg>
+            </TornPaperCutout>
             <TornPaperCutout x={240} y={135} width={660} height={410} tiltDeg={-1.8} paper="prussian" seed={11} startFrame={4} endFrame={20}>
               <div style={{padding: '44px 40px', color: COLLAGE_COLORS.cream}}>
                 <div style={{fontFamily: FONT_SANS, fontWeight: 700, fontSize: 64}}>门内冷气</div>
                 <div style={{fontFamily: FONT_SANS, fontWeight: 700, fontSize: 48, marginTop: 22, color: COLLAGE_COLORS.ochre}}>
                   4°C → -18°C
                 </div>
-                <svg width={560} height={120} style={{marginTop: 24}}>
-                  <path d="M 40 60 L 500 60" stroke={COLLAGE_COLORS.cream} strokeWidth={6} strokeDasharray="16 12" />
-                  <circle cx={140} cy={60} r={22} fill={COLLAGE_COLORS.ochre} />
-                  <circle cx={380} cy={60} r={22} fill={COLLAGE_COLORS.cream} />
+                <svg width={560} height={130} style={{marginTop: 18, overflow: 'visible'}}>
+                  <polygon points={tornPoly(36, 46, 468, 36, 101, 4)} fill="rgba(247, 241, 227, 0.18)" stroke={COLLAGE_COLORS.cream} strokeWidth={2.5} strokeDasharray="12 8" />
+                  {[0, 1, 2].map((idx) => {
+                    const bx = 90 + ((Math.floor(sf / 2.5) * 18 + idx * 145) % 390);
+                    return (
+                      <polygon
+                        key={idx}
+                        points={tornPoly(bx - 22, 42, 44, 44, 120 + idx, 5)}
+                        fill={idx % 2 === 0 ? COLLAGE_COLORS.ochre : COLLAGE_COLORS.cream}
+                        stroke={COLLAGE_COLORS.espresso}
+                        strokeWidth={2.5}
+                      />
+                    );
+                  })}
                 </svg>
               </div>
             </TornPaperCutout>
@@ -291,8 +365,21 @@ const PaperCollageDemoScene: React.FC = () => {
                 <div style={{fontFamily: FONT_SANS, fontWeight: 700, fontSize: 48, marginTop: 22, color: COLLAGE_COLORS.cream}}>
                   散热片 55°C+
                 </div>
-                <svg width={560} height={120} style={{marginTop: 24}}>
-                  <path d="M 40 80 Q 120 20 200 80 T 360 80 T 520 80" fill="none" stroke={COLLAGE_COLORS.ochre} strokeWidth={7} />
+                <svg width={560} height={130} style={{marginTop: 18, overflow: 'visible'}}>
+                  {[0, 1].map((row) => {
+                    const phase = Math.floor(sf / 2.5) * 16 + row * 40;
+                    const dy = Math.sin(phase * 0.18) * 12;
+                    return (
+                      <path
+                        key={row}
+                        d={`M 40 ${52 + row * 38} Q 130 ${16 + row * 38 + dy} 220 ${52 + row * 38} T 380 ${52 + row * 38} T 520 ${52 + row * 38}`}
+                        fill="none"
+                        stroke={row === 0 ? COLLAGE_COLORS.ochre : COLLAGE_COLORS.cream}
+                        strokeWidth={7}
+                        strokeLinecap="round"
+                      />
+                    );
+                  })}
                 </svg>
               </div>
             </TornPaperCutout>
@@ -358,13 +445,31 @@ const PaperCollageDemoScene: React.FC = () => {
             <CutoutHeadline
               text="一碰食物吸热沸腾汽化"
               x={3440}
-              y={555}
+              y={540}
               size={56}
               paper="ochre"
               tiltDeg={-1.0}
               startFrame={420}
               endFrame={446}
             />
+            <TornPaperCutout x={3465} y={640} width={540} height={125} tiltDeg={1.4} paper="cream" seed={29} startFrame={350} endFrame={375}>
+              <svg width={540} height={125}>
+                {[0, 1, 2, 3, 4].map((b) => {
+                  const rise = (Math.floor(sf / 2.5) * 9 + b * 24) % 72;
+                  const bx = 68 + b * 102;
+                  const by = 92 - rise;
+                  return (
+                    <polygon
+                      key={b}
+                      points={tornPoly(bx - 18, by - 18, 36, 36, 200 + b, 4)}
+                      fill={b % 2 === 0 ? COLLAGE_COLORS.prussian : COLLAGE_COLORS.ochre}
+                      stroke={COLLAGE_COLORS.espresso}
+                      strokeWidth={2.5}
+                    />
+                  );
+                })}
+              </svg>
+            </TornPaperCutout>
           </>
         ) : null}
 
@@ -373,21 +478,54 @@ const PaperCollageDemoScene: React.FC = () => {
           <>
             <TornPaperCutout x={5060} y={120} width={1480} height={540} tiltDeg={-1.0} paper="newsprint" seed={33} startFrame={574} endFrame={596}>
               <svg width={1480} height={540}>
-                {/* Cylinder */}
-                <rect x={110} y={175} width={920} height={210} fill={COLLAGE_COLORS.cream} stroke={COLLAGE_COLORS.espresso} strokeWidth={5} />
-                {/* Gas cloud getting compressed into hot terracotta block */}
-                <rect
-                  x={pistonX + 55}
-                  y={192}
-                  width={Math.max(120, 960 - pistonX)}
-                  height={176}
+                {/* Cut-paper compressor cylinder body */}
+                <polygon points={tornPoly(105, 175, 860, 210, 301, 5)} fill={COLLAGE_COLORS.cream} stroke={COLLAGE_COLORS.espresso} strokeWidth={4} />
+                {/* Cut-paper gas chamber squeezed from Prussian blue to terracotta heat */}
+                <polygon
+                  points={tornPoly(pistonX + 54, 192, Math.max(110, 895 - pistonX), 176, 302, 5)}
                   fill={pistonP > 0.5 ? COLLAGE_COLORS.terracotta : COLLAGE_COLORS.prussian}
-                  opacity={0.88}
+                  stroke={COLLAGE_COLORS.espresso}
+                  strokeWidth={2.5}
                 />
-                {/* Sliding stepped-12fps piston */}
-                <rect x={pistonX} y={185} width={54} height={190} fill={COLLAGE_COLORS.ochre} stroke={COLLAGE_COLORS.espresso} strokeWidth={4} />
-                <line x1={50} y1={280} x2={pistonX} y2={280} stroke={COLLAGE_COLORS.espresso} strokeWidth={14} />
+                {/* Cut-paper ochre piston head + taped rod */}
+                <polygon points={tornPoly(pistonX, 185, 54, 190, 303, 4)} fill={COLLAGE_COLORS.ochre} stroke={COLLAGE_COLORS.espresso} strokeWidth={4} />
+                <polygon points={tornPoly(42, 272, Math.max(24, pistonX - 42), 18, 304, 3)} fill={COLLAGE_COLORS.espresso} />
+
+                {/* Right-half thermal starburst cut-paper meter (fills right half & vibrates alive) */}
+                {(() => {
+                  const spikePulse = 1 + 0.08 * Math.sin(sf * 0.55);
+                  const tx = 1215;
+                  const ty = 282;
+                  const burst = Array.from({length: 12}, (_, k) => {
+                    const ang = (k * Math.PI * 2) / 12 + Math.floor(sf / 3) * 0.04;
+                    const rr = (k % 2 === 0 ? 132 : 84) * spikePulse;
+                    return `${(tx + Math.cos(ang) * rr).toFixed(1)},${(ty + Math.sin(ang) * rr).toFixed(1)}`;
+                  }).join(' ');
+                  return (
+                    <g>
+                      <polygon points={burst} fill={pistonP > 0.5 ? COLLAGE_COLORS.terracotta : COLLAGE_COLORS.ochre} stroke={COLLAGE_COLORS.espresso} strokeWidth={3.5} />
+                      <polygon points={tornPoly(tx - 66, ty - 38, 132, 76, 309, 4)} fill={COLLAGE_COLORS.cream} stroke={COLLAGE_COLORS.espresso} strokeWidth={2.5} />
+                    </g>
+                  );
+                })()}
               </svg>
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 1149,
+                  top: 244,
+                  width: 132,
+                  height: 76,
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontFamily: FONT_SANS,
+                  fontWeight: 800,
+                  fontSize: 40,
+                  color: COLLAGE_COLORS.espresso,
+                }}
+              >
+                {pistonP > 0.5 ? '58°C' : '20°C'}
+              </div>
             </TornPaperCutout>
             <MaskingTapeStrip x={5040} y={108} length={165} angleDeg={-24} startFrame={586} endFrame={598} />
             <MaskingTapeStrip x={6390} y={115} length={165} angleDeg={24} startFrame={590} endFrame={602} />
@@ -440,6 +578,21 @@ const PaperCollageDemoScene: React.FC = () => {
                     />
                   );
                 })}
+                {/* Right-half cut-paper condensing liquid pool & drop badges */}
+                <polygon points={tornPoly(990, 395, 340, 120, 411, 5)} fill={COLLAGE_COLORS.newsprint} stroke={COLLAGE_COLORS.espresso} strokeWidth={3} />
+                <polygon points={tornPoly(1030, 425, 260, 62, 412, 4)} fill={COLLAGE_COLORS.prussian} stroke={COLLAGE_COLORS.espresso} strokeWidth={2.5} />
+                {[0, 1, 2].map((d) => {
+                  const dy = (Math.floor(sf / 2.5) * 8 + d * 24) % 58;
+                  return (
+                    <polygon
+                      key={d}
+                      points={tornPoly(1060 + d * 88, 340 + dy, 30, 34, 420 + d, 4)}
+                      fill={COLLAGE_COLORS.prussian}
+                      stroke={COLLAGE_COLORS.espresso}
+                      strokeWidth={2}
+                    />
+                  );
+                })}
               </svg>
             </TornPaperCutout>
             <HalftoneCollageBlock
@@ -486,9 +639,11 @@ const PaperCollageDemoScene: React.FC = () => {
             <TornPaperCutout x={9880} y={115} width={1440} height={600} tiltDeg={-0.8} paper="cream" seed={55} startFrame={1050} endFrame={1074}>
               <svg width={1440} height={600}>
                 <rect x={220} y={160} width={920} height={240} rx={24} fill="none" stroke={COLLAGE_COLORS.espresso} strokeWidth={6} strokeDasharray="18 12" />
-                {STATIONS.map(({name, x, y, labelX, baseline, anchor, color}) => (
+                {/* Center cut-paper thermal cycle badge */}
+                <polygon points={tornPoly(440, 215, 480, 126, 511, 5)} fill={COLLAGE_COLORS.newsprint} stroke={COLLAGE_COLORS.espresso} strokeWidth={3} />
+                {STATIONS.map(({name, x, y, labelX, baseline, anchor, color}, idx) => (
                   <g key={name}>
-                    <circle cx={x} cy={y} r={34} fill={color} />
+                    <polygon points={tornPoly(x - 32, y - 32, 64, 64, 520 + idx, 5)} fill={color} stroke={COLLAGE_COLORS.espresso} strokeWidth={3} />
                     {frame >= 1075 && (
                       <foreignObject
                         x={anchor === 'start' ? labelX : labelX - 240}
@@ -512,15 +667,37 @@ const PaperCollageDemoScene: React.FC = () => {
                         </div>
                       </foreignObject>
                     )}
-                    {((name === '冷凝器' && frame >= 1260) || (name === '蒸发器' && frame >= 1323)) && (
-                      <circle cx={x} cy={y} r={46} stroke={color} strokeWidth={6} fill="none" />
+                    {idx === activeStationIdx && (
+                      <circle cx={x} cy={y} r={48} stroke={color} strokeWidth={6} fill="none" strokeDasharray="14 8" />
                     )}
                   </g>
                 ))}
                 {frame >= 1075 && (
-                  <circle cx={beadX} cy={beadY} r={24} fill={COLLAGE_COLORS.terracotta} stroke={COLLAGE_COLORS.espresso} strokeWidth={4} />
+                  <polygon
+                    points={tornPoly(beadX - 24, beadY - 24, 48, 48, 555, 5)}
+                    fill={COLLAGE_COLORS.terracotta}
+                    stroke={COLLAGE_COLORS.espresso}
+                    strokeWidth={4}
+                  />
                 )}
               </svg>
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 440,
+                  top: 215,
+                  width: 480,
+                  height: 126,
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontFamily: FONT_SANS,
+                  fontWeight: 800,
+                  fontSize: 42,
+                  color: COLLAGE_COLORS.espresso,
+                }}
+              >
+                吸热 ⇄ 放热闭环
+              </div>
             </TornPaperCutout>
             <MaskingTapeStrip x={9860} y={102} length={165} angleDeg={-26} startFrame={1064} endFrame={1076} />
             <MaskingTapeStrip x={11175} y={108} length={165} angleDeg={24} startFrame={1068} endFrame={1080} />
