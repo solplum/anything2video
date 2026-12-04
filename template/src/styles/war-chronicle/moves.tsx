@@ -1,5 +1,8 @@
 import React from 'react';
-import {clamp01, easeInOutCubic, easeOutCubic, seg, smooth, useFilm, type ManifestBuilder, type SoundEvent} from '../../core';
+import {
+  breathe, clamp01, drift, EASE, easeOutCubic, seg, smooth, SPRING, springTo, useFilm,
+  type ManifestBuilder, type SoundEvent,
+} from '../../core';
 import type {ChroniclePoint} from './geo';
 import {CHRONICLE_COLORS as C} from './palette';
 import {measureRoute, pathData, pointBetween, routeAt, routePrefix} from './paths';
@@ -46,6 +49,25 @@ function ribbonEdge(points: readonly ChroniclePoint[], i: number, halfWidth: num
   return {x: p.x - my * miter, y: p.y + mx * miter};
 }
 
+// Blend smooth start acceleration with steady per-leg drive and non-stalling tail.
+function multiLegProgress(route: ReturnType<typeof measureRoute>, rawT: number): number {
+  const t = clamp01(rawT);
+  const eased = EASE.standard(t);
+  if (t <= 0 || t >= 1 || route.vertices.length <= 2 || route.length <= 0) {
+    return 0.82 * eased + 0.18 * t;
+  }
+  const total = route.length;
+  const distTarget = total * (0.82 * eased + 0.18 * t);
+  const idx = route.vertices.findIndex((v) => v.distance >= distTarget);
+  const segIdx = Math.max(1, idx < 0 ? route.vertices.length - 1 : idx);
+  const d0 = route.vertices[segIdx - 1].distance;
+  const d1 = route.vertices[segIdx].distance;
+  const span = Math.max(1e-6, d1 - d0);
+  const localT = (distTarget - d0) / span;
+  const shapedLocal = 0.7 * localT + 0.3 * EASE.standard(localT);
+  return (d0 + span * shapedLocal) / total;
+}
+
 export const TroopFlowRibbon: React.FC<TroopFlowRibbonProps> = ({
   waypoints, startStrength, endStrength, startFrame, endFrame,
   faction = 'crimson', widthPerStrength = 0.55, chevrons = true,
@@ -56,7 +78,7 @@ export const TroopFlowRibbon: React.FC<TroopFlowRibbonProps> = ({
       || startStrength < 0 || endStrength < 0 || widthPerStrength <= 0) {
     throw new Error('TroopFlowRibbon requires non-negative strengths and a positive widthPerStrength');
   }
-  const distance = route.length * easeInOutCubic(seg(frame, startFrame, endFrame));
+  const distance = route.length * multiLegProgress(route, seg(frame, startFrame, endFrame));
   if (distance <= 1e-6 || Math.max(startStrength, endStrength) === 0) return null;
 
   const widthAt = (at: number) =>
@@ -76,26 +98,40 @@ export const TroopFlowRibbon: React.FC<TroopFlowRibbonProps> = ({
     });
   });
   const centerline = sampled.map(({point}) => point);
-  const shoulders = Math.max(widthAt(shaftEnd) * 0.83, Math.min(4.5, headLength * 0.48));
+  const shaftW = widthAt(shaftEnd);
+  const shoulders = Math.min(shaftW * 0.64, shaftW * 0.5 + 8);
   const left = sampled.map(({distance: at}, i) => ribbonEdge(centerline, i, widthAt(at) / 2));
   const right = sampled.map(({distance: at}, i) => ribbonEdge(centerline, i, -widthAt(at) / 2));
+  const tailPt = centerline[centerline.length - 1];
+  const hdx = head.point.x - tailPt.x;
+  const hdy = head.point.y - tailPt.y;
+  const hLen = Math.hypot(hdx, hdy);
+  const headLeft = hLen > 1e-4
+    ? {x: tailPt.x - (hdy / hLen) * shoulders, y: tailPt.y + (hdx / hLen) * shoulders}
+    : ribbonEdge(centerline, centerline.length - 1, shoulders);
+  const headRight = hLen > 1e-4
+    ? {x: tailPt.x + (hdy / hLen) * shoulders, y: tailPt.y - (hdx / hLen) * shoulders}
+    : ribbonEdge(centerline, centerline.length - 1, -shoulders);
   const outline = pathData([
-    ...left, ribbonEdge(centerline, centerline.length - 1, shoulders), head.point,
-    ribbonEdge(centerline, centerline.length - 1, -shoulders), ...right.reverse(),
+    ...left, headLeft, head.point, headRight, ...right.reverse(),
   ], true);
   const spacing = Math.max(21, widthAt(0) * 1.5, route.length / 85);
-  return <g aria-hidden="true" opacity={clamp01(distance / 9)} strokeLinejoin="round">
-    <path d={outline} fill={C[faction]} stroke={C.paper} strokeWidth={5} vectorEffect="non-scaling-stroke" />
-    <path d={outline} fill="none" stroke={C.borderInk} strokeOpacity={0.67} strokeWidth={1.1}
+  const marchOffset = Math.max(0, frame - startFrame) * 0.42 % spacing;
+  const count = Math.floor(shaftEnd / spacing);
+  return <g aria-hidden="true" opacity={clamp01(distance / 12)} strokeLinejoin="round">
+    <path d={outline} fill={C[faction]} fillOpacity={0.88} stroke={C.paper} strokeWidth={2.8}
       vectorEffect="non-scaling-stroke" />
-    {chevrons && Array.from({length: Math.floor(shaftEnd / spacing)}, (_, i) => {
-      const at = (i + 1) * spacing - spacing * 0.24;
+    <path d={outline} fill="none" stroke={C.borderInk} strokeOpacity={0.68} strokeWidth={1.05}
+      vectorEffect="non-scaling-stroke" />
+    {chevrons && Array.from({length: count + 1}, (_, i) => {
+      const at = i * spacing + marchOffset;
+      if (at <= 6 || at >= shaftEnd - 3) return null;
       const {point, angle} = routeAt(route, at);
       const size = Math.min(8.5, widthAt(at) * 0.29);
       return size < 1.4 ? null : <path key={i} d={`M${-size},${-size}L0,0L${-size},${size}`}
         transform={`translate(${point.x} ${point.y}) rotate(${angle})`}
         stroke={C.paper} strokeWidth={Math.min(2.2, size / 2)} strokeLinecap="round"
-        fill="none" opacity={0.81} />;
+        fill="none" opacity={0.82 * clamp01((shaftEnd - at) / 10)} />;
     })}
   </g>;
 };
@@ -136,7 +172,8 @@ export const FrontlineSweep: React.FC<FrontlineSweepProps> = ({
   if ((region && region.length < 3) || (targetRegion && targetRegion.length < 3)) {
     throw new Error('FrontlineSweep regions require at least three vertices');
   }
-  const p = easeInOutCubic(seg(frame, startFrame, endFrame));
+  const rawP = seg(frame, startFrame, endFrame);
+  const p = 0.64 * rawP + 0.36 * EASE.standard(rawP);
   const frontline = measureRoute(targetPath ? morphPoints(path, targetPath, p) : path);
   const distance = frontline.length * (targetPath ? 1 : p);
   const visible = routePrefix(frontline, distance).map(({point}) => point);
@@ -145,9 +182,10 @@ export const FrontlineSweep: React.FC<FrontlineSweepProps> = ({
   const fill = faction === 'crimson' ? C.crimsonFill : C.indigoFill;
   const sign = barbSide === 'right' ? 1 : -1;
   const step = Math.max(barbSpacing, frontline.length / 110);
+  const pulse = breathe(17, frame, 0.09, 1.1);
   const barbs = Array.from({length: Math.floor(distance / step)}, (_, i) => {
     const {point, angle} = routeAt(frontline, (i + 0.5) * step);
-    return <path key={i} transform={`translate(${point.x} ${point.y}) rotate(${angle}) scale(${Math.min(1, step / 14)})`}
+    return <path key={i} transform={`translate(${point.x} ${point.y}) rotate(${angle}) scale(${Math.min(1, step / 14) * pulse})`}
       d={`M-5 0L0 ${9 * sign}L5 0Z`} fill={stroke} />;
   });
   return <g aria-hidden="true">
@@ -230,17 +268,22 @@ export const WargameCounter: React.FC<WargameCounterProps> = ({
   const routing = status === 'rout' && age >= 0;
   if (routing && age >= 28) return null;
   const travelFrame = routing ? actionFrame : frame;
-  const {point, angle, dx, dy} = routeAt(route, route.length * easeInOutCubic(seg(travelFrame, startFrame, endFrame)));
-  const scale = size / 82;
-  const recoil = clashing ? -10 * Math.sin(age * 0.87) * (1 - age / 16) ** 2 * scale : 0;
+  const travelT = multiLegProgress(route, seg(travelFrame, startFrame, endFrame));
+  const {point, angle, dx, dy} = routeAt(route, route.length * travelT);
+  const enterPop = springTo(frame, startFrame, 0.72, 1.0, SPRING.snappy);
+  const idleDrift = drift(Math.round(size * 17 + strength * 31 + startFrame), frame, {amp: 0.9, rotAmp: 1.4, freq: 0.65});
+  const scale = (size / 82) * enterPop;
+  const recoilP = clashing ? springTo(frame, actionFrame, 1.0, 0, SPRING.bouncy) : 0;
+  const recoil = clashing ? -12 * recoilP * (1 - clamp01(age / 16)) * scale : 0;
   const pips = Math.max(0, Math.min(6, Math.round(strength)));
   const color = C[faction];
-  return <g aria-hidden="true" transform={`translate(${point.x} ${point.y}) scale(${scale})`}>
+  const routTilt = routing ? clamp01(age / 10) * 14 : 0;
+  return <g aria-hidden="true" transform={`translate(${point.x + idleDrift.dx * scale} ${point.y + idleDrift.dy * scale}) rotate(${idleDrift.rot + routTilt}) scale(${scale})`}>
     {status === 'hold' && <path d="M-44 1v-28h24m40 0h24V1m0 0v28H20m-40 0h-24V1"
-      fill="none" stroke={C.olive} strokeWidth={2.1} />}
+      fill="none" stroke={C.olive} strokeWidth={2.1} opacity={0.75 + 0.25 * Math.sin(frame * 0.14)} />}
     {clashing && <ClashBurst age={age} angle={angle} />}
     {routing && <RoutFragments age={age} angle={angle} color={color} />}
-    <g transform={`translate(${dx * recoil / scale} ${dy * recoil / scale})`} opacity={routing ? 1 - clamp01(age / 10) : 1}>
+    <g transform={`translate(${dx * recoil / scale} ${dy * recoil / scale})`} opacity={routing ? 1 - clamp01(age / 10) : clamp01((frame - startFrame + 1) / 3)}>
       <rect x={-39} y={-20} width={82} height={50} rx={3} fill={C.ink} opacity={0.24} />
       <rect x={-41} y={-25} width={82} height={50} rx={3} fill={C.paper} stroke={C.ink} strokeWidth={1.7} />
       <rect x={-37} y={-21} width={74} height={9} fill={color} />

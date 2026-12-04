@@ -1,5 +1,5 @@
 import React from 'react';
-import {FONT_MONO, FONT_SERIF, seg, useFilm} from '../../core';
+import {breathe, FONT_MONO, FONT_SERIF, seg, useFilm} from '../../core';
 import {CHRONICLE_COLORS as C} from './palette';
 
 export type ChronicleMilestone = {year: number; label: string};
@@ -63,9 +63,10 @@ export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
         {marks.map((mark, i) => {
           const t = rightYear === leftYear ? (mark.at === leftYear ? 0.5 : -1) : (mark.at - leftYear) / (rightYear - leftYear);
           if (t < 0 || t > 1) return null;
+          const activeScale = active === mark ? breathe(11, frame, 0.14, 1.2) : 1;
           return <i key={i} style={{
             position: 'absolute', top: 18, left: `${100 * t}%`, width: 9, height: 9,
-            transform: 'translate(-50%, -50%) rotate(45deg)', border: `1px solid ${C.bronze}`,
+            transform: `translate(-50%, -50%) rotate(45deg) scale(${activeScale})`, border: `1px solid ${C.bronze}`,
             background: active === mark ? C.bronze : C.bandBg,
           }} />;
         })}

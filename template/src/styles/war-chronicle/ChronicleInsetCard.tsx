@@ -11,8 +11,10 @@ export type ChronicleInsetCardProps = {
   assetId?: string;
 };
 
-function EngravedPlate() {
+function EngravedPlate({frame}: {frame: number}) {
   const hatch = React.useId();
+  const dashShift = (frame * 0.45) % 20;
+  const dialSpin = Math.sin(frame * 0.08) * 3.5;
   const contours = [
     'M28 135Q83 74 108 88T154 73 186 52 225 56',
     'M30 144Q80 94 108 99T159 86 196 64 225 65',
@@ -36,9 +38,10 @@ function EngravedPlate() {
       <path d="M42 56L122 159M33 61l91 110M113 51l69 119M118 48l70 120M68 160h142m-142 5h142" opacity="0.47" />
     </g>
     <path d="M23 99Q71 67 102 97T153 136 223 135l69-18" fill="none" stroke={C.indigo} strokeWidth="2.2" />
-    <path d="M50 150Q91 155 114 139T146 115" fill="none" stroke={C.crimson} strokeWidth="3" strokeDasharray="6 4" />
+    <path d="M50 150Q91 155 114 139T146 115" fill="none" stroke={C.crimson} strokeWidth="3"
+      strokeDasharray="6 4" strokeDashoffset={-dashShift} />
     <path d="M139 116l9-5-1 10M167 93l9-13 10 11-3 13-12 2Z" fill={C.paper} stroke={C.crimson} strokeWidth="2" />
-    <g transform="translate(258 66)" fill="none" stroke={C.borderInk}>
+    <g transform={`translate(258 66) rotate(${dialSpin})`} fill="none" stroke={C.borderInk}>
       <circle r="27" /><circle r="23" strokeDasharray="1 2" />
       <path d="M0-20 4-4 17 0 4 4 0 16-4 4-17 0-4-4Z" fill={C.paper} />
       <path d="M0-20V0L-4-4Z" fill={C.ink} />
@@ -51,7 +54,7 @@ function EngravedPlate() {
 export const ChronicleInsetCard: React.FC<ChronicleInsetCardProps> = ({
   corner = 'bottom-right', width, height, margin = 44, assetId,
 }) => {
-  const {width: viewportWidth, safeBottom, assetsManifest} = useFilm();
+  const {frame, width: viewportWidth, safeBottom, assetsManifest} = useFilm();
   const compact = viewportWidth < 1200;
   const cardWidth = Math.min(width ?? (compact ? 316 : 388), viewportWidth - margin * 2);
   const cardHeight = Math.min(height ?? cardWidth * 0.66, safeBottom - margin * 2);
@@ -80,7 +83,7 @@ export const ChronicleInsetCard: React.FC<ChronicleInsetCardProps> = ({
     border: `1px solid ${C.borderInk}`, boxShadow: '4px 6px 0 #261e1746',
   }}>
     <div style={{height: '100%', overflow: 'hidden', border: `1px solid ${C.ridgeInk}`, boxSizing: 'border-box'}}>
-      {publicPath === undefined ? <EngravedPlate /> : <Img src={staticFile(publicPath)}
+      {publicPath === undefined ? <EngravedPlate frame={frame} /> : <Img src={staticFile(publicPath)}
         style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain', background: C.paper}} />}
     </div>
     {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => <span key={`${x}${y}`} aria-hidden="true" style={{

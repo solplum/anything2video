@@ -1,6 +1,6 @@
 import React, {useMemo} from 'react';
 import {
-  defineFilm, easeInOutCubic, easeOutCubic, seg, smooth, useFilm,
+  breathe, clamp01, defineFilm, EASE, easeOutCubic, seg, smooth, SPRING, springTo, useFilm,
   type BuildManifestContext, type ScriptJson, type TextBlock, type TimeHelper, type Timeline,
 } from '../../core';
 import {
@@ -1436,7 +1436,7 @@ const retreat = [
 ];
 const advanceStrengths = [42, 42, 18, 14, 10];
 const retreatStrengths = [10, 4, 1];
-const widthPerStrength = 1.13;
+const widthPerStrength = 0.94;
 
 const westFront = line([27.76, 57.9], [27.32, 56.84], [28.18, 55.85], [28.72, 55.06],
   [29.03, 54.36], [28.56, 53.38], [28.76, 52.18]);
@@ -1500,20 +1500,20 @@ function cameraKeys(t: CampaignTiming, width: number): ChronicleCameraKeyframe[]
     ({frame, cx: center.x, cy: center.y, viewWidth: viewWidth * ratio, rot, rho, ease});
 
   return [
-    key(t.b1.from, geo([27.1, 55.75]), 750, -4.5, 1.55),
-    key(t.cross - 27, {x: kaunas.x + 8, y: kaunas.y + 3}, corridorWidth(width, 310), 1.0, 1.65),
-    key(t.b1.to, {x: kaunas.x + 29, y: kaunas.y - 5}, corridorWidth(width, 181), -1.8, 1.50, 'linear'),
-    key(t.smolenskWord + 18, {x: smolensk.x - 22, y: smolensk.y - 12}, corridorWidth(width, 279), -3.0, 1.72),
-    key(t.b2.to - 25, {x: smolensk.x + 9, y: smolensk.y - 8}, corridorWidth(width, 206), 1.0, 1.50, 'linear'),
-    key(t.clash, {x: borodino.x + 6, y: borodino.y - 4}, corridorWidth(width, 147), -3.2, 1.68),
-    key(t.withdraw + 7, {x: borodino.x + 16, y: borodino.y + 3}, corridorWidth(width, 183), 1.8, 1.48, 'linear'),
+    key(t.b1.from, geo([27.1, 55.75]), 760, -4.5, 1.55),
+    key(t.cross - 27, {x: kaunas.x + 8, y: kaunas.y + 3}, corridorWidth(width, 310), 1.4, 1.65),
+    key(t.b1.to, {x: kaunas.x + 29, y: kaunas.y - 5}, corridorWidth(width, 181), -1.8, 1.50, 'outCubic'),
+    key(t.smolenskWord + 18, {x: smolensk.x - 22, y: smolensk.y - 12}, corridorWidth(width, 282), -3.2, 1.72),
+    key(t.b2.to - 25, {x: smolensk.x + 9, y: smolensk.y - 8}, corridorWidth(width, 206), 1.0, 1.50, 'outCubic'),
+    key(t.clash, {x: borodino.x + 6, y: borodino.y - 4}, corridorWidth(width, 147), -3.4, 1.68),
+    key(t.withdraw + 7, {x: borodino.x + 16, y: borodino.y + 3}, corridorWidth(width, 184), 1.8, 1.48, 'outCubic'),
     key(t.fire, {x: moscow.x - 10, y: moscow.y - 4}, corridorWidth(width, 151), -2.6, 1.53),
-    key(t.turn, {x: moscow.x - 39, y: moscow.y + 5}, corridorWidth(width, 266), 0.9, 1.48, 'linear'),
-    key(t.river - 10, {x: berezina.x + 17, y: berezina.y + 3}, corridorWidth(width, 260), -2.0, 1.73),
-    key(t.rout + 1, {x: berezina.x - 4, y: berezina.y - 3}, corridorWidth(width, 132), 2.6, 1.51, 'linear'),
-    key(t.inkLine + 12, geo([28.3, 54.50]), corridorWidth(width, 615), 0, 1.62),
-    key(t.verdict - 12, geo([28.8, 55.24]), corridorWidth(width, 725), -0.7, 1.46, 'linear'),
-    key(t.b5.to, geo([28.9, 55.59]), corridorWidth(width, 671), 0, 1.56, 'linear'),
+    key(t.turn, {x: moscow.x - 39, y: moscow.y + 5}, corridorWidth(width, 266), 0.9, 1.48, 'outCubic'),
+    key(t.river - 10, {x: berezina.x + 17, y: berezina.y + 3}, corridorWidth(width, 260), -2.2, 1.73),
+    key(t.rout + 1, {x: berezina.x - 4, y: berezina.y - 3}, corridorWidth(width, 132), 2.4, 1.51, 'outCubic'),
+    key(t.inkLine + 12, geo([28.3, 54.50]), corridorWidth(width, 608), -0.6, 1.62),
+    key(t.verdict - 12, geo([28.7, 55.15]), corridorWidth(width, 672), -0.3, 1.46, 'linear'),
+    key(t.b5.to, geo([28.9, 55.59]), corridorWidth(width, 720), 0, 1.56, 'outCubic'),
   ];
 }
 
@@ -1647,7 +1647,8 @@ const supplyMarks = Array.from({length: 19}, (_, i) => {
 });
 
 function SupplyTrace({frame, t}: {frame: number; t: CampaignTiming}) {
-  const p = easeInOutCubic(seg(frame, t.depots, t.stragglers + 38));
+  const raw = seg(frame, t.depots, t.stragglers + 38);
+  const p = 0.7 * raw + 0.3 * EASE.standard(raw);
   return <g aria-hidden="true">
     <path d={pathData(outbound[1])} transform="translate(0 21)" fill="none" stroke="#725631"
       strokeWidth="1.15" strokeDasharray="2.5 3.9" strokeOpacity={seg(frame, t.strain - 28, t.strain)} />
@@ -1670,7 +1671,8 @@ function MoscowFire({frame, ignition}: {frame: number; ignition: number}) {
   const glow = React.useId();
   if (frame < ignition) return null;
   const p = easeOutCubic(seg(frame, ignition, ignition + 39));
-  const breath = 0.9 + 0.1 * Math.sin((frame - ignition) * 0.19);
+  const breath = breathe(23, frame - ignition, 0.11, 2.2);
+  const flare = 0.88 + 0.12 * Math.sin((frame - ignition) * 0.21);
   return <g aria-hidden="true" transform={`translate(${moscow.x} ${moscow.y})`} opacity={p}>
     <defs>
       <radialGradient id={glow}>
@@ -1681,7 +1683,7 @@ function MoscowFire({frame, ignition}: {frame: number; ignition: number}) {
         <stop offset="1" stopColor="#672820" stopOpacity="0" />
       </radialGradient>
     </defs>
-    <circle r={(18 + 27 * p) * breath} fill={`url(#${glow})`} />
+    <circle r={(18 + 27 * p) * breath * flare} fill={`url(#${glow})`} />
     <circle r={9 + p * 7} fill="none" stroke="#fee3a1" strokeWidth=".6" strokeDasharray="1.1 2.6" />
     {[-6, 0, 6].map((x, i) => {
       const height = (0.83 + 0.19 * Math.sin(frame * 0.27 + i * 2)) * (i === 1 ? 1.45 : 1);
@@ -1852,22 +1854,26 @@ function CampaignCalendar({frame, width, t}: {frame: number; width: number; t: C
   const next = dates[current + 1];
   const month = next ? active.month + (next.month - active.month) * seg(frame, active.at, next.at) : active.month;
   const compact = width < 1200;
+  const margin = compact ? 36 : 52;
+  const railLeft = compact ? 254 : 310;
+  const railRight = compact ? 252 : 348;
+  const railWidth = width - 2 * margin - railLeft - railRight;
   const progress = (month - 6) / 6;
   return <>
     <ChronicleTimelineBar startYear={1812} endYear={1812} startFrame={t.b1.from} endFrame={t.b5.to} y={21}
       milestones={[{year: 1812, label: active.label}]} />
-    {/* The stock bar tracks years. This inlaid rail uses the campaign's month scale. */}
-    <svg aria-hidden="true" width={width - (compact ? 557 : 745)} height={47} viewBox="0 0 1000 47"
-      preserveAspectRatio="none" style={{position: 'absolute', left: compact ? 284 : 355, top: 28,
-        background: '#2b241b', pointerEvents: 'none'}}>
-      <path d="M12 25H988" stroke="#9c8c6f" strokeWidth="1.2" />
-      <path d={`M12 25H${12 + 976 * progress}`} stroke="#dbac63" strokeWidth="2.5" />
-      {Array.from({length: 31}, (_, i) => <path key={i} d={`M${12 + i * 976 / 30} 22v${i % 5 ? -4 : -9}`}
+    {/* Integrated month-scale overlay aligned directly over the timeline bar track. */}
+    <svg aria-hidden="true" width={railWidth} height={36} viewBox="0 0 1000 36"
+      preserveAspectRatio="none" style={{position: 'absolute', left: margin + railLeft, top: 34,
+        background: C.bandBg, pointerEvents: 'none'}}>
+      <path d="M12 19H988" stroke="#9c8c6f" strokeWidth="1.2" />
+      <path d={`M12 19H${12 + 976 * progress}`} stroke="#dbac63" strokeWidth="2.6" />
+      {Array.from({length: 31}, (_, i) => <path key={i} d={`M${12 + i * 976 / 30} 16v${i % 5 ? -4 : -8}`}
         stroke="#b9a581" strokeWidth="1.1" />)}
-      {dates.map((date, i) => <rect key={date.month} x={8 + (date.month - 6) * 976 / 6} y={21}
-        width="8" height="8" fill={i <= current ? '#dbac63' : '#2b241b'} stroke="#dbac63"
-        transform={`rotate(45 ${12 + (date.month - 6) * 976 / 6} 25)`} />)}
-      <path d={`M${12 + 976 * progress - 6} 8h12l-6 12Z`} fill={C.paper} />
+      {dates.map((date, i) => <rect key={date.month} x={8 + (date.month - 6) * 976 / 6} y={15}
+        width="8" height="8" fill={i <= current ? '#dbac63' : C.bandBg} stroke="#dbac63"
+        transform={`rotate(45 ${12 + (date.month - 6) * 976 / 6} 19)`} />)}
+      <path d={`M${12 + 976 * progress - 6} 4h12l-6 10Z`} fill={C.paper} />
     </svg>
   </>;
 }
@@ -1968,10 +1974,15 @@ function Ledger({frame, width, t}: {frame: number; width: number; t: CampaignTim
   if (!inset && !smolensk && !berezina) return null;
   const from = crossing ? t.cross - 14 : moscow ? t.tenth - 30 : smolensk ? t.heat : t.river - 11;
   const value = crossing ? 42 : moscow ? 10 : smolensk ? 18 : 4;
-  const p = easeOutCubic(seg(frame, from, from + 22));
-  const measure = seg(frame, from, from + 40);
+  const p = clamp01(seg(frame, from, from + 18) * 1.2);
+  const pop = springTo(frame, from, 0, 1, SPRING.snappy);
+  const measure = EASE.emphasizedDecel(seg(frame, from, from + 40));
   const low = !inset && width < 1200;
-  if (inset) return <div aria-hidden="true" style={{position: 'absolute', inset: 0, opacity: p, pointerEvents: 'none'}}>
+  if (inset) return <div aria-hidden="true" style={{
+    position: 'absolute', inset: 0, opacity: p, pointerEvents: 'none',
+    transform: `translateY(${(1 - pop) * 12}px) scale(${0.96 + 0.04 * pop})`,
+    transformOrigin: `${width - 260}px 740px`,
+  }}>
     <ChronicleInsetCard width={insetWidth} height={245} margin={55} />
     <div style={{position: 'absolute', right: 67, top: 828, width: 397, height: 19, background: '#33251e',
       border: '1px solid #a47a46', boxSizing: 'border-box'}}>
@@ -1983,7 +1994,8 @@ function Ledger({frame, width, t}: {frame: number; width: number; t: CampaignTim
   const top = berezina ? 672 : 655;
   return <div aria-hidden="true" style={{position: 'absolute', right: low ? 49 : 60, top,
     width: 410, height: 158, boxSizing: 'border-box', pointerEvents: 'none', opacity: p,
-    border: '1px solid #c1a274', boxShadow: 'inset 0 0 0 5px #ad906c35, 3px 5px #31271f59',
+    transform: `translateY(${(1 - pop) * 12}px) scale(${0.96 + 0.04 * pop})`,
+    border: '1px solid #c1a274', boxShadow: '0 6px 18px #1f191252',
     background: berezina ? 'linear-gradient(120deg,#282d36,#384454)' : 'linear-gradient(120deg,#38251d,#5a3b2c)'}}>
     <div style={{position: 'absolute', inset: '104px 23px 13px'}}>
       <StrengthRule strength={value} reverse={berezina} progress={measure} />
@@ -1994,14 +2006,17 @@ function Ledger({frame, width, t}: {frame: number; width: number; t: CampaignTim
 function ReviewPlate({frame, width, t}: {frame: number; width: number; t: CampaignTiming}) {
   if (frame < t.b5.from) return null;
   const compact = width < 1200;
-  const p = easeOutCubic(seg(frame, t.b5.from, t.december + 12));
-  const out = smooth(seg(frame, t.december, t.inkLine + 8));
-  const back = smooth(seg(frame, t.inkLine - 57, t.inkLine + 8));
-  const stamp = smooth(seg(frame, t.verdict - 31, t.verdict + 3));
+  const p = clamp01(seg(frame, t.b5.from, t.december + 12) * 1.25);
+  const pop = springTo(frame, t.b5.from, 0, 1, SPRING.snappy);
+  const out = EASE.emphasizedDecel(seg(frame, t.december, t.inkLine + 8));
+  const back = EASE.emphasizedDecel(seg(frame, t.inkLine - 57, t.inkLine + 8));
+  const stampP = clamp01(seg(frame, t.verdict - 31, t.verdict + 3) * 1.2);
+  const stampPop = springTo(frame, t.verdict - 31, 0, 1, SPRING.snappy);
   return <div aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
     <div style={{position: 'absolute', left: compact ? 66 : 217, right: compact ? 66 : 83, top: 619, height: 222,
-      opacity: p, background: 'linear-gradient(120deg,#302420,#48352b 56%,#272521)',
-      border: '1px solid #bc9864', boxShadow: 'inset 0 0 0 7px #bb9a733a, 5px 7px #1f1b1462'}}>
+      opacity: p, transform: `translateY(${(1 - pop) * 14}px) scale(${0.96 + 0.04 * pop})`,
+      background: 'linear-gradient(120deg,#302420,#48352b 56%,#272521)',
+      border: '1px solid #bc9864', boxShadow: '0 8px 22px #1a16115c'}}>
       <svg width="100%" height="100%" viewBox="0 0 1100 222" preserveAspectRatio="none" style={{position: 'absolute', inset: 0}}>
         <path d="M12 30V12h22m1032 0h22v18M12 192v18h22m1032 0h22v-18M19 109h1062"
           fill="none" stroke="#c5a476" strokeWidth="1.5" opacity=".8" />
@@ -2015,9 +2030,10 @@ function ReviewPlate({frame, width, t}: {frame: number; width: number; t: Campai
         <StrengthRule strength={1} progress={back} reverse />
       </div>
     </div>
-    <div style={{position: 'absolute', top: 121, right: 45, width: compact ? 555 : 637, height: 111, opacity: stamp,
+    <div style={{position: 'absolute', top: 121, right: 45, width: compact ? 555 : 637, height: 111, opacity: stampP,
+      transform: `translateY(${(1 - stampPop) * 10}px) scale(${0.95 + 0.05 * stampPop})`,
       border: '1px solid #c7a870', background: 'linear-gradient(135deg,#422820,#32241d)',
-      boxShadow: 'inset 0 0 0 4px #9a6a42, 4px 5px #35271957'}} />
+      boxShadow: '0 6px 16px #2a1e1354'}} />
   </div>;
 }
 

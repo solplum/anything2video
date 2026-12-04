@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeOutCubic, FONT_MONO, FONT_SERIF, seg, useFilm, type ManifestBuilder, type TextBlock} from '../../core';
+import {clamp01, EASE, FONT_MONO, FONT_SERIF, seg, SPRING, springTo, useFilm, type ManifestBuilder, type TextBlock} from '../../core';
 import {CHRONICLE_COLORS as C} from './palette';
 
 export type ChronicleLabelProps = {
@@ -33,10 +33,16 @@ export const ChronicleLabel: React.FC<ChronicleLabelProps> = ({
   const {frame} = useFilm();
   if (frame < startFrame || frame > toFrame) return null;
   if (!Number.isFinite(fontSize)) throw new Error('ChronicleLabel fontSize must be finite');
-  const p = easeOutCubic(seg(frame, startFrame, endFrame));
+  const raw = seg(frame, startFrame, endFrame);
+  const p = EASE.emphasizedDecel(raw);
+  const settle = startFrame === endFrame ? 1 : springTo(frame, startFrame, 0, 1, SPRING.snappy);
+  const exitRatio = Number.isFinite(toFrame) && toFrame - endFrame > 14 ? clamp01((toFrame - frame) / 6) : 1;
+  const revealClip = `inset(0 ${100 * (1 - clamp01(p * 1.15))}% 0 0)`;
   const lacquer = variant === 'lacquer';
   return <div style={{
-    position: 'absolute', left: x, top: y, transform: `translateX(${anchors[anchor]})`,
+    position: 'absolute', left: x, top: y,
+    transform: `translateX(${anchors[anchor]}) translateY(${(1 - settle) * 9}px) scale(${0.93 + 0.07 * settle})`,
+    transformOrigin: `${anchor === 'right' ? 'right' : anchor === 'center' ? 'center' : 'left'} center`,
     display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap',
     boxSizing: 'border-box', padding: '6px 17px', gap: 10, lineHeight: 1.17,
     fontFamily: face === 'mono' ? FONT_MONO : FONT_SERIF, fontWeight: 700, fontSize: Math.max(40, fontSize),
@@ -44,8 +50,8 @@ export const ChronicleLabel: React.FC<ChronicleLabelProps> = ({
     background: lacquer ? 'linear-gradient(155deg, #842d28, #541f1c)' : `linear-gradient(115deg, #f4ecda, ${C.lowland})`,
     border: `1.5px solid ${lacquer ? C.bronze : C.ridgeInk}`,
     boxShadow: `inset 0 0 0 3px ${lacquer ? '#b886354e' : '#ae99735c'}, 2px 2px 0 #261e1747`,
-    clipPath: reveal === 'clip' ? `inset(0 ${100 * (1 - p)}% 0 0)` : undefined,
-    opacity: reveal === 'fade' ? p : 1, pointerEvents: 'none',
+    clipPath: reveal === 'clip' ? revealClip : undefined,
+    opacity: (reveal === 'fade' ? clamp01(p * 1.25) : 1) * exitRatio, pointerEvents: 'none',
   }}>
     <span aria-hidden="true" style={{
       width: 7, height: 7, background: lacquer ? C.bronze : C.crimson, transform: 'rotate(45deg)', flexShrink: 0,

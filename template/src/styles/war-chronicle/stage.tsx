@@ -1,6 +1,6 @@
 import React from 'react';
 import {interpolateRgb} from 'd3-interpolate';
-import {clamp01, useFilm} from '../../core';
+import {breathe, clamp01, useFilm} from '../../core';
 import {
   chronicleViewAt, chronicleViewToCamera, createChronicleProjection,
   type ChronicleCameraKeyframe, type ChroniclePoint, type ChronicleProjection,
@@ -56,11 +56,14 @@ function CitySeal({x, y, kind = 'city', radius = 7}: ChronicleCityMarker) {
   </g>;
 }
 
-function CompassRose({x, y, rotation}: {x: number; y: number; rotation: number}) {
-  return <g transform={`translate(${x} ${y})`} opacity={0.76}>
-    <circle r={43} fill={C.paper} fillOpacity={0.52} stroke={C.ridgeInk} strokeWidth={1} />
-    <circle r={35} fill="none" stroke={C.ridgeInk} strokeWidth={0.8} strokeDasharray="2 3" />
-    <g transform={`rotate(${rotation})`}>
+function CompassRose({x, y, rotation, frame}: {x: number; y: number; rotation: number; frame: number}) {
+  const tremor = Math.sin(frame * 0.085) * 1.4;
+  const ringScale = breathe(9, frame, 0.025, 0.55);
+  return <g transform={`translate(${x} ${y})`} opacity={0.8}>
+    <circle r={43 * ringScale} fill={C.paper} fillOpacity={0.54} stroke={C.ridgeInk} strokeWidth={1} />
+    <circle r={35} fill="none" stroke={C.ridgeInk} strokeWidth={0.8} strokeDasharray="2 3"
+      strokeDashoffset={frame * 0.14} />
+    <g transform={`rotate(${rotation + tremor})`}>
       <path d="M-24-24 0-9 24-24 9 0 24 24 0 9-24 24-9 0Z"
         fill={C.bronze} fillOpacity={0.46} stroke={C.ridgeInk} strokeWidth={0.8} />
       <path d="M0-39 6-6 30 0 6 6 0 31-6 6-30 0-6-6Z"
@@ -141,7 +144,7 @@ export const ChronicleMapStage: React.FC<ChronicleMapStageProps> = ({
             {cityMarkers.map((marker, i) => <CitySeal key={i} {...marker} />)}
             {children}
           </g>
-          <CompassRose x={width < 1200 ? 86 : 103} y={safeBottom - 94} rotation={rot} />
+          <CompassRose x={width < 1200 ? 86 : 103} y={safeBottom - 94} rotation={rot} frame={frame} />
           <g aria-hidden="true" fill="none" stroke={C.ridgeInk}>
             <rect x={13} y={13} width={width - 26} height={safeBottom - 26} opacity={0.55} />
             <rect x={19} y={19} width={width - 38} height={safeBottom - 38} strokeWidth={0.65} opacity={0.38} />
