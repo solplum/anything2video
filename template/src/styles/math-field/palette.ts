@@ -1,13 +1,13 @@
 export const MATH_COLORS = {
-  void: '#060913',
-  text: '#eef4ff',
-  muted: '#91a6bf',
-  axis: '#547298',
-  grid: '#263b58',
-  cyan: '#38bdf8',
-  gold: '#fbbf24',
-  magenta: '#f472b6',
-  emerald: '#34d399',
+  void: '#080c1a',
+  text: '#faf4e4',
+  muted: '#a2aec2',
+  axis: '#64799e',
+  grid: '#2b3b57',
+  cyan: '#5ec4f2',
+  gold: '#ffc845',
+  magenta: '#f076ad',
+  emerald: '#52d699',
 } as const;
 
 export type MathTone = 'cyan' | 'gold' | 'magenta' | 'emerald';

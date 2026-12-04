@@ -202,12 +202,12 @@ export const WaveDistribution: React.FC<WaveDistributionProps> = (props) => {
   const components = ('harmonics' in props ? props.harmonics : undefined) ?? harmonics;
   const time = (frame - startFrame) / fps;
   const totalAmplitude = components.reduce((sum, {amplitude}) => sum + Math.abs(amplitude), 0) || 1;
-  const circleX = w * 0.235;
-  const plotLeft = w * (mode === 'epicycles' ? 0.47 : 0.07);
+  const circleX = w * 0.215;
+  const plotLeft = w * (mode === 'epicycles' ? 0.445 : 0.07);
   const plotRight = w * 0.96;
-  const radius = Math.min(h * 0.43, (plotLeft - circleX) * 0.84);
+  const radius = Math.min(h * 0.47, (plotLeft - circleX) * 0.92);
   const baseline = h * (mode === 'gaussian' ? 0.86 : 0.5);
-  const waveHeight = mode === 'epicycles' ? radius : h * (mode === 'gaussian' ? 0.72 : 0.43);
+  const waveHeight = mode === 'epicycles' ? radius : h * (mode === 'gaussian' ? 0.74 : 0.45);
   const theta = (term: Harmonic, t: number) => 2 * Math.PI * term.frequency * t + (term.phase ?? 0);
   const sigma = props.mode === 'gaussian' ? props.sigma ?? 0.29 + 0.05 * Math.sin(time * 1.4) : 1;
   if (!Number.isFinite(sigma) || sigma <= 0) throw new Error('WaveDistribution sigma must be finite and positive');
@@ -237,9 +237,9 @@ export const WaveDistribution: React.FC<WaveDistributionProps> = (props) => {
     const accent = [MATH_COLORS.gold, MATH_COLORS.magenta, MATH_COLORS.emerald][i % 3];
     return (
       <g key={i} fill="none" stroke={accent}>
-        <circle cx={cx} cy={cy} r={Math.abs(signed)} opacity={0.64} strokeWidth={1.5} />
-        <path d={pathFor([[cx, cy], tip])} strokeWidth={2.7} />
-        <circle cx={tip[0]} cy={tip[1]} r={3.4} fill={accent} />
+        <circle cx={cx} cy={cy} r={Math.abs(signed)} fill={accent} fillOpacity={i === 0 ? 0.07 : 0.04} opacity={0.72} strokeWidth={i === 0 ? 2.1 : 1.7} />
+        <path d={pathFor([[cx, cy], tip])} strokeWidth={3.1} strokeLinecap="round" />
+        <circle cx={tip[0]} cy={tip[1]} r={i === components.length - 1 ? 5.2 : 3.8} fill={accent} />
       </g>
     );
   }) : null;

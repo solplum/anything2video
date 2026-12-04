@@ -2,11 +2,15 @@ import React from 'react';
 import {
   FONT_SANS,
   cameraAt,
+  clamp01,
   defineFilm,
   easeInOutCubic,
   easeOutCubic,
   seg,
   smooth,
+  springStep,
+  SPRING,
+  stagger,
   useFilm,
   type BuildManifestContext,
   type CameraKeyframe,
@@ -326,7 +330,7 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
 
   const b1Steps: readonly FormulaStep[] = [
     {
-      frame: 10,
+      frame: 1,
       terms: [
         {id: 'f', text: 'f(t)', x: 0, tone: 'gold', italic: true},
         {id: 'eq', text: '=', x: 1.75},
@@ -346,7 +350,7 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
 
   const b2Steps: readonly FormulaStep[] = [
     {
-      frame: b2.from + 4,
+      frame: b2.from,
       terms: [
         {id: 'y', text: 'y(t)', x: 0, tone: 'cyan', italic: true},
         {id: 'eq', text: '=', x: 1.75},
@@ -372,7 +376,7 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
 
   const b3Steps: readonly FormulaStep[] = [
     {
-      frame: b3.from + 4,
+      frame: b3.from,
       terms: [
         {id: 'lhs', text: 'y(t)', x: 0, tone: 'cyan', italic: true},
         {id: 'eq', text: '=', x: 1.75},
@@ -392,11 +396,11 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
 
   const b4Steps: readonly FormulaStep[] = [
     {
-      frame: b4.from + 4,
+      frame: b4.from,
       terms: [
         {id: 'w', text: 'g(t)', x: 0, tone: 'cyan', italic: true},
         {id: 'mul', text: '·', x: 1.75},
-        {id: 'exp', text: 'e^(−i ω t)', x: 2.35, tone: 'magenta'},
+        {id: 'exp', text: 'e⁻ⁱʷᵗ', x: 2.35, tone: 'magenta'},
       ],
     },
     {
@@ -405,14 +409,14 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
         {id: 'F', text: 'F(ω)', x: 0, tone: 'gold', italic: true},
         {id: 'eq', text: '=', x: 2.15},
         {id: 'int', text: '∫ g(t) ·', x: 3.15, tone: 'cyan'},
-        {id: 'exp', text: 'e^(−i ω t) dt', x: 6.3, tone: 'magenta'},
+        {id: 'exp', text: 'e⁻ⁱʷᵗ dt', x: 6.1, tone: 'magenta'},
       ],
     },
   ];
 
   const b5Steps: readonly FormulaStep[] = [
     {
-      frame: b5.from + 4,
+      frame: b5.from,
       terms: [
         {id: 'p1', text: '周期波', x: 0, tone: 'gold'},
         {id: 'ar1', text: '→', x: 3.3},
@@ -447,10 +451,10 @@ const ObservatoryBackdrop: React.FC = () => (
     style={{
       position: 'absolute', left: 0, top: 0, width: 1920, height: 910, pointerEvents: 'none',
       backgroundImage: [
-        'radial-gradient(circle at 24px 24px, #54729870 1px, transparent 1.6px)',
-        'radial-gradient(ellipse at 50% 48%, rgba(36, 74, 132, 0.54) 0%, rgba(22, 48, 92, 0.42) 55%, rgba(15, 32, 64, 0.34) 100%)',
+        'radial-gradient(circle at 24px 24px, rgba(88, 109, 143, 0.34) 1px, transparent 1.6px)',
+        'radial-gradient(ellipse at 48% 46%, rgba(44, 72, 134, 0.42) 0%, rgba(22, 36, 74, 0.36) 54%, rgba(7, 10, 21, 0.28) 100%)',
       ].join(', '),
-      backgroundSize: '48px 48px, 100% 100%',
+      backgroundSize: '56px 56px, 100% 100%',
     }}
   />
 );
@@ -461,31 +465,42 @@ const PillBadge: React.FC<{
   y: number;
   width: number;
   tone: keyof typeof MATH_COLORS;
+  startFrame?: number;
+  delayIndex?: number;
   opacity?: number;
-}> = ({text, x, y, width, tone, opacity = 1}) => (
-  <div
-    style={{
-      position: 'absolute',
-      left: x,
-      top: y,
-      width,
-      height: 68,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      fontFamily: FONT_SANS,
-      fontSize: 46,
-      fontWeight: 700,
-      color: MATH_COLORS[tone],
-      borderBottom: `3px solid ${MATH_COLORS[tone]}`,
-      background: 'rgba(13, 28, 54, 0.72)',
-      opacity,
-      whiteSpace: 'nowrap',
-    }}
-  >
-    {text}
-  </div>
-);
+}> = ({text, x, y, width, tone, startFrame, delayIndex = 0, opacity = 1}) => {
+  const {frame} = useFilm();
+  const localStart = startFrame !== undefined ? startFrame + stagger(delayIndex, 3, {spread: 12}) : 0;
+  const sp = startFrame !== undefined ? springStep(Math.max(0, frame - localStart) / 30, SPRING.snappy) : 1;
+  const env = startFrame !== undefined ? clamp01((frame - localStart + 1) / 4) : 1;
+  const dy = (1 - sp) * 20;
+  const scale = 0.9 + 0.1 * sp;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: x,
+        top: y,
+        width,
+        height: 68,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: FONT_SANS,
+        fontSize: 46,
+        fontWeight: 700,
+        color: MATH_COLORS[tone],
+        borderBottom: `3px solid ${MATH_COLORS[tone]}`,
+        background: 'rgba(13, 24, 52, 0.78)',
+        transform: `translateY(${dy.toFixed(1)}px) scale(${scale.toFixed(4)})`,
+        opacity: opacity * clamp01(env * Math.max(0.25, sp)),
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {text}
+    </div>
+  );
+};
 
 const WindingMachinePlot: React.FC<{
   frame: number;
@@ -552,11 +567,11 @@ const MathFieldDemoScene: React.FC = () => {
   const plan = React.useMemo(() => buildPlan(time), [time]);
   const cam = cameraAt(frame, plan.camKeys);
 
-  // B01 animated values
+  // B01 animated values (larger hero circle >= 1/3 frame height)
   const b1LeftReveal = easeInOutCubic(seg(frame, plan.mLeft - 10, plan.mLeft + 26));
   const b1Angle = ((frame - 1) / fps) * 2 * Math.PI * 0.65;
-  const b1DotX = 390 + 195 * Math.cos(b1Angle);
-  const b1DotY = 545 - 195 * Math.sin(b1Angle);
+  const b1DotX = 395 + 215 * Math.cos(b1Angle);
+  const b1DotY = 540 - 215 * Math.sin(b1Angle);
 
   // B02 dynamic amplitude / frequency / phase modulation
   const b2Amp = 0.78 + 0.44 * easeInOutCubic(seg(frame, plan.mBigger - 4, plan.mFaster - 14));
@@ -594,8 +609,8 @@ const MathFieldDemoScene: React.FC = () => {
         <ObservatoryBackdrop />
 
         {/* BEAT 01: Mysterious Complex Wave Meets One Rotating Circle */}
-        {frame <= plan.b1.to && (
-          <div style={{position: 'absolute', inset: 0}}>
+        {frame <= plan.b1.to + 8 && (
+          <div style={{position: 'absolute', inset: 0, opacity: frame > plan.b1.to ? 1 - easeOutCubic(seg(frame, plan.b1.to, plan.b1.to + 8)) : 1}}>
             {/* Opening gold composite wave that slides right when focus moves to left circle */}
             <div
               style={{
@@ -612,93 +627,93 @@ const MathFieldDemoScene: React.FC = () => {
                 harmonics={HERO_HARMONICS}
                 startFrame={1}
                 x={80}
-                y={220}
-                width={1720 - Math.round(b1LeftReveal * 440)}
-                height={610}
+                y={180}
+                width={1760 - Math.round(b1LeftReveal * 440)}
+                height={650}
                 tone="gold"
               />
             </div>
 
-            {/* Single luminous left circle + live height projection */}
+            {/* Single luminous left circle + live height projection (>= 430px diameter) */}
             {b1LeftReveal > 0.01 && (
               <svg
-                width={760}
-                height={640}
-                viewBox="0 0 760 640"
+                width={780}
+                height={660}
+                viewBox="0 0 780 660"
                 aria-hidden="true"
-                style={{position: 'absolute', left: 30, top: 210, opacity: b1LeftReveal}}
+                style={{position: 'absolute', left: 30, top: 200, opacity: b1LeftReveal}}
               >
-                <circle cx={390} cy={335} r={195} fill="rgba(56, 189, 248, 0.14)" stroke={MATH_COLORS.cyan} strokeWidth={3.8} />
-                <line x1={165} y1={335} x2={615} y2={335} stroke={MATH_COLORS.axis} strokeWidth={1.8} />
-                <line x1={390} y1={110} x2={390} y2={560} stroke={MATH_COLORS.axis} strokeWidth={1.8} />
-                <line x1={390} y1={335} x2={b1DotX} y2={b1DotY - 210} stroke={MATH_COLORS.gold} strokeWidth={4.2} />
+                <circle cx={395} cy={330} r={215} fill="rgba(82, 184, 232, 0.14)" stroke={MATH_COLORS.cyan} strokeWidth={4.2} />
+                <line x1={155} y1={330} x2={635} y2={330} stroke={MATH_COLORS.axis} strokeWidth={1.8} />
+                <line x1={395} y1={90} x2={395} y2={570} stroke={MATH_COLORS.axis} strokeWidth={1.8} />
+                <line x1={395} y1={330} x2={b1DotX} y2={b1DotY - 210} stroke={MATH_COLORS.gold} strokeWidth={4.5} />
                 <line
                   x1={b1DotX}
-                  y1={335}
+                  y1={330}
                   x2={b1DotX}
                   y2={b1DotY - 210}
                   stroke={MATH_COLORS.magenta}
-                  strokeWidth={6}
+                  strokeWidth={6.5}
                   strokeLinecap="round"
                 />
                 <line
                   x1={b1DotX}
                   y1={b1DotY - 210}
-                  x2={720}
+                  x2={740}
                   y2={b1DotY - 210}
                   stroke={MATH_COLORS.gold}
-                  strokeWidth={2.2}
+                  strokeWidth={2.4}
                   strokeDasharray="7 7"
                 />
-                <circle cx={b1DotX} cy={b1DotY - 210} r={11} fill={MATH_COLORS.gold} stroke={MATH_COLORS.void} strokeWidth={3} />
+                <circle cx={b1DotX} cy={b1DotY - 210} r={12} fill={MATH_COLORS.gold} stroke={MATH_COLORS.void} strokeWidth={3} />
               </svg>
             )}
 
-            <FormulaMorph steps={plan.b1Steps} toFrame={plan.b1.to} x={150} y={76} size={74} />
+            <FormulaMorph steps={plan.b1Steps} toFrame={plan.b1.to + 8} x={150} y={76} size={74} />
           </div>
         )}
 
         {/* BEAT 02: Circle Projection -> Sine Wave (Amplitude, Frequency, Phase) */}
-        {frame >= plan.b2.from && frame <= plan.b2.to && (
-          <div style={{position: 'absolute', inset: 0}}>
+        {frame >= plan.b2.from && frame <= plan.b2.to + 8 && (
+          <div style={{position: 'absolute', inset: 0, opacity: frame > plan.b2.to ? 1 - easeOutCubic(seg(frame, plan.b2.to, plan.b2.to + 8)) : 1}}>
             <WaveDistribution
               mode="epicycles"
               harmonics={b2Harmonics}
               startFrame={plan.b2.from}
-              x={85}
-              y={215}
-              width={1750}
-              height={560}
+              x={65}
+              y={175}
+              width={1790}
+              height={600}
               tone="cyan"
             />
-            <FormulaMorph steps={plan.b2Steps} toFrame={plan.b2.to} x={150} y={74} size={72} />
+            <FormulaMorph steps={plan.b2Steps} toFrame={plan.b2.to + 8} x={150} y={74} size={72} />
 
             {frame >= plan.mBigger - 8 && (
-              <PillBadge text="半径 → 振幅 A" x={180} y={792} width={360} tone="gold" opacity={easeOutCubic(seg(frame, plan.mBigger - 8, plan.mBigger + 8))} />
+              <PillBadge text="半径 → 振幅 A" x={180} y={792} width={360} tone="gold" startFrame={plan.mBigger - 8} delayIndex={0} />
             )}
             {frame >= plan.mFaster - 8 && (
-              <PillBadge text="转速 → 频率 ω" x={760} y={792} width={360} tone="magenta" opacity={easeOutCubic(seg(frame, plan.mFaster - 8, plan.mFaster + 8))} />
+              <PillBadge text="转速 → 频率 ω" x={760} y={792} width={360} tone="magenta" startFrame={plan.mFaster - 8} delayIndex={1} />
             )}
             {frame >= plan.mPhase - 8 && (
-              <PillBadge text="起角 → 相位 φ" x={1340} y={792} width={360} tone="emerald" opacity={easeOutCubic(seg(frame, plan.mPhase - 8, plan.mPhase + 8))} />
+              <PillBadge text="起角 → 相位 φ" x={1340} y={792} width={360} tone="emerald" startFrame={plan.mPhase - 8} delayIndex={2} />
             )}
           </div>
         )}
 
         {/* BEAT 03: Epicycle Chain Stacking (1 -> 2 -> 5 Circles) */}
-        {frame >= plan.b3.from && frame <= plan.b3.to && (
-          <div style={{position: 'absolute', inset: 0}}>
+        {frame >= plan.b3.from && frame <= plan.b3.to + 8 && (
+          <div style={{position: 'absolute', inset: 0, opacity: frame > plan.b3.to ? 1 - easeOutCubic(seg(frame, plan.b3.to, plan.b3.to + 8)) : 1}}>
             <WaveDistribution
               mode="epicycles"
               harmonics={b3Harmonics}
-              startFrame={plan.b3.from}
-              x={85}
-              y={215}
-              width={1750}
-              height={595}
+              startFrame={plan.b3.from - 4}
+              x={65}
+              y={170}
+              width={1790}
+              height={640}
               tone="gold"
             />
-            <FormulaMorph steps={plan.b3Steps} toFrame={plan.b3.to} x={140} y={74} size={68} />
+            <FormulaMorph steps={plan.b3Steps} toFrame={plan.b3.to + 8} x={140} y={74} size={68} />
             {frame >= plan.mSecond - 4 && (
               <PillBadge
                 text={frame >= plan.mMore - 4 ? '五圆叠加合成' : '双圆叠加'}
@@ -706,17 +721,18 @@ const MathFieldDemoScene: React.FC = () => {
                 y={78}
                 width={390}
                 tone={frame >= plan.mMore - 4 ? 'emerald' : 'magenta'}
+                startFrame={plan.mSecond - 4}
               />
             )}
           </div>
         )}
 
-        {/* BEAT 04: Reverse Rotation Winding & Centroid Resonance */}
-        {frame >= plan.b4.from && frame <= plan.b4.to && (
-          <div style={{position: 'absolute', inset: 0}}>
+        {/* BEAT 04: Reverse Rotation Winding & Centroid Resonance (active immediately at b4.from) */}
+        {frame >= plan.b4.from && frame <= plan.b4.to + 8 && (
+          <div style={{position: 'absolute', inset: 0, opacity: frame > plan.b4.to ? 1 - easeOutCubic(seg(frame, plan.b4.to, plan.b4.to + 8)) : 1}}>
             <DeformingGrid
               mode="rotation"
-              startFrame={plan.mReverse - 6}
+              startFrame={plan.b4.from - 2}
               endFrame={plan.mRemain + 12}
               strength={-1.35}
               tone="magenta"
@@ -740,12 +756,12 @@ const MathFieldDemoScene: React.FC = () => {
               mAverage={plan.mAverage}
               mRemain={plan.mRemain}
             />
-            <FormulaMorph steps={plan.b4Steps} toFrame={plan.b4.to} x={135} y={74} size={68} />
-            {frame >= plan.b4.from + 18 && frame < plan.mAverage - 12 && (
-              <PillBadge text="失配归零" x={1440} y={78} width={310} tone="cyan" />
+            <FormulaMorph steps={plan.b4Steps} toFrame={plan.b4.to + 8} x={135} y={74} size={68} />
+            {frame >= plan.b4.from + 10 && frame < plan.mAverage - 12 && (
+              <PillBadge text="失配归零" x={1440} y={78} width={310} tone="cyan" startFrame={plan.b4.from + 10} />
             )}
             {frame >= plan.mAverage - 12 && (
-              <PillBadge text="共振偏心" x={1440} y={78} width={310} tone="gold" />
+              <PillBadge text="共振偏心" x={1440} y={78} width={310} tone="gold" startFrame={plan.mAverage - 12} />
             )}
           </div>
         )}
@@ -753,48 +769,50 @@ const MathFieldDemoScene: React.FC = () => {
         {/* BEAT 05: Opening Callback + Discrete Line Spectrum vs Continuous Spectrum */}
         {frame >= plan.b5.from && (
           <div style={{position: 'absolute', inset: 0}}>
-            {/* Top half: exact opening composite wave now explained by its 5 rotating epicycles */}
+            {/* Top half: exact opening composite wave now explained by its 5 rotating epicycles (>= 1/3 height) */}
             <WaveDistribution
               mode="epicycles"
               harmonics={HERO_HARMONICS}
               startFrame={plan.b5.from}
-              x={95}
-              y={170}
-              width={1730}
-              height={340}
+              x={80}
+              y={142}
+              width={1760}
+              height={392}
               tone="gold"
             />
 
             {/* Bottom-left: Discrete Frequency Stem Spectrum */}
             <svg
               width={810}
-              height={320}
-              viewBox="0 0 810 320"
+              height={298}
+              viewBox="0 0 810 298"
               aria-hidden="true"
-              style={{position: 'absolute', left: 100, top: 530}}
+              style={{position: 'absolute', left: 100, top: 552}}
             >
-              <rect x={0} y={0} width={810} height={320} fill="rgba(16, 33, 64, 0.55)" stroke={MATH_COLORS.axis} strokeWidth={1.6} />
-              <line x1={40} y1={275} x2={770} y2={275} stroke={MATH_COLORS.axis} strokeWidth={2.4} />
+              <rect x={0} y={0} width={810} height={298} fill="rgba(16, 33, 64, 0.55)" stroke={MATH_COLORS.axis} strokeWidth={1.6} />
+              <line x1={40} y1={258} x2={770} y2={258} stroke={MATH_COLORS.axis} strokeWidth={2.4} />
               {/* Scanner beam */}
               <line
                 x1={40 + 730 * scanP}
-                y1={22}
+                y1={20}
                 x2={40 + 730 * scanP}
-                y2={275}
+                y2={258}
                 stroke={MATH_COLORS.gold}
                 strokeWidth={2.5}
                 strokeDasharray="6 6"
                 opacity={0.75}
               />
               {specBars.map((bar, i) => {
-                const grow = easeOutCubic(seg(scanP, bar.at - 0.14, bar.at + 0.08));
+                const localHit = plan.mScan - 8 + (bar.at - 0.14) * (plan.mDiscrete + 24 - plan.mScan);
+                const sp = springStep(Math.max(0, frame - localHit) / 30, SPRING.bouncy);
+                const grow = clamp01(sp);
                 const bx = 95 + i * 150;
-                const bh = 215 * bar.amp * grow;
+                const bh = 200 * bar.amp * sp;
                 return (
                   <g key={bar.label}>
-                    <rect x={bx - 16} y={275 - bh} width={32} height={bh} fill={bar.tone} fillOpacity={0.32} />
-                    <line x1={bx} y1={275} x2={bx} y2={275 - bh} stroke={bar.tone} strokeWidth={6} strokeLinecap="round" />
-                    <circle cx={bx} cy={275 - bh} r={8.5} fill={bar.tone} />
+                    <rect x={bx - 16} y={258 - Math.max(0, bh)} width={32} height={Math.max(0, bh)} fill={bar.tone} fillOpacity={0.34} />
+                    <line x1={bx} y1={258} x2={bx} y2={258 - Math.max(0, bh)} stroke={bar.tone} strokeWidth={6} strokeLinecap="round" opacity={0.4 + 0.6 * grow} />
+                    <circle cx={bx} cy={258 - Math.max(0, bh)} r={8.5 * clamp01(grow * 1.4)} fill={bar.tone} />
                   </g>
                 );
               })}
@@ -806,9 +824,9 @@ const MathFieldDemoScene: React.FC = () => {
                 style={{
                   position: 'absolute',
                   left: 980,
-                  top: 530,
+                  top: 552,
                   width: 840,
-                  height: 320,
+                  height: 298,
                   background: 'rgba(16, 33, 64, 0.55)',
                   border: `1.6px solid ${MATH_COLORS.axis}`,
                   opacity: easeOutCubic(seg(frame, plan.mContinuous - 20, plan.mContinuous + 4)),
@@ -823,7 +841,7 @@ const MathFieldDemoScene: React.FC = () => {
                   x={10}
                   y={10}
                   width={820}
-                  height={300}
+                  height={278}
                   tone="emerald"
                 />
               </div>

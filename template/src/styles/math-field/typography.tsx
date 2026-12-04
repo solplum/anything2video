@@ -1,5 +1,5 @@
 import React from 'react';
-import {seg, smooth, useFilm, type ManifestBuilder} from '../../core';
+import {clamp01, easeOutCubic, seg, smooth, springStep, SPRING, useFilm, type ManifestBuilder} from '../../core';
 import {MATH_COLORS, MATH_FONT, type MathTone} from './palette';
 import {emitMathMoveEvent} from './moves';
 
@@ -55,7 +55,7 @@ export const FormulaMorph: React.FC<FormulaTiming & {
       fontFamily: MATH_FONT, fontSize, fontVariantNumeric: 'lining-nums',
       lineHeight: 1.2, whiteSpace: 'pre', pointerEvents: 'none',
     }}>
-      {[...ids].map((id) => {
+      {[...ids].map((id, termIdx) => {
         const old = previous.get(id);
         const next = current.get(id);
         const target = next ?? old;
@@ -64,14 +64,31 @@ export const FormulaMorph: React.FC<FormulaTiming & {
         const b = next ?? target;
         const fromColor = a.tone ? MATH_COLORS[a.tone] : MATH_COLORS.text;
         const toColor = b.tone ? MATH_COLORS[b.tone] : MATH_COLORS.text;
-        const scale = interpolate(old?.scale ?? (old ? 1 : 0.78), next?.scale ?? (next ? 1 : 0.82));
-        const left = interpolate(a.x, b.x);
-        const top = interpolate(old ? a.y ?? 0 : (b.y ?? 0) + 0.38, next ? b.y ?? 0 : (a.y ?? 0) - 0.25);
+        const localWrite = !old && next
+          ? clamp01(easeOutCubic(seg(frame, now.frame + termIdx, now.frame + termIdx + Math.max(5, Math.round(settleFrames * 0.45)))))
+          : p;
+        const sp = !old && next
+          ? springStep(Math.max(0, frame - (now.frame + termIdx)) / 30, SPRING.snappy)
+          : p;
+        const scale = old && next
+          ? interpolate(old.scale ?? 1, next.scale ?? 1)
+          : next
+            ? 0.86 + 0.14 * sp
+            : 1 - 0.18 * p;
+        const left = old && next ? a.x + (b.x - a.x) * p : b.x;
+        const top = old && next
+          ? (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * p
+          : next
+            ? (b.y ?? 0) + (1 - sp) * 0.24
+            : (a.y ?? 0) - p * 0.22;
         const swapping = old && next && (old.text !== next.text || old.italic !== next.italic);
+        const clipPct = !old && next ? ((1 - localWrite) * 100).toFixed(1) : '0';
         return (
           <span key={id} style={{
             position: 'absolute', left: `${left}em`, top: `${top}em`, transformOrigin: 'left center',
-            transform: `scale(${scale})`, opacity: old && next ? 1 : next ? p : 1 - p,
+            transform: `scale(${scale.toFixed(4)})`,
+            opacity: old && next ? 1 : next ? clamp01(0.25 + 0.75 * localWrite) : 1 - p,
+            clipPath: !old && next && localWrite < 0.99 ? `inset(-8% ${clipPct}% -8% 0)` : undefined,
             color: fromColor === toColor ? toColor : `color-mix(in srgb, ${fromColor} ${(1 - p) * 100}%, ${toColor})`,
           }}>
             {swapping && p < 1 && (
