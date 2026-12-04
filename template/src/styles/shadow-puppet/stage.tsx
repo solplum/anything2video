@@ -1,5 +1,5 @@
 import React from 'react';
-import {hashSeed, useFilm} from '../../core';
+import {fbm1, useFilm} from '../../core';
 import {SHADOW_COLORS} from './palette';
 
 export interface PuppetLamp {
@@ -31,10 +31,9 @@ export const PuppetScreenStage: React.FC<{
   const side = Math.round(Math.min(width, height) * 0.045);
   const top = side * 0.8;
   const stageHeight = safeBottom;
-  const x = (lamp.x + 0.004 * Math.sin(frame / 14)) * width;
-  const y = (lamp.y + 0.006 * Math.sin(frame / 18)) * stageHeight;
-  const flicker = 0.045 * Math.sin(frame * 0.47) + 0.022 * Math.sin(frame * 0.93)
-    + 0.023 * (hashSeed(frame, 'oil-lamp') / 0xffffffff - 0.5);
+  const x = (lamp.x + 0.009 * fbm1('shadow-lamp-x', frame / 26, 3)) * width;
+  const y = (lamp.y + 0.011 * fbm1('shadow-lamp-y', frame / 22, 3)) * stageHeight;
+  const flicker = 0.06 * fbm1('oil-lamp-flame', frame / 9, 3) + 0.025 * Math.sin(frame * 0.36);
   const intensity = (lamp.intensity ?? 1) * (1 + flicker);
   const light = {x, y, intensity, depth: Math.min(width, stageHeight) * 0.76};
 
@@ -45,12 +44,12 @@ export const PuppetScreenStage: React.FC<{
         overflow: 'hidden', backgroundColor: '#68421f',
       }}>
         <div style={{
-          position: 'absolute', inset: 0, opacity: Math.max(0, Math.min(1, intensity * 0.92)),
-          background: `radial-gradient(ellipse at ${x - side}px ${y - top}px, #ffedbe 0%, ${SHADOW_COLORS.paper} 26%, ${SHADOW_COLORS.amber} 76%, #633910 100%)`,
+          position: 'absolute', inset: 0, opacity: Math.max(0, Math.min(1, intensity * 0.94)),
+          background: `radial-gradient(ellipse at ${x - side}px ${y - top}px, #fff4ce 0%, ${SHADOW_COLORS.paper} 28%, ${SHADOW_COLORS.amber} 76%, #5c310d 100%)`,
         }} />
         <div style={{
           position: 'absolute', inset: 0, background: grain,
-          boxShadow: 'inset 0 0 84px 20px #421b0b80',
+          boxShadow: 'inset 0 0 92px 24px #3c170888',
         }} />
         <div style={{position: 'absolute', left: -side, top: -top, width, height: stageHeight}}>
           <PuppetLight.Provider value={light}>{children}</PuppetLight.Provider>
@@ -60,6 +59,9 @@ export const PuppetScreenStage: React.FC<{
         style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
         <path d={`M0 0H${width}V${stageHeight}H0Z M${side} ${top}H${width - side}V${stageHeight - top}H${side}Z`}
           fill={SHADOW_COLORS.wood} fillRule="evenodd" />
+        {/* Carved wooden theater lattice cornice along upper beam */}
+        <path d={`M${side * 2.4} ${top}H${width - side * 2.4}V${top + 28}Q${width * 0.5} ${top + 52} ${side * 2.4} ${top + 28}Z`}
+          fill="#2d150b" opacity={0.46} />
         <path d={`M${side * 0.79} ${top * 0.7}H${width - side * 0.79}V${stageHeight - top * 0.7}H${side * 0.79}Z`}
           fill="none" stroke="#9b6035" strokeWidth={3} />
         <path d={`M${side * 0.44} ${top * 0.35}H${width - side * 0.44}V${stageHeight - top * 0.35}H${side * 0.44}Z`}

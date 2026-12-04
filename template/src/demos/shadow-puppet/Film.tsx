@@ -1,11 +1,14 @@
 import React from 'react';
 import {
+  SPRING,
   clamp01,
   defineFilm,
   easeInOutCubic,
   easeOutCubic,
+  fbm1,
   seg,
   smooth,
+  springStep,
   useFilm,
   type BuildManifestContext,
   type ScriptJson,
@@ -478,8 +481,9 @@ const WarBannersLayer: React.FC<{
     <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none', opacity}}>
       <g transform={`translate(${shiftX.toFixed(1)} 0)`}>
         {flags.map((f, idx) => {
-          const flutter = Math.sin(frame * 0.24 + f.phase) * 18;
-          const sway = Math.sin(frame * 0.12 + f.phase) * 5;
+          const gust = fbm1(`banner-${idx}`, frame / 11, 3);
+          const flutter = Math.sin(frame * 0.22 + f.phase) * 14 + gust * 14;
+          const sway = fbm1(`flag-sway-${idx}`, frame / 20, 2) * 7;
           return (
             <g key={idx} transform={`translate(${f.x} ${f.y}) rotate(${sway.toFixed(2)} 0 ${f.h})`}>
               <line x1={0} y1={-36} x2={0} y2={f.h} stroke={SHADOW_COLORS.ink} strokeWidth={5} />
@@ -683,7 +687,7 @@ const OpticalBenchDiagram: React.FC<{
   const puppetHalfH = 56;
   const ratio = (screenX - lampX) / Math.max(40, puppetX - lampX);
   const shadowHalfH = Math.min(185, puppetHalfH * ratio);
-  const flameH = 26 + Math.sin(frame * 0.45) * 4;
+  const flameH = 26 + fbm1('bench-flame', frame / 8, 3) * 6;
 
   return (
     <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
@@ -724,65 +728,75 @@ const OpticalBenchDiagram: React.FC<{
 const B2_GENERAL = {x: 820, y: 350, scale: 1.75};
 
 const ShadowPuppetDemoScene: React.FC = () => {
-  const {frame, time} = useFilm();
+  const {frame, fps = 30, time} = useFilm();
   const cues = React.useMemo(() => computeCues(time), [time]);
   const {b1, b2, b3, b4, b5, m, vanguardSweepEnd} = cues;
   const lamp = lampForFrame(frame, cues);
 
-  // Beat 1 state: surging army -> freeze -> 3 bamboo rods -> lead general halts
+  // Beat 1 state: surging army -> 3 bamboo rods -> lead general halts & turns cleanly
   const b1Active = frame >= b1.from && frame <= b1.to;
-  const armyPart = easeInOutCubic(seg(frame, m.threeRods - 6, m.threeRods + 26));
-  const handRise = easeOutCubic(seg(frame, m.threeRods - 4, m.threeRods + 24)) * (1 - easeInOutCubic(seg(frame, m.general - 14, m.general + 12)));
-  const rodRock = Math.sin((frame - m.threeRods) * 0.14) * 9 * (1 - seg(frame, m.general - 10, m.general + 10));
-  const rodLift = easeInOutCubic(seg(frame, m.liftHand - 4, m.liftHand + 22)) * 34;
-  const leadEnter = easeOutCubic(seg(frame, m.general - 18, m.underLamp + 12));
+  const armyPart = frame >= m.threeRods - 6 ? springStep((frame - (m.threeRods - 6)) / fps, SPRING.gentle) : 0;
+  const handRise = (frame >= m.threeRods - 4 ? springStep((frame - (m.threeRods - 4)) / fps, SPRING.snappy) : 0)
+    * (1 - easeInOutCubic(seg(frame, m.general - 14, m.general + 12)));
+  const rodRock = (fbm1('rod-rock', frame / 14, 2) * 10 + Math.sin((frame - m.threeRods) * 0.14) * 5)
+    * (1 - seg(frame, m.general - 10, m.general + 10));
+  const rodLift = (frame >= m.liftHand - 4 ? springStep((frame - (m.liftHand - 4)) / fps, SPRING.bouncy) : 0) * 34;
+  const leadEnter = frame >= m.general - 18 ? springStep((frame - (m.general - 18)) / fps * 0.9, SPRING.gentle) : 0;
   const turnWave = seg(frame, m.turnBody, m.turnBody + 28);
   const b1Facing: 'left' | 'right' = turnWave > 0.35 && turnWave < 0.8 ? 'left' : 'right';
 
-  // Beat 2 state: anatomy & push right rod -> wrist up -> elbow bend
+  // Beat 2 state: push right rod -> lagged wrist/elbow follow-through -> gentle settling breath
   const b2Active = frame >= b2.from && frame <= b2.to;
-  const pushP = easeInOutCubic(seg(frame, m.pushRightRod - 6, m.elbowBend + 26));
-  const b2RightArm = -24 - 82 * pushP + 6 * Math.sin(frame * 0.12);
-  const b2RightElbow = -18 - 72 * pushP + 5 * Math.cos(frame * 0.15);
-  const b2LeftArm = 18 + 12 * Math.sin(frame * 0.1);
-  const b2LeftElbow = 20 + 10 * Math.sin(frame * 0.1 - 0.6);
+  const pushP = frame >= m.pushRightRod - 6 ? springStep((frame - (m.pushRightRod - 6)) / fps * 0.72, SPRING.gentle) : 0;
+  const pushLag = frame >= m.pushRightRod - 2 ? springStep((frame - (m.pushRightRod - 2)) / fps * 0.72, SPRING.gentle) : 0;
+  const b2Breath = fbm1('b2-breath', frame / 20, 2);
+  const b2RightArm = -24 - 82 * pushP + 7 * Math.sin(frame * 0.12) + 4 * b2Breath;
+  const b2RightElbow = -18 - 72 * pushLag + 6 * Math.cos(frame * 0.15 - 0.5) + 4 * b2Breath;
+  const b2LeftArm = 18 + 12 * Math.sin(frame * 0.1) + 5 * b2Breath;
+  const b2LeftElbow = 20 + 10 * Math.sin(frame * 0.1 - 0.6) + 5 * b2Breath;
 
-  // Beat 3 state: fulcrum arc -> close sleeves (bow) -> snap wide open (heroic stance)
+  // Beat 3 state: fulcrum arc -> bow close sleeves -> heroic snap wide open with lagged elbow follow-through
   const b3Active = frame >= b3.from && frame <= b3.to;
   const arcDemo = seg(frame, m.sweepArc - 8, m.inOut - 6);
-  const closeP = easeInOutCubic(seg(frame, m.closeSleeves - 12, m.closeSleeves + 24));
-  const splitP = easeOutCubic(seg(frame, m.splitWide - 4, m.splitWide + 18));
+  const closeP = frame >= m.closeSleeves - 12 ? springStep((frame - (m.closeSleeves - 12)) / fps, SPRING.gentle) : 0;
+  const splitP = frame >= m.splitWide - 4 ? springStep((frame - (m.splitWide - 4)) / fps * 1.15, SPRING.bouncy) : 0;
+  const splitLag = frame >= m.splitWide ? springStep((frame - m.splitWide) / fps * 1.1, SPRING.bouncy) : 0;
+  const b3Idle = fbm1('b3-hero-idle', frame / 22, 2);
   const b3RightArm =
     -42 - 54 * Math.sin(arcDemo * Math.PI) * (1 - closeP)
     + closeP * (1 - splitP) * 92
-    + splitP * -66;
+    + splitP * -66 + 4 * b3Idle;
   const b3RightElbow =
     -26 - 40 * Math.sin(arcDemo * Math.PI) * (1 - closeP)
-    + closeP * (1 - splitP) * 86
-    + splitP * 14;
+    + closeP * (1 - splitLag) * 86
+    + splitLag * 14 + 5 * b3Idle;
   const b3LeftArm =
     26 * (1 - closeP)
     + closeP * (1 - splitP) * -46
-    + splitP * 92;
+    + splitP * 92 - 4 * b3Idle;
   const b3LeftElbow =
     18 * (1 - closeP)
-    + closeP * (1 - splitP) * -56
-    + splitP * -16;
-  const b3Head = closeP * (1 - splitP) * 14 - splitP * 6;
+    + closeP * (1 - splitLag) * -56
+    + splitLag * -16 - 5 * b3Idle;
+  const b3Head = closeP * (1 - splitP) * 14 - splitP * 6 + 3 * b3Idle;
 
-  // Beat 4 state: near screen (crisp) -> slide toward lamp (huge soft shadow)
+  // Beat 4 state: near screen (crisp) -> gentle spring slide toward lamp (warm projection halo)
   const b4Active = frame >= b4.from && frame <= b4.to;
-  const distNorm = easeInOutCubic(seg(frame, m.moveToLamp - 6, m.halfScreen + 24));
+  const distNorm = frame >= m.moveToLamp - 6
+    ? springStep((frame - (m.moveToLamp - 6)) / fps * 0.45, SPRING.gentle)
+    : 0;
   const b4Distance = 6 + distNorm * 298; // well below light.depth (~691)
   const b4PuppetX = 1230 - distNorm * 110;
-  // The cast shadow still grows as the puppet recedes, with room for its plumes and boots.
   const b4Scale = 1.45 - distNorm * 0.45;
 
-  // Beat 5 state: multi-depth army charge -> gong stop -> retreat & lowering rods
+  // Beat 5 state: multi-depth army charge -> gong stop -> retreat & calm backlit lowering rods
   const b5Active = frame >= b5.from && frame <= b5.to;
-  const retreatP = easeInOutCubic(seg(frame, m.gongStop + 6, m.retreat + 44));
+  const retreatP = frame >= m.gongStop + 6
+    ? springStep((frame - (m.gongStop + 6)) / fps * 0.52, SPRING.gentle)
+    : 0;
   const b5ChargeT = (frame - b5.from) / 30;
-  const closingRodsRise = easeOutCubic(seg(frame, m.gongStop - 6, m.rodsDrop + 12)) * (1 - 0.55 * easeInOutCubic(seg(frame, m.rodsDrop + 6, b5.to)));
+  const closingRodsRise = easeOutCubic(seg(frame, m.gongStop - 6, m.rodsDrop + 12))
+    * (1 - 0.55 * easeInOutCubic(seg(frame, m.rodsDrop + 6, b5.to)));
 
   const content = (
     <>

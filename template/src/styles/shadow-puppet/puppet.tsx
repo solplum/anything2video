@@ -1,5 +1,5 @@
 import React from 'react';
-import {useFilm} from '../../core';
+import {fbm1, useFilm} from '../../core';
 import {SHADOW_COLORS, type LacquerTone} from './palette';
 import {usePuppetLight} from './stage';
 
@@ -45,17 +45,27 @@ function Leg({x, hip, knee, footFacing, color}: {x: number; hip: number; knee: n
   );
 }
 
-function Arm({x, angle, elbow, wrist, color}: {x: number; angle: number; elbow: number; wrist: number; color: string}) {
+function Arm({x, angle, elbow, wrist, sleeveDrag = 0, color}: {
+  x: number; angle: number; elbow: number; wrist: number; sleeveDrag?: number; color: string;
+}) {
   return (
     <g transform={`translate(${x} 8) rotate(${angle})`}>
       <path d="M-12-9Q4-17 17-7L13 61Q0 73-13 61Z M-6 16L0 10L7 16L0 25Z M-6 37L1 31L7 38L1 47Z"
-        fill={color} fillOpacity={0.81} fillRule="evenodd" />
+        fill={color} fillOpacity={0.76} fillRule="evenodd" />
       <path d="M-9 51H9" fill="none" stroke="#f5b74b" strokeWidth={2} />
       <g transform={`translate(0 55) rotate(${elbow})`}>
-        <path d="M-10-7Q0-12 10-7L9 44L5 55H-6L-10 44Z M-4 14L1 10L5 19L0 25Z"
-          fill={SHADOW_COLORS.turquoise} fillOpacity={0.85} fillRule="evenodd" />
-        <path d="M-6-17L-4-6L-8 1L-3 9H4L12 0L11-6L7-4L6-17Z" fill={SHADOW_COLORS.gold}
-          transform={`translate(0 59) rotate(${wrist})`} />
+        {/* Flowing carved leather water-sleeve draping behind forearm with follow-through drag */}
+        <path
+          d={`M-10 8 Q${-18 - sleeveDrag * 0.45} 34 ${-26 - sleeveDrag * 0.9} 66 L${-6 - sleeveDrag * 0.55} 62 Q-4 36 4 12 Z`}
+          fill={color}
+          fillOpacity={0.58}
+          stroke={SHADOW_COLORS.ink}
+          strokeWidth={1.6}
+        />
+        <path d="M-10-7Q0-12 10-7L9 44L5 55H-6L-10 44Z M-4 14L1 10L5 19L0 25Z M-3 31L1 27L4 34L0 39Z"
+          fill={SHADOW_COLORS.turquoise} fillOpacity={0.78} fillRule="evenodd" />
+        <path d="M-6-17L-4-6L-8 1L-3 9H4L12 0L11-6L7-4L6-17Z" fill={SHADOW_COLORS.gold} fillOpacity={0.86}
+          transform={`translate(0 59) rotate(${wrist + sleeveDrag * 0.35})`} />
         {joint(0, 0)}
         {joint(0, 59)}
       </g>
@@ -103,15 +113,19 @@ export const ArticulatedPuppet: React.FC<{
   if (!Number.isFinite(distance) || distance < 0 || distance >= light.depth) {
     throw new Error(`Puppet distance must be in [0, ${light.depth}) screen pixels`);
   }
-  const angle = frame / 16;
+  const sway = fbm1(`puppet-sway-${cx.toFixed(0)}`, frame / 18, 3);
+  const angle = frame / 16 + sway * 0.28;
   const left = pose?.leftArm ?? 21 + 13 * Math.sin(angle);
   const leftElbow = pose?.leftElbow ?? 19 + 15 * Math.sin(angle - 0.5);
   const right = pose?.rightArm ?? -38 + 22 * Math.sin(angle + 1.9);
   const rightElbow = pose?.rightElbow ?? -48 + 19 * Math.sin(angle + 1.1);
+  const leftSleeveDrag = 7 * fbm1('sleeve-l', (frame - 4) / 14, 2) + (leftElbow + left) * 0.14;
+  const rightSleeveDrag = 7 * fbm1('sleeve-r', (frame - 4) / 14, 2) + (rightElbow + right) * 0.14;
   const leftWrist = downFrom(downFrom([-34, 8], 55, left), 59, left + leftElbow);
   const rightWrist = downFrom(downFrom([34, 8], 55, right), 59, right + rightElbow);
   const color = SHADOW_COLORS[lacquer];
   const projection = light.depth / (light.depth - distance);
+  const distNorm = Math.min(1, distance / light.depth);
   const shadowX = light.x + (cx - light.x) * projection;
   const shadowY = light.y + (cy - light.y) * projection;
   const place = (px: number, py: number, s: number) => `translate(${px} ${py}) scale(${s * direction} ${s})`;
@@ -121,12 +135,17 @@ export const ArticulatedPuppet: React.FC<{
       <defs>
         <g id={silhouette} stroke={SHADOW_COLORS.ink} strokeWidth={2.2} strokeLinejoin="round">
           {rods && (
-            <g fill="none" stroke={SHADOW_COLORS.bamboo} strokeWidth={2.1} opacity={0.72}>
-              {([[0, 5], leftWrist, rightWrist] as const).map(([x, y], i) => {
-                const end = [-27, -153, 146][i];
-                const nodeX = (x + end) / 2;
-                const nodeY = (y + 440) / 2;
-                return <path key={i} d={`M${x} ${y}L${end} 440 M${nodeX - 3} ${nodeY}h6`} />;
+            <g fill="none" stroke={SHADOW_COLORS.bamboo} strokeWidth={2.2} opacity={0.78}>
+              {([[0, 5], leftWrist, rightWrist] as const).map(([rx, ry], i) => {
+                const end = [-27, -153, 146][i] + (i === 1 ? -leftSleeveDrag * 0.45 : i === 2 ? rightSleeveDrag * 0.45 : sway * 4);
+                const bowX = (rx + end) * 0.5 + (i === 1 ? -14 : i === 2 ? 14 : 6) * Math.sin(frame * 0.14 + i);
+                const nodeY = (ry + 440) * 0.5;
+                return (
+                  <path
+                    key={i}
+                    d={`M${rx} ${ry} Q${bowX.toFixed(1)} ${nodeY.toFixed(1)} ${end.toFixed(1)} 440 M${(bowX - 3).toFixed(1)} ${nodeY.toFixed(1)}h6`}
+                  />
+                );
               })}
             </g>
           )}
@@ -135,12 +154,13 @@ export const ArticulatedPuppet: React.FC<{
           <Leg x={21} hip={pose?.rightLeg ?? -12 - 7 * Math.sin(angle)} knee={pose?.rightKnee ?? 13}
             footFacing={1} color={SHADOW_COLORS.turquoise} />
           <Arm x={-34} angle={left} elbow={leftElbow} wrist={pose?.leftWrist ?? 8 * Math.sin(angle - 1)}
-            color={SHADOW_COLORS.turquoise} />
-          <Head angle={pose?.head ?? 5 * Math.sin(angle * 0.8)} />
+            sleeveDrag={leftSleeveDrag} color={SHADOW_COLORS.turquoise} />
+          <Head angle={pose?.head ?? 5 * Math.sin(angle * 0.8) + sway * 3} />
           <path d="M-39 2L-13-12Q0 1 13-12L41 4L27 67L55 139Q18 162-1 151Q-30 161-58 141L-26 65Z
             M0 20Q5 12 11 18Q12 25 2 28Q9 31 7 38Q0 42-3 33Q-10 37-14 31Q-16 25-7 24Q-13 18-7 14Q-1 14 0 20Z
-            M-31 92L-20 82L-12 96L-24 105Z M-12 119L0 108L12 119L0 131Z M12 96L21 82L32 92L24 105Z"
-            fill={color} fillOpacity={0.86} fillRule="evenodd" />
+            M-31 92L-20 82L-12 96L-24 105Z M-12 119L0 108L12 119L0 131Z M12 96L21 82L32 92L24 105Z
+            M-18 52L-8 44L0 54L-9 63Z M8 52L18 44L26 54L16 63Z M-38 122L-28 112L-19 124L-29 133Z M19 124L28 112L38 122L29 133Z"
+            fill={color} fillOpacity={0.78} fillRule="evenodd" />
           <path d="M-27 65Q0 74 28 65M-30 74Q0 84 31 74M-51 132Q-23 148 0 137Q23 149 49 131
             M-33 6L0 50L32 7" fill="none" stroke="#f3ad44" strokeWidth={3.1} />
           {[-34, -17, 0, 17, 34].map((tip) => (
@@ -148,13 +168,16 @@ export const ArticulatedPuppet: React.FC<{
           ))}
           {joint(0, 6)}
           <Arm x={34} angle={right} elbow={rightElbow} wrist={pose?.rightWrist ?? 12 * Math.sin(angle + 0.5)}
-            color={color} />
+            sleeveDrag={rightSleeveDrag} color={color} />
         </g>
       </defs>
-      {distance > 0 && (
-        <use href={`#${silhouette}`} transform={place(shadowX, shadowY, size * projection)}
-          opacity={Math.min(0.6, light.intensity * 0.46)}
-          style={{filter: `brightness(0) blur(${0.5 + 0.08 * (projection - 1) * light.depth}px)`}} />
+      {/* Backlit lamp depth projection halo when puppet pulls away from screen (warm amber-sepia leather projection, zero grey CSS blur) */}
+      {distance > 42 && (
+        <use
+          href={`#${silhouette}`}
+          transform={place(shadowX, shadowY, size * projection)}
+          opacity={Math.min(0.28, light.intensity * distNorm * 0.42)}
+        />
       )}
       <use href={`#${silhouette}`} transform={place(cx, cy, size)} />
     </svg>

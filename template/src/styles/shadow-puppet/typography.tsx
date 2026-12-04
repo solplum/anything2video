@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeOutCubic, FONT_SERIF, seg, useFilm, type ManifestBuilder} from '../../core';
+import {SPRING, fbm1, FONT_SERIF, seg, springStep, useFilm, type ManifestBuilder} from '../../core';
 import {emitShadowMoveEvent} from './moves';
 import {SHADOW_COLORS} from './palette';
 
@@ -23,18 +23,23 @@ function plaqueSize(text: string, size: number, direction: PlaqueProps['directio
 export const OperaBannerPlaque: React.FC<PlaqueProps> = ({
   text, x, y, size = 58, direction = 'horizontal', startFrame, toFrame, enterFrames = 10,
 }) => {
-  const {frame} = useFilm();
+  const {frame, fps = 30} = useFilm();
   if (frame < startFrame || frame > toFrame) return null;
-  const p = easeOutCubic(seg(frame, startFrame, Math.min(toFrame, startFrame + enterFrames)));
+  const elapsedSec = Math.max(0, (frame - startFrame) / fps) * (10 / Math.max(4, enterFrames));
+  const p = springStep(elapsedSec, SPRING.snappy);
+  const sway = 0.48 * fbm1(`plaque-${x}-${y}`, frame / 28, 2);
+  const exit = seg(frame, Math.max(startFrame + 1, toFrame - 6), toFrame);
+  const opacity = Math.min(1, p * 2.2) * (1 - 0.85 * exit);
 
   return (
     <div style={{
       position: 'absolute', left: x, top: y, ...plaqueSize(text, size, direction), boxSizing: 'border-box',
-      transform: `translateY(${-16 * (1 - p)}px)`, opacity: p,
+      transform: `translateY(${(-18 * (1 - p)).toFixed(2)}px) rotate(${sway.toFixed(2)}deg)`,
+      opacity: Number(opacity.toFixed(3)),
       display: 'grid', placeItems: 'center',
       border: `3px solid ${SHADOW_COLORS.wood}`, outline: '1px solid #612a17', outlineOffset: -10,
-      background: 'repeating-linear-gradient(82deg, #904b1710 0 1px, transparent 1px 5px), #f5d38cdd',
-      boxShadow: '3px 5px 8px #33150655',
+      background: 'repeating-linear-gradient(82deg, #904b1714 0 1px, transparent 1px 5px), #f6d794e8',
+      boxShadow: '2px 4px 10px #4a1e0840',
     }}>
       <div style={{
         fontFamily: FONT_SERIF, fontSize: size, fontWeight: 800, lineHeight: 1.15,

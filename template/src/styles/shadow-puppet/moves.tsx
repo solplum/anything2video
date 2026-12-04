@@ -1,5 +1,5 @@
 import React from 'react';
-import {seg, smooth, useFilm, type ManifestBuilder} from '../../core';
+import {SPRING, fbm1, seg, springStep, useFilm, type ManifestBuilder} from '../../core';
 import {SHADOW_COLORS} from './palette';
 import {DEFAULT_PUPPET_LAMP, PuppetScreenStage, type PuppetLamp} from './stage';
 
@@ -18,11 +18,17 @@ export const LampShiftTransition: React.FC<{
   to: PuppetLamp;
   children: React.ReactNode;
 }> = ({startFrame, endFrame, from = DEFAULT_PUPPET_LAMP, to, children}) => {
-  const {frame} = useFilm();
-  const p = smooth(seg(frame, startFrame, endFrame));
+  const {frame, fps = 30} = useFilm();
+  const spanSec = Math.max(0.4, (endFrame - startFrame) / fps);
+  const rawSec = frame <= startFrame ? 0 : (frame - startFrame) / fps;
+  // Scale elapsed time so SPRING.gentle reaches settle across the requested span with gentle overshoot inertia
+  const p = frame <= startFrame
+    ? 0
+    : springStep((rawSec / spanSec) * 1.15, SPRING.gentle);
+  const breath = 0.008 * fbm1('lamp-shift-breath', frame / 24, 2);
   const lamp = {
-    x: from.x + (to.x - from.x) * p,
-    y: from.y + (to.y - from.y) * p,
+    x: from.x + (to.x - from.x) * p + breath,
+    y: from.y + (to.y - from.y) * p + breath * 0.6,
     intensity: (from.intensity ?? 1) * (1 - p) + (to.intensity ?? 1) * p,
   };
   return <PuppetScreenStage lamp={lamp}>{children}</PuppetScreenStage>;
