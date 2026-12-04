@@ -1,6 +1,6 @@
 import {useMemo, type ReactNode} from 'react';
 import {Path, Shape, type Vector3Tuple} from 'three';
-import {easeInOutCubic, seg, useFilm, type ManifestBuilder} from '../../core';
+import {breathe, EASE, seg, SPRING, springTo, useFilm, type ManifestBuilder} from '../../core';
 import {explodeOffset} from '../../core/three';
 import {ANATOMY, MACHINED} from './palette';
 
@@ -11,12 +11,19 @@ export function ExplodedAssembly({parts, startFrame, endFrame, position, reverse
   parts: readonly AssemblyPart[]; position?: Vector3Tuple; reverse?: boolean;
 }) {
   const {frame} = useFilm();
-  const travel = easeInOutCubic(seg(frame, startFrame, endFrame));
+  const span = Math.max(1, endFrame - startFrame);
   return (
     <group position={position}>
-      {parts.map(({id, base, axis, travel: distance, children}) => (
-        <group key={id} position={explodeOffset(base, axis, distance * (reverse ? 1 - travel : travel))}>{children}</group>
-      ))}
+      {parts.map(({id, base, axis, travel: distance, children}, idx) => {
+        const delay = (idx / Math.max(1, parts.length)) * Math.min(20, span * 0.25);
+        const f0 = startFrame + delay;
+        const f1 = Math.max(f0 + 1, endFrame - Math.min(10, span * 0.1));
+        const raw = seg(frame, f0, f1);
+        const spr = springTo(frame, f0, 0, 1, SPRING.gentle);
+        const travel = span <= 2 ? raw : (0.55 * spr + 0.45 * (0.72 * raw + 0.28 * EASE.standard(raw)));
+        const factor = reverse ? Math.max(0, 1 - travel) : travel;
+        return <group key={id} position={explodeOffset(base, axis, distance * factor)}>{children}</group>;
+      })}
     </group>
   );
 }
@@ -105,17 +112,25 @@ export function XrayHighlightPart({startFrame, endFrame, position, radius = 0.72
   children?: (material: {emissive: string; emissiveIntensity: number}) => ReactNode;
 }) {
   const {frame} = useFilm();
-  const ramp = Math.min(8, Math.max(1, (endFrame - startFrame) / 2));
-  const rise = seg(frame, startFrame, startFrame + ramp);
-  const fall = 1 - seg(frame, endFrame - ramp, endFrame);
-  const pulse = rise * fall * (0.76 + 0.24 * Math.cos((frame - startFrame) * Math.PI / 12));
-  const material = {emissive: ANATOMY[tone], emissiveIntensity: pulse * 1.25};
+  const ramp = Math.min(10, Math.max(1, (endFrame - startFrame) / 2));
+  const rise = springTo(frame, startFrame, 0, 1, SPRING.snappy);
+  const fallRaw = seg(frame, endFrame - ramp, endFrame);
+  const fall = 1 - (0.72 * fallRaw + 0.28 * EASE.standard(fallRaw));
+  const wave = breathe(19, frame - startFrame, 0.09, 1.9);
+  const pulse = Math.max(0, rise * fall) * (0.76 + 0.24 * Math.cos((frame - startFrame) * Math.PI / 11));
+  const material = {emissive: ANATOMY[tone], emissiveIntensity: pulse * 1.35};
   return <group position={position}>
     {children?.(material)}
-    {pulse > 0 && <mesh rotation={[-Math.PI / 2, 0, 0]}>
-      <torusGeometry args={[radius, 0.025, 8, 80]} />
-      <meshStandardMaterial color={ANATOMY[tone]} {...material} transparent opacity={pulse * 0.86} depthWrite={false} />
-    </mesh>}
+    {pulse > 0.01 && <>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[wave, wave, 1]}>
+        <torusGeometry args={[radius, 0.028, 8, 80]} />
+        <meshStandardMaterial color={ANATOMY[tone]} {...material} transparent opacity={Math.min(1, pulse * 0.9)} depthWrite={false} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, frame * 0.05]} scale={[1.18 - 0.1 * wave, 1.18 - 0.1 * wave, 1]}>
+        <torusGeometry args={[radius * 1.12, 0.014, 6, 48]} />
+        <meshStandardMaterial color={ANATOMY[tone]} {...material} transparent opacity={Math.min(1, pulse * 0.48)} depthWrite={false} />
+      </mesh>
+    </>}
   </group>;
 }
 

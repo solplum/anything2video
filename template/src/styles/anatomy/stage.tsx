@@ -1,7 +1,7 @@
 import {useLayoutEffect, type ReactNode} from 'react';
 import {useThree} from '@react-three/fiber';
 import {PerspectiveCamera, Vector3, type Vector3Tuple} from 'three';
-import {easeInOutCubic, seg, useFilm} from '../../core';
+import {EASE, fbm1, seg, useFilm} from '../../core';
 import {DeterministicThreeCanvas, orbitPosition} from '../../core/three';
 import {ANATOMY} from './palette';
 
@@ -15,27 +15,46 @@ export interface AnatomyCamera {
   startFrame?: number;
   endFrame?: number;
 }
+export interface AnatomyCameraPose {
+  target: Vector3Tuple;
+  position: Vector3Tuple;
+}
+
 const FOV = 36;
 
 function pose(frame: number, {
   target = [0, 0.26, 0], radius = 10.9, azimuth = 0.52, elevation = 0.48,
   sweep = 0.3, push = 0.7, startFrame = 1, endFrame = 150,
-}: AnatomyCamera = {}) {
-  const progress = easeInOutCubic(seg(frame, startFrame, endFrame));
-  return {target, position: orbitPosition(radius - push * progress, azimuth + sweep * progress, elevation, target)};
+}: AnatomyCamera = {}): AnatomyCameraPose {
+  const raw = seg(frame, startFrame, endFrame);
+  const progress = 0.78 * raw + 0.22 * EASE.standard(raw);
+  const driftAz = fbm1(13, frame * 0.025) * 0.015;
+  const driftEl = fbm1(59, frame * 0.025) * 0.008;
+  return {
+    target,
+    position: orbitPosition(radius - push * progress, azimuth + sweep * progress + driftAz, elevation + driftEl, target),
+  };
 }
 
-export function projectAnatomyPoint(point: Vector3Tuple, frame: number, width: number, height: number, view?: AnatomyCamera) {
-  const {target, position} = pose(frame, view);
+export function projectAnatomyPosePoint(
+  point: Vector3Tuple,
+  cameraPose: AnatomyCameraPose,
+  width: number,
+  height: number,
+) {
   const camera = new PerspectiveCamera(FOV, width / height, 0.1, 80);
-  camera.position.set(...position);
-  camera.lookAt(...target);
+  camera.position.set(...cameraPose.position);
+  camera.lookAt(...cameraPose.target);
   camera.updateMatrixWorld();
   const projected = new Vector3(...point).project(camera);
   return [(projected.x + 1) * width / 2, (1 - projected.y) * height / 2] as const;
 }
 
-function BenchCamera({position, target}: ReturnType<typeof pose>) {
+export function projectAnatomyPoint(point: Vector3Tuple, frame: number, width: number, height: number, view?: AnatomyCamera) {
+  return projectAnatomyPosePoint(point, pose(frame, view), width, height);
+}
+
+function BenchCamera({position, target}: AnatomyCameraPose) {
   const camera = useThree((state) => state.camera);
   const invalidate = useThree((state) => state.invalidate);
   useLayoutEffect(() => {
@@ -47,7 +66,9 @@ function BenchCamera({position, target}: ReturnType<typeof pose>) {
   return null;
 }
 
-export function AnatomyThreeStage({children, camera}: {children?: ReactNode; camera?: AnatomyCamera}) {
+export function AnatomyThreeStage({children, camera, cameraPose}: {
+  children?: ReactNode; camera?: AnatomyCamera; cameraPose?: AnatomyCameraPose;
+}) {
   const {frame} = useFilm();
   const background = {
     position: 'absolute', inset: 0, overflow: 'hidden',
@@ -64,11 +85,11 @@ export function AnatomyThreeStage({children, camera}: {children?: ReactNode; cam
   return (
     <div data-anatomy-stage="webgl" style={background}>
       <DeterministicThreeCanvas camera={{fov: FOV, near: 0.1, far: 80}}>
-        <BenchCamera {...pose(frame, camera)} />
-        <hemisphereLight args={['#dceaff', '#283342', 1.12]} />
-        <directionalLight position={[-4, 7, 4]} color="#fff2df" intensity={2.7} />
-        <directionalLight position={[3, 2, -5]} color="#80c6ff" intensity={2.1} />
-        <directionalLight position={[0, 1, 6]} color="#cdddf4" intensity={0.66} />
+        <BenchCamera {...(cameraPose ?? pose(frame, camera))} />
+        <hemisphereLight args={['#dceaff', '#232e3d', 1.15]} />
+        <directionalLight position={[-4, 7.5, 4]} color="#fff2df" intensity={2.95} />
+        <directionalLight position={[3.5, 2.2, -5]} color="#7ac4ff" intensity={2.35} />
+        <directionalLight position={[0, 1.2, 6]} color="#cdddf4" intensity={0.72} />
         <gridHelper args={[22, 44, ANATOMY.gridAxis, ANATOMY.grid]} position={[0, -0.63, 0]} />
         {children}
       </DeterministicThreeCanvas>

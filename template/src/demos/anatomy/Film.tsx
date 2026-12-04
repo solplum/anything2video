@@ -1,17 +1,21 @@
 import React, {useMemo} from 'react';
 import {Path, Shape, type Vector3Tuple} from 'three';
 import {
+  EASE,
   FONT_MONO,
   clamp01,
   defineFilm,
-  easeInOutCubic,
+  fbm1,
   seg,
+  SPRING,
+  springTo,
   useFilm,
   type BuildManifestContext,
   type ScriptJson,
   type Timeline,
   type TimeHelper,
 } from '../../core';
+import {orbitPosition} from '../../core/three';
 import {
   ANATOMY,
   AnatomyLeaderCallout,
@@ -26,7 +30,9 @@ import {
   emitAnatomyTextEvents,
   emitAssemblyEvents,
   emitXrayEvents,
+  projectAnatomyPosePoint,
   type AnatomyCamera,
+  type AnatomyCameraPose,
   type AssemblyTravel,
   type CaliperLabel,
   type LeaderLabel,
@@ -257,8 +263,8 @@ function ClubToothEscapeWheel({
   const teeth = 15;
   const shape = useMemo(() => {
     const s = new Shape();
-    const rInner = 0.56;
-    const rOuter = 0.84;
+    const rInner = 0.50;
+    const rOuter = 0.74;
     for (let i = 0; i < teeth; i++) {
       const a0 = (i * Math.PI * 2) / teeth;
       const a1 = a0 + 0.08;
@@ -267,7 +273,7 @@ function ClubToothEscapeWheel({
       const a4 = a0 + 0.19;
       const pts: Array<[number, number]> = [
         [rInner * Math.cos(a0), rInner * Math.sin(a0)],
-        [(rInner + 0.08) * Math.cos(a1), (rInner + 0.08) * Math.sin(a1)],
+        [(rInner + 0.07) * Math.cos(a1), (rInner + 0.07) * Math.sin(a1)],
         [rOuter * Math.cos(a2), rOuter * Math.sin(a2)],
         [(rOuter - 0.03) * Math.cos(a3), (rOuter - 0.03) * Math.sin(a3)],
         [rInner * Math.cos(a4), rInner * Math.sin(a4)],
@@ -283,8 +289,8 @@ function ClubToothEscapeWheel({
       const start = (k * Math.PI * 2) / 3 + 0.22;
       const end = ((k + 1) * Math.PI * 2) / 3 - 0.22;
       const hole = new Path();
-      hole.absarc(0, 0, 0.46, start, end, false);
-      hole.absarc(0, 0, 0.19, end, start, true);
+      hole.absarc(0, 0, 0.41, start, end, false);
+      hole.absarc(0, 0, 0.17, end, start, true);
       hole.closePath();
       s.holes.push(hole);
     }
@@ -419,30 +425,30 @@ function BalanceWheelAssembly({
 
   return (
     <group>
-      {/* Oscillating rim, spokes, impulse roller & timing screws */}
+      {/* Oscillating rim, spokes, impulse roller & timing screws (clear of escape wheel) */}
       <group rotation={[0, angle, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.92, 0.075, 10, 32]} />
+          <torusGeometry args={[0.84, 0.068, 10, 32]} />
           <meshStandardMaterial {...MACHINED.brass} />
         </mesh>
         {[0, 1, 2].map((i) => (
           <mesh key={i} rotation={[0, (i * Math.PI * 2) / 3, 0]}>
-            <boxGeometry args={[1.82, 0.055, 0.075]} />
+            <boxGeometry args={[1.66, 0.052, 0.072]} />
             <meshStandardMaterial {...MACHINED.brass} />
           </mesh>
         ))}
         {Array.from({length: 8}, (_, i) => {
           const a = (i * Math.PI * 2) / 8;
           return (
-            <mesh key={i} position={[1.01 * Math.cos(a), 0, 1.01 * Math.sin(a)]} rotation={[0, -a, Math.PI / 2]}>
-              <cylinderGeometry args={[0.036, 0.036, 0.09, 10]} />
+            <mesh key={i} position={[0.92 * Math.cos(a), 0, 0.92 * Math.sin(a)]} rotation={[0, -a, Math.PI / 2]}>
+              <cylinderGeometry args={[0.034, 0.034, 0.085, 10]} />
               <meshStandardMaterial {...MACHINED.steel} />
             </mesh>
           );
         })}
         {/* Impulse jewel roller under balance staff */}
         <mesh position={[0, -0.14, 0]}>
-          <cylinderGeometry args={[0.24, 0.24, 0.06, 20]} />
+          <cylinderGeometry args={[0.22, 0.22, 0.06, 20]} />
           <meshStandardMaterial {...MACHINED.steel} />
         </mesh>
         <mesh position={[-0.18, -0.17, 0]}>
@@ -609,17 +615,17 @@ function buildSchedule(time: TimeHelper): AnatomySchedule {
   const labels: LeaderLabel[] = [
     {
       id: 'b1-fork', text: '红宝石叉瓦', x: 1380, y: 112, width: 420, size: 44,
-      worldAnchor: [1.32, 0.32, 0.58], camera: cameras.B01, tone: 'amber',
+      worldAnchor: [1.30, 0.30, 0.56], camera: cameras.B01, tone: 'amber',
       startFrame: forkMark - 30, endFrame: b1.to - 4,
     },
     {
       id: 'b2-barrel', text: '发条盒持续施力', x: 64, y: 112, width: 460, size: 44,
-      worldAnchor: [-1.55, 0.62, -0.45], camera: cameras.B02, tone: 'cyan',
+      worldAnchor: [-1.55, 0.56, -0.45], camera: cameras.B02, tone: 'cyan',
       startFrame: barrelMark, endFrame: b2.to - 4,
     },
     {
       id: 'b2-lock', text: '锁面挡住齿尖', x: 1360, y: 696, width: 440, size: 44,
-      worldAnchor: [0.92, 0.56, 0.42], camera: cameras.B02, tone: 'amber',
+      worldAnchor: [0.82, 0.52, 0.38], camera: cameras.B02, tone: 'amber',
       startFrame: escapeMark, endFrame: b2.to - 4,
     },
     {
@@ -634,7 +640,7 @@ function buildSchedule(time: TimeHelper): AnatomySchedule {
     },
     {
       id: 'b4-spring', text: '游丝拉回摆轮', x: 1360, y: 112, width: 440, size: 44,
-      worldAnchor: [1.88, 0.48, -0.18], camera: cameras.B04, tone: 'cyan',
+      worldAnchor: [2.08, 0.52, -0.14], camera: cameras.B04, tone: 'cyan',
       startFrame: hairMark, endFrame: b4.to - 4,
     },
     {
@@ -689,6 +695,38 @@ function buildManifest({time, manifest}: BuildManifestContext) {
   }
 }
 
+function continuousAnatomyPose(frame: number, s: AnatomySchedule): AnatomyCameraPose {
+  const keys: Array<{frame: number; target: Vector3Tuple; radius: number; azimuth: number; elevation: number}> = [
+    {frame: s.b1.from, target: [0.78, 0.24, 0.24], radius: 7.7, azimuth: 0.42, elevation: 0.58},
+    {frame: s.b1.to - 12, target: [0.88, 0.26, 0.26], radius: 6.1, azimuth: 0.84, elevation: 0.54},
+    {frame: s.b2.from + 14, target: [0.0, 0.58, 0.0], radius: 10.1, azimuth: -0.34, elevation: 0.52},
+    {frame: s.b2.to - 12, target: [0.18, 0.56, 0.04], radius: 8.6, azimuth: 0.32, elevation: 0.58},
+    {frame: s.b3.from + 14, target: [1.02, 0.28, 0.32], radius: 5.2, azimuth: 0.16, elevation: 0.84},
+    {frame: s.b3.to - 12, target: [1.14, 0.30, 0.26], radius: 4.35, azimuth: 0.62, elevation: 0.72},
+    {frame: s.b4.from + 14, target: [1.45, 0.38, -0.05], radius: 6.4, azimuth: 0.88, elevation: 0.64},
+    {frame: s.b4.to - 12, target: [1.58, 0.40, -0.08], radius: 5.5, azimuth: 1.44, elevation: 0.56},
+    {frame: s.b5.from + 14, target: [0.24, 0.30, 0.04], radius: 5.5, azimuth: 0.84, elevation: 0.46},
+    {frame: s.b5.to, target: [0.05, 0.26, 0.0], radius: 7.4, azimuth: 0.24, elevation: 0.52},
+  ];
+  let idx = keys.length - 2;
+  for (let i = 0; i < keys.length - 1; i++) {
+    if (frame <= keys[i + 1].frame) { idx = i; break; }
+  }
+  const a = keys[idx];
+  const b = keys[idx + 1];
+  const raw = seg(frame, a.frame, b.frame);
+  const crossBeat = idx % 2 === 1;
+  const p = crossBeat ? EASE.standard(raw) : 0.78 * raw + 0.22 * EASE.standard(raw);
+  const lerp = (u: number, v: number) => u + (v - u) * p;
+  const target: Vector3Tuple = [lerp(a.target[0], b.target[0]), lerp(a.target[1], b.target[1]), lerp(a.target[2], b.target[2])];
+  const azDrift = fbm1(23, frame * 0.026) * 0.016;
+  const elDrift = fbm1(79, frame * 0.026) * 0.009;
+  return {
+    target,
+    position: orbitPosition(lerp(a.radius, b.radius), lerp(a.azimuth, b.azimuth) + azDrift, lerp(a.elevation, b.elevation) + elDrift, target),
+  };
+}
+
 // Pure deterministic kinematics of the Swiss lever escapement
 function computeKinematics(frame: number, s: AnatomySchedule) {
   const beatStep = (Math.PI * 2) / 30; // 12 deg per half-beat (15 teeth)
@@ -698,17 +736,19 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
     const cycles = frame / (halfBeatFrames * 2);
     const halfIdx = Math.floor(frame / halfBeatFrames);
     const frac = (frame % halfBeatFrames) / halfBeatFrames;
-    const stepFrac = easeInOutCubic(seg(frac, 0.15, 0.55));
+    const rawStep = seg(frac, 0.12, 0.58);
+    const stepFrac = 0.72 * rawStep + 0.28 * EASE.snap(rawStep);
     const escapeAngle = (halfIdx + stepFrac) * beatStep;
-    const palletAngle = (halfIdx % 2 === 0 ? -1 : 1) * 0.19;
-    const balanceAngle = Math.sin(cycles * Math.PI * 2) * 1.32;
+    const snapIn = springTo(frac, 0.14, -1, 1, SPRING.snappy);
+    const palletAngle = (halfIdx % 2 === 0 ? -1 : 1) * 0.2 * (0.85 + 0.15 * snapIn);
+    const balanceAngle = Math.sin(cycles * Math.PI * 2) * 1.38;
     return {
       escapeAngle,
       palletAngle,
       balanceAngle,
-      springScale: 1 + 0.08 * Math.sin(cycles * Math.PI * 2),
-      barrelAngle: escapeAngle * 0.12,
-      thirdAngle: -escapeAngle * 0.38,
+      springScale: 1 + 0.09 * Math.sin(cycles * Math.PI * 2),
+      barrelAngle: escapeAngle * 0.14,
+      thirdAngle: -escapeAngle * 0.42,
       secondsAngle: (halfIdx + stepFrac) * ((Math.PI * 2) / 120),
       entryGlow: halfIdx % 2 === 0 ? 1 : 0,
       exitGlow: halfIdx % 2 === 1 ? 1 : 0,
@@ -718,21 +758,22 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
   }
 
   if (frame <= s.b2.to) {
-    // Free-spin demo surge during B02, then snapped hard-lock at lockMark
+    // Free-spin demo surge during B02, then snapped hard-lock with spring jitter & taut hairspring
     const freeRun = seg(frame, s.b2.freeSpinMark, s.b2.escapeMark);
     const locked = frame >= s.b2.lockMark;
-    const spinBase = easeInOutCubic(freeRun) * 6.4;
-    const preSpin = seg(frame, s.b2.from, s.b2.freeSpinMark) * 0.6;
-    const escapeAngle = locked ? 7.0 + Math.sin((frame - s.b2.lockMark) * 0.6) * 0.012 : preSpin + spinBase;
-    const palletAngle = locked ? -0.2 : 0.24 * Math.sin(frame * 0.25);
-    const balanceAngle = locked ? 0.15 * Math.sin(frame * 0.18) : Math.sin(frame * 0.42) * 1.25;
+    const spinBase = (0.7 * freeRun + 0.3 * EASE.standard(freeRun)) * 6.4;
+    const preSpin = seg(frame, s.b2.from, s.b2.freeSpinMark) * 0.65;
+    const lockBounce = locked ? springTo(frame, s.b2.lockMark, 0.25, 0, SPRING.bouncy) * 0.08 : 0;
+    const escapeAngle = locked ? 7.0 + lockBounce + Math.sin((frame - s.b2.lockMark) * 0.5) * 0.018 : preSpin + spinBase;
+    const palletAngle = locked ? -0.2 + lockBounce : 0.24 * Math.sin(frame * 0.28);
+    const balanceAngle = locked ? 0.22 * Math.sin(frame * 0.24) : Math.sin(frame * 0.44) * 1.28;
     return {
       escapeAngle,
       palletAngle,
       balanceAngle,
-      springScale: 1 + 0.04 * Math.sin(frame * 0.2),
-      barrelAngle: escapeAngle * 0.22,
-      thirdAngle: -escapeAngle * 0.52,
+      springScale: 1 + 0.06 * Math.sin(frame * 0.26),
+      barrelAngle: escapeAngle * 0.24,
+      thirdAngle: -escapeAngle * 0.55,
       secondsAngle: escapeAngle * 0.18,
       entryGlow: locked ? 1 : 0,
       exitGlow: 0,
@@ -742,25 +783,27 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
   }
 
   if (frame <= s.b3.to) {
-    // Ultra slow-motion single half-beat: approach -> unlock -> impulse -> re-lock
-    const pSwing = easeInOutCubic(seg(frame, s.b3.from, s.b3.unlockMark));
-    const pImpulse = easeInOutCubic(seg(frame, s.b3.unlockMark, s.b3.relockMark));
-    const pLock = easeInOutCubic(seg(frame, s.b3.relockMark, s.b3.to));
-    const escapeAngle = 7.0 + pImpulse * beatStep * 1.1;
-    const palletAngle = -0.2 + pSwing * 0.16 + pImpulse * 0.24;
-    const balanceAngle = -1.25 + pSwing * 1.15 + pImpulse * 1.35 + pLock * 0.18;
+    // Live slow-motion macro cycle (0.55): visible balance return swing + double tooth escapement + gear creep
+    const pSwing = 0.72 * seg(frame, s.b3.from, s.b3.unlockMark) + 0.28 * EASE.standard(seg(frame, s.b3.from, s.b3.unlockMark));
+    const pImpulse = 0.72 * seg(frame, s.b3.unlockMark, s.b3.relockMark) + 0.28 * EASE.standard(seg(frame, s.b3.unlockMark, s.b3.relockMark));
+    const pLock = 0.72 * seg(frame, s.b3.relockMark, s.b3.to) + 0.28 * EASE.standard(seg(frame, s.b3.relockMark, s.b3.to));
+    const continuousCreep = seg(frame, s.b3.from, s.b3.to) * 0.45;
+    const escapeAngle = 7.0 + pImpulse * beatStep * 2.1 + pLock * beatStep * 0.45;
+    const forkBounce = springTo(frame, s.b3.unlockMark, -0.22, 0.22, SPRING.bouncy);
+    const palletAngle = frame < s.b3.unlockMark ? -0.22 + pSwing * 0.12 : forkBounce;
+    const balanceAngle = -1.35 + pSwing * 1.25 + pImpulse * 1.48 - pLock * 1.15;
     return {
       escapeAngle,
       palletAngle,
       balanceAngle,
-      springScale: 1 + 0.09 * Math.sin(balanceAngle),
-      barrelAngle: escapeAngle * 0.22,
-      thirdAngle: -escapeAngle * 0.52,
-      secondsAngle: 1.26 + pImpulse * 0.09,
+      springScale: 1 + 0.11 * Math.sin(balanceAngle + continuousCreep),
+      barrelAngle: escapeAngle * 0.24 + continuousCreep * 0.4,
+      thirdAngle: -escapeAngle * 0.55 - continuousCreep * 0.9,
+      secondsAngle: 1.26 + pImpulse * 0.14 + pLock * 0.06,
       entryGlow: 1 - seg(frame, s.b3.unlockMark, s.b3.impulseMark),
       exitGlow: seg(frame, s.b3.impulseMark, s.b3.relockMark + 18),
       barrelGlow: seg(frame, s.b3.impulseMark - 10, s.b3.relockMark),
-      springGlow: 0.25,
+      springGlow: 0.3 + 0.25 * Math.sin((frame - s.b3.from) * 0.18),
     };
   }
 
@@ -770,18 +813,19 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
     const cycles = local / (halfBeatFrames * 2);
     const halfIdx = Math.floor(local / halfBeatFrames);
     const frac = (local % halfBeatFrames) / halfBeatFrames;
-    const stepFrac = easeInOutCubic(seg(frac, 0.12, 0.55));
-    const escapeAngle = 7.25 + (halfIdx + stepFrac) * beatStep;
-    const palletAngle = (halfIdx % 2 === 0 ? -1 : 1) * 0.2;
+    const rawStep = seg(frac, 0.1, 0.58);
+    const stepFrac = 0.72 * rawStep + 0.28 * EASE.snap(rawStep);
+    const escapeAngle = 7.5 + (halfIdx + stepFrac) * beatStep;
+    const palletAngle = (halfIdx % 2 === 0 ? -1 : 1) * 0.21;
     const balanceAngle = Math.sin(cycles * Math.PI * 2) * 1.42;
     return {
       escapeAngle,
       palletAngle,
       balanceAngle,
       springScale: 1 + 0.1 * Math.sin(cycles * Math.PI * 2),
-      barrelAngle: escapeAngle * 0.12,
-      thirdAngle: -escapeAngle * 0.38,
-      secondsAngle: 1.35 + (halfIdx + stepFrac) * ((Math.PI * 2) / 120),
+      barrelAngle: escapeAngle * 0.14,
+      thirdAngle: -escapeAngle * 0.42,
+      secondsAngle: 1.45 + (halfIdx + stepFrac) * ((Math.PI * 2) / 120),
       entryGlow: halfIdx % 2 === 0 ? 0.9 : 0,
       exitGlow: halfIdx % 2 === 1 ? 0.9 : 0,
       barrelGlow: 0.25,
@@ -794,15 +838,16 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
   const cycles = local / (halfBeatFrames * 2);
   const halfIdx = Math.floor(local / halfBeatFrames);
   const frac = (local % halfBeatFrames) / halfBeatFrames;
-  const stepFrac = easeInOutCubic(seg(frac, 0.15, 0.55));
+  const rawStep = seg(frac, 0.12, 0.58);
+  const stepFrac = 0.72 * rawStep + 0.28 * EASE.snap(rawStep);
   const escapeAngle = 25.0 + (halfIdx + stepFrac) * beatStep;
   return {
     escapeAngle,
     palletAngle: (halfIdx % 2 === 0 ? -1 : 1) * 0.19,
-    balanceAngle: Math.sin(cycles * Math.PI * 2) * 1.34,
+    balanceAngle: Math.sin(cycles * Math.PI * 2) * 1.36,
     springScale: 1 + 0.08 * Math.sin(cycles * Math.PI * 2),
-    barrelAngle: escapeAngle * 0.12,
-    thirdAngle: -escapeAngle * 0.38,
+    barrelAngle: escapeAngle * 0.14,
+    thirdAngle: -escapeAngle * 0.42,
     secondsAngle: 2.4 + (halfIdx + stepFrac) * ((Math.PI * 2) / 120),
     entryGlow: halfIdx % 2 === 0 ? 0.7 : 0,
     exitGlow: halfIdx % 2 === 1 ? 0.7 : 0,
@@ -812,7 +857,7 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
 }
 
 const AnatomyDemoScene: React.FC = () => {
-  const {frame, time} = useFilm();
+  const {frame, width, height, time} = useFilm();
   const s = buildSchedule(time);
 
   const beatId: 'B01' | 'B02' | 'B03' | 'B04' | 'B05' =
@@ -827,6 +872,7 @@ const AnatomyDemoScene: React.FC = () => {
             : 'B05';
 
   const activeCamera = s.cameras[beatId];
+  const camPose = continuousAnatomyPose(frame, s);
   const kin = computeKinematics(frame, s);
 
   // Exploded state: flat in B01, explodes in B02, stays accessible in B03/B04, reassembles in B05
@@ -843,7 +889,7 @@ const AnatomyDemoScene: React.FC = () => {
 
   return (
     <>
-      <AnatomyThreeStage camera={activeCamera}>
+      <AnatomyThreeStage camera={activeCamera} cameraPose={camPose}>
         {/* Illuminated machined studio inspection plate (prevents dark-frame clipping and grounds scale) */}
         <mesh position={[0, -0.56, 0]}>
           <cylinderGeometry args={[5.4, 5.6, 0.14, 32]} />
@@ -875,12 +921,12 @@ const AnatomyDemoScene: React.FC = () => {
         })}
 
         {/* Diagnostic X-ray rings locked to active mechanical contact zones */}
-        {beatId === 'B01' && <XrayHighlightPart {...s.xrays.b1Lock} position={[1.15, 0.34, 0.48]} radius={0.68} tone="amber" />}
-        {beatId === 'B02' && <XrayHighlightPart {...s.xrays.b2Torque} position={[0.72, 0.65, 0.34]} radius={0.86} tone="cyan" />}
-        {beatId === 'B03' && <XrayHighlightPart {...s.xrays.b3Impulse} position={[0.92, 0.34, 0.42]} radius={0.78} tone="amber" />}
-        {beatId === 'B04' && <XrayHighlightPart {...s.xrays.b4Spring} position={[1.86, 0.48, -0.18]} radius={0.98} tone="cyan" />}
+        {beatId === 'B01' && <XrayHighlightPart {...s.xrays.b1Lock} position={[1.12, 0.32, 0.48]} radius={0.66} tone="amber" />}
+        {beatId === 'B02' && <XrayHighlightPart {...s.xrays.b2Torque} position={[0.68, 0.62, 0.34]} radius={0.82} tone="cyan" />}
+        {beatId === 'B03' && <XrayHighlightPart {...s.xrays.b3Impulse} position={[0.90, 0.32, 0.42]} radius={0.74} tone="amber" />}
+        {beatId === 'B04' && <XrayHighlightPart {...s.xrays.b4Spring} position={[2.08, 0.52, -0.14]} radius={0.94} tone="cyan" />}
 
-        {/* Exploded / Reassembled Calibre Layers */}
+        {/* Exploded / Reassembled Calibre Layers (zero interpenetration clearances) */}
         <ExplodedAssembly
           startFrame={explodedOpen ? 1 : explodeStart}
           endFrame={explodedOpen ? 2 : explodeEnd}
@@ -888,28 +934,28 @@ const AnatomyDemoScene: React.FC = () => {
           parts={[
             {
               id: 'mainspring-barrel',
-              base: [-1.42, 0.08, -0.42],
+              base: [-1.52, 0.08, -0.44],
               axis: [0, 1, 0],
               travel: inExplode || inReassemble ? 0.55 : 0,
               children: <MainspringBarrel angle={kin.barrelAngle} glow={kin.barrelGlow} />,
             },
             {
               id: 'center-wheel',
-              base: [-0.36, 0.16, -0.58],
+              base: [-0.36, 0.16, -0.60],
               axis: [0, 1, 0],
               travel: inExplode || inReassemble ? 0.88 : 0,
               children: <MachinedGear radius={0.72} bore={0.22} teeth={16} depth={0.12} material="brass" angle={kin.thirdAngle * 0.6} />,
             },
             {
               id: 'third-wheel',
-              base: [0.32, 0.20, -0.82],
+              base: [0.34, 0.20, -0.88],
               axis: [0, 1, 0],
               travel: inExplode || inReassemble ? 1.05 : 0,
               children: <MachinedGear radius={0.56} bore={0.18} teeth={12} depth={0.11} material="steel" angle={kin.thirdAngle} />,
             },
             {
               id: 'escape-wheel',
-              base: [0.56, 0.24, 0.24],
+              base: [0.46, 0.22, 0.26],
               axis: [0, 1, 0],
               travel: inExplode || inReassemble ? 0.46 : 0,
               children: (
@@ -922,14 +968,14 @@ const AnatomyDemoScene: React.FC = () => {
             },
             {
               id: 'pallet-fork',
-              base: [1.38, 0.26, 0.58],
+              base: [1.30, 0.24, 0.56],
               axis: [0, 1, 0],
               travel: inExplode || inReassemble ? 0.52 : 0,
               children: <PalletForkAssembly rockAngle={kin.palletAngle} entryGlow={kin.entryGlow} exitGlow={kin.exitGlow} />,
             },
             {
               id: 'balance-wheel',
-              base: [1.86, 0.36, -0.18],
+              base: [2.10, 0.44, -0.14],
               axis: [0, 1, 0],
               travel: inExplode || inReassemble ? 0.92 : 0,
               children: <BalanceWheelAssembly angle={kin.balanceAngle} springScale={kin.springScale} springGlow={kin.springGlow} />,
@@ -938,60 +984,69 @@ const AnatomyDemoScene: React.FC = () => {
               id: 'dial-ring',
               base: [0, 0.62, 0],
               axis: [0, 1, 0],
-              travel: inExplode || inReassemble ? 1.48 : explodedOpen ? 3.2 : 0,
+              travel: inExplode || inReassemble || explodedOpen ? 1.85 : 0,
               children: <SkeletonDialRing secondsAngle={kin.secondsAngle} />,
             },
           ]}
         />
       </AnatomyThreeStage>
 
-      {/* B03 Slow-motion phase telemetry badge (top-center subtle instrument bar) */}
-      {beatId === 'B03' && (
-        <div
-          aria-hidden
-          style={{
-            position: 'absolute',
-            left: 580,
-            top: 40,
-            width: 700,
-            padding: '12px 20px',
-            boxSizing: 'border-box',
-            background: ANATOMY.label,
-            border: `1px solid ${ANATOMY.gridAxis}`,
-            borderTop: `3px solid ${ANATOMY.amber}`,
-            display: 'flex',
-            justifyContent: 'space-between',
-            fontFamily: FONT_MONO,
-            fontWeight: 700,
-            fontSize: 28,
-            color: ANATOMY.ink,
-          }}
-        >
-          <span style={{color: frame < s.b3.impulseMark ? ANATOMY.cyan : ANATOMY.edge}}>01 解锁</span>
-          <span style={{color: frame >= s.b3.impulseMark && frame < s.b3.relockMark ? ANATOMY.amber : ANATOMY.edge}}>02 冲量补劲</span>
-          <span style={{color: frame >= s.b3.relockMark ? ANATOMY.amber : ANATOMY.edge}}>03 再次锁止</span>
-        </div>
-      )}
+      {/* B03 Slow-motion phase telemetry badge with spring entrance */}
+      {beatId === 'B03' && (() => {
+        const pop = springTo(frame, s.b3.from, 0, 1, SPRING.snappy);
+        return (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              left: 580,
+              top: 40,
+              width: 700,
+              padding: '12px 20px',
+              boxSizing: 'border-box',
+              opacity: clamp01(seg(frame, s.b3.from, s.b3.from + 5)),
+              transform: `translateY(${((1 - pop) * 10).toFixed(1)}px) scale(${(0.95 + 0.05 * pop).toFixed(4)})`,
+              background: ANATOMY.label,
+              border: `1px solid ${ANATOMY.gridAxis}`,
+              borderTop: `3px solid ${ANATOMY.amber}`,
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontFamily: FONT_MONO,
+              fontWeight: 700,
+              fontSize: 28,
+              color: ANATOMY.ink,
+            }}
+          >
+            <span style={{color: frame < s.b3.impulseMark ? ANATOMY.cyan : ANATOMY.edge}}>01 解锁</span>
+            <span style={{color: frame >= s.b3.impulseMark && frame < s.b3.relockMark ? ANATOMY.amber : ANATOMY.edge}}>02 冲量补劲</span>
+            <span style={{color: frame >= s.b3.relockMark ? ANATOMY.amber : ANATOMY.edge}}>03 再次锁止</span>
+          </div>
+        );
+      })()}
 
-      {/* B04 Real-time 8 half-beats / 4 full cycles oscilloscope panel */}
-      {beatId === 'B04' && (
-        <div
-          aria-hidden
-          style={{
-            position: 'absolute',
-            left: 64,
-            top: 112,
-            width: 480,
-            padding: '18px 22px',
-            boxSizing: 'border-box',
-            background: ANATOMY.label,
-            border: `1px solid ${ANATOMY.gridAxis}`,
-            borderLeft: `3px solid ${ANATOMY.cyan}`,
-            fontFamily: FONT_MONO,
-            fontWeight: 700,
-            color: ANATOMY.ink,
-          }}
-        >
+      {/* B04 Real-time 8 half-beats / 4 full cycles oscilloscope panel with spring entrance */}
+      {beatId === 'B04' && (() => {
+        const pop = springTo(frame, s.b4.from, 0, 1, SPRING.snappy);
+        return (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              left: 64,
+              top: 112,
+              width: 480,
+              padding: '18px 22px',
+              boxSizing: 'border-box',
+              opacity: clamp01(seg(frame, s.b4.from, s.b4.from + 5)),
+              transform: `translateY(${((1 - pop) * 10).toFixed(1)}px) scale(${(0.95 + 0.05 * pop).toFixed(4)})`,
+              background: ANATOMY.label,
+              border: `1px solid ${ANATOMY.gridAxis}`,
+              borderLeft: `3px solid ${ANATOMY.cyan}`,
+              fontFamily: FONT_MONO,
+              fontWeight: 700,
+              color: ANATOMY.ink,
+            }}
+          >
           <div style={{fontSize: 26, color: ANATOMY.cyan, marginBottom: 14}}>1 秒节拍分解 · 8 声 = 4 趟往返</div>
           <div style={{display: 'flex', gap: 8, marginBottom: 12}}>
             {Array.from({length: 8}, (_, i) => {
@@ -1035,12 +1090,15 @@ const AnatomyDemoScene: React.FC = () => {
             ))}
           </div>
         </div>
-      )}
+        );
+      })()}
 
-      {/* Registered HTML Leader Callouts & Vernier Calipers */}
-      {s.labels.map((label) => (
-        <AnatomyLeaderCallout key={label.id} {...label} />
-      ))}
+      {/* Registered HTML Leader Callouts locked directly onto continuous 3D camera pose */}
+      {s.labels.map((label) => {
+        const worldPt = 'worldAnchor' in label ? label.worldAnchor : null;
+        const anchor = worldPt ? projectAnatomyPosePoint(worldPt, camPose, width, height) : undefined;
+        return <AnatomyLeaderCallout key={label.id} {...label} anchor={anchor ?? [0, 0]} />;
+      })}
       {s.calipers.map((cal) => (
         <VernierCaliperBar key={cal.id} {...cal} />
       ))}

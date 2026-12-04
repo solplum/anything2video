@@ -1,5 +1,5 @@
 import type {Vector3Tuple} from 'three';
-import {FONT_MONO, clamp01, easeInOutCubic, seg, useFilm, type ManifestBuilder} from '../../core';
+import {FONT_MONO, EASE, clamp01, seg, SPRING, springTo, useFilm, type ManifestBuilder} from '../../core';
 import {ANATOMY} from './palette';
 import {projectAnatomyPoint, type AnatomyCamera} from './stage';
 
@@ -40,17 +40,20 @@ export function AnatomyLeaderCallout(props: LeaderLabel) {
   const onRight = ax > x + width / 2;
   const headX = onRight ? x + width : x;
   const elbowX = headX + (onRight ? 30 : -30);
-  return <>
+  const pop = springTo(frame, startFrame, 0, 1, SPRING.snappy);
+  const op = clamp01(seg(frame, startFrame, startFrame + 5)) * (endFrame - startFrame > 20 ? clamp01((endFrame - frame) / 5) : 1);
+  return <div style={{opacity: op}}>
     <svg width={screenWidth} height={height} viewBox={`0 0 ${screenWidth} ${height}`} aria-hidden="true"
       style={{position: 'absolute', left: 0, top: 0, pointerEvents: 'none'}}>
       <polyline points={`${headX.toFixed(2)},${headY.toFixed(2)} ${elbowX.toFixed(2)},${headY.toFixed(2)} ${ax.toFixed(2)},${ay.toFixed(2)}`}
         fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
-      <circle cx={ax.toFixed(2)} cy={ay.toFixed(2)} r={5} fill={color} stroke={ANATOMY.night} strokeWidth={3} />
+      <circle cx={ax.toFixed(2)} cy={ay.toFixed(2)} r={5 * pop} fill={color} stroke={ANATOMY.night} strokeWidth={3} />
     </svg>
     <div style={{...titleStyle, position: 'absolute', left: x, top: y, width, boxSizing: 'border-box', padding: '10px 12px',
+      transform: `translateY(${((1 - pop) * 10).toFixed(1)}px) scale(${(0.95 + 0.05 * pop).toFixed(4)})`,
       background: ANATOMY.label, borderLeft: `2px solid ${color}`, color: ANATOMY.ink, fontSize: size,
       outline: `1px solid ${ANATOMY.gridAxis}`}}>{text}</div>
-  </>;
+  </div>;
 }
 
 export function VernierScaleOverlay({width, fraction}: {width: number; fraction: number}) {
@@ -78,8 +81,12 @@ export function VernierCaliperBar(props: CaliperLabel) {
   }
   if (frame < startFrame || frame > endFrame) return null;
   const locked = frame >= lockFrame;
-  const fraction = (value - min) / (max - min) * easeInOutCubic(seg(frame, startFrame, lockFrame));
+  const rawFrac = seg(frame, startFrame, lockFrame);
+  const fraction = (value - min) / (max - min) * (0.72 * rawFrac + 0.28 * EASE.standard(rawFrac));
+  const pop = springTo(frame, startFrame, 0, 1, SPRING.snappy);
+  const op = clamp01(seg(frame, startFrame, startFrame + 5)) * (endFrame - startFrame > 20 ? clamp01((endFrame - frame) / 5) : 1);
   return <div style={{...titleStyle, position: 'absolute', left: x, top: y, width, boxSizing: 'border-box',
+    opacity: op, transform: `translateY(${((1 - pop) * 10).toFixed(1)}px) scale(${(0.95 + 0.05 * pop).toFixed(4)})`,
     background: ANATOMY.label, color: ANATOMY.ink, fontSize: size, outline: `1px solid ${ANATOMY.gridAxis}`}}>
     <VernierScaleOverlay width={width} fraction={fraction} />
     <div style={{padding: '0 14px 8px', visibility: locked ? 'visible' : 'hidden'}}>{caliperText(props)}</div>
