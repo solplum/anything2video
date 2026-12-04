@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeOutCubic, hashSeed, mulberry32, seg, useFilm} from '../../core';
+import {breathe, drift, EASE, hashSeed, mulberry32, seg, useFilm} from '../../core';
 import {resolveInkColor, type InkToneKey} from './palette';
 
 function washContour(rng: () => number): string {
@@ -43,8 +43,12 @@ export const InkWashCloud: React.FC<{
 
   const pigment = resolveInkColor(tone);
   const span = endFrame - startFrame;
+  const float = drift(seed + 13, frame, {amp: 11, rotAmp: 1.1, freq: 0.48});
+  const pulse = breathe(seed + 29, frame, 0.055, 0.55);
   return (
-    <g aria-hidden="true" transform={`translate(${x} ${y})`} opacity={opacity} pointerEvents="none">
+    <g aria-hidden="true"
+      transform={`translate(${(x + float.dx).toFixed(1)} ${(y + float.dy).toFixed(1)}) rotate(${float.rot.toFixed(2)})`}
+      opacity={opacity} pointerEvents="none">
       <defs>
         <radialGradient id={gradient} cx="48%" cy="46%" r="57%">
           <stop stopColor={pigment} stopOpacity={0.52} />
@@ -55,8 +59,9 @@ export const InkWashCloud: React.FC<{
         </radialGradient>
       </defs>
       {lobes.map((lobe, i) => {
-        const p = easeOutCubic(seg(frame, startFrame + span * i / 20, endFrame));
-        const r = radius * lobe.size * (0.07 + 0.93 * p);
+        const raw = seg(frame, startFrame + span * i / 20, endFrame);
+        const p = 0.74 * raw + 0.26 * EASE.standard(raw);
+        const r = radius * lobe.size * (0.07 + 0.93 * p) * pulse;
         return <path key={i} d={lobe.shape} fill={`url(#${gradient})`} stroke={pigment} strokeWidth={0.018}
           strokeOpacity={0.16 + 0.18 * (1 - p)} opacity={p}
           transform={`translate(${lobe.x * radius * p} ${lobe.y * radius * p}) scale(${r} ${r * 0.72})`} />;

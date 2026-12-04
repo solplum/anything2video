@@ -167,7 +167,7 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
 
     const scale = item.size / 1024;
     const clipPrefix = `gf-${instanceId}-${idx}`;
-    const dryFade = 0.14 + 0.14 * (1 - seg(frame, c1, c1 + 18));
+    const dryFade = 0.13 + 0.17 * (1 - seg(frame, c1, c1 + 24));
 
     if (item.kind === 'hanzi' && item.hanzi) {
       const strokes = item.hanzi.strokes;
@@ -186,7 +186,8 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
               const clipId = `${clipPrefix}-s${sIdx}`;
               const dashLen = st.medianLength + 70;
               const offset = dashLen * (1 - p);
-              const pressWidth = baseMedianW * (0.96 + 0.22 * (1 - Math.abs(p - 0.5) * 1.4));
+              // Calligraphic brush pressure: heavy entry, lifted waist, pressed closing stroke
+              const pressWidth = baseMedianW * (1.28 - 0.36 * Math.sin(p * Math.PI * 0.88) + 0.18 * p * p);
 
               return (
                 <g key={sIdx}>
@@ -262,12 +263,24 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
                   d={pd}
                   fill="none"
                   stroke={inkColor}
-                  strokeWidth={sw}
+                  strokeWidth={sw * (1.16 - 0.22 * Math.sin(p * Math.PI))}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeDasharray={len}
                   strokeDashoffset={len * (1 - p)}
                 />
+                {p > 0.15 && (
+                  <path
+                    d={pd}
+                    fill="none"
+                    stroke={inkColor}
+                    strokeWidth={sw * 0.34}
+                    strokeDasharray={`${Math.round(len * 0.18)} 14 ${Math.round(len * 0.12)} 10`}
+                    strokeDashoffset={len * (1 - p)}
+                    opacity={0.34}
+                    transform="translate(1.8, 1.4)"
+                  />
+                )}
               </g>
             );
           })}
@@ -293,6 +306,7 @@ export const InkBrushPath: React.FC<{
   if (p <= 0) return null;
   const col = resolveInkColor(tone);
   const dashLen = length + 20;
+  const w = strokeWidth * (1.18 - 0.24 * Math.sin(p * Math.PI));
   return (
     <g>
       {bleed > 0 ? (
@@ -305,18 +319,28 @@ export const InkBrushPath: React.FC<{
           strokeLinejoin="round"
           strokeDasharray={dashLen}
           strokeDashoffset={dashLen * (1 - p)}
-          opacity={0.18}
+          opacity={0.18 + 0.08 * (1 - seg(frame, endFrame, endFrame + 24))}
         />
       ) : null}
       <path
         d={d}
         fill="none"
         stroke={col}
-        strokeWidth={strokeWidth}
+        strokeWidth={w}
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeDasharray={dashLen}
         strokeDashoffset={dashLen * (1 - p)}
+      />
+      <path
+        d={d}
+        fill="none"
+        stroke={col}
+        strokeWidth={Math.max(1.8, strokeWidth * 0.35)}
+        strokeDasharray="16 10 8 8"
+        strokeDashoffset={dashLen * (1 - p)}
+        opacity={0.38}
+        transform="translate(2.5, 1.8)"
       />
     </g>
   );

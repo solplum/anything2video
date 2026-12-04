@@ -1,6 +1,8 @@
 import React from 'react';
 import {brushNormal, pathMaskBounds} from '../pathGeometry';
-import {easeInOutCubic, easeOutBack, easeOutCubic, hashSeed, mulberry32, seg, useFilm} from '../../core';
+import {
+  breathe, clamp01, EASE, hashSeed, mulberry32, seg, SPRING, springTo, useFilm,
+} from '../../core';
 import {GUOFENG_COLORS, resolveInkColor, type InkToneKey} from './palette';
 
 /** Native move 1: Handscroll wooden dowel & brocade unrolling from left/right */
@@ -14,8 +16,10 @@ export const ScrollUnroll: React.FC<{
 }> = ({worldWidth = 5400, openStart, openEnd, closeStart, closeEnd, children}) => {
   const {frame, height = 1080, safeBottom = 910} = useFilm();
   const instanceId = React.useId();
-  const openP = easeInOutCubic(seg(frame, openStart, openEnd));
-  const closeP = closeStart !== undefined && closeEnd !== undefined ? easeInOutCubic(seg(frame, closeStart, closeEnd)) : 0;
+  const openRaw = seg(frame, openStart, openEnd);
+  const openP = 0.78 * openRaw + 0.22 * EASE.standard(openRaw);
+  const closeRaw = closeStart !== undefined && closeEnd !== undefined ? seg(frame, closeStart, closeEnd) : 0;
+  const closeP = 0.78 * closeRaw + 0.22 * EASE.standard(closeRaw);
   const visibleFactor = Math.max(0.08, openP * (1 - 0.72 * closeP));
   const spanW = worldWidth * visibleFactor;
   const leftEdge = Math.max(0, 80 * (1 - openP));
@@ -53,6 +57,18 @@ export const ScrollUnroll: React.FC<{
   );
 };
 
+function organicDropPath(rng: () => number, lobes = 20, wobble = 0.22): string {
+  const pts = Array.from({length: lobes}, (_, i) => {
+    const a = (i / lobes) * Math.PI * 2;
+    const r = 0.84 + rng() * wobble;
+    return {x: Math.cos(a) * r, y: Math.sin(a) * r};
+  });
+  const mid = (a: typeof pts[number], b: typeof pts[number]) =>
+    `${((a.x + b.x) / 2).toFixed(4)} ${((a.y + b.y) / 2).toFixed(4)}`;
+  return `M${mid(pts[pts.length - 1], pts[0])} ${pts.map((pt, i) =>
+    `Q${pt.x.toFixed(4)} ${pt.y.toFixed(4)} ${mid(pt, pts[(i + 1) % pts.length])}`).join(' ')} Z`;
+}
+
 /** Native move 2: Ink drop blooming into layered organic wash cloud bridging sections */
 export const InkDropTransition: React.FC<{
   cx: number;
@@ -64,40 +80,64 @@ export const InkDropTransition: React.FC<{
   seed?: number;
 }> = ({cx, cy, maxRadius, startFrame, endFrame, tone = 'mid', seed = 613}) => {
   const {frame} = useFilm();
-  const p = easeOutCubic(seg(frame, startFrame, endFrame));
-  if (p <= 0) return null;
+  const instanceId = React.useId();
+  const raw = seg(frame, startFrame, endFrame);
+  if (raw <= 0) return null;
 
+  const span = Math.max(1, endFrame - startFrame);
+  const springSpread = clamp01(springTo(frame, startFrame, 0.06, 1.0, SPRING.gentle));
+  const spread = 0.7 * springSpread + 0.3 * (0.75 * raw + 0.25 * EASE.standard(raw));
+  const pulse = breathe(seed, frame, 0.03, 0.55);
   const col = resolveInkColor(tone);
-  const rng = mulberry32(seed);
-  const lobes: React.ReactNode[] = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + rng() * 0.45;
-    const dist = maxRadius * (0.28 + rng() * 0.34) * p;
-    const lr = maxRadius * (0.38 + rng() * 0.25) * p;
-    lobes.push(
-      <circle
-        key={i}
-        cx={(cx + Math.cos(a) * dist).toFixed(1)}
-        cy={(cy + Math.sin(a) * dist).toFixed(1)}
-        r={lr.toFixed(1)}
-        fill={col}
-        opacity={0.14 + 0.06 * (1 - p)}
-      />
-    );
-  }
+  const rng = mulberry32(hashSeed('ink-drop', seed));
+  const layers = Array.from({length: 5}, (_, i) => {
+    const angle = (i / 5) * Math.PI * 2 + rng() * 0.55;
+    const offset = i === 0 ? 0 : maxRadius * (0.18 + rng() * 0.26) * spread;
+    const r = maxRadius * (i === 0 ? 0.54 : 0.42 + rng() * 0.22) * spread * pulse;
+    return {
+      tx: cx + Math.cos(angle) * offset,
+      ty: cy + Math.sin(angle) * offset * 0.84,
+      scale: r,
+      path: organicDropPath(rng, 18, 0.28),
+      op: i === 0 ? 0.28 : 0.16 + (i % 2) * 0.05,
+    };
+  });
+  const gradId = `drop-grad-${instanceId}`;
+  const settleFade = 1 - 0.18 * seg(frame, endFrame, endFrame + Math.min(24, span));
 
   return (
-    <g>
-      {lobes}
+    <g opacity={settleFade}>
+      <defs>
+        <radialGradient id={gradId} cx="46%" cy="46%" r="54%">
+          <stop offset="0%" stopColor={GUOFENG_COLORS.inkDense} stopOpacity={0.56} />
+          <stop offset="48%" stopColor={col} stopOpacity={0.28} />
+          <stop offset="86%" stopColor={col} stopOpacity={0.14} />
+          <stop offset="97%" stopColor={col} stopOpacity={0.44} />
+          <stop offset="100%" stopColor={col} stopOpacity={0.08} />
+        </radialGradient>
+      </defs>
+      {layers.map((layer, idx) => (
+        <path
+          key={idx}
+          d={layer.path}
+          fill={`url(#${gradId})`}
+          stroke={col}
+          strokeWidth={0.016}
+          strokeOpacity={0.22 * (1 - raw * 0.35)}
+          opacity={layer.op / 0.28}
+          transform={`translate(${layer.tx.toFixed(1)}, ${layer.ty.toFixed(1)}) scale(${layer.scale.toFixed(2)})`}
+        />
+      ))}
       {/* Absorption outer ring ("吸墨扩散边") */}
       <circle
         cx={cx}
         cy={cy}
-        r={(maxRadius * 0.85 * p).toFixed(1)}
+        r={(maxRadius * 0.88 * spread * pulse).toFixed(1)}
         fill="none"
         stroke={col}
-        strokeWidth={3.5}
-        opacity={0.28 * (1 - p * 0.35)}
+        strokeWidth={3.2}
+        strokeDasharray="18 7 10 5"
+        opacity={0.34 * (1 - raw * 0.3)}
       />
     </g>
   );
@@ -116,8 +156,10 @@ export const VermilionSeal: React.FC<{
   const {frame, hanziData} = useFilm();
   if (frame < frameStamp) return null;
 
-  const impact = seg(frame, frameStamp, frameStamp + 8);
-  const scale = impact < 1 ? 1.24 - 0.24 * easeOutBack(impact) : 1;
+  const age = frame - frameStamp;
+  const scale = springTo(frame, frameStamp, 1.32, 1.0, SPRING.stamp);
+  const splashP = seg(age, 0, 14);
+  const splashOpacity = splashP < 1 ? 0.55 * (1 - splashP) ** 1.4 : 0;
   const chars = Array.from(text).slice(0, 4);
   const twoByTwo = chars.length >= 4;
   const isYin = kind === 'yin';
@@ -161,6 +203,19 @@ export const VermilionSeal: React.FC<{
     <g
       transform={`translate(${(x + size / 2).toFixed(1)}, ${(y + size / 2).toFixed(1)}) rotate(${tiltDeg}) scale(${scale.toFixed(4)}) translate(${(-size / 2).toFixed(1)}, ${(-size / 2).toFixed(1)})`}
     >
+      {splashOpacity > 0.01 && (
+        <rect
+          x={-splashP * 18}
+          y={-splashP * 18}
+          width={size + splashP * 36}
+          height={size + splashP * 36}
+          rx={10}
+          fill="none"
+          stroke={GUOFENG_COLORS.vermilion}
+          strokeWidth={3.5 * (1 - splashP * 0.6)}
+          opacity={splashOpacity}
+        />
+      )}
       <rect
         x={0}
         y={0}
@@ -214,7 +269,8 @@ export const DryBrushConnector: React.FC<{
 }> = ({d, length, startFrame, endFrame, tone = 'heavy', strokeWidth = 10}) => {
   const {frame} = useFilm();
   const instanceId = React.useId();
-  const p = easeInOutCubic(seg(frame, startFrame, endFrame));
+  const raw = seg(frame, startFrame, endFrame);
+  const p = 0.75 * raw + 0.25 * EASE.standard(raw);
   if (p <= 0) return null;
 
   const col = resolveInkColor(tone);
@@ -274,26 +330,28 @@ export const InkBleedRing: React.FC<{
   tone?: InkToneKey | string;
 }> = ({id = 'ring', cx, cy, rx, ry, startFrame, endFrame, tone = 'heavy'}) => {
   const {frame} = useFilm();
-  const p = easeOutCubic(seg(frame, startFrame, endFrame));
+  const raw = seg(frame, startFrame, endFrame);
+  const p = 0.72 * raw + 0.28 * EASE.standard(raw);
   if (p <= 0) return null;
 
   const col = resolveInkColor(tone);
   const rY = ry ?? rx;
   const perim = Math.PI * 2 * Math.sqrt((rx * rx + rY * rY) * 0.5) + 30;
   const jitterR = 1 + ((hashSeed(id) % 5) - 2) * 0.01;
+  const haloBreath = breathe(hashSeed(id), frame, 0.025, 0.65);
 
   return (
     <g>
       <ellipse
         cx={cx}
         cy={cy}
-        rx={(rx * 1.07 * jitterR).toFixed(1)}
-        ry={(rY * 1.07).toFixed(1)}
+        rx={(rx * 1.07 * jitterR * haloBreath).toFixed(1)}
+        ry={(rY * 1.07 * haloBreath).toFixed(1)}
         fill={GUOFENG_COLORS.inkLight}
         fillOpacity={0.07 * p}
         stroke={GUOFENG_COLORS.inkMid}
         strokeWidth={12}
-        opacity={0.22 * (1 - p * 0.3)}
+        opacity={0.22 * (1 - p * 0.25)}
         strokeDasharray={perim * 1.1}
         strokeDashoffset={perim * 1.1 * (1 - p)}
       />

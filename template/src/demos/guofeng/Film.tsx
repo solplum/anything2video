@@ -1,11 +1,14 @@
 import React from 'react';
 import {
+  EASE,
   ManifestBuilder,
-  cameraAt,
+  breathe,
+  cameraPath,
   defineFilm,
   seg,
   useFilm,
-  type CameraKeyframe,
+  withHandheld,
+  type CameraPathKey,
   type ScriptJson,
   type Timeline,
 } from '../../core';
@@ -17,6 +20,7 @@ import {
   InkBrushPath,
   InkBrushText,
   InkDropTransition,
+  InkWashCloud,
   ScrollUnroll,
   VermilionSeal,
   WuSiLanColumns,
@@ -245,33 +249,49 @@ const DEFAULT_TIMELINE: Timeline = {
 
 const WORLD_WIDTH = 5600;
 
-const CAM_KEYS: CameraKeyframe[] = [
-  {frame: 1, cx: 920, cy: 520, zoom: 0.96},
-  {frame: 65, cx: 960, cy: 500, zoom: 1.0, ease: 'inOutCubic'},
-  {frame: 255, cx: 980, cy: 500, zoom: 1.0, ease: 'inOutCubic'},
-  {frame: 325, cx: 1960, cy: 500, zoom: 1.02, ease: 'inOutCubic'},
-  {frame: 625, cx: 2040, cy: 500, zoom: 1.04, ease: 'inOutCubic'},
-  {frame: 695, cx: 2980, cy: 500, zoom: 1.0, ease: 'inOutCubic'},
-  {frame: 845, cx: 3040, cy: 500, zoom: 1.04, ease: 'inOutCubic'},
-  {frame: 915, cx: 3960, cy: 500, zoom: 1.0, ease: 'inOutCubic'},
-  {frame: 1110, cx: 4040, cy: 500, zoom: 1.06, ease: 'inOutCubic'},
-  {frame: 1190, cx: 4660, cy: 500, zoom: 0.96, ease: 'inOutCubic'},
-  {frame: 1428, cx: 4780, cy: 520, zoom: 0.88, ease: 'inOutCubic'},
+const CAM_KEYS: CameraPathKey[] = [
+  {frame: 1, cx: 850, cy: 526, zoom: 0.92, rot: -0.6, settle: 0.018},
+  {frame: 70, cx: 945, cy: 502, zoom: 1.0, rot: -0.35},
+  {frame: 245, cx: 1125, cy: 482, zoom: 1.13, rot: 0.55},
+  {frame: 325, cx: 1850, cy: 504, zoom: 0.98, rot: -0.55},
+  {frame: 625, cx: 2115, cy: 484, zoom: 1.11, rot: 0.55},
+  {frame: 695, cx: 2910, cy: 504, zoom: 0.98, rot: -0.4},
+  {frame: 845, cx: 3075, cy: 488, zoom: 1.09, rot: 0.4},
+  {frame: 915, cx: 3915, cy: 502, zoom: 0.99, rot: -0.3},
+  {frame: 1110, cx: 4055, cy: 486, zoom: 1.09, rot: 0.3},
+  {frame: 1190, cx: 4680, cy: 504, zoom: 0.96, rot: -0.2},
+  {frame: 1428, cx: 4835, cy: 520, zoom: 0.87, rot: 0.25},
 ];
+
+function scrollCamAt(frame: number) {
+  return withHandheld(cameraPath(frame, CAM_KEYS), 17, frame, {amp: 5.5, rotDeg: 0.35, freq: 0.42});
+}
 
 const GuofengDemoScene: React.FC = () => {
   const {frame} = useFilm();
-  const cam = cameraAt(frame, CAM_KEYS);
+  const cam = scrollCamAt(frame);
   const eclipticTicks = 24;
-  const solarAngle = 360 * seg(frame, 945, 1025);
+  const solarRaw = seg(frame, 945, 1025);
+  const solarAngle = 360 * (0.76 * solarRaw + 0.24 * EASE.standard(solarRaw));
+  const moonP = 0.75 * seg(frame, 332, 375) + 0.25 * EASE.standard(seg(frame, 332, 375));
+  const eclipticGlow = breathe(44, frame, 0.04, 0.75);
+  const gnomonShadowP = 0.78 * seg(frame, 735, 865) + 0.22 * EASE.standard(seg(frame, 735, 865));
 
   return (
     <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
       <XuanScrollStage cam={cam} worldWidth={WORLD_WIDTH}>
         <ScrollUnroll worldWidth={WORLD_WIDTH} openStart={1} openEnd={42}>
+          {/* Subtle upper/lower classical margin rule lines (天头地脚) spanning the scroll cleanly */}
+          <line x1={120} y1={96} x2={5480} y2={96} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2} opacity={0.48} />
+          <line x1={120} y1={844} x2={5480} y2={844} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2} opacity={0.48} />
+
+          {/* Clean delicate edge mist washes (opacity <= 0.12, zero muddy blotches over hero marks) */}
+          <InkWashCloud x={1440} y={190} startFrame={16} endFrame={120} radius={260} tone="light" opacity={0.11} seed={109} />
+          <InkWashCloud x={3460} y={200} startFrame={830} endFrame={920} radius={240} tone="light" opacity={0.11} seed={404} />
+
           {/* B01 (x=280..1500): Unrolling vertical-rl classical inquiry in WuSiLan columns + ink-drop misconception fade */}
           <g opacity={1 - seg(frame, 265, 290)}>
-            <WuSiLanColumns x={680} y={135} colWidth={150} cols={4} height={680} opacity={0.42} />
+            <WuSiLanColumns x={540} y={125} colWidth={150} cols={5} height={690} opacity={0.46} startFrame={20} endFrame={120} />
             <InkBrushText
               text={'清明何以\n总在公历'}
               orientation="vertical-rl"
@@ -282,6 +302,9 @@ const GuofengDemoScene: React.FC = () => {
               endFrame={110}
               tone="dense"
             />
+            {/* Flowing inquiry arc bridging vertical question to '阴历?' + outer classical frame rail */}
+            <InkBrushPath d="M 330 220 L 330 680" length={460} startFrame={32} endFrame={124} tone="light" strokeWidth={3.5} bleed={0.5} />
+            <DryBrushConnector d="M 940 310 Q 775 260 615 365" length={360} startFrame={106} endFrame={182} tone="mid" strokeWidth={7} />
           </g>
           <InkBrushText
             text={'阴历?'}
@@ -302,12 +325,52 @@ const GuofengDemoScene: React.FC = () => {
           {/* B02 (x=1520..2520): Lunar 354d ring vs Solar 365d bar = 11-day gap */}
           <g opacity={1 - seg(frame, 648, 658)}>
             <InkBleedRing id="b2-lunar-ring" cx={1760} cy={380} rx={155} ry={155} startFrame={308} endFrame={356} tone="mineral" />
-            {/* Crescent moon wash arc (pure geometric circle cut) */}
+            {/* Slow continuous orbital ring + 12 lunar month phase ticks + solar guide */}
+            {frame >= 306 && (
+              <g>
+                <circle
+                  cx={1760}
+                  cy={380}
+                  r={184}
+                  fill="none"
+                  stroke={GUOFENG_COLORS.mineralBlue}
+                  strokeWidth={2.6}
+                  strokeDasharray="18 14 7 12"
+                  opacity={0.44 * seg(frame, 306, 336)}
+                  transform={`rotate(${((frame - 306) * 0.24).toFixed(2)} 1760 380)`}
+                />
+                {Array.from({length: 12}, (_, mIdx) => {
+                  const mp = seg(frame, 314 + mIdx * 11, 326 + mIdx * 11);
+                  if (mp <= 0) return null;
+                  const ang = ((mIdx / 12) * Math.PI * 2) - Math.PI / 2;
+                  const bx = 1760 + Math.cos(ang) * 184;
+                  const by = 380 + Math.sin(ang) * 184;
+                  return (
+                    <circle
+                      key={mIdx}
+                      cx={bx.toFixed(1)}
+                      cy={by.toFixed(1)}
+                      r={(5.5 * mp).toFixed(2)}
+                      fill={mIdx % 3 === 0 ? GUOFENG_COLORS.vermilion : GUOFENG_COLORS.mineralBlue}
+                      opacity={0.78 * mp}
+                    />
+                  );
+                })}
+                <path
+                  d={`M 1970 380 L ${(1970 + 410 * seg(frame, 345, 448)).toFixed(1)} 380`}
+                  stroke={GUOFENG_COLORS.ruleLine}
+                  strokeWidth={3}
+                  strokeDasharray="10 8"
+                  opacity={0.75 * seg(frame, 345, 370)}
+                />
+              </g>
+            )}
             {frame >= 332 ? (
               <path
                 d="M 1760 270 A 110 110 0 1 1 1760 490 A 75 110 0 1 0 1760 270 Z"
                 fill={GUOFENG_COLORS.mineralBlue}
-                fillOpacity={0.28 * seg(frame, 332, 370)}
+                fillOpacity={0.28 * moonP}
+                transform={`translate(1760 380) scale(${breathe(22, frame, 0.025, 0.7)}) translate(-1760 -380)`}
               />
             ) : null}
             <InkBrushText text="阴历 354 日" x={1760} y={595} size={66} align="center" startFrame={348} endFrame={412} tone="mineral" />
@@ -319,7 +382,7 @@ const GuofengDemoScene: React.FC = () => {
 
           <DryBrushConnector d="M 2410 475 Q 2560 410 2700 465" length={320} startFrame={620} endFrame={668} tone="heavy" strokeWidth={9} />
 
-          {/* B03 (x=2560..3460): Farming must follow solar declination, not lunar drift */}
+          {/* B03 (x=2560..3460): Farming must follow solar declination + animated gnomon shadow scale (圭表日影) */}
           <g opacity={1 - seg(frame, 873, 883)}>
             <InkBrushText
               text={'农时唯认\n太阳冷暖'}
@@ -332,7 +395,45 @@ const GuofengDemoScene: React.FC = () => {
               tone="dense"
             />
             <DryBrushConnector d="M 2710 250 L 2710 730" length={490} startFrame={720} endFrame={765} tone="heavy" strokeWidth={10} />
+            {/* Animated solar gnomon shadow indicator sweeping along ruler across B03 (continuous motion past f816!) */}
+            {frame >= 735 && (
+              <g>
+                {[0, 1, 2, 3, 4].map((idx) => {
+                  const tickY = 300 + idx * 92;
+                  const tickP = seg(frame, 735 + idx * 14, 755 + idx * 14);
+                  return (
+                    <line
+                      key={idx}
+                      x1={2710}
+                      y1={tickY}
+                      x2={2710 + (idx === 2 ? 44 : 28) * tickP}
+                      y2={tickY}
+                      stroke={GUOFENG_COLORS.inkHeavy}
+                      strokeWidth={idx === 2 ? 4.5 : 3}
+                      strokeLinecap="round"
+                      opacity={0.78 * tickP}
+                    />
+                  );
+                })}
+                <line
+                  x1={2710}
+                  y1={280 + gnomonShadowP * 400}
+                  x2={2774}
+                  y2={280 + gnomonShadowP * 400}
+                  stroke={GUOFENG_COLORS.vermilion}
+                  strokeWidth={5}
+                  strokeLinecap="round"
+                />
+                <circle
+                  cx={2774}
+                  cy={280 + gnomonShadowP * 400}
+                  r={10 * breathe(77, frame, 0.14, 1.4)}
+                  fill={GUOFENG_COLORS.vermilion}
+                />
+              </g>
+            )}
             <InkBrushText text="不按月相" x={2860} y={670} size={66} align="center" startFrame={772} endFrame={816} tone="mid" />
+            <InkBrushPath d="M 2730 762 L 2995 762" length={280} startFrame={812} endFrame={856} tone="vermilion" strokeWidth={6} />
           </g>
 
           {/* Bridge ink bloom into B04 ecliptic geometry */}
@@ -341,9 +442,10 @@ const GuofengDemoScene: React.FC = () => {
           {/* B04 (x=3480..4460): 360° Ecliptic Ring split every 15° */}
           <InkBleedRing id="b4-ecliptic" cx={3960} cy={430} rx={210} ry={210} startFrame={896} endFrame={950} tone="dense" />
           {frame >= 945 && (
-            <g transform="translate(3960 430)">
+            <g transform={`translate(3960 430) scale(${eclipticGlow})`}>
               {Array.from({length: eclipticTicks}, (_, i) => {
-                const reveal = seg(frame, 945 + i * 3, 956 + i * 3);
+                const rawRev = seg(frame, 945 + i * 3, 956 + i * 3);
+                const reveal = 0.78 * rawRev + 0.22 * EASE.standard(rawRev);
                 const quarter = i % 6 === 0;
                 return (
                   <g key={i} transform={`rotate(${i * 15})`} opacity={reveal}>
@@ -360,7 +462,7 @@ const GuofengDemoScene: React.FC = () => {
               })}
               <g transform={`rotate(${solarAngle})`}>
                 <path d="M 0 0 V -192" stroke={GUOFENG_COLORS.inkHeavy} strokeWidth={5} />
-                <circle cy={-192} r={12} fill={GUOFENG_COLORS.vermilion} />
+                <circle cy={-192} r={12 * breathe(99, frame, 0.12, 1.4)} fill={GUOFENG_COLORS.vermilion} />
               </g>
             </g>
           )}
@@ -397,7 +499,7 @@ export const {Root} = defineFilm({
   defaultTimeline: DEFAULT_TIMELINE,
   collectHanziChars: ({manifest}) => [...manifest.texts.map((line) => line.text), '阳历定气', '无中置闰'],
   buildManifest: ({timeline, manifest}) => {
-    const camAt = (f: number) => cameraAt(f, CAM_KEYS);
+    const camAt = (f: number) => scrollCamAt(f);
 
     manifest.event({frame: 1, type: 'scroll_unroll', gain: 0.72, duration: 1.25, pan: -0.15});
     emitBrushLineEvents(manifest, {
