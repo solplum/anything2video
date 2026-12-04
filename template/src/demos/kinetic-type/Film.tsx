@@ -1,9 +1,15 @@
 import React from 'react';
 import {
+  EASE,
   FONT_SANS,
+  breathe,
+  cameraPath,
   defineFilm,
+  drift,
   seg,
   useFilm,
+  withHandheld,
+  type CameraPathKey,
   type ScriptJson,
   type Timeline,
 } from '../../core';
@@ -228,7 +234,7 @@ const DEFAULT_TIMELINE: Timeline = {
 };
 
 const KineticDemoScene: React.FC = () => {
-  const {frame, time} = useFilm();
+  const {frame, time, timeline} = useFilm();
   const b1 = time.beat('B01');
   const b2 = time.beat('B02');
   const b3 = time.beat('B03');
@@ -251,200 +257,239 @@ const KineticDemoScene: React.FC = () => {
   const fHeart = time.mark('心跳', {beatId: 'B06'});
 
   let polarity: 'cream' | 'ink' | 'vermilion' = 'cream';
-  if (frame >= b2.from && frame < b3.from) polarity = 'ink';
-  else if (frame >= b3.from && frame < b4.from) polarity = 'vermilion';
-  else if (frame >= b4.from && frame < b5.from) polarity = 'cream';
-  else if (frame >= b5.from && frame < b6.from) polarity = 'ink';
-  else if (frame >= b6.from) polarity = 'cream';
+  if (frame >= b2.from && frame < b3.from + 6) polarity = 'ink';
+  else if (frame >= b3.from + 6 && frame < b4.from) polarity = 'vermilion';
+  else if (frame >= b4.from && frame < b5.from + 6) polarity = 'cream';
+  else if (frame >= b5.from + 6 && frame < b6.from + 6) polarity = 'ink';
+  else if (frame >= b6.from + 6) polarity = 'cream';
+
+  const camKeys: CameraPathKey[] = [
+    {frame: 1, cx: 960, cy: 445, zoom: 1.06},
+    {frame: fHuman - 6, cx: 944, cy: 438, zoom: 1.0},
+    {frame: b2.from - 1, cx: 974, cy: 452, zoom: 1.09},
+    {frame: b2.from, cx: 960, cy: 445, zoom: 0.98},
+    {frame: fEarth - 6, cx: 978, cy: 455, zoom: 1.11},
+    {frame: b3.from, cx: 946, cy: 440, zoom: 1.0},
+    {frame: f1967 + 24, cx: 974, cy: 452, zoom: 1.09},
+    {frame: b4.from, cx: 960, cy: 445, zoom: 1.0},
+    {frame: f91bStart - 90, cx: 946, cy: 436, zoom: 1.07},
+    {frame: f91bStart + 18, cx: 960, cy: 448, zoom: 0.98},
+    {frame: b5.from - 1, cx: 976, cy: 455, zoom: 1.1},
+    {frame: b5.from, cx: 944, cy: 438, zoom: 0.98},
+    {frame: fSplit - 6, cx: 970, cy: 452, zoom: 1.07},
+    {frame: fGps - 14, cx: 954, cy: 442, zoom: 1.14},
+    {frame: b6.from - 1, cx: 954, cy: 442, zoom: 1.02},
+    {frame: b6.from, cx: 944, cy: 440, zoom: 1.16},
+    {frame: timeline.totalFrames, cx: 974, cy: 454, zoom: 0.96},
+  ];
+  const cam = withHandheld(cameraPath(frame, camKeys), 'kinetic-cam', frame, {amp: 6, rotDeg: 0.35, freq: 0.45});
+  const heartBreath = breathe('kt-heart', frame, 0.026, 0.46);
+  const heartDrift = drift('kt-heart-d', frame, {amp: 7, rotAmp: 0, freq: 0.4});
 
   return (
-    <KineticScene polarity={polarity}>
-      {/* B01: Cream — SyllableSlam + ScaleLadder */}
-      {frame < b2.from ? (
-        <>
-          <SyllableSlam
-            polarity="cream"
-            words={[
-              {text: '一', frame: Math.max(8, fSec - 12)},
-              {text: '秒', frame: Math.max(12, fSec - 4), accent: true},
-              {text: '钟', frame: fSec + 2},
-            ]}
-            fontSize={290}
-            y={420}
-            exitFrame={fHuman - 2}
-          />
-          <ScaleLadder
-            polarity="cream"
-            eyebrow="定义时间"
-            heroText="400 年"
-            subText="人类为锁死这一秒走过的路"
-            startFrame={fHuman + 4}
-            subFrame={fYears - 8}
-            exitFrame={b2.from - 6}
-            heroSize={250}
-            subSize={54}
-            align="center"
-          />
-        </>
-      ) : null}
+    <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
+      <KineticScene polarity={polarity} cam={cam}>
+        {/* B01: Cream — SyllableSlam + ScaleLadder */}
+        {frame < b2.from ? (
+          <>
+            <SyllableSlam
+              polarity="cream"
+              words={[
+                {text: '一', frame: Math.max(4, fSec - 28)},
+                {text: '秒', frame: Math.max(12, fSec - 4), accent: true},
+                {text: '钟', frame: fSec + 2},
+              ]}
+              fontSize={290}
+              y={420}
+              exitFrame={fHuman - 4}
+            />
+            <ScaleLadder
+              polarity="cream"
+              eyebrow="定义时间"
+              heroText="400 年"
+              subText="人类为锁死这一秒走过的路"
+              startFrame={fHuman - 4}
+              subFrame={fYears - 8}
+              heroSize={250}
+              subSize={54}
+              align="center"
+            />
+          </>
+        ) : null}
 
-      {/* B02: Ink — BeatCounter(86400) + WordSplitStack */}
-      {frame >= b2.from && frame < b3.from + 12 ? (
-        <>
-          <BeatCounter
-            polarity="ink"
-            label="平均太阳日拆分"
-            fromValue={1000}
-            targetValue={86400}
-            suffix=" 份"
-            startFrame={b2.from + 6}
-            settleFrame={f86400 + 8}
-            exitFrame={fEarth - 10}
-            fontSize={210}
-            labelSize={52}
-            y={430}
-          />
-          <WordSplitStack
-            polarity="ink"
-            mode="stack"
-            leftOrTop="地球在减速"
-            rightOrBottom="每天都会产生偏差"
-            startFrame={fEarth - 2}
-            splitFrame={fSlow}
-            exitFrame={b3.from}
-            heroSize={195}
-            subSize={56}
-            y={430}
-          />
-        </>
-      ) : null}
+        {/* B02: Ink — BeatCounter(86400) + WordSplitStack */}
+        {frame >= b2.from && frame < b3.from + 6 ? (
+          <>
+            <BeatCounter
+              polarity="ink"
+              label="平均太阳日拆分"
+              subLabel="每一份叫作一秒 · 靠地球自转报时"
+              subLabelFrame={f86400 + 34}
+              fromValue={1000}
+              targetValue={86400}
+              suffix=" 份"
+              startFrame={b2.from}
+              settleFrame={f86400 + 8}
+              exitFrame={fEarth - 4}
+              fontSize={265}
+              labelSize={56}
+              y={430}
+            />
+            <WordSplitStack
+              polarity="ink"
+              mode="stack"
+              leftOrTop="地球在减速"
+              rightOrBottom="每天都会产生偏差"
+              startFrame={fEarth - 4}
+              splitFrame={fSlow}
+              heroSize={195}
+              subSize={56}
+              y={430}
+            />
+          </>
+        ) : null}
 
-      {/* B03: Vermilion via BandWipe + CounterAperture zoom through '0' */}
-      <BandWipe startFrame={b3.from - 6} endFrame={b3.from + 6} bandColor={KINETIC_COLORS.vermilion} />
-      {frame >= b3.from && frame < b4.from ? (
-        <>
-          <ScaleLadder
-            polarity="vermilion"
-            eyebrow="1967 · 基准改写"
-            heroText="钻进原子"
-            subText="告别不稳定的地球自转"
-            startFrame={b3.from + 6}
-            subFrame={b3.from + 18}
-            exitFrame={f1967 + 20}
-            heroSize={220}
-            subSize={54}
-            align="left"
-          />
-          <CounterAperture
-            glyph="O"
-            startFrame={f1967 + 26}
-            zoomStart={f1967 + 36}
-            zoomEnd={b4.from - 1}
-            outerColor={KINETIC_COLORS.ink}
-            innerColor={KINETIC_COLORS.cream}
-            baseSize={460}
-          />
-        </>
-      ) : null}
+        {/* B03: Vermilion via BandWipe + CounterAperture zoom through '0' */}
+        <BandWipe startFrame={b3.from - 6} endFrame={b3.from + 6} bandColor={KINETIC_COLORS.vermilion} />
+        {frame >= b3.from && frame < b4.from ? (
+          <>
+            <ScaleLadder
+              polarity="vermilion"
+              eyebrow="1967 · 基准改写"
+              heroText="钻进原子"
+              subText="告别不稳定的地球自转"
+              startFrame={b3.from}
+              subFrame={b3.from + 14}
+              exitFrame={f1967 + 18}
+              heroSize={220}
+              subSize={54}
+              align="left"
+            />
+            <CounterAperture
+              glyph="O"
+              startFrame={f1967 + 18}
+              zoomStart={f1967 + 36}
+              zoomEnd={b4.from}
+              outerColor={KINETIC_COLORS.ink}
+              innerColor={KINETIC_COLORS.cream}
+              baseSize={460}
+            />
+          </>
+        ) : null}
 
-      {/* B04: Cream — Cs-133 + BeatCounter(9,192,631,770) */}
-      {frame >= b4.from && frame < b5.from + 12 ? (
-        <>
-          <ScaleLadder
-            polarity="cream"
-            eyebrow="国际单位制核心"
-            heroText="Cs-133"
-            subText="电子跃迁发出极其稳定的波"
-            startFrame={b4.from + 4}
-            subFrame={fCs + 10}
-            exitFrame={f91bStart - 92}
-            heroSize={240}
-            subSize={54}
-            align="center"
-          />
-          <BeatCounter
-            polarity="cream"
-            label="铯-133 原子连续振动周期"
-            fromValue={9100000000}
-            targetValue={9192631770}
-            startFrame={f91bStart - 82}
-            settleFrame={f91bStart + 18}
-            exitFrame={b5.from}
-            fontSize={148}
-            labelSize={52}
-            y={440}
-          />
-        </>
-      ) : null}
+        {/* B04: Cream — Cs-133 + BeatCounter(9,192,631,770) */}
+        {frame >= b4.from && frame < b5.from + 6 ? (
+          <>
+            <ScaleLadder
+              polarity="cream"
+              eyebrow="国际单位制核心"
+              heroText="Cs-133"
+              subText="电子跃迁发出极其稳定的波"
+              startFrame={b4.from}
+              subFrame={fCs + 10}
+              exitFrame={f91bStart - 90}
+              heroSize={240}
+              subSize={54}
+              align="center"
+            />
+            <BeatCounter
+              polarity="cream"
+              label="铯-133 原子连续振动周期"
+              fromValue={9100000000}
+              targetValue={9192631770}
+              startFrame={f91bStart - 90}
+              settleFrame={f91bStart + 18}
+              fontSize={165}
+              labelSize={54}
+              y={440}
+            />
+          </>
+        ) : null}
 
-      {/* B05: Ink via BandWipe — WordSplitStack(split) + ScaleLadder */}
-      <BandWipe startFrame={b5.from - 6} endFrame={b5.from + 6} bandColor={KINETIC_COLORS.ink} direction="left" />
-      {frame >= b5.from && frame < b6.from + 12 ? (
-        <>
-          <WordSplitStack
-            polarity="ink"
-            mode="split"
-            leftOrTop="一"
-            rightOrBottom="秒"
-            centerInsert="ms · µs · ns"
-            startFrame={b5.from + 6}
-            splitFrame={fSplit}
-            exitFrame={fGps - 14}
-            heroSize={230}
-            subSize={64}
-            y={420}
-          />
-          <ScaleLadder
-            polarity="ink"
-            eyebrow="现实精度"
-            heroText="每毫秒"
-            subText="卫星定位都在校准这个节拍"
-            startFrame={fGps - 10}
-            subFrame={fGps + 8}
-            exitFrame={b6.from}
-            heroSize={240}
-            subSize={56}
-            align="left"
-          />
-        </>
-      ) : null}
+        {/* B05: Ink via BandWipe — WordSplitStack(split) + ScaleLadder */}
+        <BandWipe startFrame={b5.from - 6} endFrame={b5.from + 6} bandColor={KINETIC_COLORS.ink} direction="left" />
+        {frame >= b5.from && frame < b6.from + 6 ? (
+          <>
+            <WordSplitStack
+              polarity="ink"
+              mode="split"
+              leftOrTop="一"
+              rightOrBottom="秒"
+              centerInsert="ms · µs · ns"
+              startFrame={b5.from}
+              splitFrame={fSplit - 20}
+              exitFrame={fGps - 14}
+              heroSize={330}
+              subSize={72}
+              y={420}
+            />
+            <ScaleLadder
+              polarity="ink"
+              eyebrow="现实精度"
+              heroText="每毫秒"
+              subText="卫星定位都在校准这个节拍"
+              startFrame={fGps - 14}
+              subFrame={fGps + 8}
+              heroSize={240}
+              subSize={56}
+              align="left"
+            />
+          </>
+        ) : null}
 
-      {/* B06: Cream via BandWipe — 1s Finale */}
-      <BandWipe startFrame={b6.from - 6} endFrame={b6.from + 6} bandColor={KINETIC_COLORS.cream} />
-      {frame >= b6.from ? (
-        <>
-          <SyllableSlam
-            polarity="cream"
-            words={[
-              {text: '1', frame: fFinal},
-              {text: 's', frame: fFinal + 10, accent: true},
-            ]}
-            fontSize={340}
-            y={330}
-          />
-          {frame >= fHeart ? (
-            <div
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: 560,
-                width: 1920,
-                textAlign: 'center',
-                fontFamily: FONT_SANS,
-                fontWeight: 800,
-                fontSize: 56,
-                color: KINETIC_COLORS.ink,
-                transform: `translateY(${((1 - seg(frame, fHeart, fHeart + 10)) * 28).toFixed(1)}px)`,
-              }}
-            >
-              原子的心跳 · 分毫不差
-            </div>
-          ) : null}
-        </>
-      ) : null}
+        {/* B06: Cream via BandWipe — 1s Finale */}
+        <BandWipe startFrame={b6.from - 6} endFrame={b6.from + 6} bandColor={KINETIC_COLORS.cream} />
+        {frame >= b6.from ? (
+          <>
+            <SyllableSlam
+              polarity="cream"
+              words={[
+                {text: '1', frame: b6.from},
+                {text: 's', frame: fFinal + 10, accent: true},
+              ]}
+              fontSize={360}
+              y={305}
+            />
+            {frame >= b6.from + 14 ? (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 525,
+                  width: 1920,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 20,
+                  transform: `translate(${heartDrift.dx.toFixed(1)}px, ${(heartDrift.dy + (1 - EASE.emphasizedDecel(seg(frame, b6.from + 14, b6.from + 26))) * 32).toFixed(1)}px) scale(${heartBreath.toFixed(4)})`,
+                }}
+              >
+                <div
+                  style={{
+                    height: 4,
+                    width: Math.round(1080 * EASE.emphasizedDecel(seg(frame, b6.from + 14, b6.from + 34))),
+                    backgroundColor: KINETIC_COLORS.vermilion,
+                  }}
+                />
+                <div
+                  style={{
+                    fontFamily: FONT_SANS,
+                    fontWeight: 800,
+                    fontSize: 60,
+                    color: KINETIC_COLORS.ink,
+                    transform: `translateY(${((1 - EASE.emphasizedDecel(seg(frame, fHeart - 18, fHeart - 4))) * 22 * (frame >= fHeart - 18 ? 1 : 0)).toFixed(1)}px)`,
+                  }}
+                >
+                  {frame >= fHeart - 18 ? '原子的心跳 · 分毫不差' : '从此不再仰望太阳'}
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </KineticScene>
 
       <KineticSubtitles polarity={polarity} highlights={[{text: '一秒', role: 'A'}]} emphasis={['原子', '铯 133']} />
-    </KineticScene>
+    </div>
   );
 };
 

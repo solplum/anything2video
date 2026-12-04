@@ -1,21 +1,34 @@
 import React from 'react';
 import {
-  FONT_NUM,
+  EASE,
   FONT_SANS,
   FONT_SERIF,
   ManifestBuilder,
+  SPRING,
+  breathe,
   cameraCssTransform,
   clamp01,
   coverZoom,
-  easeInExpo,
+  drift,
   easeOutExpo,
   seg,
-  springClosed,
+  springTo,
+  stagger,
   useFilm,
   zlerp,
   type CameraState,
+  type TimeHelper,
 } from '../../core';
 import {KINETIC_COLORS, getScreenPolarity, type PolarityMode} from './palette';
+
+function beatPulse(frame: number, startFrame: number, time: TimeHelper, pulseFrames = 7): number {
+  const hit = time.isOnBeat(frame, 0, 'beat')
+    ? frame
+    : time.beatsIn(Math.max(startFrame, frame - pulseFrames + 1), frame - 1, 'beat').at(-1);
+  if (hit === undefined) return 0;
+  const u = clamp01((frame - hit) / pulseFrames);
+  return (1 - u) * (1 - u);
+}
 
 export function registerKineticBlock(
   manifest: ManifestBuilder,
@@ -93,7 +106,7 @@ export const KineticScene: React.FC<{
   );
 };
 
-/** Native move 1: Syllable/word slam keyed to exact speech timestamps (entrance 0.3-0.4s, exit ~0.18s) */
+/** Native move 1: Syllable/word slam keyed to exact speech timestamps (staggered glyphs + fast emphasized exit) */
 export const SyllableSlam: React.FC<{
   words: Array<{
     text: string;
@@ -109,13 +122,16 @@ export const SyllableSlam: React.FC<{
   polarity: PolarityMode;
   serif?: boolean;
 }> = ({words, x, y, gap = 28, fontSize = 240, exitFrame, polarity, serif = false}) => {
-  const {frame, fps, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
   const centered = x === undefined || x === width / 2;
   const pal = getScreenPolarity(polarity);
-  const exitDur = Math.round(0.18 * fps); // ~5-6 frames fast exit
-
+  const exitDur = Math.max(5, Math.round(0.2 * fps)); // ~6 frames crisp exit
   if (exitFrame !== undefined && frame > exitFrame + exitDur) return null;
-  const exitP = exitFrame !== undefined && frame >= exitFrame ? easeInExpo(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const exitP = exitFrame !== undefined && frame >= exitFrame ? EASE.emphasizedAccel(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const firstFrame = words[0]?.frame ?? 1;
+  const holdBreath = breathe('kt-slam', frame, 0.028, 0.48, fps);
+  const holdDrift = drift('kt-slam-d', frame, {amp: 8, rotAmp: 0, freq: 0.42, fps});
+  const bp = beatPulse(frame, firstFrame, time);
 
   return (
     <div
@@ -124,7 +140,7 @@ export const SyllableSlam: React.FC<{
         left: 0,
         top: y ?? Math.round(410 * safeBottom / 910),
         width,
-        transform: `translateY(${(-50 - exitP * 32).toFixed(2)}%) scale(${(1 - exitP * 0.14).toFixed(4)})`,
+        transform: `translate(${holdDrift.dx.toFixed(1)}px, calc(-50% + ${(holdDrift.dy - exitP * 165).toFixed(1)}px)) scale(${((holdBreath + bp * 0.042) * (1 - exitP * 0.08)).toFixed(4)})`,
         opacity: 1 - exitP,
         display: 'flex',
         justifyContent: centered ? 'center' : 'flex-start',
@@ -136,29 +152,37 @@ export const SyllableSlam: React.FC<{
     >
       {words.map((w, idx) => {
         if (frame < w.frame) return null;
-        const sec = (frame - w.frame) / fps;
-        const p = clamp01(springClosed(sec, 22, 0.76));
-        const sc = 1.48 - 0.48 * p;
-        const ty = (1 - easeOutExpo(seg(frame, w.frame, w.frame + 10))) * 46;
         const fs = w.fontSize ?? fontSize;
+        const glyphs = Array.from(w.text);
         return (
-          <div key={idx} style={{overflow: 'hidden', padding: '8px 4px'}}>
-            <span
-              style={{
-                display: 'inline-block',
-                fontFamily: serif ? FONT_SERIF : FONT_SANS,
-                fontWeight: 900,
-                fontSize: fs,
-                lineHeight: 1.05,
-                letterSpacing: '-0.03em',
-                color: w.accent ? pal.accent : pal.fg,
-                transform: `translateY(${ty.toFixed(1)}px) scale(${sc.toFixed(4)})`,
-                transformOrigin: '50% 65%',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {w.text}
-            </span>
+          <div key={idx} style={{display: 'flex', alignItems: 'baseline'}}>
+            {glyphs.map((ch, gIdx) => {
+              const offsetF = stagger(gIdx, glyphs.length, {spread: Math.min(8, 2.5 * Math.max(1, glyphs.length - 1))});
+              const gf = w.frame + offsetF;
+              if (frame < gf) return null;
+              const sc = springTo(frame, gf, 1.38, 1, SPRING.snappy, fps);
+              const ty = (1 - EASE.emphasizedDecel(seg(frame, gf, gf + 9))) * 48;
+              return (
+                <div key={gIdx} style={{overflow: 'hidden', padding: '8px 2px'}}>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      fontFamily: serif ? FONT_SERIF : FONT_SANS,
+                      fontWeight: 900,
+                      fontSize: fs,
+                      lineHeight: 1.05,
+                      letterSpacing: '-0.03em',
+                      color: w.accent ? pal.accent : pal.fg,
+                      transform: `translateY(${ty.toFixed(1)}px) scale(${sc.toFixed(4)})`,
+                      transformOrigin: '50% 65%',
+                      whiteSpace: 'pre',
+                    }}
+                  >
+                    {ch}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         );
       })}
@@ -278,15 +302,18 @@ export const WordSplitStack: React.FC<{
   y,
   polarity,
 }) => {
-  const {frame, fps, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
   const top = y ?? Math.round(400 * safeBottom / 910);
   const pal = getScreenPolarity(polarity);
-  const exitDur = Math.round(0.18 * fps);
+  const exitDur = Math.max(5, Math.round(0.22 * fps));
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
 
-  const enterP = easeOutExpo(seg(frame, startFrame, startFrame + 11));
-  const splitP = easeOutExpo(seg(frame, splitFrame, splitFrame + 12));
-  const exitP = exitFrame !== undefined && frame >= exitFrame ? easeInExpo(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const enterP = EASE.emphasizedDecel(seg(frame, startFrame, startFrame + 8));
+  const splitP = EASE.emphasizedDecel(seg(frame, splitFrame, splitFrame + 12));
+  const exitP = exitFrame !== undefined && frame >= exitFrame ? EASE.emphasizedAccel(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const holdBreath = breathe('kt-split', frame, 0.028, 0.46, fps);
+  const holdDrift = drift('kt-split-d', frame, {amp: 8, rotAmp: 0, freq: 0.42, fps});
+  const bp = beatPulse(frame, startFrame, time);
 
   if (mode === 'split') {
     const gap = splitP * (centerInsert ? Math.max(260, centerInsert.length * subSize * 1.15) : 180);
@@ -297,54 +324,64 @@ export const WordSplitStack: React.FC<{
           left: 0,
           top,
           width,
-          transform: `translateY(-50%) scale(${(1 - exitP * 0.1).toFixed(4)})`,
-          opacity: 1 - exitP,
+          transform: `translate(${holdDrift.dx.toFixed(1)}px, calc(-50% + ${(holdDrift.dy + (1 - enterP) * 145 - exitP * 165).toFixed(1)}px)) scale(${((holdBreath + bp * 0.038) * (1 - exitP * 0.08)).toFixed(4)})`,
+          opacity: enterP * (1 - exitP),
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: 'center',
+          gap: 18,
           pointerEvents: 'none',
         }}
       >
-        <span
-          style={{
-            fontFamily: FONT_SANS,
-            fontWeight: 900,
-            fontSize: heroSize,
-            color: pal.fg,
-            transform: `translateX(${(-gap * 0.5 + (1 - enterP) * -40).toFixed(1)}px)`,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {leftOrTop}
-        </span>
-        {centerInsert && splitP > 0.05 ? (
+        <div style={{position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
           <span
             style={{
-              position: 'absolute',
               fontFamily: FONT_SANS,
-              fontWeight: 800,
-              fontSize: subSize,
-              color: pal.accent,
-              transform: `scale(${(0.5 + 0.5 * splitP).toFixed(3)})`,
-              opacity: splitP,
+              fontWeight: 900,
+              fontSize: heroSize,
+              color: pal.fg,
+              transform: `translateX(${(-gap * 0.5 + (1 - enterP) * -40).toFixed(1)}px)`,
               whiteSpace: 'nowrap',
             }}
           >
-            {centerInsert}
+            {leftOrTop}
           </span>
-        ) : null}
-        <span
+          {centerInsert && splitP > 0.05 ? (
+            <span
+              style={{
+                position: 'absolute',
+                fontFamily: FONT_SANS,
+                fontWeight: 800,
+                fontSize: subSize,
+                color: pal.accent,
+                transform: `scale(${(0.5 + 0.5 * splitP).toFixed(3)})`,
+                opacity: splitP,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {centerInsert}
+            </span>
+          ) : null}
+          <span
+            style={{
+              fontFamily: FONT_SANS,
+              fontWeight: 900,
+              fontSize: heroSize,
+              color: pal.fg,
+              transform: `translateX(${(gap * 0.5 + (1 - enterP) * 40).toFixed(1)}px)`,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {rightOrBottom}
+          </span>
+        </div>
+        <div
           style={{
-            fontFamily: FONT_SANS,
-            fontWeight: 900,
-            fontSize: heroSize,
-            color: pal.fg,
-            transform: `translateX(${(gap * 0.5 + (1 - enterP) * 40).toFixed(1)}px)`,
-            whiteSpace: 'nowrap',
+            height: 4,
+            width: Math.round((360 + gap * 1.1) * enterP),
+            backgroundColor: pal.accent,
           }}
-        >
-          {rightOrBottom}
-        </span>
+        />
       </div>
     );
   }
@@ -356,8 +393,8 @@ export const WordSplitStack: React.FC<{
         left: 0,
         top,
         width,
-        transform: `translateY(-50%) scale(${(1 - exitP * 0.1).toFixed(4)})`,
-        opacity: 1 - exitP,
+        transform: `translate(${holdDrift.dx.toFixed(1)}px, calc(-50% + ${(holdDrift.dy + (1 - enterP) * 145 - exitP * 165).toFixed(1)}px)) scale(${((holdBreath + bp * 0.038) * (1 - exitP * 0.08)).toFixed(4)})`,
+        opacity: enterP * (1 - exitP),
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -399,7 +436,7 @@ export const WordSplitStack: React.FC<{
   );
 };
 
-/** Native move 4: Full-screen solid band wipe sweeping to flip polarity */
+/** Native move 4: Full-screen solid band wipe sweeping to flip polarity (overbleeds camera handheld margin) */
 export const BandWipe: React.FC<{
   startFrame: number;
   endFrame: number;
@@ -408,17 +445,18 @@ export const BandWipe: React.FC<{
 }> = ({startFrame, endFrame, bandColor, direction = 'right'}) => {
   const {frame, width = 1920, height = 1080} = useFilm();
   if (frame < startFrame || frame > endFrame) return null;
-  const p = easeOutExpo(seg(frame, startFrame, endFrame));
-  const bandWidth = width * p;
-  const left = direction === 'right' ? 0 : width - bandWidth;
+  const p = EASE.glide(seg(frame, startFrame, endFrame));
+  const totalW = width + 160;
+  const bandWidth = totalW * p;
+  const left = direction === 'right' ? -80 : width + 80 - bandWidth;
   return (
     <div
       style={{
         position: 'absolute',
         left,
-        top: 0,
+        top: -80,
         width: bandWidth,
-        height,
+        height: height + 160,
         backgroundColor: bandColor,
         pointerEvents: 'none',
       }}
@@ -450,15 +488,19 @@ export const ScaleLadder: React.FC<{
   polarity,
   align = 'left',
 }) => {
-  const {frame, fps, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
   const margin = align === 'left' ? Math.round(140 * width / 1920) : 0;
   const pal = getScreenPolarity(polarity);
-  const exitDur = Math.round(0.18 * fps);
+  const exitDur = Math.max(5, Math.round(0.22 * fps));
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
 
-  const pHero = easeOutExpo(seg(frame, startFrame, startFrame + 11));
-  const pSub = easeOutExpo(seg(frame, subFrame, subFrame + 10));
-  const exitP = exitFrame !== undefined && frame >= exitFrame ? easeInExpo(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const pHero = EASE.emphasizedDecel(seg(frame, startFrame, startFrame + 11));
+  const pSub = EASE.emphasizedDecel(seg(frame, subFrame, subFrame + 10));
+  const exitP = exitFrame !== undefined && frame >= exitFrame ? EASE.emphasizedAccel(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const holdBreath = breathe('kt-ladder', frame, 0.026, 0.44, fps);
+  const holdDrift = drift('kt-ladder-d', frame, {amp: 8, rotAmp: 0, freq: 0.38, fps});
+  const bp = beatPulse(frame, startFrame, time);
+  const glyphs = Array.from(heroText);
 
   return (
     <div
@@ -468,8 +510,9 @@ export const ScaleLadder: React.FC<{
         top: Math.round(190 * safeBottom / 910),
         width: width - 2 * margin,
         textAlign: align,
-        opacity: 1 - exitP,
-        transform: `translateY(${(-exitP * 28).toFixed(1)}px)`,
+        opacity: Math.min(1, pHero * 1.4) * (1 - exitP),
+        transform: `translate(${holdDrift.dx.toFixed(1)}px, ${(holdDrift.dy + (1 - pHero) * 145 - exitP * 175).toFixed(1)}px) scale(${(holdBreath + bp * 0.035).toFixed(4)})`,
+        transformOrigin: align === 'left' ? '0% 45%' : '50% 45%',
         pointerEvents: 'none',
       }}
     >
@@ -491,16 +534,32 @@ export const ScaleLadder: React.FC<{
       <div style={{overflow: 'hidden'}}>
         <div
           style={{
+            display: 'inline-flex',
+            justifyContent: align === 'left' ? 'flex-start' : 'center',
             fontFamily: FONT_SANS,
             fontWeight: 900,
             fontSize: heroSize,
             lineHeight: 1.05,
             letterSpacing: '-0.03em',
             color: pal.fg,
-            transform: `translateY(${((1 - pHero) * 105).toFixed(1)}%)`,
           }}
         >
-          {heroText}
+          {glyphs.map((ch, gIdx) => {
+            const gf = startFrame + stagger(gIdx, glyphs.length, {spread: Math.min(8, 2 * Math.max(1, glyphs.length - 1))});
+            const gp = EASE.emphasizedDecel(seg(frame, gf, gf + 10));
+            return (
+              <span
+                key={gIdx}
+                style={{
+                  display: 'inline-block',
+                  whiteSpace: 'pre',
+                  transform: `translateY(${((1 - gp) * 108).toFixed(1)}%)`,
+                }}
+              >
+                {ch}
+              </span>
+            );
+          })}
         </div>
       </div>
       {/* Crisp 4px vermilion rule */}
@@ -532,7 +591,7 @@ export const ScaleLadder: React.FC<{
   );
 };
 
-/** Native move 6: Numeric counter settling on exact spoken-word frame */
+/** Native move 6: Numeric counter settling on exact spoken-word frame (uses FONT_SANS weight 900 tabular) */
 export const BeatCounter: React.FC<{
   fromValue?: number;
   targetValue: number;
@@ -540,6 +599,8 @@ export const BeatCounter: React.FC<{
   prefix?: string;
   suffix?: string;
   label: string;
+  subLabel?: string;
+  subLabelFrame?: number;
   startFrame: number;
   settleFrame: number;
   exitFrame?: number;
@@ -555,6 +616,8 @@ export const BeatCounter: React.FC<{
   prefix = '',
   suffix = '',
   label,
+  subLabel,
+  subLabelFrame,
   startFrame,
   settleFrame,
   exitFrame,
@@ -564,11 +627,12 @@ export const BeatCounter: React.FC<{
   polarity,
   accentNumber = true,
 }) => {
-  const {frame, fps, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
   const pal = getScreenPolarity(polarity);
-  const exitDur = Math.round(0.18 * fps);
+  const exitDur = Math.max(5, Math.round(0.2 * fps));
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
 
+  const enterP = EASE.emphasizedDecel(seg(frame, startFrame, startFrame + 7));
   const p = easeOutExpo(seg(frame, startFrame, settleFrame));
   const cur = fromValue + (targetValue - fromValue) * p;
   const formatted =
@@ -576,8 +640,13 @@ export const BeatCounter: React.FC<{
       ? targetValue.toLocaleString('en-US', {minimumFractionDigits: decimals, maximumFractionDigits: decimals})
       : cur.toLocaleString('en-US', {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
 
-  const lockPop = frame >= settleFrame ? 1 + 0.08 * (1 - clamp01(seg(frame, settleFrame, settleFrame + 6))) : 1;
-  const exitP = exitFrame !== undefined && frame >= exitFrame ? easeInExpo(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const lockPop = frame >= settleFrame ? springTo(frame, settleFrame, 1.09, 1, SPRING.snappy, fps) : 1;
+  const exitP = exitFrame !== undefined && frame >= exitFrame ? EASE.emphasizedAccel(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const holdBreath = breathe('kt-counter', frame, 0.028, 0.48, fps);
+  const holdDrift = drift('kt-counter-d', frame, {amp: 8, rotAmp: 0, freq: 0.42, fps});
+  const bp = beatPulse(frame, startFrame, time);
+  const sf = subLabelFrame ?? settleFrame + 14;
+  const subP = subLabel ? EASE.emphasizedDecel(seg(frame, sf, sf + 12)) : 0;
 
   return (
     <div
@@ -586,8 +655,8 @@ export const BeatCounter: React.FC<{
         left: 0,
         top: y ?? Math.round(420 * safeBottom / 910),
         width,
-        transform: `translateY(-50%) scale(${(1 - exitP * 0.1).toFixed(4)})`,
-        opacity: 1 - exitP,
+        transform: `translate(${holdDrift.dx.toFixed(1)}px, calc(-50% + ${(holdDrift.dy + (1 - enterP) * 155 - exitP * 170).toFixed(1)}px)) scale(${((holdBreath + bp * 0.042) * (1 - exitP * 0.08)).toFixed(4)})`,
+        opacity: enterP * (1 - exitP),
         textAlign: 'center',
         pointerEvents: 'none',
       }}
@@ -606,7 +675,7 @@ export const BeatCounter: React.FC<{
       </div>
       <div
         style={{
-          fontFamily: FONT_NUM,
+          fontFamily: FONT_SANS,
           fontWeight: 900,
           fontSize,
           lineHeight: 1.0,
@@ -620,6 +689,29 @@ export const BeatCounter: React.FC<{
         {formatted}
         {suffix}
       </div>
+      <div
+        style={{
+          height: 4,
+          width: `${Math.round((0.18 + 0.24 * p + bp * 0.06) * 100)}%`,
+          backgroundColor: pal.fg,
+          margin: '20px auto 0',
+        }}
+      />
+      {subLabel && frame >= sf ? (
+        <div
+          style={{
+            marginTop: 20,
+            fontFamily: FONT_SANS,
+            fontWeight: 700,
+            fontSize: Math.max(44, Math.round(labelSize * 0.92)),
+            color: pal.fg,
+            opacity: subP,
+            transform: `translateY(${((1 - subP) * 28).toFixed(1)}px)`,
+          }}
+        >
+          {subLabel}
+        </div>
+      ) : null}
     </div>
   );
 };
