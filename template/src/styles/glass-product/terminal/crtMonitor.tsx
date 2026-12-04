@@ -32,7 +32,10 @@ export const CrtMonitorStage: React.FC<{
   const totalFrames = timeline.totalFrames;
   const screenTop = 18;
   const screenBottom = safeBottom - 10;
-  const sweepY = ((frame * 7) % (screenBottom - screenTop + 80)) - 80;
+  const bandH = screenBottom - screenTop + 120;
+  const sweepY = ((frame * 7.5) % bandH) - 100;
+  const sweepY2 = (((frame * 4.2) + 340) % bandH) - 100;
+  const gridGlow = 0.035 + 0.015 * Math.sin(frame * 0.14);
 
   // Classic CRT collapse: leave one dim dot on the final authored frame
   let scaleX = 1;
@@ -119,15 +122,26 @@ export const CrtMonitorStage: React.FC<{
           {children}
         </div>
 
-        {/* Moving subtle phosphor raster refresh band */}
+        {/* Moving primary + secondary phosphor raster refresh bands */}
         <div
           style={{
             position: 'absolute',
             left: 0,
             right: 0,
             top: sweepY,
-            height: 90,
-            background: 'linear-gradient(180deg, transparent 0%, rgba(125, 255, 138, 0.045) 50%, transparent 100%)',
+            height: 110,
+            background: `linear-gradient(180deg, transparent 0%, rgba(125, 255, 138, ${(gridGlow + 0.025).toFixed(3)}) 50%, transparent 100%)`,
+            pointerEvents: 'none',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: sweepY2,
+            height: 64,
+            background: `linear-gradient(180deg, transparent 0%, rgba(220, 255, 226, ${gridGlow.toFixed(3)}) 50%, transparent 100%)`,
             pointerEvents: 'none',
           }}
         />

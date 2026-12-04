@@ -664,8 +664,9 @@ function buildManifest({manifest, time}: BuildManifestContext) {
   });
 }
 
-const PipelineTopRail: React.FC<{activeStage: number; msValue: number}> = ({activeStage, msValue}) => {
+const PipelineTopRail: React.FC<{activeStage: number; msValue: number; frame: number}> = ({activeStage, msValue, frame}) => {
   const stages = ['01 ENTER', '02 DNS', '03 TCP/TLS', '04 PARSE/PAINT', '05 COMPARE'];
+  const pulse = 0.55 + 0.45 * Math.sin(frame * 0.18);
   return (
     <div
       style={{
@@ -673,21 +674,21 @@ const PipelineTopRail: React.FC<{activeStage: number; msValue: number}> = ({acti
         left: 72,
         right: 72,
         top: 14,
-        height: 44,
+        height: 48,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '0 22px',
         borderRadius: 14,
-        background: 'rgba(32, 54, 94, 0.56)',
+        background: 'rgba(18, 32, 62, 0.72)',
         border: `1px solid ${C.specular}`,
-        boxShadow: '0 6px 24px rgba(108, 232, 246, 0.14)',
+        boxShadow: '0 8px 26px rgba(76, 228, 246, 0.16)',
         fontFamily: FONT_MONO,
-        fontSize: 22,
+        fontSize: 24,
         color: C.ink,
       }}
     >
-      <div style={{display: 'flex', gap: 28, alignItems: 'center'}}>
+      <div style={{display: 'flex', gap: 22, alignItems: 'center'}}>
         {stages.map((label, idx) => {
           const on = idx === activeStage;
           const past = idx < activeStage;
@@ -697,10 +698,11 @@ const PipelineTopRail: React.FC<{activeStage: number; msValue: number}> = ({acti
               style={{
                 color: on ? C.cyan : past ? C.mint : C.muted,
                 fontWeight: on ? 800 : 600,
-                padding: '2px 10px',
+                padding: '3px 12px',
                 borderRadius: 8,
-                background: on ? 'rgba(108,232,246,0.16)' : 'transparent',
-                border: on ? `1px solid ${C.cyan}` : '1px solid transparent',
+                background: on ? 'rgba(76,228,246,0.18)' : 'transparent',
+                border: on ? `1.5px solid ${C.cyan}` : '1px solid transparent',
+                boxShadow: on ? `0 0 14px rgba(76,228,246,${(0.28 * pulse).toFixed(2)})` : 'none',
               }}
             >
               {label}
@@ -708,7 +710,13 @@ const PipelineTopRail: React.FC<{activeStage: number; msValue: number}> = ({acti
           );
         })}
       </div>
-      <div style={{color: C.cyan, fontWeight: 700, letterSpacing: 1}}>{msValue.toFixed(1)} ms</div>
+      <div style={{display: 'flex', alignItems: 'center', gap: 10, color: C.cyan, fontWeight: 800, letterSpacing: 1}}>
+        <span style={{
+          width: 9, height: 9, borderRadius: '50%', background: C.mint,
+          opacity: pulse, boxShadow: `0 0 10px ${C.mint}`,
+        }} />
+        <span>{msValue.toFixed(1)} ms</span>
+      </div>
     </div>
   );
 };
@@ -737,35 +745,40 @@ const GlassProductFilm: React.FC = () => {
             ? 62 + 38 * easeOutCubic(seg(frame, m.b4.from, m.b4.to - 10))
             : 100 * easeOutCubic(seg(frame, m.b5.from + 15, m.mLitFirst));
 
+  const blendOut = (fromF: number, toF: number) => {
+    const raw = seg(frame, fromF, toF);
+    return 0.25 * raw + 0.75 * easeOutCubic(raw);
+  };
+
   // B01 progress values
   const enterFlash = Math.max(0, 1 - Math.abs(frame - m.mEnter) / 14);
-  const b1RaceP = easeInOutCubic(seg(frame, m.mEnter + 4, m.b1.to - 10));
+  const b1RaceP = easeInOutCubic(seg(frame, m.mEnter + 3, m.b1.to - 10));
 
   // B02 progress values
-  const cacheScanP = easeInOutCubic(seg(frame, m.mStep1 + 20, m.mCache + 10));
-  const dnsHopP = easeOutCubic(seg(frame, m.mDns - 20, m.mDns + 22));
-  const ipLockP = easeOutCubic(seg(frame, m.mDns - 10, m.mDns + 18));
+  const cacheScanP = easeInOutCubic(seg(frame, m.mStep1 + 18, m.mCache + 8));
+  const dnsHopP = blendOut(m.mDns - 22, m.mDns + 18);
+  const ipLockP = blendOut(m.mDns - 12, m.mDns + 16);
 
   // B03 progress values
-  const fastPacketP = easeInOutCubic(seg(frame, m.mReuseConn, m.mReuseConn + 48));
-  const synP = easeOutCubic(seg(frame, m.mNewConn + 10, m.mNewConn + 32));
-  const synAckP = easeOutCubic(seg(frame, m.mNewConn + 28, m.mNewConn + 50));
-  const tlsP = easeOutCubic(seg(frame, m.mTlsHandshake - 8, m.mTlsHandshake + 26));
-  const bytesP = easeOutCubic(seg(frame, m.mSendReq, m.mFirstBytes + 24));
+  const fastPacketP = easeInOutCubic(seg(frame, m.mReuseConn, m.mReuseConn + 46));
+  const synP = blendOut(m.mNewConn + 8, m.mNewConn + 30);
+  const synAckP = blendOut(m.mNewConn + 24, m.mNewConn + 44);
+  const tlsP = blendOut(m.mTlsHandshake - 10, m.mTlsHandshake + 20);
+  const bytesP = blendOut(m.mSendReq, m.mFirstBytes + 20);
 
   // B04 progress values
-  const domP = easeOutCubic(seg(frame, m.mHtmlText, m.mDomStruct + 16));
-  const layoutP = easeOutCubic(seg(frame, m.mStyles, m.mLayout + 18));
-  const paintP = easeOutCubic(seg(frame, m.mPaint, m.mPaint + 42));
-  const imgDownloadP = easeInOutCubic(seg(frame, m.mImgLoad, m.mReservedSlot + 18));
-  const imgRevealP = easeOutCubic(seg(frame, m.mReservedSlot - 6, m.b4.to - 8));
+  const domP = blendOut(m.mHtmlText - 4, m.mDomStruct + 12);
+  const layoutP = blendOut(m.mStyles, m.mLayout + 16);
+  const paintP = blendOut(m.mPaint, m.mPaint + 38);
+  const imgDownloadP = easeInOutCubic(seg(frame, m.mImgLoad, m.mReservedSlot + 16));
+  const imgRevealP = blendOut(m.mReservedSlot - 6, m.b4.to - 10);
 
   // B05 Cold vs Warm playhead
-  const compareP = easeInOutCubic(seg(frame, m.b5.from + 20, m.mLitFirst + 24));
+  const compareP = easeInOutCubic(seg(frame, m.b5.from + 18, m.mLitFirst + 22));
   const coldMs = compareP * 100;
   const warmMs = Math.min(38, compareP * 100);
-  const warmLitP = easeOutCubic(seg(frame, m.mStillPaint, m.mLitFirst + 12));
-  const coldLitP = easeOutCubic(seg(frame, m.mLitFirst + 10, m.b5.to - 16));
+  const warmLitP = blendOut(m.mStillPaint, m.mLitFirst + 10);
+  const coldLitP = blendOut(m.mLitFirst + 8, m.b5.to - 18);
 
   return (
     <>
@@ -773,7 +786,7 @@ const GlassProductFilm: React.FC = () => {
         cam={cam}
         overlay={
           <>
-            <PipelineTopRail activeStage={stageIndex} msValue={globalMs} />
+            <PipelineTopRail activeStage={stageIndex} msValue={globalMs} frame={frame} />
             <CursorSpotlight targets={cursor} radius={155} />
           </>
         }
@@ -833,10 +846,10 @@ const GlassProductFilm: React.FC = () => {
                   </div>
                   <div style={{height: 44, borderRadius: 12, background: 'rgba(20, 32, 58, 0.86)', border: `1px solid ${C.edge}`, display: 'flex', overflow: 'hidden', padding: 4, gap: 6}}>
                     {[
-                      {label: 'DNS', share: 0.24, color: '#6ce8f6'},
-                      {label: 'TCP/TLS', share: 0.36, color: '#acb6ff'},
+                      {label: 'DNS', share: 0.24, color: C.cyan},
+                      {label: 'TCP/TLS', share: 0.36, color: C.indigo},
                       {label: 'PARSE', share: 0.2, color: '#7dd3fc'},
-                      {label: 'PAINT', share: 0.2, color: '#b4e8b8'},
+                      {label: 'PAINT', share: 0.2, color: C.mint},
                     ].map((segItem, idx) => {
                       const prev = idx === 0 ? 0 : idx === 1 ? 0.24 : idx === 2 ? 0.6 : 0.8;
                       const fill = clamp01((b1RaceP - prev) / segItem.share);
@@ -852,7 +865,7 @@ const GlassProductFilm: React.FC = () => {
                             display: 'grid',
                             placeItems: 'center',
                             fontFamily: FONT_MONO,
-                            fontSize: 20,
+                            fontSize: 24,
                             fontWeight: 700,
                             color: C.ink,
                           }}
@@ -865,7 +878,7 @@ const GlassProductFilm: React.FC = () => {
                               background: segItem.color,
                             }}
                           />
-                          <span style={{position: 'relative', padding: '0 8px', borderRadius: 5, background: '#14203a'}}>{segItem.label}</span>
+                          <span style={{position: 'relative', padding: '1px 10px', borderRadius: 6, background: '#111d36'}}>{segItem.label}</span>
                         </div>
                       );
                     })}
@@ -1072,6 +1085,7 @@ const GlassProductFilm: React.FC = () => {
                 </div>
                 <div style={{flex: 1, height: 14, borderRadius: 8, background: 'rgba(255,255,255,0.1)', position: 'relative', overflow: 'hidden'}}>
                   <div style={{position: 'absolute', left: `${(fastPacketP * 76).toFixed(1)}%`, width: '24%', top: 0, bottom: 0, borderRadius: 8, background: C.mint, boxShadow: `0 0 18px ${C.mint}`}} />
+                  <div style={{position: 'absolute', left: `${(((frame * 3.8) % 116) - 16).toFixed(1)}%`, width: '16%', top: 2, bottom: 2, borderRadius: 6, background: `linear-gradient(90deg, transparent, ${C.cyan}, transparent)`, opacity: 0.72}} />
                 </div>
                 <div style={{padding: '14px 26px', borderRadius: 14, background: 'rgba(108,232,246,0.18)', border: `2px solid ${C.cyan}`, color: C.cyan, fontWeight: 700}}>
                   DIRECT SEND
@@ -1092,7 +1106,7 @@ const GlassProductFilm: React.FC = () => {
             />
 
             <FloatingGlassWindow x={714} y={334} width={556} height={492} title="TCP + TLS 1.3" startFrame={m.b3.from + 8} endFrame={m.b3.from + 24}>
-              <div style={{position: 'absolute', inset: 22, display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT_MONO, fontSize: 24}}>
+              <div style={{position: 'absolute', inset: 22, display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT_MONO, fontSize: 28}}>
                 {[
                   {label: 'SYN →', p: synP, color: C.cyan},
                   {label: '← SYN-ACK', p: synAckP, color: C.indigo},
@@ -1131,36 +1145,40 @@ const GlassProductFilm: React.FC = () => {
             </FloatingGlassWindow>
 
             <FloatingGlassWindow x={1298} y={334} width={548} height={492} title="HTTP · First Bytes" startFrame={m.b3.from + 12} endFrame={m.b3.from + 28}>
-              <div style={{position: 'absolute', inset: 22, display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT_MONO, fontSize: 24}}>
-                <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '14px 18px', borderRadius: 12, background: 'rgba(108,232,246,0.16)', border: `1px solid ${C.cyan}`, color: C.cyan, fontWeight: 700}}>
+              <div style={{position: 'absolute', inset: 22, display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT_MONO, fontSize: 27}}>
+                <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '14px 18px', borderRadius: 12, background: 'rgba(76,228,246,0.16)', border: `1px solid ${C.cyan}`, color: C.cyan, fontWeight: 700}}>
                   <span>HTTP/2 200 OK</span>
-                  <span style={{color: C.ink, fontSize: 20, fontWeight: 500}}>text/html</span>
+                  <span style={{color: C.ink, fontSize: 24, fontWeight: 600}}>text/html</span>
                 </div>
                 {/* 14 KB first chunk streaming meter */}
-                <div style={{display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12}}>
+                <div style={{display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10}}>
                   <div style={{display: 'flex', justifyContent: 'space-between', color: C.ink}}>
                     <span>RECEIVED</span>
-                    <span style={{color: C.mint}}>{(bytesP * 14).toFixed(1)} KB</span>
+                    <span style={{color: C.mint, fontWeight: 700}}>{(bytesP * 14).toFixed(1)} KB</span>
                   </div>
                   <div style={{height: 28, borderRadius: 10, background: 'rgba(20,34,62,0.85)', overflow: 'hidden', border: `1px solid ${C.edge}`}}>
                     <div style={{height: '100%', width: `${(bytesP * 100).toFixed(1)}%`, background: `linear-gradient(90deg, ${C.cyan}, ${C.mint})`}} />
                   </div>
                 </div>
-                {/* Animated hex byte pills */}
-                <div style={{display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 'auto'}}>
-                  {['3C 21', '44 4F', '43 54', '59 50', '45 20', '68 74', '6D 6C', '3E 0A'].map((hex, i) => {
-                    const on = bytesP > i / 8;
+                {/* Streamed HTML packet chunks — crisp 2x2 byte grid */}
+                <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginTop: 'auto'}}>
+                  {['3C 21 44 4F', '43 54 59 50', '45 20 68 74', '6D 6C 3E 0A'].map((hex, i) => {
+                    const on = bytesP > i / 4;
+                    const shimmer = on && Math.floor((frame * 0.2) % 4) === i;
                     return (
                       <div
                         key={hex}
                         style={{
-                          padding: '10px 6px',
-                          borderRadius: 8,
+                          padding: '12px 10px',
+                          borderRadius: 10,
                           textAlign: 'center',
-                          fontSize: 20,
-                          background: on ? 'rgba(108,232,246,0.22)' : 'rgba(255,255,255,0.05)',
-                          color: on ? C.cyan : C.muted,
-                          border: `1px solid ${on ? C.cyan : C.edge}`,
+                          fontSize: 25,
+                          fontWeight: shimmer ? 800 : 700,
+                          background: shimmer ? 'rgba(76,228,246,0.34)' : on ? 'rgba(76,228,246,0.20)' : 'rgba(255,255,255,0.06)',
+                          color: on ? C.cyan : C.ink,
+                          opacity: on ? 1 : 0.55,
+                          border: `1.5px solid ${on ? C.cyan : C.edge}`,
+                          boxShadow: shimmer ? `0 0 12px rgba(76,228,246,0.35)` : 'none',
                         }}
                       >
                         {hex}
@@ -1290,15 +1308,15 @@ const GlassProductFilm: React.FC = () => {
                       key={tag}
                       style={{
                         borderRadius: 14,
-                        background: paintP > 0.35 ? 'rgba(32, 58, 98, 0.85)' : 'rgba(18,30,54,0.65)',
+                        background: paintP > 0.35 ? 'rgba(32, 58, 98, 0.88)' : 'rgba(22, 38, 68, 0.84)',
                         border: `1.5px solid ${paintP > 0.35 ? C.mint : C.edge}`,
                         display: 'grid',
                         placeItems: 'center',
                         fontFamily: FONT_MONO,
-                        fontSize: 28,
+                        fontSize: 30,
                         fontWeight: 700,
                         color: i === 0 ? C.cyan : C.mint,
-                        opacity: 0.3 + 0.7 * paintP,
+                        opacity: 0.62 + 0.38 * paintP,
                       }}
                     >
                       {tag}
@@ -1357,7 +1375,8 @@ const GlassProductFilm: React.FC = () => {
                       </linearGradient>
                     </defs>
                     <rect width={500} height={280} fill="url(#glassHeroSky)" />
-                    <circle cx={380} cy={82} r={42} fill="#f8e3b0" />
+                    <circle cx={380} cy={82} r={42 + Math.sin(frame * 0.14) * 3} fill="#f8e3b0" />
+                    <circle cx={380} cy={82} r={54 + Math.sin(frame * 0.14) * 5} fill="none" stroke="#f8e3b0" strokeWidth={2} opacity={0.35} />
                     <polygon points="0,280 140,115 290,280" fill="#183058" />
                     <polygon points="180,280 340,132 500,280" fill="#234878" />
                   </svg>
@@ -1393,7 +1412,7 @@ const GlassProductFilm: React.FC = () => {
         {/* ==================== BEAT 05: Cold Visit vs Warm Visit Side-by-Side ==================== */}
         {stageIndex === 4 && (
           <>
-            {/* Left Window: 1st Visit (Cold) */}
+            {/* Warm vs Cold status subtle live telemetry wave on B05 */}
             <FloatingGlassWindow x={74} y={78} width={858} height={748} title="Cold Start" startFrame={m.b5.from} endFrame={m.b5.from + 16}>
               <div style={{position: 'absolute', inset: 28, display: 'flex', flexDirection: 'column', gap: 22}}>
                 <div style={{fontFamily: FONT_SANS, fontSize: 46, fontWeight: 700, color: C.ink}}>首次访问 100ms</div>
@@ -1406,7 +1425,7 @@ const GlassProductFilm: React.FC = () => {
                   const prog = clamp01((coldMs - row.start) / row.dur);
                   return (
                     <div key={row.label} style={{display: 'flex', flexDirection: 'column', gap: 8}}>
-                      <div style={{display: 'flex', justifyContent: 'space-between', fontFamily: FONT_MONO, fontSize: 24, color: C.muted}}>
+                      <div style={{display: 'flex', justifyContent: 'space-between', fontFamily: FONT_MONO, fontSize: 28, color: C.muted}}>
                         <span>{row.label}</span>
                         <span style={{color: row.color}}>{Math.round(prog * row.dur)} / {row.dur} ms</span>
                       </div>
@@ -1462,7 +1481,7 @@ const GlassProductFilm: React.FC = () => {
                   const prog = row.skipped ? 1 : clamp01((warmMs - (row.start ?? 0)) / (row.dur ?? 1));
                   return (
                     <div key={row.label} style={{display: 'flex', flexDirection: 'column', gap: 8}}>
-                      <div style={{display: 'flex', justifyContent: 'space-between', fontFamily: FONT_MONO, fontSize: 24, color: C.muted}}>
+                      <div style={{display: 'flex', justifyContent: 'space-between', fontFamily: FONT_MONO, fontSize: 28, color: C.muted}}>
                         <span>{row.label}</span>
                         <span style={{color: row.color, fontWeight: 700}}>
                           {row.skipped ? '0 ms' : `${Math.round(prog * (row.dur ?? 0))} / ${row.dur} ms`}
@@ -1495,7 +1514,7 @@ const GlassProductFilm: React.FC = () => {
                     borderRadius: 16,
                     border: `2px solid ${C.mint}`,
                     background: `rgba(180,232,184,${(0.12 + 0.24 * warmLitP).toFixed(2)})`,
-                    boxShadow: warmLitP > 0.3 ? '0 0 32px rgba(180,232,184,0.28)' : 'none',
+                    boxShadow: warmLitP > 0.3 ? `0 0 ${(26 + 8 * Math.sin(frame * 0.16)).toFixed(0)}px rgba(106,227,180,0.34)` : 'none',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',

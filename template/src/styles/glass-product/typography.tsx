@@ -1,5 +1,5 @@
 import React from 'react';
-import {FONT_MONO, seg, useFilm, type ManifestBuilder, type TextBlock} from '../../core';
+import {easeOutCubic, FONT_MONO, seg, springStep, SPRING, useFilm, type ManifestBuilder, type TextBlock} from '../../core';
 import {GLASS_COLORS as C} from './palette';
 import {FloatingGlassWindow, type GlassBounds} from './moves';
 
@@ -27,7 +27,7 @@ export function GlassCodeLine({text, visible = Infinity}: {text: string; visible
     if (i % 2) {
       if (/^(\/\/|#)/.test(token)) color = C.muted;
       else if (/^["'`]/.test(token)) color = C.mint;
-      else if (/^\d/.test(token)) color = '#f6c38e';
+      else if (/^\d/.test(token)) color = '#ffb870';
       else if (/\b(?:await|async|const|let|return|function|import|from|new|export|if|else|for|def|class|true|false|null)\b/.test(token)) color = C.indigo;
       else color = C.cyan;
     }
@@ -44,25 +44,42 @@ export const CodeStreamWindow: React.FC<GlassBounds & {
   depth?: number;
 }> = ({lines, size = 42, title, ...window}) => {
   const {frame} = useFilm();
+  const activeIdx = lines.reduce(
+    (best, ln, idx) => (frame >= ln.startFrame ? idx : best),
+    -1,
+  );
   return (
     <FloatingGlassWindow {...window} title={title}>
       <div style={{
         position: 'absolute', inset: 0, boxSizing: 'border-box', padding: '22px 26px',
-        fontFamily: FONT_MONO, fontSize: size, lineHeight: 1.38, background: '#080d1a82',
+        fontFamily: FONT_MONO, fontSize: size, lineHeight: 1.38, background: 'rgba(8, 13, 26, 0.52)',
         whiteSpace: 'pre', overflow: 'hidden',
       }}>
         {lines.map(({text, startFrame, endFrame}, index) => {
           if (frame < startFrame) return null;
-          const visible = Math.floor(Array.from(text).length * seg(frame, startFrame, endFrame));
+          const raw = seg(frame, startFrame, endFrame);
+          const eased = 0.28 * raw + 0.72 * easeOutCubic(raw);
+          const visible = Math.floor(Array.from(text).length * eased);
+          const rowSpring = springStep((frame - startFrame) / 30, SPRING.snappy);
+          const isCurrent = index === activeIdx;
+          const blinkOn = frame < endFrame || Math.sin(frame * 0.24) > 0;
           return (
-            <div key={index} style={{display: 'flex', gap: 20, minHeight: '1.38em'}}>
-              <span aria-hidden="true" style={{color: C.muted, width: '2ch', textAlign: 'right', flexShrink: 0}}>
+            <div key={index} style={{
+              display: 'flex', gap: 20, minHeight: '1.38em',
+              borderRadius: 8, padding: '0 8px',
+              background: isCurrent ? 'rgba(76, 228, 246, 0.08)' : 'transparent',
+              transform: `translateY(${((1 - rowSpring) * 10).toFixed(1)}px)`,
+              opacity: Math.min(1, 0.35 + rowSpring * 0.65),
+            }}>
+              <span aria-hidden="true" style={{color: isCurrent ? C.cyan : C.muted, width: '2ch', textAlign: 'right', flexShrink: 0}}>
                 {index + 1}
               </span>
               <span>
                 <GlassCodeLine text={text} visible={visible} />
-                {frame < endFrame && <span aria-hidden="true" style={{
-                  display: 'inline-block', background: C.cyan, width: 3, height: '0.82em', marginLeft: 3,
+                {isCurrent && blinkOn && <span aria-hidden="true" style={{
+                  display: 'inline-block', background: C.cyan, width: 3.5, height: '0.84em',
+                  marginLeft: 4, verticalAlign: 'text-bottom',
+                  boxShadow: `0 0 8px ${C.cyan}`,
                 }} />}
               </span>
             </div>
