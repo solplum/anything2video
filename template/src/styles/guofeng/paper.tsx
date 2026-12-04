@@ -1,5 +1,5 @@
 import React from 'react';
-import {cameraCssTransform, EASE, hashSeed, mulberry32, seg, useFilm, type CameraState} from '../../core';
+import {EASE, hashSeed, mulberry32, seg, useFilm, type CameraState} from '../../core';
 import {GUOFENG_COLORS} from './palette';
 
 export const WuSiLanColumns: React.FC<{
@@ -113,6 +113,9 @@ export const XuanScrollStage: React.FC<{
     return {mottles, fibers};
   }, [worldWidth, height]);
 
+  const rot = cam.rot ? ` rotate(${cam.rot.toFixed(4)})` : '';
+  const svgCamTransform = `translate(${(width / 2).toFixed(2)} ${(height / 2).toFixed(2)})${rot} scale(${cam.zoom}) translate(${(-cam.cx).toFixed(2)} ${(-cam.cy).toFixed(2)})`;
+
   return (
     <div
       style={{
@@ -122,54 +125,46 @@ export const XuanScrollStage: React.FC<{
         overflow: 'hidden',
       }}
     >
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: worldWidth,
-          height,
-          transformOrigin: '0 0',
-          transform: cameraCssTransform(cam, width, height),
-        }}
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        style={{position: 'absolute', inset: 0, display: 'block'}}
       >
-        <svg
-          width={worldWidth + 1200}
-          height={height + 520}
-          viewBox={`-600 -260 ${worldWidth + 1200} ${height + 520}`}
-          style={{position: 'absolute', left: -600, top: -260, overflow: 'visible'}}
-        >
-          <defs>
-            <radialGradient id={mottleIds[0]} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#d9c8a4" stopOpacity="1" />
-              <stop offset="68%" stopColor="#dfd1b2" stopOpacity="0.62" />
-              <stop offset="100%" stopColor="#dfd1b2" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id={mottleIds[1]} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#dfd0ae" stopOpacity="1" />
-              <stop offset="68%" stopColor="#e4d6b9" stopOpacity="0.6" />
-              <stop offset="100%" stopColor="#e4d6b9" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id={mottleIds[2]} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#d2be94" stopOpacity="1" />
-              <stop offset="68%" stopColor="#dac8a3" stopOpacity="0.65" />
-              <stop offset="100%" stopColor="#dac8a3" stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id={edgeShadeId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#d4c5a8" stopOpacity="0.48" />
-              <stop offset="14%" stopColor="#f2ead9" stopOpacity="0" />
-              <stop offset="82%" stopColor="#f2ead9" stopOpacity="0" />
-              <stop offset="100%" stopColor="#cfc0a0" stopOpacity="0.44" />
-            </linearGradient>
-            <linearGradient id={sheenId} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#e8dbc0" stopOpacity="0.32" />
-              <stop offset="28%" stopColor="#f2ead9" stopOpacity="0" />
-              <stop offset="56%" stopColor="#e6d7b9" stopOpacity="0.28" />
-              <stop offset="82%" stopColor="#f2ead9" stopOpacity="0" />
-              <stop offset="100%" stopColor="#e5d5b5" stopOpacity="0.3" />
-            </linearGradient>
-          </defs>
+        <defs>
+          <radialGradient id={mottleIds[0]} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#d9c8a4" stopOpacity="1" />
+            <stop offset="68%" stopColor="#dfd1b2" stopOpacity="0.62" />
+            <stop offset="100%" stopColor="#dfd1b2" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={mottleIds[1]} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#dfd0ae" stopOpacity="1" />
+            <stop offset="68%" stopColor="#e4d6b9" stopOpacity="0.6" />
+            <stop offset="100%" stopColor="#e4d6b9" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={mottleIds[2]} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#d2be94" stopOpacity="1" />
+            <stop offset="68%" stopColor="#dac8a3" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#dac8a3" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={edgeShadeId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#d4c5a8" stopOpacity="0.48" />
+            <stop offset="14%" stopColor="#f2ead9" stopOpacity="0" />
+            <stop offset="82%" stopColor="#f2ead9" stopOpacity="0" />
+            <stop offset="100%" stopColor="#cfc0a0" stopOpacity="0.44" />
+          </linearGradient>
+          <linearGradient id={sheenId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#e8dbc0" stopOpacity="0.32" />
+            <stop offset="28%" stopColor="#f2ead9" stopOpacity="0" />
+            <stop offset="56%" stopColor="#e6d7b9" stopOpacity="0.28" />
+            <stop offset="82%" stopColor="#f2ead9" stopOpacity="0" />
+            <stop offset="100%" stopColor="#e5d5b5" stopOpacity="0.3" />
+          </linearGradient>
+        </defs>
 
+        <rect x={0} y={0} width={width} height={height} fill={deskColor} />
+
+        <g transform={svgCamTransform}>
           {/* Desk surface outside scroll bounds */}
           <rect x={-600} y={-260} width={worldWidth + 1200} height={height + 520} fill={deskColor} />
 
@@ -208,8 +203,8 @@ export const XuanScrollStage: React.FC<{
           <rect x={0} y={32} width={worldWidth} height={height - 64} fill={`url(#${edgeShadeId})`} />
 
           {children}
-        </svg>
-      </div>
+        </g>
+      </svg>
     </div>
   );
 };
