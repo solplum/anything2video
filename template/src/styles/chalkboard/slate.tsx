@@ -1,5 +1,5 @@
 import React from 'react';
-import {cameraCssTransform, useFilm, type CameraState} from '../../core';
+import {breathe, cameraCssTransform, drift, useFilm, type CameraState} from '../../core';
 
 export const CHALK_COLORS = {
   slate: '#14261c',
@@ -114,19 +114,24 @@ const ClassroomBackdrop: React.FC<{clockHour?: number; clockMinute?: number}> = 
         strokeWidth={8}
       />
 
-      {/* Matte slate surface */}
+      {/* Matte slate surface with feathered tonal wear, coprime speck dithering & daylight sheen */}
       <rect x={0} y={0} width={4800} height={1700} fill={CHALK_COLORS.slate} />
-      {/* Subtle mineral mottling bands (static world-space, zero flicker) */}
-      <ellipse cx={1150} cy={620} rx={980} ry={520} fill="#14261d" opacity={0.45} />
-      <ellipse cx={3520} cy={980} rx={1100} ry={610} fill="#0c1711" opacity={0.5} />
-      <rect x={0} y={0} width={4800} height={1700} fill="url(#chalk-slate-grain)" opacity={0.28} />
+      <ellipse cx={640} cy={430} rx={680} ry={390} fill="url(#chalk-wear-light)" opacity={0.24} />
+      <ellipse cx={1280} cy={760} rx={860} ry={460} fill="url(#chalk-wear-dark)" opacity={0.24} />
+      <ellipse cx={1820} cy={460} rx={620} ry={340} fill="url(#chalk-wear-light)" opacity={0.22} />
+      <ellipse cx={1620} cy={1040} rx={720} ry={400} fill="url(#chalk-wear-light)" opacity={0.24} />
+      <ellipse cx={3080} cy={490} rx={780} ry={420} fill="url(#chalk-wear-light)" opacity={0.24} />
+      <ellipse cx={3560} cy={980} rx={980} ry={540} fill="url(#chalk-wear-dark)" opacity={0.24} />
+      <rect x={0} y={0} width={4800} height={1700} fill="url(#chalk-slate-grain-a)" opacity={0.44} />
+      <rect x={0} y={0} width={4800} height={1700} fill="url(#chalk-slate-grain-b)" opacity={0.42} />
+      <rect x={0} y={0} width={4800} height={1700} fill="url(#chalk-slate-grain-c)" opacity={0.4} />
 
       {/* Center board seam / wooden mullion */}
       <rect x={2390} y={0} width={20} height={1700} fill={CHALK_COLORS.woodDark} />
       <rect x={2395} y={0} width={10} height={1700} fill={CHALK_COLORS.woodLight} opacity={0.55} />
 
-      {/* Gentle window falloff on left edge */}
-      <rect x={0} y={0} width={4800} height={1700} fill="url(#chalk-window-light)" opacity={0.14} />
+      {/* Soft window falloff across the classroom wall and board */}
+      <rect x={0} y={0} width={4800} height={1700} fill="url(#chalk-window-light)" opacity={0.26} />
 
       {/* Chalk tray + chalk sticks + felt eraser */}
       <rect x={-56} y={1700} width={4912} height={68} rx={4} fill={CHALK_COLORS.woodLight} stroke={CHALK_COLORS.woodDark} strokeWidth={5} />
@@ -153,7 +158,10 @@ export const ChalkboardStage: React.FC<{
   clockMinute?: number;
   children: React.ReactNode;
 }> = ({cam, clockHour = 9, clockMinute = 42, children}) => {
-  const {width, height} = useFilm();
+  const {frame, width, height} = useFilm();
+  const beamBreath = breathe('chalk-beam', frame, 0.35, 0.28);
+  const mote1 = drift('chalk-mote-1', frame, {amp: 24, freq: 0.22});
+  const mote2 = drift('chalk-mote-2', frame, {amp: 30, freq: 0.17});
   return (
     <div
       style={{
@@ -181,16 +189,42 @@ export const ChalkboardStage: React.FC<{
           style={{position: 'absolute', left: -1800, top: -950, overflow: 'visible'}}
         >
           <defs>
-            <pattern id="chalk-slate-grain" width="160" height="160" patternUnits="userSpaceOnUse">
-              <rect width="160" height="160" fill="transparent" />
-              <circle cx="18" cy="24" r="1.4" fill="#233b2e" />
-              <circle cx="64" cy="48" r="1.1" fill="#08100b" />
-              <circle cx="112" cy="20" r="1.6" fill="#21382c" />
-              <circle cx="142" cy="88" r="1.2" fill="#08100b" />
-              <circle cx="38" cy="116" r="1.5" fill="#253f31" />
-              <circle cx="94" cy="134" r="1.1" fill="#08100b" />
-              <circle cx="128" cy="148" r="1.4" fill="#1e3429" />
-              <path d="M 10 80 Q 60 76 120 82" stroke="#1b3025" strokeWidth="1.2" fill="none" opacity="0.5" />
+            <radialGradient id="chalk-wear-light" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#264334" stopOpacity="1" />
+              <stop offset="55%" stopColor="#1c3528" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#14261c" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="chalk-wear-dark" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#09130d" stopOpacity="1" />
+              <stop offset="60%" stopColor="#0e1b13" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="#14261c" stopOpacity="0" />
+            </radialGradient>
+            <pattern id="chalk-slate-grain-a" width="137" height="137" patternUnits="userSpaceOnUse">
+              <rect width="137" height="137" fill="transparent" />
+              <circle cx="19" cy="27" r="1.3" fill="#2f523f" opacity="0.44" />
+              <circle cx="67" cy="19" r="1.1" fill="#070e0a" opacity="0.42" />
+              <circle cx="113" cy="53" r="1.4" fill="#2c4d3b" opacity="0.42" />
+              <circle cx="38" cy="89" r="1.2" fill="#070e0a" opacity="0.42" />
+              <circle cx="94" cy="112" r="1.5" fill="#2e503d" opacity="0.4" />
+              <path d="M 14 68 Q 56 62 96 71" stroke="#284636" strokeWidth="2.0" fill="none" opacity="0.28" />
+            </pattern>
+            <pattern id="chalk-slate-grain-b" width="211" height="211" patternUnits="userSpaceOnUse">
+              <rect width="211" height="211" fill="transparent" />
+              <circle cx="31" cy="44" r="1.6" fill="#2d4f3d" opacity="0.42" />
+              <circle cx="109" cy="28" r="1.3" fill="#070e0a" opacity="0.44" />
+              <circle cx="176" cy="79" r="1.7" fill="#305440" opacity="0.4" />
+              <circle cx="52" cy="148" r="1.4" fill="#070e0a" opacity="0.42" />
+              <circle cx="144" cy="178" r="1.5" fill="#2c4c3b" opacity="0.42" />
+              <path d="M 48 118 Q 108 110 172 124" stroke="#08110c" strokeWidth="2.6" fill="none" opacity="0.26" />
+            </pattern>
+            <pattern id="chalk-slate-grain-c" width="293" height="293" patternUnits="userSpaceOnUse">
+              <rect width="293" height="293" fill="transparent" />
+              <circle cx="47" cy="61" r="1.8" fill="#325743" opacity="0.38" />
+              <circle cx="163" cy="43" r="1.5" fill="#060d09" opacity="0.4" />
+              <circle cx="249" cy="127" r="1.7" fill="#2c4d3b" opacity="0.38" />
+              <circle cx="88" cy="219" r="1.6" fill="#060d09" opacity="0.38" />
+              <circle cx="211" cy="241" r="1.8" fill="#2f523f" opacity="0.36" />
+              <path d="M 76 164 Q 152 174 236 158" stroke="#284636" strokeWidth="2.4" fill="none" opacity="0.24" />
             </pattern>
             <linearGradient id="chalk-window-light" x1="0" y1="0" x2="1" y2="0.6">
               <stop offset="0%" stopColor="#fff7e2" stopOpacity="0.65" />
@@ -202,7 +236,15 @@ export const ChalkboardStage: React.FC<{
             </filter>
           </defs>
           <ClassroomBackdrop clockHour={clockHour} clockMinute={clockMinute} />
+          <g pointerEvents="none" opacity={0.2 * beamBreath}>
+            <polygon points="0,0 1350,0 2050,1700 300,1700" fill="url(#chalk-window-light)" />
+          </g>
           {children}
+          <g pointerEvents="none" opacity={0.34}>
+            <circle cx={680 + mote1.dx} cy={360 + mote1.dy} r={3.2} fill={CHALK_COLORS.second} opacity={0.45} />
+            <circle cx={1420 + mote2.dx} cy={620 + mote2.dy} r={2.6} fill={CHALK_COLORS.white} opacity={0.38} />
+            <circle cx={2980 - mote1.dx * 0.8} cy={440 + mote2.dy} r={3} fill={CHALK_COLORS.white} opacity={0.35} />
+          </g>
         </svg>
       </div>
     </div>

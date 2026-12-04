@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeInOutCubic, seg, useFilm} from '../../core';
+import {EASE, SPRING, seg, springTo, useFilm} from '../../core';
 import {ChalkPath, ChalkText, makeHandCirclePath, makeHandRectPath} from './chalkStroke';
 import {CHALK_COLORS, resolveChalkColor, type ChalkColorKey} from './slate';
 
@@ -22,6 +22,7 @@ export const WriteWipeRewrite: React.FC<{
   wrongColor?: ChalkColorKey;
   rightColor?: ChalkColorKey;
   align?: 'left' | 'center' | 'right';
+  wrongExtras?: React.ReactNode;
 }> = ({
   x,
   y,
@@ -39,13 +40,14 @@ export const WriteWipeRewrite: React.FC<{
   wrongColor = 'second',
   rightColor = 'white',
   align = 'left',
+  wrongExtras,
 }) => {
   const {frame} = useFilm();
-  const instanceId = React.useId();
+  const safeId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const wipeP = seg(frame, wipeStart, wipeEnd);
-  const easedWipe = easeInOutCubic(wipeP);
+  const easedWipe = EASE.glide(wipeP);
   const boxX = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
-  const clipId = `wipe-clip-${instanceId}`;
+  const clipId = `wipe-clip-${safeId}`;
   const wipeX = boxX + (width + 120) * easedWipe - 60;
 
   return (
@@ -74,6 +76,7 @@ export const WriteWipeRewrite: React.FC<{
             color={wrongColor}
             align={align}
           />
+          {wrongExtras}
         </g>
       ) : null}
 
@@ -162,9 +165,16 @@ export const SlidingPanel: React.FC<{
   frontContent,
 }) => {
   const {frame} = useFilm();
-  const p = easeInOutCubic(seg(frame, slideStart, slideEnd));
-  const offset = p * slideDistance;
-  const stageClipId = `slide-stage-clip-${panelX}-${panelWidth}`;
+  const safeId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const rawSlide = seg(frame, slideStart, slideEnd);
+  const baseP = rawSlide <= 0 ? 0 : rawSlide >= 1 ? 1 : EASE.glide(rawSlide);
+  // Subtle wooden track elastic overshoot when the heavy panel latches open
+  const settle =
+    frame >= slideEnd - 4 && frame <= slideEnd + 22 && Math.abs(slideDistance) > 100
+      ? springTo(frame, slideEnd - 4, 0, 1, SPRING.snappy) - 1
+      : 0;
+  const offset = (baseP + settle * 0.014) * slideDistance;
+  const stageClipId = `slide-stage-clip-${safeId}`;
 
   return (
     <g>
@@ -177,7 +187,11 @@ export const SlidingPanel: React.FC<{
       {/* Back board revealed when panel slides away */}
       <g>
         <rect x={panelX} y={0} width={panelWidth} height={1700} fill={CHALK_COLORS.slateBack} />
-        <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain)" opacity={0.25} />
+        <ellipse cx={panelX + 760} cy={380} rx={620} ry={340} fill="url(#chalk-wear-light)" opacity={0.24} />
+        <ellipse cx={panelX + 1480} cy={720} rx={680} ry={380} fill="url(#chalk-wear-dark)" opacity={0.24} />
+        <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain-a)" opacity={0.44} />
+        <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain-b)" opacity={0.42} />
+        <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain-c)" opacity={0.4} />
         {backContent}
       </g>
 
@@ -185,7 +199,11 @@ export const SlidingPanel: React.FC<{
       <g clipPath={`url(#${stageClipId})`}>
         <g transform={`translate(${offset.toFixed(1)}, 0)`}>
           <rect x={panelX} y={0} width={panelWidth} height={1700} fill={CHALK_COLORS.slate} />
-          <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain)" opacity={0.28} />
+          <ellipse cx={panelX + 660} cy={420} rx={640} ry={360} fill="url(#chalk-wear-light)" opacity={0.24} />
+          <ellipse cx={panelX + 1460} cy={920} rx={720} ry={400} fill="url(#chalk-wear-dark)" opacity={0.24} />
+          <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain-a)" opacity={0.44} />
+          <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain-b)" opacity={0.42} />
+          <rect x={panelX} y={0} width={panelWidth} height={1700} fill="url(#chalk-slate-grain-c)" opacity={0.4} />
           {/* Wooden vertical stile */}
           <rect
             x={panelX + panelWidth - 26}
@@ -244,7 +262,7 @@ export const WetStreak: React.FC<{
   dryEnd: number;
 }> = ({x, y, width, height, dryStart, dryEnd}) => {
   const {frame} = useFilm();
-  const dryP = easeInOutCubic(seg(frame, dryStart, dryEnd));
+  const dryP = EASE.glide(seg(frame, dryStart, dryEnd));
   if (dryP >= 0.995) return null;
   const scale = 1 - dryP * 0.45;
   const opacity = 0.52 * (1 - dryP);
@@ -294,8 +312,10 @@ export const ChalkRuler: React.FC<{
       {Array.from({length: units}).map((_, idx) => {
         const uStart = startFrame + idx * perUnit;
         const uEnd = uStart + perUnit * 0.78;
-        const p = seg(frame, uStart, uEnd);
-        if (p <= 0) return null;
+        const raw = seg(frame, uStart, uEnd);
+        if (raw <= 0) return null;
+        const p = raw >= 1 ? 1 : EASE.emphasizedDecel(raw);
+        const tickPop = frame >= uStart + perUnit * 0.52 ? springTo(frame, uStart + perUnit * 0.52, 0, 1, SPRING.stamp) : 0;
         const ux = x + idx * unitWidth;
         const barW = (unitWidth - 10) * p;
         return (
@@ -308,12 +328,12 @@ export const ChalkRuler: React.FC<{
               rx={5}
               fill={strokeColor}
             />
-            {p > 0.85 ? (
+            {tickPop > 0.02 ? (
               <line
                 x1={ux + unitWidth}
-                y1={y - 36}
+                y1={y - 9 - 27 * tickPop}
                 x2={ux + unitWidth}
-                y2={y + 18}
+                y2={y - 9 + 27 * tickPop}
                 stroke={strokeColor}
                 strokeWidth={4}
                 strokeLinecap="round"

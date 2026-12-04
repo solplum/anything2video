@@ -2,7 +2,7 @@ import type {LayoutGlyphItem} from '../core/strokes';
 
 export function handwritingSchedule(items: LayoutGlyphItem[], startFrame: number, endFrame: number) {
   const weights = items.map(({hanzi, hershey}) =>
-    hanzi ? hanzi.strokes.length : hershey?.paths.length ? Math.max(0.8, hershey.paths.length * 0.7) : 0.25
+    hanzi ? hanzi.strokes.length : hershey?.paths.length ? Math.max(0.8, hershey.paths.length * 0.7) : 0.06
   );
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   let used = 0;

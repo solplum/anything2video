@@ -57,7 +57,7 @@ for (const [entry, name] of styles) {
     };
     const items = layoutStrokeLine(text.replace('\n', ''), {...props, hanziData: data}).items;
     const weights = items.map(
-      (it) => it.hanzi?.strokes.length ?? (it.char === ' ' ? 0.25 : Math.max(0.8, it.hershey.paths.length * 0.7))
+      (it) => it.hanzi?.strokes.length ?? (it.char === ' ' ? 0.06 : Math.max(0.8, it.hershey.paths.length * 0.7))
     );
     const total = weights.reduce((a, b) => a + b, 0);
     const windows = handwritingSchedule(items, 48, 94);

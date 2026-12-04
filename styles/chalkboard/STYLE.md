@@ -37,28 +37,25 @@
 
 ## 5. 运动质感（Motion quality）
 
-- **帧率与缓动**：`30fps` 连续运动，镜头 `inOutCubic` 缓入缓出与 `zlerp` 对数缩放，仅甩镜落点可带极轻制动。
-- **粉笔笔速**：大字单笔约 `0.08–0.12s`，词句每字约 `0.06–0.09s`；若读字时间吃紧，精简板书字数或提前起笔，不把字写得失去手写感。
-- **出入场铁律**：黑板要素只能「写出 / 推拉板揭开 / 湿痕干透显现」入场，只能「擦除 / 遮挡 / 移出画幅」离开，**严禁淡入**。
-- **累积推进**：已写板书保持稳重静止，靠新笔画、推拉板、湿痕渐干或运镜维持每 `2–3s` 一次可见推进。
+- **运动签名**：`30fps` 粉笔韵律——单画匀顺（`EASE.standard`），画间无停顿，仅每字末笔留 `<=1.5` 帧微顿，笔尖散粉 `ChalkStrokePuff`，笔画与线段附颗粒与干擦边。
+- **镜头呼吸**：禁用 `cameraAt`。主镜头走 `cameraPath`（读区渐推微移防死帧，配 `hold: true, settle: 0.02`）叠 `withHandheld(cam, seed, frame, {amp: 5, rotDeg: 0.35, freq: 0.42})`；光束浮尘用 `breathe`/`drift` 微动。
+- **物理惯性**：推拉板用 `EASE.glide` + `SPRING.snappy` 微振；刻度用 `SPRING.stamp`；板擦与湿痕用 `EASE.glide`。
+- **笔速与出入场**：大字单笔 `0.08–0.12s`，词句每字 `0.06–0.09s`；仅靠写出/揭开/湿痕显影与擦除/遮挡出入场，严禁淡入与长时死帧。
 
 ## 6. 镜头语法（Camera grammar）
 
-相机永远正对黑板平面（无透视倾斜或 3D 翻滚）：
+相机正对黑板平面（无 3D 翻滚），由 `cameraPath` + `withHandheld` 驱动：
 
 | 运镜动作 | 视觉表达 | 适用叙事时刻 |
 |---|---|---|
-| 近景特写书写 | 聚焦笔画结构与细节推导 | 拆解公式某一项、展示汉字偏旁构造、写下关键定义 |
-| 沿板面慢速横移 | 时间流动或步骤递进 | 因果链条、历史演变、连续并列的案例对比 |
-| 拉回固定中景 | 一眼看清全局关系 | 正误对峙、左右板内容对照 |
-| 同构图稍后再看 | 状态改写与修正 | 擦掉错误结论并在原位写上正解、验证前后对照 |
-| 锁定机位配推拉板滑动 | 用教室本身的机构翻页 | 切入隐藏推演、揭示底层原因、合上板面收尾 |
-| 广角拉出见全墙 | 课堂整体落定与回响 | 全片总结全景、露出木框、粉笔槽与墙上挂钟 |
+| 近景特写书写 | 聚焦笔画质感与落粉（`zoom 1.25–1.65`） | 拆解公式、展示笔顺、写下关键定义 |
+| 沿板面慢横移 | 丝滑跟随推演（非停帧关键帧） | 因果链条、步骤递进、案例对比 |
+| 读字呼吸定格 | 稳停读区叠手持呼吸（`hold: true, settle: 0.02`） | 正误对峙、左右板对照、读字窗口 |
+| 同构图稍后改写 | 回原位擦错重写并微推强调 | 擦除谬误原地订正、前后验证 |
+| 锁机推拉板滑动 | 木轨 `SlidingPanel` 翻页带轻微止位弹振 | 切入隐藏推演、揭示矛盾、合板收尾 |
+| 广角拉出见全墙 | 渐扩全景并微推（`zoom 0.34 -> 0.355`） | 总结全景、露木框、粉笔槽与挂钟 |
 
-**构图与转场规则**：
-- 全片**至少一次**拉出广角，清晰呈现黑板、木框、粉笔槽、教室墙面与挂钟。
-- 近景下主体高度占画面 `>= 1/3`；板书块正在被阅读时绝不被画框边缘截断；黑板绝不允许空板超过 `0.5s`。
-- **允许的转场**：硬切、推拉板遮挡揭开、跨板缝连线跟随、快速横移甩镜（`<= 0.45s`）；**严禁**叠化溶解（dissolve）、白闪、故障撕裂或翻页卷角。
+**构图与转场**：至少一次广角见全墙；近景主体高度 `>= 1/3`（忌散落 `TianziGrid`），读字期不裁切且不空板超 `0.5s`。转场限硬切、推拉揭开、跨缝连线、横移甩镜（`<= 0.45s`）；禁用溶解与白闪。
 
 ## 7. 声音与拟音（Sound palette）
 
@@ -76,13 +73,11 @@
 
 ## 8. 介质独有动作（Native moves）
 
-- **原地写-擦-重写（`WriteWipeRewrite`）**：同机位写出误解（淡黄粉笔），毛毡一笔扫过留淡粉雾，原地写正解。*适用：* 纠偏物理直觉；订正错年；改写错误公式项。
-- **强调色单一追踪（`TrackedAccentBox`）**：全片只把橙粉笔给同一个核心要素，跨板块保持唯一色相。*适用：* 同变量跨方程迁移；同偏旁跨字族演变；能量流转。
-- **推拉双板**。`SlidingPanel` 一次完成一段行程；需要滑回时另编回程。
-- **跨板缝连线（`SeamLine`）**：橙色粉笔线直接跨过木缝连向另一块板，镜头顺线横移。*适用：* 跨系统守恒量；历史因果；公式对应现象。
-- **湿抹痕渐干显影（`WetStreak`）**：湿抹布暗色湿痕沿软边渐干褪去，亮出笔记或网格。*适用：* 开场悬念；从模糊到清晰；课前提示。
-- **粉笔当量尺（`ChalkRuler`）**：橙粉笔沿白线标尺计数示出倍数。
-- **粉笔尘爆（`ChalkDustBurst`）**：敲击或擦除瞬间扬起确定性粉尘颗粒。
+- **原地写-擦-重写（`WriteWipeRewrite`）**：误解用毛毡以 `EASE.glide` 擦过留粉雾，原位写正解。
+- **强调色单线追踪（`TrackedAccentBox`）**：全片只把橙粉笔给核心要素，路径走 `EASE.standard`。
+- **推拉双板（`SlidingPanel`）**：用 `EASE.glide` + `SPRING.snappy` 微振完成滑开，滑回可配递减 `slideDistance`。
+- **跨缝连线（`SeamLine`）** / **湿痕显影（`WetStreak`）**：跨木缝引线或 `EASE.glide` 湿痕渐干亮字。
+- **粉笔当量尺（`ChalkRuler`）** / **粉雾尘爆（`ChalkDustBurst`）**：量尺 `EASE.emphasizedDecel` + `SPRING.stamp` 刻度，收锋与敲击扬尘。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
@@ -100,27 +95,36 @@
 元数据阶段先调用 buildManifest 登记可读文字及独立拟音，再渲染 JSX。组件与清单共用 1 基创作帧（Remotion 物理帧加一）。 手写行的显墨和逐字拟音共用 handwritingSchedule，按汉字笔数与西文路径数分配帧，空白占时无声。 用 measureChalkLineBox 量字，TrackedAccentBox 框出追踪要素。
 
 ```tsx
-import type {BuildManifestContext} from '../../core';
+import {
+  cameraPath, useFilm, withHandheld,
+  type BuildManifestContext, type CameraPathKey,
+} from '../../core';
 import {
   ChalkboardStage, ChalkSubtitles, ChalkText, WetStreak, emitChalkLineEvents,
 } from '../../styles/chalkboard';
 
-const cam = {cx: 960, cy: 540, zoom: 1};
-const line = {text: '光线散射', x: 420, y: 320, size: 92, startFrame: 20, endFrame: 62};
+const camKeys: CameraPathKey[] = [
+  {frame: 1, cx: 880, cy: 480, zoom: 1.06},
+  {frame: 65, cx: 920, cy: 500, zoom: 1.12, hold: true, settle: 0.02},
+  {frame: 150, cx: 920, cy: 500, zoom: 1.12, hold: true, settle: 0.02},
+];
+const camAt = (f: number) => withHandheld(cameraPath(f, camKeys), 'chalk-ex', f);
+const line = {text: '光线散射', x: 520, y: 390, size: 108, startFrame: 20, endFrame: 62};
 
 export function buildManifest({manifest, timeline}: BuildManifestContext) {
   emitChalkLineEvents(manifest, {
     ...line, id: 'scatter',
-    toFrame: timeline.totalFrames, cam, pan: -0.36,
+    toFrame: timeline.totalFrames, cam: camAt(65), pan: -0.36,
   });
   manifest.event({type: 'bell', frame: 1, gain: 0.26, pan: 0});
 }
 
 export function Scene() {
+  const {frame} = useFilm();
   return <>
-    <ChalkboardStage cam={cam}>
+    <ChalkboardStage cam={camAt(frame)}>
       <ChalkText {...line} color="white" />
-      <WetStreak x={300} y={240} width={920} height={360} dryStart={10} dryEnd={55} />
+      <WetStreak x={380} y={290} width={920} height={360} dryStart={10} dryEnd={55} />
     </ChalkboardStage>
     <ChalkSubtitles />
   </>;

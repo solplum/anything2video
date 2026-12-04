@@ -1,23 +1,28 @@
 import React from 'react';
 import {
+  EASE,
   ManifestBuilder,
-  cameraAt,
+  SPRING,
+  cameraPath,
+  clamp01,
   defineFilm,
   seg,
+  springTo,
   useFilm,
-  type CameraKeyframe,
+  withHandheld,
+  type CameraPathKey,
   type ScriptJson,
   type Timeline,
 } from '../../core';
 import {
   CHALK_COLORS,
+  ChalkDustBurst,
   ChalkPath,
   ChalkSubtitles,
   ChalkText,
   ChalkboardStage,
   SeamLine,
   SlidingPanel,
-  TianziGrid,
   TrackedAccentBox,
   WetStreak,
   WriteWipeRewrite,
@@ -275,34 +280,42 @@ const HOLD_END = {reverse: 254, quotient: 795, noSolution: 1100, manySolutions: 
 const ZERO_TICKS = [588, 605, 622, 639, 656, 673];
 const EACH_ZERO_Y = 670;
 
-const CAM_KEYS: CameraKeyframe[] = [
-  {frame: 1, cx: 700, cy: 480, zoom: 1.15},
-  {frame: 115, cx: 760, cy: 500, zoom: 1.04, ease: 'inOutCubic'},
-  {frame: HOLD_END.reverse, cx: 760, cy: 500, zoom: 1.04, ease: 'inOutCubic'},
-  {frame: 284, cx: 1680, cy: 560, zoom: 1.15, ease: 'inOutCubic'},
-  {frame: 440, cx: 1700, cy: 590, zoom: 1.16, ease: 'inOutCubic'},
-  {frame: 505, cx: 1400, cy: 1110, zoom: 1.04, ease: 'inOutCubic'},
-  {frame: HOLD_END.quotient, cx: 1440, cy: 1130, zoom: 1.1, ease: 'inOutCubic'},
-  {frame: 840, cx: 1180, cy: 540, zoom: 0.94, ease: 'inOutCubic'},
-  {frame: 875, cx: 920, cy: 420, zoom: 1.24, ease: 'inOutCubic'},
-  {frame: HOLD_END.noSolution, cx: 960, cy: 510, zoom: 1.04, ease: 'inOutCubic'},
-  {frame: 1155, cx: 3420, cy: 620, zoom: 1.02, ease: 'inOutCubic'},
-  {frame: HOLD_END.manySolutions, cx: 3460, cy: 630, zoom: 1.06, ease: 'inOutCubic'},
-  {frame: 1382, cx: 575, cy: 440, zoom: 1.70, ease: 'inOutCubic'},
-  {frame: 1510, cx: 575, cy: 440, zoom: 1.70, ease: 'inOutCubic'},
-  {frame: 1555, cx: 2400, cy: 690, zoom: 0.3, ease: 'inOutCubic'},
-  {frame: 1629, cx: 2400, cy: 690, zoom: 0.3, ease: 'linear'},
+const CAM_KEYS: CameraPathKey[] = [
+  {frame: 1, cx: 485, cy: 330, zoom: 2.3},
+  {frame: 60, cx: 515, cy: 340, zoom: 2.1},
+  {frame: 110, cx: 660, cy: 372, zoom: 1.62},
+  {frame: 185, cx: 795, cy: 425, zoom: 1.28},
+  {frame: HOLD_END.reverse, cx: 742, cy: 448, zoom: 1.33, hold: true, settle: 0.02},
+  {frame: 292, cx: 1712, cy: 495, zoom: 1.42},
+  {frame: 445, cx: 1720, cy: 512, zoom: 1.44, hold: true, settle: 0.02},
+  {frame: 545, cx: 1410, cy: 1035, zoom: 1.26},
+  {frame: 710, cx: 1425, cy: 1052, zoom: 1.22},
+  {frame: HOLD_END.quotient, cx: 1440, cy: 1066, zoom: 1.26, hold: true, settle: 0.02},
+  {frame: 842, cx: 1090, cy: 525, zoom: 1.09},
+  {frame: 896, cx: 940, cy: 445, zoom: 1.24},
+  {frame: 970, cx: 975, cy: 465, zoom: 1.18},
+  {frame: HOLD_END.noSolution, cx: 955, cy: 472, zoom: 1.21, hold: true, settle: 0.02},
+  {frame: 1128, cx: 2400, cy: 625, zoom: 0.88},
+  {frame: 1166, cx: 3255, cy: 490, zoom: 1.16},
+  {frame: HOLD_END.manySolutions, cx: 3232, cy: 512, zoom: 1.21, hold: true, settle: 0.02},
+  {frame: 1384, cx: 586, cy: 382, zoom: 1.65},
+  {frame: 1506, cx: 594, cy: 392, zoom: 1.69, hold: true, settle: 0.02},
+  {frame: 1600, cx: 2400, cy: 800, zoom: 0.38},
+  {frame: 1629, cx: 2400, cy: 780, zoom: 0.36},
 ];
+
+const chalkCamAt = (f: number) =>
+  withHandheld(cameraPath(f, CAM_KEYS), 'chalk-cam', f, {amp: 5, rotDeg: 0.35, freq: 0.42});
 
 const ChalkDemoScene: React.FC = () => {
   const {frame} = useFilm();
-  const cam = cameraAt(frame, CAM_KEYS);
+  const cam = chalkCamAt(frame);
 
   const lastTick = ZERO_TICKS.filter((tick) => frame >= tick).at(-1);
+  const tickTap = lastTick !== undefined ? (1 - springTo(frame, lastTick, 0, 1, SPRING.bouncy)) * clamp01(1 - (frame - lastTick) / 5) * 3.5 : 0;
   const frontLeftPanel = (
     <g>
-      <TianziGrid x={220} y={240} size={220} cols={3} rows={1} opacity={0.13} />
-      <WetStreak x={160} y={170} width={960} height={380} dryStart={6} dryEnd={60} />
+      <WetStreak x={150} y={165} width={960} height={385} dryStart={6} dryEnd={58} />
 
       {/* B01 & B06: Opening misconception erased & rewritten in place */}
       <WriteWipeRewrite
@@ -314,14 +327,28 @@ const ChalkDemoScene: React.FC = () => {
         wrongText="6÷0 = ∞?"
         rightText="6÷0 无意义 ✓"
         size={114}
-        wrongStart={24}
-        wrongEnd={94}
+        wrongStart={14}
+        wrongEnd={86}
         wipeStart={1382}
         wipeEnd={1412}
         rewriteStart={1418}
         rewriteEnd={1478}
         wrongColor="second"
         rightColor="white"
+        wrongExtras={
+          <>
+            <ChalkText text="或 0?" x={790} y={282} size={92} startFrame={100} endFrame={136} color="second" />
+            <ChalkPath
+              d="M 555 415 Q 675 435 805 405"
+              length={280}
+              startFrame={98}
+              endFrame={138}
+              color="second"
+              strokeWidth={4}
+              dashed="14 10"
+            />
+          </>
+        }
       />
       <TrackedAccentBox kind="underline" x={230} y={290} w={680} h={134} startFrame={1478} endFrame={1500} />
 
@@ -334,41 +361,72 @@ const ChalkDemoScene: React.FC = () => {
         endFrame={198}
         color="white"
       />
+      <ChalkPath
+        d="M 650 535 Q 890 505 1110 385"
+        length={510}
+        startFrame={204}
+        endFrame={240}
+        color="second"
+        strokeWidth={4.5}
+        dashed="14 12"
+      />
 
       {/* B02: Repeated subtraction on left panel */}
-      <ChalkText text="6 ÷ 3 = 2" x={1180} y={300} size={118} startFrame={245} endFrame={295} color="white" />
+      <ChalkText text="6 ÷ 3 = 2" x={1180} y={300} size={118} startFrame={278} endFrame={320} color="white" />
       <ChalkText text="6 - 3 - 3 = 0" x={1180} y={470} size={88} startFrame={330} endFrame={390} color="white" />
       <TrackedAccentBox kind="circle" x={1698} y={468} w={80} h={96} startFrame={392} endFrame={416} seed={19} />
-      <ChalkText text="每次减 0" x={1180} y={EACH_ZERO_Y} size={86} startFrame={430} endFrame={478} color="accent" />
+      <ChalkText text="每次减 0" x={1180} y={EACH_ZERO_Y} size={86} startFrame={430} endFrame={478} color="white" />
 
       {/* B03: Chalk as measuring ruler */}
       <ChalkText text="拿 0 去量 6" x={960} y={850} size={92} startFrame={495} endFrame={555} color="white" />
-      {lastTick !== undefined && (
-        <g stroke={CHALK_COLORS.white} strokeWidth={5} strokeLinecap="round">
-          <line x1={960} y1={1060} x2={1728} y2={1060} />
-          {Array.from({length: 7}, (_, i) => (
-            <line key={i} x1={960 + 128 * i} x2={960 + 128 * i} y1={1046} y2={1074} />
-          ))}
-          <circle cx={960} cy={1060} r={13 - 5 * seg(frame, lastTick, lastTick + 16)} fill={CHALK_COLORS.accent} stroke="none" />
-        </g>
-      )}
-      <ChalkText text="步长=0" x={960} y={1145} size={78} startFrame={628} endFrame={675} color="accent" />
+      <ChalkPath d="M 960 1060 L 1728 1060" length={780} startFrame={545} endFrame={584} color="white" strokeWidth={5} />
+      {Array.from({length: 7}, (_, i) => {
+        const tStart = 556 + i * 4;
+        const tx = 960 + 128 * i;
+        return (
+          <ChalkPath
+            key={i}
+            d={`M ${tx} 1044 L ${tx} 1076`}
+            length={36}
+            startFrame={tStart}
+            endFrame={tStart + 5}
+            color="white"
+            strokeWidth={4.5}
+          />
+        );
+      })}
+      <g transform={`translate(${tickTap.toFixed(2)}, 0)`}>
+        <ChalkPath d="M 960 1046 L 960 1074" length={40} startFrame={570} endFrame={586} color="accent" strokeWidth={18} />
+      </g>
+      {ZERO_TICKS.map((tick) => (
+        <ChalkDustBurst
+          key={tick}
+          x={960}
+          y={1060}
+          startFrame={tick}
+          endFrame={tick + 14}
+          mode="impact"
+          radius={56}
+          color="accent"
+          seed={tick}
+        />
+      ))}
+      <ChalkText text="步长=0" x={960} y={1145} size={78} startFrame={628} endFrame={675} color="white" />
       <ChalkText text="无商!" x={1440} y={1140} size={88} startFrame={705} endFrame={750} color="white" />
     </g>
   );
 
   const backBoard = (
     <g>
-      <TianziGrid x={520} y={290} size={230} cols={4} rows={1} opacity={0.14} />
-      <ChalkText text="乘法逆运算" x={540} y={145} size={82} startFrame={852} endFrame={902} color="white" />
-      <ChalkPath d="M 530 250 L 1460 250" length={940} startFrame={888} endFrame={915} color="white" strokeWidth={5} />
-      <ChalkText text="a × 0 = 6" x={540} y={310} size={160} startFrame={910} endFrame={970} color="white" />
-      <TrackedAccentBox kind="circle" x={901} y={312} w={124} h={162} startFrame={975} endFrame={1000} seed={42} />
-      <ChalkText text="无解!" x={640} y={555} size={130} startFrame={1010} endFrame={1055} color="accent" />
+      <ChalkText text="乘法逆运算" x={540} y={145} size={82} startFrame={806} endFrame={858} color="white" />
+      <ChalkPath d="M 530 250 L 1460 250" length={940} startFrame={808} endFrame={842} color="white" strokeWidth={5} />
+      <ChalkText text="a × 0 = 6" x={540} y={310} size={160} startFrame={872} endFrame={944} color="white" />
+      <TrackedAccentBox kind="circle" x={901} y={312} w={124} h={162} startFrame={958} endFrame={990} seed={42} />
+      <ChalkText text="无解!" x={640} y={555} size={130} startFrame={1008} endFrame={1055} color="white" />
     </g>
   );
 
-  const slideDistance = (1 - seg(frame, HOLD_END.manySolutions + 1, 1382)) * -2390;
+  const slideDistance = (1 - EASE.glide(seg(frame, HOLD_END.manySolutions + 1, 1382))) * -2390;
 
   return (
     <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
@@ -387,14 +445,16 @@ const ChalkDemoScene: React.FC = () => {
         {/* Right panel (x: 2410..4800) */}
         <g>
           <ChalkText text="任意数 × 0 = 0" x={2740} y={245} size={92} startFrame={1092} endFrame={1152} color="white" />
-          <ChalkText text="0 ÷ 0 = ?" x={2820} y={435} size={146} startFrame={1175} endFrame={1225} color="accent" />
+          <ChalkPath d="M 3100 355 L 3100 415" length={80} startFrame={1146} endFrame={1168} color="second" strokeWidth={4.5} />
+          <ChalkText text="0 ÷ 0 = ?" x={2820} y={435} size={146} startFrame={1162} endFrame={1218} color="white" />
+          <TrackedAccentBox kind="circle" x={2812} y={432} w={106} h={150} startFrame={1220} endFrame={1242} seed={73} />
           <ChalkText text="无穷多解!" x={2820} y={665} size={108} startFrame={1245} endFrame={1298} color="white" />
           <ChalkPath
             d="M 2780 815 L 3680 815"
             length={920}
             startFrame={1298}
             endFrame={1322}
-            color="accent"
+            color="white"
             strokeWidth={6}
           />
         </g>
@@ -405,10 +465,10 @@ const ChalkDemoScene: React.FC = () => {
           y1={224}
           cx={2240}
           cy={120}
-          x2={2780}
-          y2={490}
-          startFrame={1085}
-          endFrame={1152}
+          x2={2760}
+          y2={470}
+          startFrame={1102}
+          endFrame={1160}
           color="accent"
         />
       </ChalkboardStage>
@@ -428,7 +488,7 @@ export const {Root} = defineFilm({
   defaultTimeline: DEFAULT_TIMELINE,
   collectHanziChars: ({manifest}) => manifest.texts.map((line) => line.text),
   buildManifest: ({timeline, manifest}) => {
-    const camAt = (f: number) => cameraAt(f, CAM_KEYS);
+    const camAt = (f: number) => chalkCamAt(f);
     manifest.event({frame: 12, type: 'bell', gain: 0.35, duration: 0.9});
 
     emitChalkLineEvents(manifest, {
@@ -437,10 +497,21 @@ export const {Root} = defineFilm({
       x: 230,
       y: 270,
       size: 114,
-      startFrame: 24,
-      endFrame: 94,
+      startFrame: 14,
+      endFrame: 86,
       toFrame: 1380,
       cam: camAt(120),
+    });
+    emitChalkLineEvents(manifest, {
+      id: 'wrong-claim-2',
+      text: '或 0?',
+      x: 790,
+      y: 282,
+      size: 92,
+      startFrame: 100,
+      endFrame: 136,
+      toFrame: 1380,
+      cam: camAt(140),
     });
     emitChalkLineEvents(manifest, {
       id: 'sub-head',
@@ -459,8 +530,8 @@ export const {Root} = defineFilm({
       x: 1180,
       y: 300,
       size: 118,
-      startFrame: 245,
-      endFrame: 295,
+      startFrame: 278,
+      endFrame: 320,
       toFrame: 790,
       cam: camAt(320),
     });
@@ -530,10 +601,10 @@ export const {Root} = defineFilm({
       x: 540,
       y: 145,
       size: 82,
-      startFrame: 852,
-      endFrame: 902,
+      startFrame: 806,
+      endFrame: 858,
       toFrame: 1150,
-      cam: camAt(980),
+      cam: camAt(850),
     });
     emitChalkLineEvents(manifest, {
       id: 'back-eq',
@@ -541,10 +612,10 @@ export const {Root} = defineFilm({
       x: 540,
       y: 310,
       size: 160,
-      startFrame: 910,
-      endFrame: 970,
+      startFrame: 872,
+      endFrame: 944,
       toFrame: 1150,
-      cam: camAt(990),
+      cam: camAt(950),
     });
     emitChalkLineEvents(manifest, {
       id: 'back-none',
@@ -558,7 +629,7 @@ export const {Root} = defineFilm({
       cam: camAt(1065),
     });
 
-    manifest.event({frame: 1085, type: 'chalk_stroke', gain: 0.8, duration: 0.8, pan: 0.1});
+    manifest.event({frame: 1102, type: 'chalk_stroke', gain: 0.8, duration: 0.8, pan: 0.1});
     emitChalkLineEvents(manifest, {
       id: 'right-rule',
       text: '任意数 × 0 = 0',
@@ -576,8 +647,8 @@ export const {Root} = defineFilm({
       x: 2820,
       y: 435,
       size: 146,
-      startFrame: 1175,
-      endFrame: 1225,
+      startFrame: 1162,
+      endFrame: 1218,
       toFrame: 1365,
       cam: camAt(1260),
     });

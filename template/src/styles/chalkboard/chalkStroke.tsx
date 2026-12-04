@@ -1,6 +1,7 @@
 import React from 'react';
 import {handwritingSchedule} from '../handwriting';
 import {
+  EASE,
   ManifestBuilder,
   clamp01,
   hashSeed,
@@ -14,6 +15,34 @@ import {
   type HersheyFontName,
 } from '../../core';
 import {resolveChalkColor, type ChalkColorKey} from './slate';
+
+function lastPathPoint(d: string): [number, number] | null {
+  const nums = d.match(/-?\d+(?:\.\d+)?/g);
+  if (!nums || nums.length < 2) return null;
+  const x = Number(nums[nums.length - 2]);
+  const y = Number(nums[nums.length - 1]);
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+}
+
+function pathBounds(d: string, fallbackSpan: number): [number, number, number, number] {
+  const nums = d.match(/-?\d+(?:\.\d+)?/g);
+  if (!nums || nums.length < 2) return [-fallbackSpan, -fallbackSpan, fallbackSpan * 2, fallbackSpan * 2];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    const px = Number(nums[i]);
+    const py = Number(nums[i + 1]);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+    if (px < minX) minX = px;
+    if (px > maxX) maxX = px;
+    if (py < minY) minY = py;
+    if (py > maxY) maxY = py;
+  }
+  if (!Number.isFinite(minX)) return [-fallbackSpan, -fallbackSpan, fallbackSpan * 2, fallbackSpan * 2];
+  return [minX, minY, maxX, maxY];
+}
 
 export interface ChalkTextProps {
   text: string;
@@ -136,9 +165,10 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
   seed = 101,
 }) => {
   const {frame, hanziData} = useFilm();
-  const instanceId = React.useId();
+  const safeId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   if (frame < startFrame) return null;
 
+  const grainFilterId = `ck-grain-${safeId}`;
   const strokeColor = resolveChalkColor(color);
   const layout = layoutStrokeLine(text, {x, y, size, hanziData, hersheyFont, align});
   const chars = layout.items;
@@ -149,7 +179,7 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
     if (frame < onset) return;
 
     const scale = item.size / 1024;
-    const clipPrefix = `ck-${instanceId}-${idx}`;
+    const clipPrefix = `ck-${safeId}-${idx}`;
 
     if (item.kind === 'hanzi' && item.hanzi) {
       const strokes = item.hanzi.strokes;
@@ -160,15 +190,21 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
         <g key={`hz-${idx}`} transform={`translate(${item.x.toFixed(1)}, ${item.y.toFixed(1)}) scale(${scale.toFixed(5)})`}>
           <g transform="scale(1, -1) translate(0, -900)">
             {strokes.map((st, sIdx) => {
+              const isLast = sIdx === strokes.length - 1;
+              const strokeDraw =
+                strokeSpan > 2.5
+                  ? Math.max(0.9, strokeSpan - (isLast ? Math.min(1.0, strokeSpan * 0.14) : 0))
+                  : strokeSpan * 0.94;
               const sStart = c0 + sIdx * strokeSpan;
-              const sEnd = sStart + strokeSpan * 0.88;
-              const p = seg(frame, sStart, sEnd);
-              if (p <= 0) return null;
+              const sEnd = sStart + strokeDraw;
+              const rawP = seg(frame, sStart, sEnd);
+              if (rawP <= 0) return null;
+              const p = rawP >= 1 ? 1 : 0.75 * rawP + 0.25 * EASE.standard(rawP);
 
               const clipId = `${clipPrefix}-s${sIdx}`;
               const dashLen = st.medianLength + 60;
               const offset = dashLen * (1 - p);
-              const pressWidth = baseMedianW * (0.94 + 0.16 * (1 - Math.abs(p - 0.5) * 1.4));
+              const pressWidth = baseMedianW * (0.92 + 0.2 * Math.sin(p * Math.PI));
 
               return (
                 <g key={sIdx}>
@@ -178,7 +214,19 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
                     </clipPath>
                   </defs>
                   {p >= 0.999 ? (
-                    <path d={st.outlinePath} fill={strokeColor} />
+                    <>
+                      <path d={st.outlinePath} fill={strokeColor} fillOpacity={0.94} />
+                      <path
+                        d={st.medianPath}
+                        clipPath={`url(#${clipId})`}
+                        fill="none"
+                        stroke={strokeColor}
+                        strokeOpacity={0.28 * seg(frame, sEnd, sEnd + 3)}
+                        strokeWidth={baseMedianW * 0.52}
+                        strokeDasharray="34 18 14 22"
+                        strokeLinecap="round"
+                      />
+                    </>
                   ) : (
                     <path
                       d={st.medianPath}
@@ -195,76 +243,166 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
                 </g>
               );
             })}
+            {showDust
+              ? strokes.map((st, sIdx) => {
+                  const isLast = sIdx === strokes.length - 1;
+                  const strokeDraw =
+                    strokeSpan > 2.5
+                      ? Math.max(0.9, strokeSpan - (isLast ? Math.min(1.0, strokeSpan * 0.14) : 0))
+                      : strokeSpan * 0.94;
+                  const sEnd = c0 + sIdx * strokeSpan + strokeDraw;
+                  if (frame < sEnd || frame > sEnd + 10) return null;
+                  const tip = lastPathPoint(st.medianPath) ?? [512, 450];
+                  return (
+                    <ChalkStrokePuff
+                      key={`puff-${sIdx}`}
+                      seed={hashSeed(seed, idx, sIdx)}
+                      progress={seg(frame, sEnd, sEnd + 10)}
+                      cx={tip[0]}
+                      cy={tip[1]}
+                      color={strokeColor}
+                      radius={150}
+                      count={4}
+                      gravity={-48}
+                    />
+                  );
+                })
+              : null}
           </g>
-          {showDust && frame >= c0 && frame <= c1 + 4 ? (
-            <ChalkLiftDust
-              seed={hashSeed(seed, idx, Math.floor(frame / 2))}
-              cx={512}
-              cy={512}
-              color={strokeColor}
-              radius={360}
-              count={3}
-            />
-          ) : null}
         </g>
       );
     } else if (item.hershey && item.hershey.paths.length > 0) {
       const paths = item.hershey.paths;
       const lengths = item.hershey.lengths;
       const pSpan = (c1 - c0) / paths.length;
-      // Ensure >= 3.2px stroke at 1080p even for 44px labels
-      const sw = Math.max(58, (3.5 / Math.max(0.04, scale)) * strokeWidthScale);
+      // Ensure >= 5.2px chalk stroke at 1080p so numbers & operators match Hanzi weight
+      const sw = Math.max(86, (5.2 / Math.max(0.04, scale)) * strokeWidthScale);
 
       nodes.push(
         <g
           key={`hs-${idx}`}
           transform={`translate(${item.x.toFixed(1)}, ${item.y.toFixed(1)}) scale(${scale.toFixed(5)})`}
         >
-          {paths.map((pd, pIdx) => {
-            const p0 = c0 + pIdx * pSpan;
-            const p1 = p0 + pSpan * 0.9;
-            const p = seg(frame, p0, p1);
-            if (p <= 0) return null;
-            const len = lengths[pIdx] + 24;
-            return (
-              <path
-                key={pIdx}
-                d={pd}
-                fill="none"
-                stroke={strokeColor}
-                strokeWidth={sw}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeDasharray={len}
-                strokeDashoffset={len * (1 - p)}
-              />
-            );
-          })}
+          <g>
+            {paths.map((pd, pIdx) => {
+              const isLast = pIdx === paths.length - 1;
+              const pDraw =
+                pSpan > 2.5
+                  ? Math.max(0.9, pSpan - (isLast ? Math.min(1.0, pSpan * 0.14) : 0))
+                  : pSpan * 0.94;
+              const p0 = c0 + pIdx * pSpan;
+              const p1 = p0 + pDraw;
+              const rawP = seg(frame, p0, p1);
+              if (rawP <= 0) return null;
+              const p = rawP >= 1 ? 1 : 0.75 * rawP + 0.25 * EASE.standard(rawP);
+              const len = lengths[pIdx] + 24;
+              return (
+                <g key={pIdx}>
+                  <path
+                    d={pd}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeOpacity={0.94}
+                    strokeWidth={sw}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray={len}
+                    strokeDashoffset={len * (1 - p)}
+                  />
+                  {p >= 0.999 ? (
+                    <path
+                      d={pd}
+                      fill="none"
+                      stroke={strokeColor}
+                      strokeOpacity={0.26 * seg(frame, p1, p1 + 3)}
+                      strokeWidth={sw * 1.16}
+                      strokeLinecap="round"
+                      strokeDasharray="24 14 10 18"
+                    />
+                  ) : null}
+                </g>
+              );
+            })}
+          </g>
+          {showDust
+            ? paths.map((pd, pIdx) => {
+                const isLast = pIdx === paths.length - 1;
+                const pDraw =
+                  pSpan > 2.5
+                    ? Math.max(0.9, pSpan - (isLast ? Math.min(1.0, pSpan * 0.14) : 0))
+                    : pSpan * 0.94;
+                const pEnd = c0 + pIdx * pSpan + pDraw;
+                if (frame < pEnd || frame > pEnd + 10) return null;
+                const tip = lastPathPoint(pd) ?? [360, 480];
+                return (
+                  <ChalkStrokePuff
+                    key={`hpuff-${pIdx}`}
+                    seed={hashSeed(seed, idx, pIdx, 3)}
+                    progress={seg(frame, pEnd, pEnd + 10)}
+                    cx={tip[0]}
+                    cy={tip[1]}
+                    color={strokeColor}
+                    radius={140}
+                    count={3}
+                  />
+                );
+              })
+            : null}
         </g>
       );
     }
   });
 
-  return <g>{nodes}</g>;
+  const [bx0, by0, bx1, by1] = layout.box;
+  const pad = Math.max(40, Math.round(size * 0.45));
+
+  return (
+    <g>
+      <defs>
+        <filter
+          id={grainFilterId}
+          filterUnits="userSpaceOnUse"
+          x={Math.floor(bx0 - pad)}
+          y={Math.floor(by0 - pad)}
+          width={Math.max(160, Math.ceil(bx1 - bx0 + pad * 2))}
+          height={Math.max(160, Math.ceil(by1 - by0 + pad * 2))}
+        >
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.22"
+            numOctaves={2}
+            seed={hashSeed(seed, text) % 997}
+            result="grain"
+          />
+          <feDisplacementMap in="SourceGraphic" in2="grain" scale={2.4} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+      <g filter={`url(#${grainFilterId})`}>{nodes}</g>
+    </g>
+  );
 };
 
-const ChalkLiftDust: React.FC<{
+const ChalkStrokePuff: React.FC<{
   seed: number;
+  progress: number;
   cx: number;
   cy: number;
   radius: number;
   color: string;
   count: number;
-}> = ({seed, cx, cy, radius, color, count}) => {
+  gravity?: number;
+}> = ({seed, progress, cx, cy, radius, color, count, gravity = 48}) => {
   const rng = mulberry32(seed);
+  const eased = EASE.emphasizedDecel(clamp01(progress));
+  const fade = Math.max(0, 1 - progress);
   return (
-    <g opacity={0.65}>
+    <g opacity={0.76 * fade}>
       {Array.from({length: count}).map((_, i) => {
         const angle = rng() * Math.PI * 2;
-        const dist = (0.3 + rng() * 0.7) * radius;
-        const px = cx + Math.cos(angle) * dist;
-        const py = cy + Math.sin(angle) * dist;
-        const r = 7 + rng() * 11;
+        const speed = (0.35 + rng() * 0.65) * radius;
+        const px = cx + Math.cos(angle) * speed * eased;
+        const py = cy + Math.sin(angle) * speed * eased + gravity * progress * progress;
+        const r = (9 + rng() * 11) * (1 - 0.45 * progress);
         return <circle key={i} cx={px} cy={py} r={r} fill={color} />;
       })}
     </g>
@@ -281,22 +419,99 @@ export const ChalkPath: React.FC<{
   dashed?: string;
 }> = ({d, length, startFrame, endFrame, color = 'white', strokeWidth = 5, dashed}) => {
   const {frame} = useFilm();
+  const safeId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   if (frame < startFrame) return null;
-  const p = clamp01(seg(frame, startFrame, endFrame));
+  const raw = clamp01(seg(frame, startFrame, endFrame));
+  const p = raw <= 0 ? 0 : raw >= 1 ? 1 : 0.75 * raw + 0.25 * EASE.standard(raw);
   const strokeColor = resolveChalkColor(color);
   const fullLen = Math.max(10, length + 20);
+  const maskId = `cp-mask-${safeId}`;
+  const grainId = `cp-grain-${safeId}`;
+  const [px0, py0, px1, py1] = pathBounds(d, length);
+  const pad = Math.max(40, Math.ceil(strokeWidth * 4 + 24));
+
+  const grainDefs = (
+    <filter
+      id={grainId}
+      filterUnits="userSpaceOnUse"
+      x={Math.floor(px0 - pad)}
+      y={Math.floor(py0 - pad)}
+      width={Math.max(140, Math.ceil(px1 - px0 + pad * 2))}
+      height={Math.max(140, Math.ceil(py1 - py0 + pad * 2))}
+    >
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="0.22"
+        numOctaves={2}
+        seed={hashSeed('cp', d) % 997}
+        result="grain"
+      />
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale={2.2} xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  );
+
+  if (dashed) {
+    return (
+      <g>
+        <defs>
+          {grainDefs}
+          <mask id={maskId} maskUnits="userSpaceOnUse">
+            <path
+              d={d}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={strokeWidth * 3 + 14}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray={fullLen}
+              strokeDashoffset={fullLen * (1 - p)}
+            />
+          </mask>
+        </defs>
+        <path
+          d={d}
+          fill="none"
+          stroke={strokeColor}
+          strokeOpacity={0.92}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray={dashed}
+          mask={`url(#${maskId})`}
+          filter={`url(#${grainId})`}
+        />
+      </g>
+    );
+  }
 
   return (
-    <path
-      d={d}
-      fill="none"
-      stroke={strokeColor}
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeDasharray={dashed && p >= 0.999 ? dashed : fullLen}
-      strokeDashoffset={dashed && p >= 0.999 ? 0 : fullLen * (1 - p)}
-    />
+    <g>
+      <defs>{grainDefs}</defs>
+      <g filter={`url(#${grainId})`}>
+        <path
+          d={d}
+          fill="none"
+          stroke={strokeColor}
+          strokeOpacity={0.94}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray={fullLen}
+          strokeDashoffset={fullLen * (1 - p)}
+        />
+        {p >= 0.999 ? (
+          <path
+            d={d}
+            fill="none"
+            stroke={strokeColor}
+            strokeOpacity={0.24}
+            strokeWidth={strokeWidth * 1.2}
+            strokeLinecap="round"
+            strokeDasharray="16 10 6 12"
+          />
+        ) : null}
+      </g>
+    </g>
   );
 };
 
