@@ -1,5 +1,5 @@
 import React from 'react';
-import {FONT_SANS, easeOutCubic, projectRectToScreen, seg, useFilm, type CameraState, type ManifestBuilder} from '../../core';
+import {FONT_SANS, SPRING, hashSeed, jitter, projectRectToScreen, seg, springStep, stepFrame, useFilm, type CameraState, type ManifestBuilder} from '../../core';
 import {CEL_COLORS as colors, CEL_PAINT, type CelTone} from './palette';
 
 interface CelTextBox {
@@ -30,12 +30,23 @@ export function emitCelTextEvents(
   });
 }
 
-export const CelActionBubble: React.FC<CelTextBox & {tone?: CelTone}> = ({
-  text, x, y, width, height, size, tone = 'yellow',
+export const CelActionBubble: React.FC<CelTextBox & {tone?: CelTone; startFrame?: number; seed?: number}> = ({
+  text, x, y, width, height, size, tone = 'yellow', startFrame, seed = 1,
 }) => {
+  const {frame, fps = 30} = useFilm();
+  if (startFrame !== undefined && frame < startFrame) return null;
   const {fill, shade} = CEL_PAINT[tone];
+  let animTransform: string | undefined;
+  if (startFrame !== undefined) {
+    const sp = springStep(Math.max(0, (frame - startFrame) / fps), SPRING.bouncy);
+    const tick = stepFrame(frame, 12, fps);
+    const bx = jitter(hashSeed(seed, tick, 'bx'), 0.8);
+    const by = jitter(hashSeed(seed, tick, 'by'), 0.8);
+    const rot = (1 - sp) * (seed % 2 === 0 ? -6 : 6);
+    animTransform = `translate(${bx.toFixed(2)}px, ${by.toFixed(2)}px) scale(${(0.72 + 0.28 * sp).toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+  }
   return (
-    <div style={{position: 'absolute', left: x, top: y, width, height}}>
+    <div style={{position: 'absolute', left: x, top: y, width, height, transform: animTransform}}>
       <svg width={width} height={height + 30} style={{position: 'absolute', overflow: 'visible'}} aria-hidden>
         <path d={`M24 2H${width - 26}Q${width - 2} 2 ${width - 2} 25V${height - 24}
           Q${width - 2} ${height - 2} ${width - 26} ${height - 2}H62L30 ${height + 22}
@@ -69,7 +80,7 @@ export const CelBarChart: React.FC<{
   endFrame: number;
   size?: number;
 }> = ({x, y, width, height, bars, maxValue, startFrame, endFrame, size = 44}) => {
-  const {frame} = useFilm();
+  const {frame, fps = 30} = useFilm();
   if (!bars.length || maxValue <= 0 || !Number.isFinite(maxValue) ||
       bars.some(({value}) => !Number.isFinite(value) || value < 0 || value > maxValue))
     throw new Error('CelBarChart requires values in [0, maxValue] and a positive maxValue');
@@ -79,12 +90,15 @@ export const CelBarChart: React.FC<{
   const labelHeight = size * 1.2;
   const plotTop = labelHeight + 12;
   const plotHeight = height - plotTop;
+  const tick = stepFrame(frame, 12, fps);
   return (
     <div style={{position: 'absolute', left: x, top: y, width, height: height + labelHeight + 12,
       font: `800 ${size}px/1.2 ${FONT_SANS}`, color: colors.ink, textAlign: 'center'}}>
       {bars.map(({label, value, tone = 'blue'}, i) => {
-        const p = easeOutCubic(seg(frame, startFrame + (endFrame - startFrame) * 0.4 * i / bars.length, endFrame));
-        const barHeight = plotHeight * value / maxValue * p;
+        const barStart = startFrame + (endFrame - startFrame) * 0.35 * i / bars.length;
+        const p = springStep(Math.max(0, (frame - barStart) / fps), SPRING.bouncy);
+        const breath = seg(frame, barStart, endFrame) >= 1 ? 1 + 0.015 * Math.sin(tick * 0.45 + i) : 1;
+        const barHeight = Math.max(0, plotHeight * value / maxValue * p * breath);
         const {fill, shade} = CEL_PAINT[tone];
         return (
           <div key={i} style={{position: 'absolute', left: i * slot, width: slot, height: '100%'}}>
@@ -92,9 +106,15 @@ export const CelBarChart: React.FC<{
               position: 'absolute', bottom: labelHeight + 12, left: '20%', width: '60%', height: barHeight,
               boxSizing: 'border-box', border: `4px solid ${colors.ink}`, borderRadius: '9px 9px 0 0',
               background: `linear-gradient(90deg, ${fill} 0 72%, ${shade} 72%)`,
-            }} />}
+              overflow: 'hidden',
+            }}>
+              <div style={{
+                position: 'absolute', top: 6 + ((tick * 4 + i * 9) % 24), left: 8, width: 10, height: 18,
+                borderRadius: 5, background: 'rgba(255,255,255,0.48)',
+              }} />
+            </div>}
             <div style={{position: 'absolute', top: height - barHeight - labelHeight - 6, width: slot}}>
-              {Math.round(value * p)}
+              {Math.min(value, Math.max(0, Math.round(value * p)))}
             </div>
             <div style={{position: 'absolute', top: height + 12, width: slot}}>{label}</div>
           </div>

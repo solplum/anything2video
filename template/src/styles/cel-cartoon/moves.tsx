@@ -1,5 +1,5 @@
 import React from 'react';
-import {clamp01, easeInCubic, easeInOutCubic, hashSeed, jitter, seg, smooth, springClosed, stepFrame, useFilm, type ManifestBuilder} from '../../core';
+import {SPRING, clamp01, easeInCubic, easeInOutCubic, hashSeed, jitter, seg, smooth, springStep, stepFrame, useFilm, type ManifestBuilder} from '../../core';
 import {CEL_COLORS as colors, CEL_PAINT, type CelTone} from './palette';
 
 interface MotionFrames {
@@ -25,28 +25,30 @@ export const CelSquashPop: React.FC<MotionFrames & {
   jump?: number;
   children: React.ReactNode;
 }> = ({x = 0, y = 0, jump = 120, startFrame, endFrame, children}) => {
-  const {frame} = useFilm();
+  const {frame, fps = 30} = useFilm();
   if (frame < startFrame) return null;
 
   const p = seg(frame, startFrame, endFrame);
+  const durSec = Math.max(0.25, (endFrame - startFrame) / fps);
   const landing = 0.66;
   const flight = seg(p, popRelease, landing);
   const height = 4 * jump * flight * (1 - flight);
+  const breath = p >= 1 ? 0.016 * Math.sin(stepFrame(frame, 12, fps) * 0.45) : 0;
   let scaleY: number;
   if (p < popRelease) {
-    scaleY = 1 - 0.22 * smooth(seg(p, 0, popRelease));
+    scaleY = 1 - 0.24 * smooth(seg(p, 0, popRelease));
   } else if (p < landing) {
-    scaleY = 0.78 + 0.61 * smooth(seg(p, popRelease, popRelease + 0.13)) - 0.12 * smooth(seg(p, 0.52, landing));
+    scaleY = 0.76 + 0.64 * smooth(seg(p, popRelease, popRelease + 0.13)) - 0.12 * smooth(seg(p, 0.52, landing));
   } else if (p < 0.74) {
-    scaleY = 1.27 - 0.57 * smooth(seg(p, landing, 0.74));
+    scaleY = 1.28 - 0.60 * smooth(seg(p, landing, 0.74));
   } else {
-    const settle = seg(p, 0.74, 1);
-    scaleY = 1 - 0.3 * (1 - springClosed(settle * 0.52, 18, 0.48)) * (1 - settle);
+    const settleSec = Math.max(0, (p - 0.74) * durSec);
+    scaleY = 0.68 + 0.32 * springStep(settleSec, SPRING.bouncy) + breath;
   }
 
   return <div style={{
     position: 'absolute', left: x, top: y, transformOrigin: '50% 100%',
-    transform: `translateY(${-height}px) scale(${1 / scaleY},${scaleY})`,
+    transform: `translateY(${-height}px) scale(${(1 / scaleY).toFixed(4)},${scaleY.toFixed(4)})`,
   }}>{children}</div>;
 };
 
@@ -62,23 +64,31 @@ export const CelBoilFrame: React.FC<{
   const {frame, fps = 30} = useFilm();
   const id = React.useId();
   const tick = stepFrame(frame, 12, fps);
-  const dx = jitter(hashSeed(seed, tick, 'x'), 0.65);
-  const dy = jitter(hashSeed(seed, tick, 'y'), 0.65);
+  const dx = jitter(hashSeed(seed, tick, 'x'), 1.35);
+  const dy = jitter(hashSeed(seed, tick, 'y'), 1.35);
+  const rot = jitter(hashSeed(seed, tick, 'r'), 0.85);
+  const dx2 = jitter(hashSeed(seed, tick + 7, 'ox'), 1.1);
+  const dy2 = jitter(hashSeed(seed, tick + 7, 'oy'), 1.1);
   const {fill, shade} = CEL_PAINT[tone];
   return (
     <svg width={width} height={height} style={{display: 'block', overflow: 'visible'}} aria-hidden>
       <defs>
         <clipPath id={`cel-shade-${id}`}><path d={d} /></clipPath>
-        <filter id={`cel-boil-${id}`} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency="0.054" numOctaves={1}
-            seed={1 + (hashSeed(seed, tick) % 999)} result="grain" />
-          <feDisplacementMap in="SourceGraphic" in2="grain" scale={2.2} xChannelSelector="R" yChannelSelector="G" />
-        </filter>
       </defs>
-      <g transform={`translate(${dx} ${dy})`} filter={`url(#cel-boil-${id})`}>
+      <g transform={`translate(${dx.toFixed(2)} ${dy.toFixed(2)}) rotate(${rot.toFixed(2)} ${width / 2} ${height / 2})`}>
         <path d={d} fill={fill} />
         {shadowPath && <path d={shadowPath} fill={shade} clipPath={`url(#cel-shade-${id})`} />}
         <path d={d} fill="none" stroke={colors.ink} strokeWidth={strokeWidth} strokeLinejoin="round" />
+        <path
+          d={d}
+          transform={`translate(${dx2.toFixed(2)} ${dy2.toFixed(2)})`}
+          fill="none"
+          stroke={colors.ink}
+          strokeWidth={Math.max(1.8, strokeWidth * 0.45)}
+          strokeLinejoin="round"
+          strokeDasharray={tick % 2 === 0 ? '42 10 26 8' : '34 9 30 11'}
+          opacity={0.78}
+        />
       </g>
     </svg>
   );
@@ -90,15 +100,17 @@ export const CelAnticipationSlide: React.FC<MotionFrames & {
   pullback?: number;
   children: React.ReactNode;
 }> = ({dx = 240, dy = 0, pullback = 0.14, startFrame, endFrame, children}) => {
-  const {frame} = useFilm();
+  const {frame, fps = 30} = useFilm();
   if (frame < startFrame) return null;
 
   const p = seg(frame, startFrame, endFrame);
-  const travel = seg(p, slideRelease, 1);
+  const durSec = Math.max(0.25, (endFrame - startFrame) / fps);
+  const releaseFrame = startFrame + (endFrame - startFrame) * slideRelease;
   const distance = p < slideRelease
     ? -pullback * easeInCubic(seg(p, 0, slideRelease))
-    : 1 - (1 + pullback) * (1 - springClosed(travel * 0.58, 14, 0.48)) * (1 - travel);
-  return <div style={{transform: `translate(${dx * distance}px,${dy * distance}px)`}}>{children}</div>;
+    : -pullback + (1 + pullback) * springStep(Math.max(0, (frame - releaseFrame) / fps) * (0.9 / Math.max(0.3, durSec)), SPRING.bouncy);
+  const idleSway = p >= 1 ? 3 * Math.sin(stepFrame(frame, 12, fps) * 0.5) : 0;
+  return <div style={{transform: `translate(${(dx * distance).toFixed(2)}px,${(dy * distance + idleSway).toFixed(2)}px)`}}>{children}</div>;
 };
 
 const ScaleDiveLayer: React.FC<MotionFrames & {
@@ -110,13 +122,15 @@ const ScaleDiveLayer: React.FC<MotionFrames & {
   worldHeight: number;
   children: React.ReactNode;
 }> = ({startFrame, endFrame, cx, cy, scaleTo = 2.6, mode, worldWidth, worldHeight, children}) => {
-  const {frame} = useFilm();
+  const {frame, fps = 30} = useFilm();
   const diving = mode === 'dive-out';
   if (diving ? frame > endFrame : frame < startFrame) return null;
 
-  const p = clamp01(easeInOutCubic(seg(frame, startFrame, endFrame)));
-  const scale = diving ? 1 + (scaleTo - 1) * p : 0.45 + 0.55 * p;
-  const opacity = diving ? 1 - Math.pow(p, 1.8) : Math.min(1, p * 1.45);
+  const p = clamp01(seg(frame, startFrame, endFrame));
+  const scale = diving
+    ? 1 + (scaleTo - 1) * easeInCubic(p)
+    : 0.52 + 0.48 * springStep(Math.max(0, (frame - startFrame) / fps), SPRING.snappy);
+  const opacity = diving ? 1 - easeInCubic(seg(p, 0.45, 1)) : Math.min(1, p * 2.2);
 
   return <div style={{
     position: 'absolute', left: 0, top: 0, width: worldWidth, height: worldHeight,
@@ -158,14 +172,16 @@ export const CelElasticMorph: React.FC<MotionFrames & {
   tone?: CelTone;
   seed?: number;
 }> = ({from, to, width, height, tone, seed, startFrame, endFrame}) => {
-  const {frame} = useFilm();
+  const {frame, fps = 30} = useFilm();
   if (from.length < 3 || from.length !== to.length)
     throw new Error('CelElasticMorph requires matching silhouettes with at least three vertices');
 
   const p = seg(frame, startFrame, endFrame);
-  const morph = 1 - (1 - springClosed(p * 0.68, 15, 0.43)) * (1 - p);
+  const morphBase = frame < startFrame ? 0 : springStep(Math.max(0, (frame - startFrame) / fps), SPRING.bouncy);
+  const idleBreath = p >= 1 ? 0.045 * Math.sin(stepFrame(frame, 12, fps) * 0.48) : 0;
+  const morph = morphBase + idleBreath;
   const d = from.map(([x, y], i) =>
-    `${i === 0 ? 'M' : 'L'}${x + (to[i][0] - x) * morph} ${y + (to[i][1] - y) * morph}`,
+    `${i === 0 ? 'M' : 'L'}${(x + (to[i][0] - x) * morph).toFixed(2)} ${(y + (to[i][1] - y) * morph).toFixed(2)}`,
   ).join(' ') + 'Z';
   const shadowPath = `M0 ${height * 0.75} Q${width * 0.5} ${height * 0.46} ${width} ${height * 0.7}
     V${height}H0Z`;

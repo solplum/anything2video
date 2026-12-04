@@ -1,12 +1,14 @@
 import React from 'react';
 import {
+  SPRING,
   cameraAt,
   defineFilm,
   easeInOutCubic,
-  easeOutCubic,
   seg,
-  springClosed,
+  springStep,
+  stepFrame,
   useFilm,
+  withHandheld,
   type BuildManifestContext,
   type CameraKeyframe,
   type ScriptJson,
@@ -520,25 +522,39 @@ const CelBallProp: React.FC<{
   seed: number;
   impactFlash?: number;
   size?: number;
-}> = ({cx, groundY, jumpHeight, alt, scaleX, scaleY, tone, seed, impactFlash = 0, size = 190}) => {
+  mood?: 'stone' | 'elastic' | 'none';
+}> = ({cx, groundY, jumpHeight, alt, scaleX, scaleY, tone, seed, impactFlash = 0, size = 190, mood = 'elastic'}) => {
+  const {frame, fps = 30} = useFilm();
   const y = groundY - size - alt * jumpHeight;
   const shadowRx = (size * 0.44) * (1 - alt * 0.42) * Math.sqrt(scaleX);
+  const blinkMod = (frame + seed * 11) % 68;
+  const isBlink = blinkMod >= 64;
+  const isSquashed = scaleY < 0.84;
+  const isStretched = scaleY > 1.18;
+  const tick = stepFrame(frame, 12, fps);
+  const pupilShift = mood === 'elastic' ? Math.sin(tick * 0.35 + seed) * 2.5 : 0;
   return (
     <>
-      {/* Ground contact shadow */}
+      {/* Ground contact shadow + cel dust puffs */}
       <svg
-        width={size * 2.2}
-        height={60}
+        width={size * 2.4}
+        height={72}
         aria-hidden="true"
-        style={{position: 'absolute', left: cx - size * 1.1, top: groundY - 22, overflow: 'visible', pointerEvents: 'none'}}
+        style={{position: 'absolute', left: cx - size * 1.2, top: groundY - 26, overflow: 'visible', pointerEvents: 'none'}}
       >
-        <ellipse cx={size * 1.1} cy={22} rx={shadowRx} ry={11} fill={paint.ink} opacity={0.22 + (1 - alt) * 0.18} />
+        <ellipse cx={size * 1.2} cy={26} rx={shadowRx} ry={11} fill={paint.ink} opacity={0.22 + (1 - alt) * 0.18} />
         {impactFlash > 0.08 && (
-          <g opacity={impactFlash} stroke={paint.ink} strokeWidth={3.5} strokeLinecap="round">
-            <line x1={size * 1.1 - shadowRx - 16} y1={14} x2={size * 1.1 - shadowRx - 48} y2={-4} />
-            <line x1={size * 1.1 + shadowRx + 16} y1={14} x2={size * 1.1 + shadowRx + 48} y2={-4} />
-            <circle cx={size * 1.1 - shadowRx - 34} cy={18} r={8 * impactFlash} fill={paint.paper} />
-            <circle cx={size * 1.1 + shadowRx + 34} cy={18} r={8 * impactFlash} fill={paint.paper} />
+          <g opacity={impactFlash} stroke={paint.ink} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
+            <line x1={size * 1.2 - shadowRx - 18} y1={16} x2={size * 1.2 - shadowRx - 54} y2={-6} />
+            <line x1={size * 1.2 + shadowRx + 18} y1={16} x2={size * 1.2 + shadowRx + 54} y2={-6} />
+            <path
+              d={`M${size * 1.2 - shadowRx - 12} 22 Q${size * 1.2 - shadowRx - 34} ${4 - 10 * impactFlash} ${size * 1.2 - shadowRx - 52} 22 Z`}
+              fill={paint.paper}
+            />
+            <path
+              d={`M${size * 1.2 + shadowRx + 12} 22 Q${size * 1.2 + shadowRx + 34} ${4 - 10 * impactFlash} ${size * 1.2 + shadowRx + 52} 22 Z`}
+              fill={paint.paper}
+            />
           </g>
         )}
       </svg>
@@ -557,9 +573,59 @@ const CelBallProp: React.FC<{
         <div style={{transform: `scale(${(size / 220).toFixed(4)})`, transformOrigin: '0 0'}}>
           <CelBoilFrame d={BALL_D} shadowPath={BALL_SHADE} width={220} height={220} tone={tone} seed={seed} />
         </div>
-        {/* Gloss specular highlight */}
+        {/* Specular highlight + expressive two-tone cel face */}
         <svg width={size} height={size} viewBox="0 0 220 220" aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
-          <ellipse cx={74} cy={66} rx={22} ry={12} transform="rotate(-32 74 66)" fill="#ffffff" opacity={0.72} />
+          <ellipse cx={74} cy={62} rx={22} ry={11} transform="rotate(-32 74 62)" fill="#ffffff" opacity={0.74} />
+          {mood !== 'none' && (
+            <g stroke={paint.ink} strokeLinecap="round" strokeLinejoin="round">
+              {mood === 'stone' ? (
+                <>
+                  <line x1={68} y1={92} x2={98} y2={98} strokeWidth={5} />
+                  <line x1={122} y1={98} x2={152} y2={92} strokeWidth={5} />
+                  {isBlink ? (
+                    <>
+                      <line x1={74} y1={112} x2={96} y2={112} strokeWidth={4.5} />
+                      <line x1={124} y1={112} x2={146} y2={112} strokeWidth={4.5} />
+                    </>
+                  ) : (
+                    <>
+                      <circle cx={85} cy={112} r={8.5} fill="#ffffff" strokeWidth={3.5} />
+                      <circle cx={135} cy={112} r={8.5} fill="#ffffff" strokeWidth={3.5} />
+                      <circle cx={86} cy={112} r={4} fill={paint.ink} stroke="none" />
+                      <circle cx={136} cy={112} r={4} fill={paint.ink} stroke="none" />
+                    </>
+                  )}
+                  <line x1={94} y1={142} x2={126} y2={142} strokeWidth={4.5} />
+                </>
+              ) : isSquashed ? (
+                <>
+                  <path d="M72 104 L92 112 L72 120" fill="none" strokeWidth={5} />
+                  <path d="M148 104 L128 112 L148 120" fill="none" strokeWidth={5} />
+                  <path d="M90 138 Q110 152 130 138" fill="none" strokeWidth={5} />
+                </>
+              ) : isBlink ? (
+                <>
+                  <path d="M73 110 Q85 118 97 110" fill="none" strokeWidth={4.5} />
+                  <path d="M123 110 Q135 118 147 110" fill="none" strokeWidth={4.5} />
+                  <path d="M96 138 Q110 148 124 138" fill="none" strokeWidth={4.5} />
+                </>
+              ) : (
+                <>
+                  <ellipse cx={85} cy={110} rx={11} ry={isStretched ? 15 : 12} fill="#ffffff" strokeWidth={3.5} />
+                  <ellipse cx={135} cy={110} rx={11} ry={isStretched ? 15 : 12} fill="#ffffff" strokeWidth={3.5} />
+                  <circle cx={86 + pupilShift} cy={110} r={5} fill={paint.ink} stroke="none" />
+                  <circle cx={136 + pupilShift} cy={110} r={5} fill={paint.ink} stroke="none" />
+                  <circle cx={89 + pupilShift} cy={106} r={2} fill="#ffffff" stroke="none" />
+                  <circle cx={139 + pupilShift} cy={106} r={2} fill="#ffffff" stroke="none" />
+                  {isStretched ? (
+                    <ellipse cx={110} cy={142} rx={8} ry={11} fill={paint.coralShade} strokeWidth={4} />
+                  ) : (
+                    <path d="M95 136 Q110 150 125 136" fill="none" strokeWidth={4.5} />
+                  )}
+                </>
+              )}
+            </g>
+          )}
         </svg>
       </div>
     </>
@@ -585,39 +651,78 @@ const StudioPegbarBand: React.FC<{zoneX: number}> = ({zoneX}) => (
 );
 
 const CelCartoonDemoScene: React.FC = () => {
-  const {frame, time} = useFilm();
+  const {frame, fps = 30, time} = useFilm();
   const cues = React.useMemo(() => computeCues(time), [time]);
   const camKeys = React.useMemo(() => buildCamKeys(cues), [cues]);
   const {b1, b2, b3, b4, b5, m} = cues;
-  const cam = cameraAt(frame, camKeys);
+  const cam = withHandheld(cameraAt(frame, camKeys), 'cel-handheld', frame, {amp: 3.5, rotDeg: 0.18, freq: 0.55, fps});
+  const tick12 = stepFrame(frame, 12, fps);
 
-  // Zone 1 twin balls physics (frozen briefly at bottom squash on stone vs waterBalloon contrast)
-  const z1FreezeP = seg(frame, m.stone + 8, m.waterBalloon + 28);
-  const z1SimFrame = z1FreezeP > 0 && z1FreezeP < 1 ? m.stone + 8 : frame;
-  const z1Hard = bouncePhysics(z1SimFrame, 12, 54, false);
-  const z1Soft = bouncePhysics(z1SimFrame, 12, 54, true);
+  // Zone 1 twin balls: stone heavy thud vs water balloon elastic jiggle settle (zero dead freeze!)
+  const inZ1Pause = frame >= m.stone + 8 && frame <= m.waterBalloon + 28;
+  const z1PauseSec = inZ1Pause ? (frame - (m.stone + 8)) / fps : 0;
+  const z1RawHard = bouncePhysics(frame, 12, 54, false);
+  const z1RawSoft = bouncePhysics(frame, 12, 54, true);
+  const z1Hard = inZ1Pause
+    ? {
+        alt: Math.abs(Math.sin(z1PauseSec * 22)) * 0.04 * Math.exp(-z1PauseSec * 4.5),
+        scaleY: 1,
+        scaleX: 1,
+        impactFlash: Math.max(0, 0.7 - z1PauseSec * 2),
+      }
+    : z1RawHard;
+  const z1Jiggle = inZ1Pause
+    ? 0.28 * Math.cos(z1PauseSec * 16) * Math.exp(-z1PauseSec * 1.9)
+    : 0;
+  const z1Soft = inZ1Pause
+    ? {
+        alt: 0,
+        scaleY: 0.72 + z1Jiggle,
+        scaleX: 1 / (0.72 + z1Jiggle),
+        impactFlash: 0.35 + 0.35 * Math.abs(Math.sin(tick12 * 0.6)),
+      }
+    : z1RawSoft;
 
-  // Zone 2 anticipation stick-knee crouch
-  const z2Crouch = easeInOutCubic(seg(frame, m.crouchGround - 6, m.bendKnees + 18)) * (1 - easeOutCubic(seg(frame, m.springUp - 4, m.springUp + 16)));
-  const z2Launch = easeOutCubic(seg(frame, m.springUp - 4, m.direction + 24));
+  // Zone 2 jumper character physics: crouch -> spring launch -> landing follow-through -> breathing idle loop
+  const z2CrouchP = seg(frame, m.crouchGround - 6, m.bendKnees + 18) * (1 - seg(frame, m.springUp - 4, m.springUp + 8));
+  const z2JumpSec = Math.max(0, (frame - (m.springUp - 4)) / fps);
+  const z2FlightP = seg(frame, m.springUp - 4, m.direction + 26);
+  const z2Arc = 4 * 220 * z2FlightP * (1 - z2FlightP);
+  const z2LandFollow = frame >= m.direction + 26
+    ? (1 - springStep((frame - (m.direction + 26)) / fps, SPRING.bouncy))
+    : 0;
+  const z2Breath = 4.5 * Math.sin(tick12 * 0.45);
+  const z2CharY = 535 + z2CrouchP * 54 - z2Arc + z2LandFollow * 34 + z2Breath;
+  const z2ScarfLag = Math.max(-28, Math.min(34, (z2FlightP > 0 && z2FlightP < 1 ? (z2FlightP < 0.5 ? 28 : -24) : -10 * z2LandFollow) + 6 * Math.sin(tick12 * 0.55)));
+  const z2StretchY = z2CrouchP > 0.05
+    ? 1 - 0.18 * z2CrouchP
+    : z2FlightP > 0 && z2FlightP < 1
+      ? 1 + 0.18 * Math.sin(z2FlightP * Math.PI)
+      : 1 - 0.14 * z2LandFollow + 0.02 * Math.sin(tick12 * 0.45);
+  const z2EyeBlink = (frame % 70) >= 66;
+  const z2HeroPreIdle = frame < m.crouchGround - 4;
+  const z2IdleSy = 1 + 0.045 * Math.sin(tick12 * 0.5);
 
-  // Zone 3 morph silhouettes (24-vertex matched shapes)
+  // Zone 3 live stroboscopic drop cycle + impact bounce + morph silhouettes
+  const z3Drop = bouncePhysics(frame, b3.from + 12, 34, true);
+  const z3Impact = bouncePhysics(frame, m.slenderDrop, 38, true);
   const morphSquash = React.useMemo(() => ellipsePoints(160, 210, 138, 62, 24), []);
   const morphCircle = React.useMemo(() => ellipsePoints(160, 155, 92, 92, 24), []);
 
-  // Zone 4 area conservation vs broken height-only squash
+  // Zone 4 area conservation vs broken height-only squash + beat-tail elasticity test
   const z4Squash1 = easeInOutCubic(seg(frame, m.halfHeight - 6, m.doubleWidth + 16));
-  const z4BounceBack = easeInOutCubic(seg(frame, m.keepArea - 6, b4.to - 24));
-  const z4ScaleY = 1 - 0.5 * z4Squash1 * (1 - z4BounceBack * 0.65);
+  const z4BounceBack = frame >= m.keepArea - 6 ? springStep((frame - (m.keepArea - 6)) / fps, SPRING.bouncy) : 0;
+  const z4TailPulse = frame >= b4.to - 45 ? 0.10 * Math.sin((frame - (b4.to - 45)) * 0.22) : 0;
+  const z4ScaleY = Math.max(0.5, 1 - 0.5 * z4Squash1 * (1 - z4BounceBack * 0.72) + z4TailPulse);
   const z4GoodScaleX = 1 / z4ScaleY;
-  const z4BadSquash = easeInOutCubic(seg(frame, m.heightOnly - 6, m.missingPiece + 16)) * (1 - z4BounceBack * 0.4);
+  const z4BadSquash = easeInOutCubic(seg(frame, m.heightOnly - 6, m.missingPiece + 16)) * (1 - z4BounceBack * 0.35);
   const z4BadScaleY = 1 - 0.5 * z4BadSquash;
 
   // Zone 5 callback with method swap
   const swapped = frame >= m.swapMethod;
-  const z5Blue = bouncePhysics(frame, b5.from + 4, 52, swapped);
-  const z5Coral = bouncePhysics(frame, b5.from + 4, 52, !swapped);
-  const swapRibbonP = seg(frame, m.swapMethod - 14, m.swapMethod + 22);
+  const z5Blue = bouncePhysics(frame, b5.from + 4, 50, swapped);
+  const z5Coral = bouncePhysics(frame, b5.from + 4, 50, !swapped);
+  const swapRibbonP = frame >= m.swapMethod - 14 ? springStep((frame - (m.swapMethod - 14)) / fps, SPRING.bouncy) : 0;
 
   return (
     <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
@@ -645,6 +750,7 @@ const CelCartoonDemoScene: React.FC = () => {
               scaleY={z1Hard.scaleY}
               tone="blue"
               seed={11}
+              mood="stone"
               impactFlash={z1Hard.impactFlash}
             />
             <CelBallProp
@@ -656,31 +762,32 @@ const CelCartoonDemoScene: React.FC = () => {
               scaleY={z1Soft.scaleY}
               tone="coral"
               seed={23}
+              mood="elastic"
               impactFlash={z1Soft.impactFlash}
             />
 
-            {frame >= m.stone - 10 && (
-              <CelActionBubble
-                text="像石头？"
-                x={Z1 - 600}
-                y={98}
-                width={380}
-                height={112}
-                size={56}
-                tone="blue"
-              />
-            )}
-            {frame >= m.softer - 6 && (
-              <CelActionBubble
-                text="像水气球！"
-                x={Z1 + 190}
-                y={98}
-                width={420}
-                height={112}
-                size={56}
-                tone="coral"
-              />
-            )}
+            <CelActionBubble
+              text="像石头？"
+              x={Z1 - 600}
+              y={98}
+              width={380}
+              height={112}
+              size={56}
+              tone="blue"
+              startFrame={m.stone - 10}
+              seed={12}
+            />
+            <CelActionBubble
+              text="像水气球！"
+              x={Z1 + 190}
+              y={98}
+              width={420}
+              height={112}
+              size={56}
+              tone="coral"
+              startFrame={m.softer - 6}
+              seed={14}
+            />
           </>
         )}
 
@@ -699,36 +806,103 @@ const CelCartoonDemoScene: React.FC = () => {
                 stroke={paint.coral}
                 strokeWidth={7}
                 strokeDasharray="18 14"
-                opacity={0.35 + z2Launch * 0.65}
+                opacity={0.35 + z2FlightP * 0.65}
               />
-              <polygon points="1015,322 982,294 988,338" fill={paint.coral} stroke={paint.ink} strokeWidth={3} opacity={0.35 + z2Launch * 0.65} />
+              <polygon points="1015,322 982,294 988,338" fill={paint.coral} stroke={paint.ink} strokeWidth={3} opacity={0.35 + z2FlightP * 0.65} />
 
-              {/* Right-side stylized cel knee-bend jumper mirroring the anticipation crouch */}
-              <g transform={`translate(1355 ${515 + z2Crouch * 65 - z2Launch * 155})`}>
-                <circle cx={0} cy={-95} r={42} fill={paint.yellow} stroke={paint.ink} strokeWidth={4.5} />
+              {/* Expressive two-tone chunky cel mascot jumper with lagging scarf tail & crouch-launch-land follow-through */}
+              <ellipse
+                cx={1355}
+                cy={730}
+                rx={64 * (1 - z2Arc / 500) * (1 + z2CrouchP * 0.25)}
+                ry={11}
+                fill={paint.ink}
+                opacity={0.26}
+              />
+              <g transform={`translate(1355 ${z2CharY.toFixed(1)}) scale(${(1 / z2StretchY).toFixed(3)}, ${z2StretchY.toFixed(3)})`}>
+                {/* Trailing coral scarf showing real follow-through velocity drag */}
                 <path
-                  d={`M0 -52 L0 ${32 - z2Crouch * 16} M0 ${32 - z2Crouch * 16} L${-42 - z2Crouch * 26} ${96 - z2Crouch * 26} L-24 ${195 - z2Crouch * 65}
-                      M0 ${32 - z2Crouch * 16} L${42 + z2Crouch * 26} ${96 - z2Crouch * 26} L24 ${195 - z2Crouch * 65}
-                      M0 -24 L${-58 - z2Crouch * 18} ${14 + z2Crouch * 22} M0 -24 L${58 + z2Crouch * 18} ${14 + z2Crouch * 22}`}
+                  d={`M-18 -38 Q-76 ${-32 + z2ScarfLag} -118 ${-12 + z2ScarfLag * 1.4} Q-82 ${10 + z2ScarfLag} -18 -20 Z`}
+                  fill={paint.coral}
+                  stroke={paint.ink}
+                  strokeWidth={5}
+                  strokeLinejoin="round"
+                />
+                {/* Chunky two-tone boots & bent knees */}
+                <path
+                  d={`M-22 36 Q${-48 - z2CrouchP * 26} 76 -26 ${122 - z2CrouchP * 38} M22 36 Q${48 + z2CrouchP * 26} 76 26 ${122 - z2CrouchP * 38}`}
+                  fill="none"
+                  stroke={paint.ink}
+                  strokeWidth={14}
+                  strokeLinecap="round"
+                />
+                <ellipse cx={-30} cy={126 - z2CrouchP * 38} rx={22} ry={11} fill={paint.yellow} stroke={paint.ink} strokeWidth={4.5} />
+                <ellipse cx={30} cy={126 - z2CrouchP * 38} rx={22} ry={11} fill={paint.yellow} stroke={paint.ink} strokeWidth={4.5} />
+                {/* Two-tone hoodie torso */}
+                <path
+                  d="M-40 -42 Q0 -52 40 -42 L46 42 Q0 54 -46 42 Z"
+                  fill={paint.blue}
+                  stroke={paint.ink}
+                  strokeWidth={5}
+                  strokeLinejoin="round"
+                />
+                <path d="M10 -44 L40 -42 L46 42 Q26 48 8 46 Z" fill={paint.blueShade} />
+                {/* Swinging expressive arms */}
+                <path
+                  d={`M-40 -26 Q${-78 - z2Arc * 0.08} ${-8 + z2CrouchP * 32 - z2Arc * 0.18} -66 ${18 - z2Arc * 0.25}
+                      M40 -26 Q${78 + z2Arc * 0.08} ${-8 + z2CrouchP * 32 - z2Arc * 0.18} 66 ${18 - z2Arc * 0.25}`}
                   fill="none"
                   stroke={paint.ink}
                   strokeWidth={12}
                   strokeLinecap="round"
-                  strokeLinejoin="round"
                 />
+                {/* Head + hair tuft + blinking eyes */}
+                <circle cx={0} cy={-86} r={44} fill={paint.yellow} stroke={paint.ink} strokeWidth={5} />
+                <path d="M-24 -124 Q-4 -148 16 -126 Q28 -144 38 -116 Q10 -122 -24 -124 Z" fill={paint.coral} stroke={paint.ink} strokeWidth={4} strokeLinejoin="round" />
+                {z2EyeBlink ? (
+                  <>
+                    <path d="M-22 -86 Q-14 -79 -6 -86" fill="none" stroke={paint.ink} strokeWidth={4.5} strokeLinecap="round" />
+                    <path d="M8 -86 Q16 -79 24 -86" fill="none" stroke={paint.ink} strokeWidth={4.5} strokeLinecap="round" />
+                  </>
+                ) : (
+                  <>
+                    <circle cx={-14} cy={-86} r={7.5} fill="#ffffff" stroke={paint.ink} strokeWidth={3.5} />
+                    <circle cx={16} cy={-86} r={7.5} fill="#ffffff" stroke={paint.ink} strokeWidth={3.5} />
+                    <circle cx={-12} cy={-86} r={3.5} fill={paint.ink} />
+                    <circle cx={18} cy={-86} r={3.5} fill={paint.ink} />
+                  </>
+                )}
+                <path d={z2JumpSec > 0 && z2FlightP < 0.8 ? 'M-8 -66 Q2 -54 12 -66 Z' : 'M-9 -66 Q2 -58 13 -66'} fill="none" stroke={paint.ink} strokeWidth={4} strokeLinecap="round" />
               </g>
             </svg>
 
+            {/* Pre-crouch breathing ball before anticipation trigger */}
+            {z2HeroPreIdle && (
+              <CelBallProp
+                cx={Z2 - 338}
+                groundY={738}
+                jumpHeight={0}
+                alt={0}
+                scaleX={1 / z2IdleSy}
+                scaleY={z2IdleSy}
+                tone="coral"
+                seed={30}
+                size={220}
+              />
+            )}
+
             {/* Primary CelSquashPop hero ball performing full anticipation -> stretch launch -> squash landing */}
-            <CelSquashPop
-              x={Z2 - 448}
-              y={518}
-              jump={265}
-              startFrame={m.crouchGround - 4}
-              endFrame={m.anticipation + 36}
-            >
-              <CelBoilFrame d={BALL_D} shadowPath={BALL_SHADE} width={220} height={220} tone="coral" seed={31} />
-            </CelSquashPop>
+            {frame >= m.crouchGround - 4 && frame < m.anticipation + 38 && (
+              <CelSquashPop
+                x={Z2 - 448}
+                y={518}
+                jump={265}
+                startFrame={m.crouchGround - 4}
+                endFrame={m.anticipation + 36}
+              >
+                <CelBoilFrame d={BALL_D} shadowPath={BALL_SHADE} width={220} height={220} tone="coral" seed={31} />
+              </CelSquashPop>
+            )}
 
             {/* Repeating second hop at beat tail so screen never settles dead */}
             {frame >= m.anticipation + 38 && (
@@ -761,18 +935,20 @@ const CelCartoonDemoScene: React.FC = () => {
               height={112}
               size={58}
               tone="teal"
+              startFrame={b2.from + 4}
+              seed={21}
             />
-            {frame >= m.anticipation - 10 && (
-              <CelActionBubble
-                text="预备动作"
-                x={Z2 + 305}
-                y={98}
-                width={420}
-                height={116}
-                size={60}
-                tone="yellow"
-              />
-            )}
+            <CelActionBubble
+              text="预备动作"
+              x={Z2 + 305}
+              y={98}
+              width={420}
+              height={116}
+              size={60}
+              tone="yellow"
+              startFrame={m.anticipation - 10}
+              seed={22}
+            />
           </>
         )}
 
@@ -845,31 +1021,32 @@ const CelCartoonDemoScene: React.FC = () => {
                   )}
                 </svg>
 
-                {/* Pose 1 (Left): Teardrop velocity stretch */}
+                {/* Pose 1 (Left): Live repeating velocity teardrop stretch-drop cycle */}
                 <CelBallProp
                   cx={Z3 - 585}
                   groundY={725}
-                  jumpHeight={210}
-                  alt={0.55 - 0.18 * Math.sin(frame * 0.12)}
-                  scaleX={0.68}
-                  scaleY={1.47}
+                  jumpHeight={235}
+                  alt={z3Drop.alt}
+                  scaleX={z3Drop.scaleX}
+                  scaleY={z3Drop.scaleY}
                   tone="coral"
                   seed={51}
                   size={175}
+                  impactFlash={z3Drop.impactFlash}
                 />
 
-                {/* Pose 2 (Center): Crisp impact pancake squash locked to contact floor */}
+                {/* Pose 2 (Center): Crisp live impact pancake squash & spring bounce */}
                 {frame >= m.slenderDrop - 6 && (
                   <CelBallProp
                     cx={Z3}
                     groundY={725}
-                    jumpHeight={120}
-                    alt={0}
-                    scaleX={1.68 + 0.16 * Math.sin(seg(frame, m.squash - 6, m.squash + 22) * Math.PI)}
-                    scaleY={1 / (1.68 + 0.16 * Math.sin(seg(frame, m.squash - 6, m.squash + 22) * Math.PI))}
+                    jumpHeight={135}
+                    alt={z3Impact.alt * 0.45}
+                    scaleX={z3Impact.scaleX * 1.15}
+                    scaleY={z3Impact.scaleY * 0.87}
                     tone="coral"
                     seed={52}
-                    impactFlash={seg(frame, m.squash - 4, m.squash + 16) > 0 && frame < m.squash + 30 ? 0.9 : 0.35}
+                    impactFlash={Math.max(z3Impact.impactFlash, 0.35)}
                     size={175}
                   />
                 )}
@@ -890,39 +1067,39 @@ const CelCartoonDemoScene: React.FC = () => {
                   </div>
                 )}
 
-                {frame >= m.fastest - 4 && (
-                  <CelActionBubble
-                    text="速度拉长"
-                    x={Z3 - 765}
-                    y={105}
-                    width={370}
-                    height={108}
-                    size={54}
-                    tone="yellow"
-                  />
-                )}
-                {frame >= m.spreadOut - 6 && (
-                  <CelActionBubble
-                    text="触地拍扁"
-                    x={Z3 - 185}
-                    y={105}
-                    width={370}
-                    height={108}
-                    size={54}
-                    tone="coral"
-                  />
-                )}
-                {frame >= m.backCircle - 32 && (
-                  <CelActionBubble
-                    text="减速复圆"
-                    x={Z3 + 400}
-                    y={105}
-                    width={370}
-                    height={108}
-                    size={54}
-                    tone="teal"
-                  />
-                )}
+                <CelActionBubble
+                  text="速度拉长"
+                  x={Z3 - 765}
+                  y={105}
+                  width={370}
+                  height={108}
+                  size={54}
+                  tone="yellow"
+                  startFrame={m.fastest - 4}
+                  seed={31}
+                />
+                <CelActionBubble
+                  text="触地拍扁"
+                  x={Z3 - 185}
+                  y={105}
+                  width={370}
+                  height={108}
+                  size={54}
+                  tone="coral"
+                  startFrame={m.spreadOut - 6}
+                  seed={32}
+                />
+                <CelActionBubble
+                  text="减速复圆"
+                  x={Z3 + 400}
+                  y={105}
+                  width={370}
+                  height={108}
+                  size={54}
+                  tone="teal"
+                  startFrame={m.backCircle - 32}
+                  seed={33}
+                />
               </>
             }
           />
@@ -1015,18 +1192,20 @@ const CelCartoonDemoScene: React.FC = () => {
               height={112}
               size={54}
               tone="yellow"
+              startFrame={b4.from + 4}
+              seed={41}
             />
-            {frame >= m.keepArea - 20 && (
-              <CelActionBubble
-                text="守住面积 100%"
-                x={Z4 + 255}
-                y={96}
-                width={540}
-                height={112}
-                size={54}
-                tone="teal"
-              />
-            )}
+            <CelActionBubble
+              text="守住面积 100%"
+              x={Z4 + 255}
+              y={96}
+              width={540}
+              height={112}
+              size={54}
+              tone="teal"
+              startFrame={m.keepArea - 20}
+              seed={42}
+            />
           </>
         )}
 
@@ -1040,7 +1219,7 @@ const CelCartoonDemoScene: React.FC = () => {
               {/* Bold cartoon double-headed swap arrows flashing at swap moment */}
               {swapRibbonP > 0 && (
                 <g
-                  transform={`translate(960 445) scale(${(0.5 + 0.65 * springClosed(swapRibbonP * 0.7, 16, 0.5)).toFixed(3)})`}
+                  transform={`translate(960 445) scale(${(0.4 + 0.72 * swapRibbonP).toFixed(3)})`}
                   opacity={Math.min(1, swapRibbonP * 2)}
                 >
                   <path
@@ -1073,6 +1252,7 @@ const CelCartoonDemoScene: React.FC = () => {
               scaleY={z5Blue.scaleY}
               tone="blue"
               seed={71}
+              mood={swapped ? 'elastic' : 'stone'}
               impactFlash={z5Blue.impactFlash}
             />
             {/* Right Coral Ball — starts elastic, BECOMES RIGID STONE after mark('画法交换') */}
@@ -1085,6 +1265,7 @@ const CelCartoonDemoScene: React.FC = () => {
               scaleY={z5Coral.scaleY}
               tone="coral"
               seed={72}
+              mood={!swapped ? 'elastic' : 'stone'}
               impactFlash={z5Coral.impactFlash}
             />
 
@@ -1096,18 +1277,20 @@ const CelCartoonDemoScene: React.FC = () => {
               height={112}
               size={54}
               tone="yellow"
+              startFrame={b5.from + 4}
+              seed={51}
             />
-            {frame >= m.swapMethod - 28 && (
-              <CelActionBubble
-                text="蓝球变软了！"
-                x={Z5 + 225}
-                y={98}
-                width={470}
-                height={112}
-                size={56}
-                tone="blue"
-              />
-            )}
+            <CelActionBubble
+              text="蓝球变软了！"
+              x={Z5 + 225}
+              y={98}
+              width={470}
+              height={112}
+              size={56}
+              tone="blue"
+              startFrame={m.swapMethod - 28}
+              seed={52}
+            />
           </>
         )}
       </CelStage>
