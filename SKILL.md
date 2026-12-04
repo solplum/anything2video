@@ -2,14 +2,14 @@
 name: anything2video
 description: Turn any topic and visual style into a bespoke, medium-authentic, subtitled 16:9 or 9:16 30fps MP4 via agent-authored Remotion code.
 metadata:
-  version: "8.1.0"
+  version: "9.0.0"
   author: "solplum"
   category: video-generation
 ---
 
 # anything2video
 
-入口为 `/anything2video 主题 风格 [内容] [音乐：auto|none|文件]`。从 7 个视觉世界的 20 种风格中选择。每部片按稿件重新求解构图、镜头与动作，现写场景代码。
+入口为 `/anything2video 主题 [风格] [内容] [音乐：auto|none|文件]`。从 7 个视觉世界的 18 种风格中选择；**省略风格或传 `auto` 时，先用 `cast` 按题材物理隐喻与视觉契合度自动选角并抑制通用黑板/大字偷懒画风**。每部片按稿件重新求解构图、镜头与动作，现写场景代码。
 
 ## 交互与默认值
 
@@ -25,7 +25,7 @@ metadata:
 
 开拍前读本文件、[导演法](DIRECTOR.md)、[技术契约](TECHNIQUE.md)，并从[风格目录](styles/catalog.json) 的 `styleDoc` 打开目标风格书。
 
-1. `node scripts/a2v.mjs init --topic "<主题>" --style "<风格>"`。按需加上述选项，也可传 `--content`、`--music auto|none|<文件>`、`--slug`、`--out`。默认运行目录是 `runs/<slug>/<style>/`，`--out` 指定运行目录本身。相同 slug/style 共用影片源码，重跑会保留已有 `Film.tsx` 并重写 `entry.tsx`、`film.json`。
+1. 若未指定风格，先跑 `node scripts/a2v.mjs cast --topic "<主题>" [--content <材料>] [--aspect 16:9|9:16]` 对比主选与跨世界备选；随后运行 `node scripts/a2v.mjs init --topic "<主题>" [--style "<风格>" | --style auto]`（省略 `--style` 时自动选角并写入 `film.json`）。按需加上述选项，也可传 `--content`、`--music auto|none|<文件>`、`--slug`、`--out`。默认运行目录是 `runs/<slug>/<style>/`，`--out` 指定运行目录本身。相同 slug/style 共用影片源码，重跑会保留已有 `Film.tsx` 并重写 `entry.tsx`、`film.json`。
 2. 多源材料用 `node scripts/a2v.mjs ingest --film <runDir> --content <材料>`。普通题材用 `node scripts/a2v.mjs research --film <runDir>`，可传补充词 `--terms "词1,词2"`。复用路径或 URL 变更内容后使用 `research --force`。核对 `grounded` 与原始证据。
 3. 在运行目录写 `treatment.md` 初稿与下节规定的 `script.json`。执行 `node scripts/a2v.mjs check-script --film <runDir>`，校验导演稿与引用并生成 `script.md`。
 4. `node scripts/a2v.mjs voice --film <runDir>` 生成 `timeline.json` 和 `audio_narration.wav`。自动配乐用随库的静态 `assets/audio/bgm/beat_grid.json`，合成旁白可按可靠节拍对齐。自选曲目启用节拍对齐时需 librosa。字帧可能经过插值或估算，关键落点须试听。

@@ -14,12 +14,14 @@ import {runStills} from './lib/stills.mjs';
 import {runVoice} from './lib/voice.mjs';
 import {runIngest} from './lib/ingest.mjs';
 import {runAssets} from './lib/assets.mjs';
+import {runCast} from './lib/cast.mjs';
 import {runGenerateAsset} from './lib/image-gen.mjs';
 import {runStoryboard} from './lib/storyboard.mjs';
 import {runPatchBeat} from './lib/patch-beat.mjs';
 
 const COMMANDS = {
   doctor: async () => runDoctor(),
+  cast: async (args) => runCast(args),
   init: async (args) => runInit(args),
   research: async (args) => runResearch(args),
   ingest: async (args) => runIngest(args),

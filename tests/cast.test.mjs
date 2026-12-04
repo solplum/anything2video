@@ -1,0 +1,99 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {REPO_ROOT, STYLES} from '../scripts/lib/catalog.mjs';
+import {CAST_PROFILES, castStyle, scoreStylesForTopic} from '../scripts/lib/cast.mjs';
+import {parseInitArgs, runInit} from '../scripts/lib/init.mjs';
+
+test('CAST_PROFILES covers all 18 catalog styles completely', () => {
+  assert.equal(STYLES.length, 18);
+  for (const s of STYLES) {
+    const p = CAST_PROFILES[s.id];
+    assert.ok(p, `Missing CAST_PROFILES for ${s.id}`);
+    assert.ok(typeof p.archetype === 'string' && p.archetype.length > 5, s.id);
+    assert.ok(Array.isArray(p.strongSignals) && p.strongSignals.length >= 6, s.id);
+    assert.ok(Array.isArray(p.mediumSignals) && p.mediumSignals.length >= 4, s.id);
+    assert.ok(Array.isArray(p.antiSignals) && p.antiSignals.length >= 4, s.id);
+    assert.ok(typeof p.motionSignature === 'string' && p.motionSignature.length > 8, s.id);
+    assert.ok(typeof p.rationale === 'string' && p.rationale.length > 8, s.id);
+  }
+});
+
+test('auto-casting matches diverse topics to authentic media and suppresses lazy defaults', () => {
+  const cases = [
+    ['赤壁之战为什么曹操铁索连船会惨败', 'war-chronicle'],
+    ['清明上河图里的汴京虹桥与古画考据', 'archival-parallax'],
+    ['涡扇发动机压气机内部结构拆解与工作原理', 'anatomy'],
+    ['二十四节气清明水墨意境与太阳历农时', 'guofeng'],
+    ['为什么 0 不能做除数：小学生乘法逆运算推导', 'chalkboard'],
+    ['A星寻路算法：游戏NPC如何在迷宫格阵找最短路', 'pixel-rpg'],
+    ['动画师的十二法则：挤压拉伸与橡皮球弹性物理', 'cel-cartoon'],
+    ['一盏油灯与三根竹签：民间皮影戏杠杆关节原理', 'shadow-puppet'],
+    ['傅里叶变换如何把波形拆成频域向量场旋转', 'math-field'],
+    ['React 编译器 API 与终端 CLI 调试工作流实演', 'glass-product'],
+    ['黑色电影里的百叶窗悬案：黑白胶片悬疑推理美学', 'noir-cinema'],
+    ['彭罗斯阶梯与不可能几何：建筑错觉中的系统思维', 'monument-iso'],
+    ['逆光剪影下的孤独青春与人物传记独白', 'silhouette-cinema'],
+  ];
+
+  for (const [topic, expected] of cases) {
+    const result = castStyle({topic});
+    assert.equal(
+      result.selected.id,
+      expected,
+      `Expected ${expected} for "${topic}", got ${result.selected.id} (top3=${result.top3.map((x) => `${x.id}:${x.score}`).join(',')})`
+    );
+    assert.equal(result.alternatives.length, 2, topic);
+    const families = new Set(result.top3.map((x) => x.family));
+    assert.ok(families.size >= 2, `Expected >=2 worlds in top3 for "${topic}"`);
+  }
+
+  // Verify war topic explicitly penalizes lazy generic chalkboard/kinetic-type/math-field below non-generic
+  const warRanked = scoreStylesForTopic({topic: '赤壁之战为什么曹操铁索连船会惨败'});
+  const topIds = warRanked.slice(0, 5).map((r) => r.id);
+  assert.ok(!topIds.includes('chalkboard'), 'chalkboard should not rank top 5 for war topic');
+  assert.ok(!topIds.includes('math-field'), 'math-field should not rank top 5 for war topic');
+});
+
+test('init supports omitted --style and --style auto while validating explicit/retired styles', () => {
+  const autoOmitted = parseInitArgs(['--topic', '涡扇发动机压气机结构拆解']);
+  assert.equal(autoOmitted.style, 'anatomy');
+  assert.ok(autoOmitted.cast && autoOmitted.cast.selected.id === 'anatomy');
+
+  const autoExplicit = parseInitArgs(['--topic', '赤壁之战地形与兵力推进', '--style', 'auto']);
+  assert.equal(autoExplicit.style, 'war-chronicle');
+  assert.ok(autoExplicit.cast && autoExplicit.cast.selected.id === 'war-chronicle');
+
+  assert.throws(() => parseInitArgs(['--topic', 'x', '--style', 'bogus']), /Unknown style/);
+  assert.throws(() => parseInitArgs(['--topic', 'x', '--style', 'sand']), /下架/);
+
+  const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-cast-init-'));
+  const slug = `cast-test-${Date.now()}`;
+  const filmDir = path.join(REPO_ROOT, 'template/src/films', `${slug}__war-chronicle`);
+  try {
+    const res = runInit(['--topic', '官渡之战补给线推演与行军', '--slug', slug, '--out', tmpOut]);
+    assert.equal(res.filmConfig.style, 'war-chronicle');
+    assert.equal(res.filmConfig.casting?.auto, true);
+    assert.ok(Array.isArray(res.filmConfig.casting?.alternatives));
+  } finally {
+    fs.rmSync(tmpOut, {recursive: true, force: true});
+    fs.rmSync(filmDir, {recursive: true, force: true});
+  }
+});
+
+test('CLI a2v cast --topic ... --json emits valid multi-world casting report', () => {
+  const res = spawnSync(
+    process.execPath,
+    ['scripts/a2v.mjs', 'cast', '--topic', '清明上河图古画长卷里的宋代虹桥', '--json'],
+    {cwd: REPO_ROOT, encoding: 'utf8'}
+  );
+  assert.equal(res.status, 0, res.stderr);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(parsed.selected.id, 'archival-parallax');
+  assert.equal(parsed.alternatives.length, 2);
+  const worlds = new Set([parsed.selected.family, ...parsed.alternatives.map((a) => a.family)]);
+  assert.ok(worlds.size >= 2);
+});
