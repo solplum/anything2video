@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeOutCubic, FONT_SANS, seg, useFilm, type ManifestBuilder} from '../../core';
+import {easeOutCubic, FONT_SANS, seg, SPRING, springTo, useFilm, type ManifestBuilder} from '../../core';
 import {emitJojoMoveEvent} from './moves';
 import {useMangaFrame, useMangaPalette} from './stage';
 
@@ -28,9 +28,11 @@ export const OnomatopoeiaSlam: React.FC<SlamTiming & {
   const elapsed = frame - startFrame;
   const p = active ? seg(frame, startFrame, impactEnd(timing)) : 1;
   const damping = (1 - p) ** 2;
-  const joltX = 17 * damping * Math.cos(elapsed * 2.2);
-  const joltY = -10 * damping * Math.cos(elapsed * 2.8);
-  const hitScale = 1 + damping * (0.29 + 0.16 * Math.sin(elapsed * 1.34));
+  const joltX = 22 * damping * Math.cos(elapsed * 2.35);
+  const joltY = -14 * damping * Math.cos(elapsed * 2.95);
+  const entrySpring = springTo(frame, startFrame, 0.72, 1.0, SPRING.bouncy);
+  const afterPulse = active && elapsed > 12 ? 1 + 0.024 * Math.sin(elapsed * 0.35) : 1;
+  const hitScale = (entrySpring + damping * 0.16 * Math.sin(elapsed * 1.4)) * afterPulse;
   const extrusion = Array.from({length: 7}, (_, i) => {
     const d = 2 + i * 2;
     return `${-d / 2}px ${d}px 0 ${i < 4 ? colors.ink : colors.counter}`;
