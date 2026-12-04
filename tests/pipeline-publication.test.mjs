@@ -166,7 +166,7 @@ test('publication, replay, invalidation and clean retry through the CLI stage en
         '-f',
         'lavfi',
         '-i',
-        "color=red:s=1920x1080:r=30:d=8,drawbox=c=blue:t=fill:enable='mod(floor(t/2.5),2)'",
+        "testsrc2=s=1920x1080:r=30:d=8,drawbox=c=blue@0.4:t=fill:enable='mod(floor(t/2.5),2)'",
         '-i',
         path.join(serveUrl, 'public/audio.wav'),
         '-c:v',

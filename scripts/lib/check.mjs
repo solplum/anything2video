@@ -13,6 +13,13 @@ import {publishReport, withRunStage} from './run-state.mjs';
 import {ffmpegLog} from './ffmpeg.mjs';
 
 export const RICHNESS_THRESHOLD = 7.0;
+export const MOTION_LAG_FRAMES = 15;
+export const MOTION_BLOCK_EPS = 2.5;
+export const MOTION_ACTIVE_RATIO = 0.15;
+export const MOTION_DEAD_RUN_FRAMES = 36;
+export const MOTION_BLANK_STD = 4.0;
+export const MOTION_MAX_HOLD_FRAMES = 60;
+export const MOTION_MAX_HOLDS = 3;
 
 export function countTextChars(text) {
   let cjk = 0;
@@ -192,6 +199,154 @@ export function assessRichness(data, threshold) {
     );
   }
   return {...data, threshold, passed: violations.length === 0, violations};
+}
+
+export function validateHolds(holds, totalFrames) {
+  if (!Number.isInteger(totalFrames) || totalFrames < 1) throw new Error('Invalid holds durationInFrames');
+  if (!Array.isArray(holds)) throw new Error('Expected an array of holds');
+  if (holds.length > MOTION_MAX_HOLDS) {
+    throw new Error(`Too many declared holds: ${holds.length} > ${MOTION_MAX_HOLDS}`);
+  }
+  for (const [index, h] of holds.entries()) {
+    if (!h || typeof h !== 'object' || Array.isArray(h)) throw new Error(`Invalid hold #${index}`);
+    if (!Number.isInteger(h.fromFrame) || !Number.isInteger(h.toFrame) || h.fromFrame < 1 || h.fromFrame > h.toFrame || h.toFrame > totalFrames) {
+      throw new Error(`Invalid hold #${index} bounds [${h.fromFrame},${h.toFrame}] within [1,${totalFrames}]`);
+    }
+    if (h.toFrame - h.fromFrame + 1 > MOTION_MAX_HOLD_FRAMES) {
+      throw new Error(`Hold #${index} [${h.fromFrame},${h.toFrame}] exceeds ${MOTION_MAX_HOLD_FRAMES} frames`);
+    }
+    if (typeof h.reason !== 'string' || !h.reason.trim()) {
+      throw new Error(`Hold #${index} requires a non-empty reason`);
+    }
+    if (h.kind !== undefined && h.kind !== 'hold' && h.kind !== 'blank') {
+      throw new Error(`Invalid hold #${index} kind: ${h.kind}`);
+    }
+  }
+}
+
+export function measureMotion(mp4Path, holds = [], aspect = '16:9', opts = {}) {
+  const lag = opts.lag ?? MOTION_LAG_FRAMES;
+  const eps = opts.eps ?? MOTION_BLOCK_EPS;
+  const minActiveRatio = opts.minActiveRatio ?? MOTION_ACTIVE_RATIO;
+  const maxDeadRunFrames = opts.maxDeadRunFrames ?? MOTION_DEAD_RUN_FRAMES;
+  const blankStd = opts.blankStd ?? MOTION_BLANK_STD;
+  const spec = getAspectSpec(aspect);
+  const portrait = spec.height > spec.width;
+  const w = portrait ? 108 : 192;
+  const h = portrait ? 192 : 108;
+  const pyBin = path.join(TEMPLATE_DIR, '.venv/bin/python');
+  const script = `
+import json, subprocess, sys
+import numpy as np
+
+mp4 = sys.argv[1]
+holds = json.loads(sys.argv[2])
+w, h = ${w}, ${h}
+lag, eps, min_ratio, blank_std = ${lag}, ${eps}, ${minActiveRatio}, ${blankStd}
+sub_cut = int(round(h * (1.0 - ${spec.subtitleHeight} / ${spec.height})))
+rows, cols = sub_cut // 12, w // 12
+use_h, use_w = rows * 12, cols * 12
+raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', mp4, '-vf', f'fps=30,scale={w}:{h}', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'])
+fb = w * h
+n = len(raw) // fb
+arr = np.frombuffer(raw[:n * fb], dtype=np.uint8).reshape((n, h, w))[:, :use_h, :use_w].astype(np.float32)
+
+# (a) Dead-hold detection via 12x12 active block coverage over 15-frame lag
+dead_runs = []
+max_dead_run = 0
+max_dead_range = None
+if n > lag and rows > 0 and cols > 0:
+    D = np.abs(arr[lag:] - arr[:-lag])
+    blocks = D.reshape((n - lag, rows, 12, cols, 12)).mean(axis=(2, 4))
+    ratios = (blocks >= eps).mean(axis=(1, 2))
+    motion_holds = [x for x in holds if x.get('kind', 'hold') != 'blank']
+    def is_hold_covered(idx):
+        f_a = idx + 1
+        f_b = idx + 1 + lag
+        return any(x['fromFrame'] <= f_a and f_b <= x['toFrame'] for x in motion_holds)
+
+    cur_start = None
+    for i, r in enumerate(ratios):
+        dead = (r < min_ratio) and (not is_hold_covered(i))
+        if dead:
+            if cur_start is None:
+                cur_start = i
+        else:
+            if cur_start is not None:
+                length = i - cur_start
+                rng = [cur_start + 1, i + lag]
+                if length > max_dead_run:
+                    max_dead_run = length
+                    max_dead_range = rng
+                if length >= ${maxDeadRunFrames}:
+                    dead_runs.append({'fromFrame': rng[0], 'toFrame': rng[1], 'deadFrames': length})
+                cur_start = None
+    if cur_start is not None:
+        length = len(ratios) - cur_start
+        rng = [cur_start + 1, len(ratios) + lag]
+        if length > max_dead_run:
+            max_dead_run = length
+            max_dead_range = rng
+        if length >= ${maxDeadRunFrames}:
+            dead_runs.append({'fromFrame': rng[0], 'toFrame': rng[1], 'deadFrames': length})
+
+# (b) Blank-flash detection (2..15 uniform frames between non-uniform frames)
+blank_flashes = []
+if n > 0:
+    stds = np.std(arr, axis=(1, 2))
+    blank_holds = [x for x in holds if x.get('kind') == 'blank']
+    i = 0
+    while i < n:
+        if stds[i] < blank_std:
+            j = i
+            while j < n and stds[j] < blank_std:
+                j += 1
+            length = j - i
+            has_before = i > 0 and stds[i - 1] >= blank_std
+            has_after = j < n and stds[j] >= blank_std
+            if 2 <= length <= 15 and has_before and has_after:
+                f_from, f_to = i + 1, j
+                covered = any(x['fromFrame'] <= f_from and f_to <= x['toFrame'] for x in blank_holds)
+                if not covered:
+                    blank_flashes.append({'fromFrame': f_from, 'toFrame': f_to, 'frames': length, 'minStd': round(float(np.min(stds[i:j])), 3)})
+            i = j
+        else:
+            i += 1
+
+print(json.dumps({
+    'frameCount': n,
+    'maxDeadRun': max_dead_run,
+    'maxDeadRange': max_dead_range,
+    'deadRuns': dead_runs,
+    'blankFlashes': blank_flashes,
+}))
+`;
+  const rawJson = execFileSync(pyBin, ['-c', script, mp4Path, JSON.stringify(holds)], {encoding: 'utf8'}).trim();
+  const data = JSON.parse(rawJson);
+  return assessMotion(data, {lag, eps, minActiveRatio, maxDeadRunFrames, blankStd});
+}
+
+export function assessMotion(data, thresholds = {}) {
+  const {
+    lag = MOTION_LAG_FRAMES,
+    eps = MOTION_BLOCK_EPS,
+    minActiveRatio = MOTION_ACTIVE_RATIO,
+    maxDeadRunFrames = MOTION_DEAD_RUN_FRAMES,
+    blankStd = MOTION_BLANK_STD,
+  } = thresholds;
+  const violations = [];
+  for (const run of data.deadRuns ?? []) {
+    violations.push(`motion dead hold ${run.deadFrames} frames (>=${maxDeadRunFrames}) at frames ${run.fromFrame}..${run.toFrame}`);
+  }
+  for (const fl of data.blankFlashes ?? []) {
+    violations.push(`motion blank flash ${fl.frames} frames (std=${fl.minStd}<${blankStd}) at frames ${fl.fromFrame}..${fl.toFrame}`);
+  }
+  return {
+    ...data,
+    thresholds: {lag, eps, minActiveRatio, maxDeadRunFrames, blankStd},
+    passed: violations.length === 0,
+    violations,
+  };
 }
 
 export async function checkDeterminism({entryPath, pubDir, inputProps, totalFrames, bundle, expectedSelection, chromiumOptions, concurrency}) {
@@ -472,6 +627,14 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   const hygieneIssues = scanSourceHygiene(filmSrcDir);
   if (hygieneIssues.length > 0) violations.push(...hygieneIssues);
 
+  // 9. Motion quality (dead holds & blank flashes)
+  setPhase('motion');
+  const holdsPath = path.join(runDir, 'holds.json');
+  const holds = fs.existsSync(holdsPath) ? JSON.parse(fs.readFileSync(holdsPath, 'utf8')) : [];
+  validateHolds(holds, timeline.totalFrames);
+  const motionRes = measureMotion(mp4Path, holds, spec.aspect);
+  if (!motionRes.passed) violations.push(...motionRes.violations);
+
   setPhase('contact');
   const contactPath = path.join(workDir, 'contact.jpg');
   const posterPath = path.join(workDir, 'poster.jpg');
@@ -526,6 +689,7 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
     blackViolations: blkBad,
     readability: readRes,
     richness: richRes,
+    motion: motionRes,
     determinism: detRes,
     events: {
       manifest: events.length,

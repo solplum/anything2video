@@ -1,7 +1,7 @@
 import {handwritingSchedule} from '../styles/handwriting';
 import {getAspectSpec} from './aspect';
 import {layoutStrokeLine, type HersheyFontName} from './strokes';
-import type {FilmManifest, HanziCharData, SoundEvent, TextBlock} from './types';
+import type {DeclaredHold, FilmManifest, HanziCharData, SoundEvent, TextBlock} from './types';
 
 type ManifestMeta = Pick<FilmManifest, 'style' | 'slug' | 'durationInFrames'> &
   Partial<Pick<FilmManifest, 'fps' | 'width' | 'height'>>;
@@ -35,6 +35,7 @@ function checkedEvent(ev: SoundEvent): SoundEvent {
 export class ManifestBuilder {
   private readonly entries: (SoundEvent | DeclaredHandwriting)[] = [];
   private readonly texts: TextBlock[] = [];
+  private readonly holds: DeclaredHold[] = [];
 
   event(ev: SoundEvent): this {
     this.entries.push(checkedEvent(ev));
@@ -89,6 +90,28 @@ export class ManifestBuilder {
     return this;
   }
 
+  hold(entry: DeclaredHold): this {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Invalid hold entry');
+    const {fromFrame, toFrame, reason, kind} = entry;
+    if (!Number.isInteger(fromFrame) || !Number.isInteger(toFrame) || fromFrame < 1 || fromFrame > toFrame) {
+      throw new Error(`Invalid hold frame bounds [${fromFrame}, ${toFrame}]`);
+    }
+    if (toFrame - fromFrame + 1 > 60) {
+      throw new Error(`Declared hold [${fromFrame}, ${toFrame}] exceeds 60 frames`);
+    }
+    if (typeof reason !== 'string' || !reason.trim()) {
+      throw new Error('Declared hold requires a non-empty reason');
+    }
+    if (kind !== undefined && kind !== 'hold' && kind !== 'blank') {
+      throw new Error(`Invalid hold kind: ${kind}`);
+    }
+    if (this.holds.length >= 3) {
+      throw new Error('At most 3 declared holds allowed per film');
+    }
+    this.holds.push({fromFrame, toFrame, reason: reason.trim(), ...(kind ? {kind} : {})});
+    return this;
+  }
+
   get handwritingTexts(): string[] {
     return this.entries.flatMap((entry) => 'sounds' in entry ? [entry.text] : []);
   }
@@ -119,6 +142,10 @@ export class ManifestBuilder {
       if (block.toFrame > durationInFrames)
         throw new Error(`Text ${block.id} ends at ${block.toFrame}, after ${durationInFrames}`);
     }
+    for (const h of this.holds) {
+      if (h.toFrame > durationInFrames)
+        throw new Error(`Declared hold ends at ${h.toFrame}, after ${durationInFrames}`);
+    }
     return {
       ...meta,
       fps: meta.fps ?? 30,
@@ -126,6 +153,7 @@ export class ManifestBuilder {
       height: meta.height ?? defaultSpec.height,
       events: events.sort((a, b) => a.frame - b.frame),
       texts: [...this.texts].sort((a, b) => a.fromFrame - b.fromFrame),
+      holds: [...this.holds].sort((a, b) => a.fromFrame - b.fromFrame),
     };
   }
 }

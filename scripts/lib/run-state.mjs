@@ -38,6 +38,7 @@ function archiveBaseline(dir, previous) {
       'render.meta.json',
       'events.json',
       'texts.json',
+      'holds.json',
       'contact.jpg',
       'poster.jpg',
       'richness_strip.jpg',

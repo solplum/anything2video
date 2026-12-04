@@ -19,6 +19,7 @@ export function renderDigests(runDir, archive, film) {
     base + '.srt',
     'events.json',
     'texts.json',
+    'holds.json',
     'mix.meta.json',
   ];
   return {

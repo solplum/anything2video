@@ -11,7 +11,7 @@
 | `treatment.md`、`script.json`、`script.md` | 导演写前两份，check-script 生成 Markdown |
 | `timeline.json`、`audio_narration.wav`、`voice.meta.json` | voice 发布的时间轴、旁白和缓存身份 |
 | `storyboard.json`、`storyboard.meta.json`、`storyboard_grid.jpg`、`storyboard/` | 显式启用时生成分镜参数、预览图与绑定稿件和时间轴的批准记录 |
-| `events.json`、`texts.json` | render 从选定 composition 的 manifest 导出 |
+| `events.json`、`texts.json`、`holds.json` | render 从选定 composition 的 manifest 导出 |
 | `audio_foley.wav`、`audio_mix.wav`、`mix.meta.json` | 混音生成的拟音、母带及合成计数 |
 | `<slug>-<style>.mp4`、同名 `.srt`、`film-src/`、`render.meta.json` | 当前成片、外挂字幕、影片源码快照、渲染身份。重放材料位于 `.generations/<generation>/` |
 | `report.json`、`contact.jpg`、`poster.jpg`、`richness_strip.jpg` | 验收报告、5×4 接触表、海报及丰富度采样 |
@@ -135,6 +135,7 @@ SRT 将闭区间 `[from,to]` 写作半开区间 `[(from-1)/fps, to/fps)`，两�
 | 6 | 确定性 | 用归档 bundle、混音、渲染 props（含 noSubtitles）重选 composition，核对依赖锁和 selection。目标物理索引为 round((N−1)×p)，p 取 0.18、0.50、0.82 并去重。分别冷渲目标帧，再用单并发从帧 0 及各目标前两帧、目标帧组成的有序序列渲染，比较同一目标 PNG 的 SHA-256。这只覆盖抽样帧。 |
 | 7 | Foley | 事件按帧非降序，起点为 [1,N] 内整数，数值参数有限，条数 >0 且等于 mix.meta.json 的 foleyEventCount。零增益仍计数，越过片尾的尾音截短；试听检查响度、动作落点及完整尾音。 |
 | 8 | 源码卫生 | 递归扫描 film-src/ 的 .ts、.tsx、.css，拒绝未创作标记 A2V_SCAFFOLD_UNAUTHORED、Math.random(、Date.now(、CSS transition:、animation:、@keyframes 和 `useFrame(...)` 调用。此扫描不覆盖 .js/.jsx 和目录外依赖，也无法穷尽跨帧状态；空目录也可能匹配不到任何违例。快照身份和渲染抽样各自独立检查。 |
+| 9 | 运动质量 | 以 30 fps 解码为灰度缩略图（横片 192×108、竖片 108×192，按比例排除底部字幕带），切为 12×12 区块。计算 15 帧跨度（0.5 s）块平均绝对差，块差 ≥2.5 计为活跃；活跃块占比 <15% 连续 ≥36 帧（1.2 s）判定为死帧停顿并失败，除非被 `manifest.hold` 显式豁免（单段 ≤60 帧、全片 ≤3 段）。另检 2–15 帧标准差 <4.0 且夹在非均匀帧之间的空白闪帧，除非以 `kind:'blank'` 显式豁免。 |
 
 ## 6. CLI 速查
 

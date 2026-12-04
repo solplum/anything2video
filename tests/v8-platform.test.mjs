@@ -425,11 +425,11 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
         assert.equal(muted, true);
         rendered.push(frameRange);
         const color = frameRange[0] === 90 ? 'yellow' : 'white';
-        ffmpeg('-f', 'lavfi', '-i', `color=${color}:s=1080x1920:r=30`, '-frames:v', String(frameRange[1] - frameRange[0] + 1),
+        ffmpeg('-f', 'lavfi', '-i', `color=${color}:s=1080x1920:r=30,split[bg][fg];[fg]crop=1080:420:0:0,lutyuv=y=val*0.85[bar];[bg][bar]overlay=0:'mod(n*24,1150)'`, '-frames:v', String(frameRange[1] - frameRange[0] + 1),
           '-c:v', 'libx264', '-preset', 'ultrafast', outputLocation);
       } else {
         ffmpeg('-f', 'lavfi', '-i',
-          "color=red:s=1080x1920:r=30:d=8.033333333,drawbox=c=blue:t=fill:enable='between(n,60,149)',drawbox=c=green:t=fill:enable='gte(n,150)'",
+          "color=red:s=1080x1920:r=30:d=8.033333333,drawbox=c=blue:t=fill:enable='between(n,60,149)',drawbox=c=green:t=fill:enable='gte(n,150)',split[bg][fg];[fg]crop=1080:420:0:0,lutyuv=y=val*0.85[bar];[bg][bar]overlay=0:'mod(n*24,1150)'",
           '-i', path.join(serveUrl, 'public/audio.wav'), '-c:v', 'libx264', '-preset', 'ultrafast',
           '-video_track_timescale', '90000', '-c:a', 'aac', outputLocation);
       }

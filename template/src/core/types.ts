@@ -91,6 +91,13 @@ export interface TextBlock {
   pass?: boolean;
 }
 
+export interface DeclaredHold {
+  fromFrame: number;
+  toFrame: number;
+  reason: string;
+  kind?: 'hold' | 'blank';
+}
+
 export interface FilmManifest {
   style: string;
   slug: string;
@@ -100,6 +107,7 @@ export interface FilmManifest {
   height: number;
   events: SoundEvent[];
   texts: TextBlock[];
+  holds?: DeclaredHold[];
 }
 
 export interface HanziCharData {

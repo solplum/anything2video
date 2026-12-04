@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {validateEvents, countTextChars, RICHNESS_THRESHOLD, checkReadability, measureRichness, assessRichness, audioLevels, coversVideo, detectIntervals, measureAudio, runCheck} from '../scripts/lib/check.mjs';
+import {validateEvents, validateHolds, countTextChars, RICHNESS_THRESHOLD, checkReadability, measureRichness, assessRichness, measureMotion, audioLevels, coversVideo, detectIntervals, measureAudio, runCheck} from '../scripts/lib/check.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
@@ -338,4 +338,58 @@ test('manifest producer and persisted gate reject the same invalid text and even
     assert.throws(() => new ManifestBuilder().build({...meta, durationInFrames: n}), /duration/);
     assert.throws(() => validateEvents([], n), /duration/);
   }
+});
+
+test('Gate 9 measureMotion flags static clips, local-widget-only motion, and blank flashes while passing whole-frame drift and valid declared holds', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-gate9-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+
+  const texPng = path.join(dir, 'tex.png');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=560x320:r=30:d=0.1', '-frames:v', '1', texPng]);
+
+  const staticMp4 = path.join(dir, 'static.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-loop', '1', '-i', texPng, '-vf', 'crop=480:270:40:25', '-t', '2', '-r', '30', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', staticMp4]);
+
+  const movingMp4 = path.join(dir, 'moving.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-loop', '1', '-i', texPng, '-vf', "crop=480:270:x='10+0.4*n':y='10+0.2*n'", '-t', '2.5', '-r', '30', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', movingMp4]);
+
+  const widgetMp4 = path.join(dir, 'widget.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-loop', '1', '-i', texPng, '-vf', "crop=480:270:40:25,drawbox=x=12:y=12:w=40:h=30:c=white:t=fill:enable='lt(mod(n,4),2)'", '-t', '2', '-r', '30', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', widgetMp4]);
+
+  const flashMp4 = path.join(dir, 'flash.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-loop', '1', '-framerate', '30', '-i', texPng, '-vf', "crop=480:270:x='10+0.4*n':y='10+0.2*n',drawbox=x=0:y=0:w=480:h=270:c=black:t=fill:enable='between(n,35,37)'", '-t', '2.5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', flashMp4]);
+
+  const staticFail = measureMotion(staticMp4);
+  assert.equal(staticFail.passed, false);
+  assert.ok(staticFail.deadRuns.length >= 1);
+
+  const staticExempt = measureMotion(staticMp4, [{fromFrame: 1, toFrame: 60, reason: 'dramatic pause'}]);
+  assert.equal(staticExempt.passed, true);
+
+  const movingPass = measureMotion(movingMp4);
+  assert.equal(movingPass.passed, true, JSON.stringify(movingPass));
+
+  const widgetFail = measureMotion(widgetMp4);
+  assert.equal(widgetFail.passed, false, 'Local <5% widget toggling on static frame must fail Gate 9');
+
+  const flashFail = measureMotion(flashMp4);
+  assert.equal(flashFail.passed, false);
+  assert.equal(flashFail.blankFlashes.length, 1);
+
+  const flashExempt = measureMotion(flashMp4, [{
+    fromFrame: flashFail.blankFlashes[0].fromFrame,
+    toFrame: flashFail.blankFlashes[0].toFrame,
+    reason: 'impact flash',
+    kind: 'blank',
+  }]);
+  assert.equal(flashExempt.passed, true, JSON.stringify(flashExempt));
+
+  const {ManifestBuilder} = loadTemplate('core/manifest.ts');
+  const meta = {style: 'chalkboard', slug: 'hold-test', durationInFrames: 180};
+  const validHold = {fromFrame: 1, toFrame: 60, reason: 'beat pause'};
+  assert.throws(() => new ManifestBuilder().hold({...validHold, toFrame: 61}).build(meta), /60/);
+  assert.throws(() => new ManifestBuilder().hold({...validHold, reason: ' '}).build(meta), /reason/);
+  assert.throws(() => new ManifestBuilder().hold(validHold).hold(validHold).hold(validHold).hold(validHold).build(meta), /3/);
+  assert.throws(() => validateHolds([validHold, validHold, validHold, validHold], 180), /3/);
+  assert.throws(() => validateHolds([{fromFrame: 1, toFrame: 61, reason: 'too long'}], 180), /60/);
 });

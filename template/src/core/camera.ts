@@ -1,4 +1,5 @@
-import {clamp01, easeInOutCubic, easeOutCubic, easeOutExpo, smooth} from './time';
+import {fbm1} from './motion';
+import {clamp01, easeInOutCubic, easeOutCubic, easeOutExpo, seg, smooth} from './time';
 
 export interface CameraState {
   cx: number;
@@ -12,6 +13,14 @@ export type CameraEase = 'inOutCubic' | 'outCubic' | 'outExpo' | 'smooth' | 'lin
 export interface CameraKeyframe extends CameraState {
   frame: number;
   ease?: CameraEase;
+}
+
+export interface CameraPathKey extends CameraState {
+  frame: number;
+  /** True stops camera velocity at this keyframe; false/omitted passes smoothly through. */
+  hold?: boolean;
+  /** Optional damped overshoot (0..0.05) upon arriving at a hold keyframe. */
+  settle?: number;
 }
 
 function positive(value: number, label: string): number {
@@ -167,4 +176,231 @@ export function applyCanvasCamera(
   if (cam.rot) ctx.rotate((cam.rot * Math.PI) / 180);
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.cx, -cam.cy);
+}
+
+interface HermiteChannel {
+  vals: number[];
+  tangents: number[];
+}
+
+interface PreparedCameraPath {
+  sorted: CameraPathKey[];
+  source: {key: CameraPathKey; frame: number; zoom: number; hold?: boolean; settle?: number}[];
+  frames: number[];
+  cx: HermiteChannel;
+  cy: HermiteChannel;
+  lnZoom: HermiteChannel;
+  rot: HermiteChannel;
+}
+
+const pathTracks = new WeakMap<readonly CameraPathKey[], PreparedCameraPath>();
+
+function buildHermiteChannel(frames: number[], vals: number[], holds: boolean[]): HermiteChannel {
+  const n = frames.length;
+  const tangents = new Array<number>(n).fill(0);
+  if (n <= 1) return {vals, tangents};
+
+  const deltas = new Array<number>(n - 1);
+  for (let k = 0; k < n - 1; k++) {
+    deltas[k] = (vals[k + 1] - vals[k]) / (frames[k + 1] - frames[k]);
+  }
+
+  for (let i = 0; i < n; i++) {
+    if (holds[i]) {
+      tangents[i] = 0;
+    } else if (i === 0) {
+      tangents[i] = deltas[0];
+    } else if (i === n - 1) {
+      tangents[i] = deltas[n - 2];
+    } else {
+      tangents[i] = (vals[i + 1] - vals[i - 1]) / (frames[i + 1] - frames[i - 1]);
+    }
+  }
+
+  for (let i = 1; i < n - 1; i++) {
+    if (deltas[i - 1] * deltas[i] <= 0) tangents[i] = 0;
+  }
+
+  for (let k = 0; k < n - 1; k++) {
+    const d = deltas[k];
+    if (d === 0) {
+      tangents[k] = 0;
+      tangents[k + 1] = 0;
+      continue;
+    }
+    let a = Math.max(0, tangents[k] / d);
+    let b = Math.max(0, tangents[k + 1] / d);
+    const mag = Math.hypot(a, b);
+    if (mag > 3) {
+      const tau = 3 / mag;
+      a *= tau;
+      b *= tau;
+    }
+    tangents[k] = a * d;
+    tangents[k + 1] = b * d;
+  }
+
+  return {vals, tangents};
+}
+
+function preparePathTrack(keys: readonly CameraPathKey[]): PreparedCameraPath {
+  const cached = pathTracks.get(keys);
+  if (
+    cached &&
+    cached.source.length === keys.length &&
+    cached.source.every(
+      ({key, frame, zoom, hold, settle}, i) =>
+        key === keys[i] && key.frame === frame && key.zoom === zoom && key.hold === hold && key.settle === settle
+    )
+  ) {
+    return cached;
+  }
+  if (keys.length === 0) throw new Error('cameraPath requires at least one keyframe');
+  const sorted = [...keys].sort((a, b) => a.frame - b.frame);
+  sorted.forEach((key, i) => {
+    positive(key.zoom, 'zoom');
+    if (!Number.isFinite(key.frame) || (i && key.frame === sorted[i - 1].frame)) {
+      throw new Error(`Invalid or duplicate camera key at ${key.frame}`);
+    }
+    if (key.settle !== undefined && (!Number.isFinite(key.settle) || key.settle < 0 || key.settle > 0.2)) {
+      throw new Error(`Camera settle must be within [0, 0.2], got ${key.settle}`);
+    }
+  });
+  const frames = sorted.map((k) => k.frame);
+  const holds = sorted.map((k) => Boolean(k.hold));
+  const prepared: PreparedCameraPath = {
+    sorted,
+    source: keys.map((key) => ({key, frame: key.frame, zoom: key.zoom, hold: key.hold, settle: key.settle})),
+    frames,
+    cx: buildHermiteChannel(frames, sorted.map((k) => k.cx), holds),
+    cy: buildHermiteChannel(frames, sorted.map((k) => k.cy), holds),
+    lnZoom: buildHermiteChannel(frames, sorted.map((k) => Math.log(k.zoom)), holds),
+    rot: buildHermiteChannel(frames, sorted.map((k) => k.rot ?? 0), holds),
+  };
+  pathTracks.set(keys, prepared);
+  return prepared;
+}
+
+function evalHermite(ch: HermiteChannel, frames: number[], segIdx: number, frame: number): number {
+  const t0 = frames[segIdx];
+  const t1 = frames[segIdx + 1];
+  const h = t1 - t0;
+  const s = (frame - t0) / h;
+  const s2 = s * s;
+  const s3 = s2 * s;
+  const h00 = 2 * s3 - 3 * s2 + 1;
+  const h10 = s3 - 2 * s2 + s;
+  const h01 = -2 * s3 + 3 * s2;
+  const h11 = s3 - s2;
+  return h00 * ch.vals[segIdx] + h10 * h * ch.tangents[segIdx] + h01 * ch.vals[segIdx + 1] + h11 * h * ch.tangents[segIdx + 1];
+}
+
+function evalHoldSettle(sorted: CameraPathKey[], holdIdx: number, frame: number, fps = 30): number {
+  const key = sorted[holdIdx];
+  if (holdIdx <= 0 || !key.hold || !key.settle || frame <= key.frame) return 0;
+  const sec = (frame - key.frame) / fps;
+  if (sec > 1.5) return 0;
+  const f = 2.8;
+  const zeta = 0.6;
+  const w = 2 * Math.PI * f;
+  const wd = w * Math.sqrt(1 - zeta * zeta);
+  let fade = 1;
+  if (holdIdx < sorted.length - 1) {
+    const nextF = sorted[holdIdx + 1].frame;
+    fade = 1 - seg(frame, Math.max(key.frame + 1, nextF - 6), nextF);
+  }
+  // Peak of e^(-zeta*w*t)*sin(wd*t) is ~0.45, so 2.2 * settle peaks near settle * delta.
+  return 2.2 * key.settle * Math.exp(-zeta * w * sec) * Math.sin(wd * sec) * fade;
+}
+
+/**
+ * Continuous cubic-Hermite camera trajectory with Fritsch-Carlson monotonicity.
+ * Pass keys preserve C1 velocity continuity; `hold: true` keys decelerate to rest.
+ */
+export function cameraPath(frame: number, keys: readonly CameraPathKey[], fps = 30): CameraState {
+  const p = preparePathTrack(keys);
+  const {sorted, frames} = p;
+  if (frame <= frames[0]) {
+    return {cx: sorted[0].cx, cy: sorted[0].cy, zoom: sorted[0].zoom, rot: sorted[0].rot ?? 0};
+  }
+  const lastIdx = sorted.length - 1;
+  if (frame >= frames[lastIdx]) {
+    const k = sorted[lastIdx];
+    const s = evalHoldSettle(sorted, lastIdx, frame, fps);
+    if (s === 0) return {cx: k.cx, cy: k.cy, zoom: k.zoom, rot: k.rot ?? 0};
+    const prev = sorted[lastIdx - 1];
+    return {
+      cx: k.cx + (k.cx - prev.cx) * s,
+      cy: k.cy + (k.cy - prev.cy) * s,
+      zoom: Math.exp(Math.log(k.zoom) + Math.log(k.zoom / prev.zoom) * s),
+      rot: (k.rot ?? 0) + ((k.rot ?? 0) - (prev.rot ?? 0)) * s,
+    };
+  }
+
+  let segIdx = 0;
+  for (let i = 0; i < sorted.length - 1; i++) {
+    if (frame >= frames[i] && frame <= frames[i + 1]) {
+      segIdx = i;
+      break;
+    }
+  }
+  let cx = evalHermite(p.cx, frames, segIdx, frame);
+  let cy = evalHermite(p.cy, frames, segIdx, frame);
+  let lz = evalHermite(p.lnZoom, frames, segIdx, frame);
+  let rot = evalHermite(p.rot, frames, segIdx, frame);
+
+  const s = evalHoldSettle(sorted, segIdx, frame, fps);
+  if (s !== 0) {
+    const prev = sorted[segIdx - 1];
+    const curr = sorted[segIdx];
+    cx += (curr.cx - prev.cx) * s;
+    cy += (curr.cy - prev.cy) * s;
+    lz += Math.log(curr.zoom / prev.zoom) * s;
+    rot += ((curr.rot ?? 0) - (prev.rot ?? 0)) * s;
+  }
+
+  return {cx, cy, zoom: Math.exp(lz), rot};
+}
+
+export function handheld(
+  seed: number | string,
+  frame: number,
+  opts: {amp?: number; rotDeg?: number; freq?: number; fps?: number} = {}
+): {dx: number; dy: number; rot: number} {
+  const {amp = 5, rotDeg = 0.35, freq = 0.42, fps = 30} = opts;
+  const t = (frame / fps) * freq;
+  return {
+    dx: fbm1(`${seed}:hhx`, t, 3) * amp,
+    dy: fbm1(`${seed}:hhy`, t + 19.1, 3) * amp,
+    rot: fbm1(`${seed}:hhr`, t + 41.7, 2) * rotDeg,
+  };
+}
+
+export function withHandheld(
+  cam: CameraState,
+  seed: number | string,
+  frame: number,
+  opts?: {amp?: number; rotDeg?: number; freq?: number; fps?: number}
+): CameraState {
+  const hh = handheld(seed, frame, opts);
+  return {
+    cx: cam.cx + hh.dx,
+    cy: cam.cy + hh.dy,
+    zoom: cam.zoom,
+    rot: (cam.rot ?? 0) + hh.rot,
+  };
+}
+
+export function cameraPathVelocity(
+  frame: number,
+  keys: readonly CameraPathKey[],
+  fps = 30
+): {vx: number; vy: number; vZoom: number; vRot: number; speed: number} {
+  const a = cameraPath(frame - 0.5, keys, fps);
+  const b = cameraPath(frame + 0.5, keys, fps);
+  const vx = b.cx - a.cx;
+  const vy = b.cy - a.cy;
+  const vZoom = b.zoom - a.zoom;
+  const vRot = (b.rot ?? 0) - (a.rot ?? 0);
+  return {vx, vy, vZoom, vRot, speed: Math.hypot(vx, vy)};
 }

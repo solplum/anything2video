@@ -2,6 +2,7 @@ export * from './types';
 export {aspectFromDimensions, getAspectSpec, type AspectSpec} from './aspect';
 export * from './rand';
 export * from './time';
+export * from './motion';
 export * from './camera';
 export * from './strokes';
 export * from './text';

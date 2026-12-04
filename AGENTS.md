@@ -30,7 +30,7 @@ Studio uses all 20 bundled MP3s in `template/public/demo-audio/`. Normal product
 2. **Aspect-aware layout.** Landscape is 1920×1080 with `safeBottom = 910`. Portrait is 1080×1920 with `safeBottom = 1600`. Project text bounds into the selected aspect. Readable text needs `fontSize >= 40`.
 3. **Chromium determinism.** Use HTML or `<foreignObject>` for lettering inside CSS-transformed SVG. Scale staged raster assets inside stateless `<svg><image>` rather than CSS-transformed `<img>` to avoid Blink `ImageQualityController` cold/warm drift. Three.js camera, lights and transforms use pure current-`frame` math with zero `useFrame` and zero `backdropFilter`. Render Three.js compositions with ANGLE.
 4. **Catalog source of truth.** Update [styles/catalog.json](styles/catalog.json) and run `node scripts/a2v.mjs catalog` to regenerate README and the samples manifest and gallery.
-5. **Acceptance.** The eight gates include richness `meanDiff >= 7.0`, final AAC within −17 to −15 LUFS and at most −1.5 dBTP, a −2.0 dBTP master WAV target, and three-frame cold/warm pixel identity.
+5. **Acceptance.** The nine gates include richness `meanDiff >= 7.0`, motion quality (`192x108` 15-frame lag active 12x12 blocks `>= 15%` at `eps >= 2.5` without `>= 36` dead frames, plus no `2..15` frame blank flash `std < 4.0`), final AAC within −17 to −15 LUFS and at most −1.5 dBTP, a −2.0 dBTP master WAV target, and three-frame cold/warm pixel identity.
 6. **Test contracts and git hygiene.** Changes to examples in `SKILL.md`, `TECHNIQUE.md`, and `styles/*/STYLE.md` must pass [tests/docs-examples.test.mjs](tests/docs-examples.test.mjs). `runs/` and `template/src/films/` are ignored. Keep `.audit/` untracked unless explicitly requested.
 
 ## Current State (2026-12-03)

@@ -203,10 +203,11 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     const first = await bundleAndSelect(options);
     firstBundle = first.serveUrl;
     const selection = selectionIdentity(first.composition);
-    const {events, texts} = selection.manifest;
+    const {events, texts, holds = []} = selection.manifest;
     const eventsPath = path.join(stage, 'events.json');
     writeJson(eventsPath, events);
     writeJson(path.join(stage, 'texts.json'), texts);
+    writeJson(path.join(stage, 'holds.json'), holds);
     const {wavPath} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath});
     fs.copyFileSync(wavPath, path.join(pubDir, 'audio.wav'));
 
@@ -277,6 +278,7 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       'mix.meta.json',
       'events.json',
       'texts.json',
+      'holds.json',
     ];
     for (const name of outputs) checkedPath(path.join(runDir, name));
     writeJson(path.join(stage, 'render.meta.json'), meta);
