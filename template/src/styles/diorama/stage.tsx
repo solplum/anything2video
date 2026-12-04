@@ -2,7 +2,7 @@ import {useLayoutEffect, type ReactNode} from 'react';
 import {useThree} from '@react-three/fiber';
 import {Img, OffthreadVideo, staticFile} from 'remotion';
 import {DataTexture, RGBAFormat, type OrthographicCamera, type Vector3Tuple} from 'three';
-import {easeInOutCubic, seg, useFilm} from '../../core';
+import {EASE, fbm1, seg, useFilm} from '../../core';
 import {DeterministicThreeCanvas, orbitPosition} from '../../core/three';
 import {DIORAMA} from './palette';
 import {TiltShiftFocusBand, type FocusBandProps} from './typography';
@@ -42,11 +42,11 @@ function StudioTable() {
   return <>
     <mesh position={[0, -0.94, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <planeGeometry args={[60, 60]} />
-      <meshStandardMaterial color={DIORAMA.cyclorama} roughness={0.94} />
+      <meshStandardMaterial color={DIORAMA.cyclorama} roughness={0.96} />
     </mesh>
     <mesh position={[0, -0.936, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[13, 10]} />
-      <meshBasicMaterial color={DIORAMA.shadow} map={contactShadow} transparent opacity={0.38} depthWrite={false} />
+      <planeGeometry args={[13.6, 10.6]} />
+      <meshBasicMaterial color={DIORAMA.shadow} map={contactShadow} transparent opacity={0.34} depthWrite={false} />
     </mesh>
   </>;
 }
@@ -66,7 +66,13 @@ export function BlenderPlateLayer({engine, assetId}: PlateSelection) {
   return asset.kind === 'video' ? <OffthreadVideo src={src} muted style={style} /> : <Img src={src} style={style} />;
 }
 
-type StageProps = {children?: ReactNode; camera?: DioramaCamera; focus?: FocusBandProps | false} &
+export interface DioramaCameraPose {
+  position: Vector3Tuple;
+  target: Vector3Tuple;
+  zoom: number;
+}
+
+type StageProps = {children?: ReactNode; camera?: DioramaCamera; cameraPose?: DioramaCameraPose; focus?: FocusBandProps | false} &
   ({engine?: 'three'} | {engine: 'blender'; assetId: string});
 
 export function DioramaThreeStage(props: StageProps) {
@@ -87,13 +93,26 @@ export function DioramaThreeStage(props: StageProps) {
         background: DIORAMA.sand, boxShadow: `0 14px 0 ${DIORAMA.mortar}, 0 28px 38px #74604e44`}} />
     </div>;
   }
-  const {
-    target = [0, 0.08, 0], azimuth = 0.35, elevation = 0.59, sweep = 0.15, rise = 0.08,
-    viewWidth = 12.1, startFrame = 1, endFrame = 150,
-  } = props.camera ?? {};
-  const p = easeInOutCubic(seg(frame, startFrame, endFrame));
-  const position = orbitPosition(14, azimuth + sweep * p, elevation + rise * p, target);
-  const zoom = Math.min(width / viewWidth, height / (viewWidth * 0.63));
+  let position: Vector3Tuple;
+  let target: Vector3Tuple;
+  let zoom: number;
+  if (props.cameraPose) {
+    position = props.cameraPose.position;
+    target = props.cameraPose.target;
+    zoom = props.cameraPose.zoom;
+  } else {
+    const {
+      target: camTarget = [0, 0.08, 0], azimuth = 0.35, elevation = 0.66, sweep = 0.15, rise = 0.08,
+      viewWidth = 12.1, startFrame = 1, endFrame = 150,
+    } = props.camera ?? {};
+    const raw = seg(frame, startFrame, endFrame);
+    const p = 0.78 * raw + 0.22 * EASE.standard(raw);
+    const driftAz = fbm1(11, frame * 0.025) * 0.014;
+    const driftEl = fbm1(73, frame * 0.025) * 0.008;
+    target = camTarget;
+    position = orbitPosition(14, azimuth + sweep * p + driftAz, elevation + rise * p + driftEl, target);
+    zoom = Math.min(width / viewWidth, height / (viewWidth * 0.63));
+  }
 
   return (
     <div data-diorama-stage="webgl" style={background}>

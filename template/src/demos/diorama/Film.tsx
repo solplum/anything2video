@@ -1,18 +1,22 @@
 import React from 'react';
 import type {Vector3Tuple} from 'three';
 import {
+  EASE,
   FONT_SANS,
   clamp01,
   defineFilm,
-  easeInOutCubic,
+  fbm1,
   seg,
   springClosed,
+  SPRING,
+  springTo,
   useFilm,
   type BuildManifestContext,
   type ScriptJson,
   type Timeline,
   type TimeHelper,
 } from '../../core';
+import {orbitPosition} from '../../core/three';
 import {
   ClayBlockPop,
   ClaySlab,
@@ -28,6 +32,7 @@ import {
   emitFocusEvents,
   emitTurntableEvents,
   type DioramaCamera,
+  type DioramaCameraPose,
   type DioramaLabel,
   type FocusBandProps,
   type PopTiming,
@@ -247,16 +252,30 @@ const DEFAULT_TIMELINE: Timeline = {
 };
 
 // Colored matte-clay miniature sedan (pure procedural geometry, <= 16 segments)
-function ClaySedan({color, brakeOn = false}: {color: string; brakeOn?: boolean}) {
+function ClaySedan({
+  color,
+  brakeOn = false,
+  frame = 1,
+  phase = 0,
+  bank = 0,
+}: {
+  color: string;
+  brakeOn?: boolean;
+  frame?: number;
+  phase?: number;
+  bank?: number;
+}) {
+  const idleVibe = brakeOn ? Math.sin(frame * 0.42 + phase) * 0.004 : Math.sin(frame * 0.3 + phase) * 0.0025;
+  const brakePulse = brakeOn ? 0.8 + 0.25 * Math.sin(frame * 0.26 + phase) : 0;
   return (
-    <group>
-      <ClaySlab size={[0.42, 0.17, 0.82]} position={[0, 0.17, 0]} color={color} bevel={0.05} />
-      <ClaySlab size={[0.34, 0.15, 0.38]} position={[0, 0.31, -0.04]} color={DIORAMA.slate} bevel={0.04} />
+    <group position={[0, idleVibe, 0]} rotation={[0, 0, bank]}>
+      <ClaySlab size={[0.42, 0.17, 0.82]} position={[0, 0.17, 0]} color={color} bevel={0.05} roughness={0.86} />
+      <ClaySlab size={[0.34, 0.15, 0.38]} position={[0, 0.31, -0.04]} color={DIORAMA.slate} bevel={0.04} roughness={0.62} />
       {[-0.2, 0.2].flatMap((x) =>
         [-0.23, 0.23].map((z) => (
           <mesh key={`${x},${z}`} position={[x, 0.085, z]} rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[0.085, 0.085, 0.05, 14]} />
-            <meshStandardMaterial color={DIORAMA.darkWood} roughness={0.92} />
+            <meshStandardMaterial color={DIORAMA.darkWood} roughness={0.94} />
           </mesh>
         ))
       )}
@@ -264,7 +283,7 @@ function ClaySedan({color, brakeOn = false}: {color: string; brakeOn?: boolean})
       {[-0.12, 0.12].map((x) => (
         <mesh key={`h${x}`} position={[x, 0.17, 0.41]}>
           <boxGeometry args={[0.08, 0.045, 0.015]} />
-          <meshStandardMaterial color={DIORAMA.cream} emissive={DIORAMA.amber} emissiveIntensity={0.38} />
+          <meshStandardMaterial color={DIORAMA.cream} emissive={DIORAMA.amber} emissiveIntensity={0.42} />
         </mesh>
       ))}
       {/* Tail / brake lights */}
@@ -274,7 +293,7 @@ function ClaySedan({color, brakeOn = false}: {color: string; brakeOn?: boolean})
           <meshStandardMaterial
             color={brakeOn ? '#ef4444' : '#991b1b'}
             emissive={brakeOn ? '#ef4444' : '#000000'}
-            emissiveIntensity={brakeOn ? 0.95 : 0}
+            emissiveIntensity={brakePulse}
           />
         </mesh>
       ))}
@@ -315,16 +334,21 @@ function ClayPedestrian({
   frame: number;
   phaseOffset?: number;
 }) {
-  const bob = walking ? Math.abs(Math.sin(frame * 0.36 + phaseOffset)) * 0.045 : 0;
+  const bob = walking
+    ? Math.abs(Math.sin(frame * 0.36 + phaseOffset)) * 0.048
+    : 0.008 * (0.5 + 0.5 * Math.sin(frame * 0.16 + phaseOffset));
+  const sway = walking
+    ? Math.sin(frame * 0.36 + phaseOffset) * 0.06
+    : Math.sin(frame * 0.12 + phaseOffset) * 0.035;
   return (
-    <group position={[position[0], position[1] + bob, position[2]]}>
+    <group position={[position[0], position[1] + bob, position[2]]} rotation={[0, 0, sway]}>
       <mesh position={[0, 0.14, 0]}>
         <cylinderGeometry args={[0.06, 0.085, 0.24, 12]} />
-        <meshStandardMaterial color={coatColor} roughness={0.86} />
+        <meshStandardMaterial color={coatColor} roughness={0.9} />
       </mesh>
       <mesh position={[0, 0.31, 0]}>
         <sphereGeometry args={[0.065, 12, 10]} />
-        <meshStandardMaterial color="#f2d5ba" roughness={0.82} />
+        <meshStandardMaterial color="#f2d5ba" roughness={0.85} />
       </mesh>
     </group>
   );
@@ -373,27 +397,109 @@ function BusStopShelter({position}: {position: Vector3Tuple}) {
   );
 }
 
-// Helper to interpolate along piecewise waypoints smoothly
-function sampleWaypoints(frame: number, pts: readonly VehicleWaypoint[]): {pos: Vector3Tuple; yaw: number; stopped: boolean} {
+function isLegActive(a: Vector3Tuple, b: Vector3Tuple): boolean {
+  return Math.hypot(b[0] - a[0], b[2] - a[2]) > 1e-4;
+}
+
+function evalWaypointsLinear(frame: number, pts: readonly VehicleWaypoint[]): Vector3Tuple {
   const next = pts.findIndex((p) => p.frame > frame);
   const idx = next === -1 ? pts.length - 1 : Math.max(0, next - 1);
   const a = pts[idx];
   const b = pts[idx + 1] ?? a;
-  const p = seg(frame, a.frame, b.frame);
   const dx = b.position[0] - a.position[0];
   const dy = b.position[1] - a.position[1];
   const dz = b.position[2] - a.position[2];
-  const stopped = Math.abs(dx) < 1e-4 && Math.abs(dz) < 1e-4;
-  const prior = pts[Math.max(0, idx - 1)].position;
-  const yaw = !stopped
-    ? Math.atan2(dx, dz)
-    : Math.abs(a.position[0] - prior[0]) + Math.abs(a.position[2] - prior[2]) > 1e-4
-      ? Math.atan2(a.position[0] - prior[0], a.position[2] - prior[2])
-      : Math.PI / 2;
+  const raw = seg(frame, a.frame, b.frame);
+  const prevMoves = idx > 0 && isLegActive(pts[idx - 1].position, a.position);
+  const nextMoves = idx + 2 < pts.length && isLegActive(b.position, pts[idx + 2].position);
+  let p = raw;
+  if (!prevMoves && !nextMoves) p = EASE.standard(raw);
+  else if (!prevMoves) p = 0.55 * raw + 0.45 * raw * raw;
+  else if (!nextMoves) p = 1 - (0.55 * (1 - raw) + 0.45 * (1 - raw) * (1 - raw));
+  return [a.position[0] + dx * p, a.position[1] + dy * p, a.position[2] + dz * p];
+}
+
+function wrapAngleDiff(a: number, b: number): number {
+  return ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+}
+
+// Interpolate smoothly across waypoints with lookahead yaw & turn banking
+function sampleWaypoints(
+  frame: number,
+  pts: readonly VehicleWaypoint[],
+): {pos: Vector3Tuple; yaw: number; stopped: boolean; bank: number} {
+  const pos = evalWaypointsLinear(frame, pts);
+  const ahead = evalWaypointsLinear(frame + 6, pts);
+  const behind = evalWaypointsLinear(Math.max(pts[0].frame, frame - 6), pts);
+  const vx = ahead[0] - behind[0];
+  const vz = ahead[2] - behind[2];
+  const stopped = Math.hypot(vx, vz) < 2e-3;
+  let yaw = Math.PI / 2;
+  if (!stopped) {
+    yaw = Math.atan2(vx, vz);
+  } else {
+    const next = pts.findIndex((p) => p.frame > frame);
+    const idx = next === -1 ? pts.length - 1 : Math.max(0, next - 1);
+    for (let k = idx; k >= 1; k--) {
+      const lx = pts[k].position[0] - pts[k - 1].position[0];
+      const lz = pts[k].position[2] - pts[k - 1].position[2];
+      if (Math.hypot(lx, lz) > 1e-4) { yaw = Math.atan2(lx, lz); break; }
+    }
+  }
+  const farAhead = evalWaypointsLinear(frame + 10, pts);
+  const fdx = farAhead[0] - pos[0];
+  const fdz = farAhead[2] - pos[2];
+  const futureYaw = Math.hypot(fdx, fdz) > 1e-3 ? Math.atan2(fdx, fdz) : yaw;
+  const bank = stopped ? 0 : Math.max(-0.08, Math.min(0.08, wrapAngleDiff(yaw, futureYaw) * 0.25));
+  return {pos, yaw, stopped, bank};
+}
+
+interface WholeCamKey {
+  frame: number;
+  target: Vector3Tuple;
+  azimuth: number;
+  elevation: number;
+  viewWidth: number;
+}
+
+function continuousDioramaPose(
+  frame: number,
+  s: DioramaSchedule,
+  width: number,
+  height: number,
+): DioramaCameraPose {
+  const keys: WholeCamKey[] = [
+    {frame: s.b1.from, target: [-0.35, 0.08, 0.1], azimuth: 0.34, elevation: 0.68, viewWidth: 11.4},
+    {frame: s.b1.to - 12, target: [-0.35, 0.08, 0.1], azimuth: 0.52, elevation: 0.65, viewWidth: 10.9},
+    {frame: s.b2.from + 14, target: [-0.55, 0.06, 0.02], azimuth: 0.24, elevation: 0.79, viewWidth: 12.1},
+    {frame: s.b2.to - 12, target: [-0.55, 0.06, 0.02], azimuth: 0.04, elevation: 0.76, viewWidth: 11.7},
+    {frame: s.b3.from + 14, target: [-0.58, 0.08, 0.02], azimuth: -0.22, elevation: 0.72, viewWidth: 9.8},
+    {frame: s.b3.to - 12, target: [-0.52, 0.08, 0.02], azimuth: 0.12, elevation: 0.69, viewWidth: 10.3},
+    {frame: s.b4.from + 14, target: [-0.48, 0.06, 0.02], azimuth: 0.24, elevation: 0.78, viewWidth: 11.6},
+    {frame: s.b4.to - 12, target: [-0.44, 0.06, 0.02], azimuth: 0.46, elevation: 0.74, viewWidth: 11.2},
+    {frame: s.b5.from + 14, target: [0.15, 0.1, 0.14], azimuth: 0.50, elevation: 0.72, viewWidth: 11.8},
+    {frame: s.b5.to, target: [0.22, 0.1, 0.12], azimuth: 0.12, elevation: 0.64, viewWidth: 10.8},
+  ];
+  let idx = keys.length - 2;
+  for (let i = 0; i < keys.length - 1; i++) {
+    if (frame <= keys[i + 1].frame) { idx = i; break; }
+  }
+  const a = keys[idx];
+  const b = keys[idx + 1];
+  const raw = seg(frame, a.frame, b.frame);
+  const isCrossBeat = idx % 2 === 1;
+  const p = isCrossBeat ? EASE.standard(raw) : 0.78 * raw + 0.22 * EASE.standard(raw);
+  const lerp = (u: number, v: number) => u + (v - u) * p;
+  const target: Vector3Tuple = [lerp(a.target[0], b.target[0]), lerp(a.target[1], b.target[1]), lerp(a.target[2], b.target[2])];
+  const azDrift = fbm1(17, frame * 0.025) * 0.015;
+  const elDrift = fbm1(89, frame * 0.025) * 0.009;
+  const az = lerp(a.azimuth, b.azimuth) + azDrift;
+  const el = lerp(a.elevation, b.elevation) + elDrift;
+  const vw = lerp(a.viewWidth, b.viewWidth);
   return {
-    pos: [a.position[0] + dx * p, a.position[1] + dy * p, a.position[2] + dz * p],
-    yaw,
-    stopped,
+    target,
+    position: orbitPosition(14, az, el, target),
+    zoom: Math.min(width / vw, height / (vw * 0.63)),
   };
 }
 
@@ -515,8 +621,9 @@ function buildManifest({time, manifest}: BuildManifestContext) {
 }
 
 const DioramaDemoScene: React.FC = () => {
-  const {frame, time} = useFilm();
+  const {frame, width, height, time} = useFilm();
   const s = buildSchedule(time);
+  const camPose = continuousDioramaPose(frame, s, width, height);
 
   const beatId: 'B01' | 'B02' | 'B03' | 'B04' | 'B05' =
     frame <= s.b1.to
@@ -537,10 +644,10 @@ const DioramaDemoScene: React.FC = () => {
   // Compute deterministic vehicle & pedestrian poses per beat
   // Wide crossing: z spans -1.04 -> +1.04 (long crossing time)
   // Narrowed crossing (-3m): z spans -0.66 -> +0.66 (short crossing time!)
-  let turnCarPose: {pos: Vector3Tuple; yaw: number; stopped: boolean} | null = null;
-  let rearCars: Array<{pos: Vector3Tuple; yaw: number; color: string; brake: boolean}> = [];
+  let turnCarPose: {pos: Vector3Tuple; yaw: number; stopped: boolean; bank: number} | null = null;
+  let rearCars: Array<{pos: Vector3Tuple; yaw: number; bank?: number; color: string; brake: boolean}> = [];
   let pedestrians: Array<{pos: Vector3Tuple; coat: string; walking: boolean; phase: number}> = [];
-  let busPose: {pos: Vector3Tuple; yaw: number; stopped: boolean} | null = null;
+  let busPose: {pos: Vector3Tuple; yaw: number; stopped: boolean; bank: number} | null = null;
 
   if (beatId === 'B01') {
     const pWalk = seg(frame, 18, 250);
@@ -553,13 +660,19 @@ const DioramaDemoScene: React.FC = () => {
       {frame: 1, position: [-1.45, 0.045, 0.34]},
       {frame: 48, position: [-1.05, 0.045, 0.34]},
       {frame: 255, position: [-1.05, 0.045, 0.34]},
-      {frame: 298, position: [-0.2, 0.045, 0.12]},
+      {frame: 286, position: [-0.28, 0.045, 0.05]},
+      {frame: 306, position: [0.48, 0.045, -0.58]},
     ]);
-    const creep = easeInOutCubic(seg(frame, 1, 75));
+    const creep = 0.75 * seg(frame, 1, 95) + 0.25 * EASE.standard(seg(frame, 1, 95));
+    const westbound = sampleWaypoints(frame, [
+      {frame: 35, position: [3.6, 0.045, -0.34]},
+      {frame: 280, position: [-3.8, 0.045, -0.34]},
+    ]);
     rearCars = [
-      {pos: [-2.25 + creep * 0.22, 0.045, 0.34], yaw: Math.PI / 2, color: DIORAMA.sage, brake: true},
-      {pos: [-3.22 + creep * 0.18, 0.045, 0.34], yaw: Math.PI / 2, color: DIORAMA.slate, brake: true},
-      {pos: [-4.05 + creep * 0.12, 0.045, 0.34], yaw: Math.PI / 2, color: '#c48f5a', brake: true},
+      {pos: [-2.25 + creep * 0.28, 0.045, 0.34], yaw: Math.PI / 2, color: DIORAMA.sage, brake: true},
+      {pos: [-3.22 + creep * 0.22, 0.045, 0.34], yaw: Math.PI / 2, color: DIORAMA.slate, brake: true},
+      {pos: [-4.05 + creep * 0.16, 0.045, 0.34], yaw: Math.PI / 2, color: '#c48f5a', brake: true},
+      {pos: westbound.pos, yaw: westbound.yaw, bank: westbound.bank, color: '#8ba49a', brake: false},
     ];
   } else if (beatId === 'B02') {
     // Baseline wide-crossing run: slow clearance stalls entire queue!
@@ -593,13 +706,14 @@ const DioramaDemoScene: React.FC = () => {
       {frame: s.b2.to, position: [-3.25, 0.045, 0.34]},
     ]);
     rearCars = [
-      {pos: c1.pos, yaw: c1.yaw, color: DIORAMA.sage, brake: c1.stopped},
-      {pos: c2.pos, yaw: c2.yaw, color: DIORAMA.slate, brake: c2.stopped},
-      {pos: c3.pos, yaw: c3.yaw, color: '#c48f5a', brake: c3.stopped},
+      {pos: c1.pos, yaw: c1.yaw, bank: c1.bank, color: DIORAMA.sage, brake: c1.stopped},
+      {pos: c2.pos, yaw: c2.yaw, bank: c2.bank, color: DIORAMA.slate, brake: c2.stopped},
+      {pos: c3.pos, yaw: c3.yaw, bank: c3.bank, color: '#c48f5a', brake: c3.stopped},
     ];
   } else if (beatId === 'B03') {
     // Curb bulb-out build + pedestrian steps further out for better sightline + fast short crossing
-    const stepOut = easeInOutCubic(seg(frame, s.b3.outerMark - 10, s.b3.outerMark + 24));
+    const stepRaw = seg(frame, s.b3.outerMark - 10, s.b3.outerMark + 24);
+    const stepOut = 0.7 * stepRaw + 0.3 * EASE.standard(stepRaw);
     const crossP = seg(frame, s.b3.shortMark, s.b3.to - 14);
     const zPed = -1.05 + stepOut * 0.36 + crossP * 1.42;
     pedestrians = [
@@ -608,8 +722,13 @@ const DioramaDemoScene: React.FC = () => {
     turnCarPose = sampleWaypoints(frame, [
       {frame: s.b3.from, position: [-2.6, 0.045, 0.34]},
       {frame: s.b3.sightMark, position: [-1.42, 0.045, 0.34]},
-      {frame: s.b3.to, position: [-1.3, 0.045, 0.34]},
+      {frame: s.b3.to, position: [-1.22, 0.045, 0.34]},
     ]);
+    const throughCar = sampleWaypoints(frame, [
+      {frame: s.b3.from + 12, position: [3.6, 0.045, -0.34]},
+      {frame: s.b3.to - 10, position: [-3.6, 0.045, -0.34]},
+    ]);
+    rearCars = [{pos: throughCar.pos, yaw: throughCar.yaw, bank: throughCar.bank, color: DIORAMA.amber, brake: false}];
   } else if (beatId === 'B04') {
     // Identical arrival stream on narrowed (-3m) crossing -> clears 40% faster, queue flows through!
     const pPed = seg(frame, s.b4.from + 38, s.b4.from + 140);
@@ -643,9 +762,9 @@ const DioramaDemoScene: React.FC = () => {
       {frame: s.b4.to, position: [1.0, 0.045, 0.34]},
     ]);
     rearCars = [
-      {pos: c1.pos, yaw: c1.yaw, color: DIORAMA.sage, brake: c1.stopped},
-      {pos: c2.pos, yaw: c2.yaw, color: DIORAMA.slate, brake: c2.stopped},
-      {pos: c3.pos, yaw: c3.yaw, color: '#c48f5a', brake: c3.stopped},
+      {pos: c1.pos, yaw: c1.yaw, bank: c1.bank, color: DIORAMA.sage, brake: c1.stopped},
+      {pos: c2.pos, yaw: c2.yaw, bank: c2.bank, color: DIORAMA.slate, brake: c2.stopped},
+      {pos: c3.pos, yaw: c3.yaw, bank: c3.bank, color: '#c48f5a', brake: c3.stopped},
     ];
   } else {
     // B05: Part 1 large bus swept-path test; Part 2 calm 15-minute neighborhood walk
@@ -664,12 +783,11 @@ const DioramaDemoScene: React.FC = () => {
         {pos: [-0.48, 0.05, 0.72 - pWalk * 1.44], coat: DIORAMA.sage, walking: true, phase: 1.4},
         {pos: [1.45 - pWalk * 0.9, 0.14, 1.55], coat: DIORAMA.amber, walking: true, phase: 2.8},
       ];
-      // Calm light passing car
       const cPass = sampleWaypoints(frame, [
         {frame: s.b5.cityMark + 40, position: [-3.8, 0.045, -0.34]},
         {frame: s.b5.to, position: [3.6, 0.045, -0.34]},
       ]);
-      rearCars = [{pos: cPass.pos, yaw: cPass.yaw, color: DIORAMA.terracotta, brake: false}];
+      rearCars = [{pos: cPass.pos, yaw: cPass.yaw, bank: cPass.bank, color: DIORAMA.terracotta, brake: false}];
     }
   }
 
@@ -682,7 +800,7 @@ const DioramaDemoScene: React.FC = () => {
 
   return (
     <>
-      <DioramaThreeStage camera={s.cameras[beatId]} focus={s.focuses[beatId]}>
+      <DioramaThreeStage camera={s.cameras[beatId]} cameraPose={camPose} focus={s.focuses[beatId]}>
         <MiniaturePlinth size={[8.8, 6.8]} {...s.turns[beatId]}>
           {/* Asphalt Crossroad Base (separated in Y to prevent coplanar depth-buffer Z-fighting) */}
           <ClaySlab size={[8.56, 0.04, 2.28]} position={[0, 0.02, 0]} color={DIORAMA.road} bevel={0.01} />
@@ -707,9 +825,19 @@ const DioramaDemoScene: React.FC = () => {
             </>
           )}
 
-          {/* Crosswalk Zebra Stripes (raised cleanly above lane ribbons) */}
-          {(bulbVisible ? [-0.48, -0.24, 0, 0.24, 0.48] : [-0.84, -0.56, -0.28, 0, 0.28, 0.56, 0.84]).map((z, i) => (
-            <ClaySlab key={i} size={[0.42, 0.01, 0.12]} position={[-0.66, 0.056, z]} color={DIORAMA.cream} bevel={0} />
+          {/* Crosswalk Zebra Stripes connecting cleanly curb-to-curb with tactile apron pads */}
+          {(bulbVisible ? [-0.57, -0.34, -0.11, 0.11, 0.34, 0.57] : [-0.99, -0.74, -0.5, -0.25, 0, 0.25, 0.5, 0.74, 0.99]).map((z, i) => (
+            <ClaySlab key={i} size={[0.46, 0.012, 0.13]} position={[-0.66, 0.056, z]} color={DIORAMA.cream} bevel={0} roughness={0.92} />
+          ))}
+          {[-1, 1].map((side) => (
+            <ClaySlab
+              key={`apron-${side}`}
+              size={[0.64, 0.015, 0.16]}
+              position={[-0.66, 0.06, side * (bulbVisible ? 0.72 : 1.15)]}
+              color="#d89d76"
+              bevel={0.01}
+              roughness={0.94}
+            />
           ))}
 
           {/* Curbside Parked Cars (present in Wide mode B01/B02 BEFORE bulb-out replaces parking bay) */}
@@ -752,17 +880,17 @@ const DioramaDemoScene: React.FC = () => {
             </mesh>
           )}
 
-          {/* Neighborhood Miniature Buildings */}
-          <ClayBlockPop {...s.pops.houseW} position={[-2.95, 0.11, -2.25]} yaw={0.04}>
+          {/* Neighborhood Miniature Buildings (set back onto outer block perimeters so street & cars stay unobstructed) */}
+          <ClayBlockPop {...s.pops.houseW} position={[-2.95, 0.11, -2.42]} yaw={0.04}>
             <PlasterHouse color={DIORAMA.terracotta} />
           </ClayBlockPop>
-          <ClayBlockPop {...s.pops.houseE} position={[2.85, 0.11, -2.18]} yaw={-0.06}>
+          <ClayBlockPop {...s.pops.houseE} position={[2.85, 0.11, -2.36]} yaw={-0.06}>
             <PlasterHouse color={DIORAMA.sage} />
           </ClayBlockPop>
-          <group position={[-2.95, 0.11, 2.24]} rotation={[0, Math.PI, 0]}>
+          <group position={[-2.95, 0.11, 2.66]} rotation={[0, Math.PI, 0]}>
             <PlasterHouse color="#c6936c" />
           </group>
-          <ClayBlockPop {...(showCityFinale ? s.pops.shopPop : s.pops.houseE)} position={[2.82, 0.11, 2.18]} yaw={Math.PI}>
+          <ClayBlockPop {...(showCityFinale ? s.pops.shopPop : s.pops.houseE)} position={[2.82, 0.11, 2.62]} yaw={Math.PI}>
             <CornerGroceryShop />
           </ClayBlockPop>
 
@@ -786,14 +914,14 @@ const DioramaDemoScene: React.FC = () => {
           {/* Active Turning Car */}
           {turnCarPose && (
             <group position={turnCarPose.pos} rotation={[0, turnCarPose.yaw, 0]}>
-              <ClaySedan color={DIORAMA.terracotta} brakeOn={turnCarPose.stopped} />
+              <ClaySedan color={DIORAMA.terracotta} brakeOn={turnCarPose.stopped} frame={frame} phase={0.3} bank={turnCarPose.bank} />
             </group>
           )}
 
           {/* Trailing Queue Cars */}
           {rearCars.map((car, i) => (
             <group key={i} position={car.pos} rotation={[0, car.yaw, 0]}>
-              <ClaySedan color={car.color} brakeOn={car.brake} />
+              <ClaySedan color={car.color} brakeOn={car.brake} frame={frame} phase={1.7 * (i + 1)} bank={car.bank ?? 0} />
             </group>
           ))}
 
@@ -823,47 +951,52 @@ const DioramaDemoScene: React.FC = () => {
         </MiniaturePlinth>
       </DioramaThreeStage>
 
-      {/* Subtle architectural studio comparison badge in B02 & B04 */}
-      {(beatId === 'B02' || beatId === 'B04') && (
-        <div
-          aria-hidden
-          style={{
-            position: 'absolute',
-            left: 72,
-            top: 716,
-            width: 490,
-            padding: '16px 22px',
-            boxSizing: 'border-box',
-            background: DIORAMA.cream,
-            border: `3px solid ${DIORAMA.brass}`,
-            borderRadius: 8,
-            boxShadow: '0 6px 18px rgba(71,55,47,0.22)',
-            fontFamily: FONT_SANS,
-            fontWeight: 700,
-            color: DIORAMA.darkWood,
-          }}
-        >
-          <div style={{fontSize: 24, marginBottom: 10, display: 'flex', justifyContent: 'space-between'}}>
-            <span>{beatId === 'B02' ? '斑马线宽：11 米' : '斑马线宽：8 米（-3米）'}</span>
-            <span style={{color: beatId === 'B02' ? DIORAMA.terracotta : DIORAMA.sage}}>
-              {beatId === 'B02' ? '排队积压' : '顺畅清空'}
-            </span>
+      {/* Architectural studio comparison badge in B02 & B04 with spring settle */}
+      {(beatId === 'B02' || beatId === 'B04') && (() => {
+        const badgeStart = beatId === 'B02' ? s.b2.from : s.b4.from;
+        const badgePop = springTo(frame, badgeStart, 0, 1, SPRING.snappy);
+        const barRaw = beatId === 'B02'
+          ? 28 + (0.75 * seg(frame, s.b2.from + 40, s.b2.to - 20) + 0.25 * EASE.standard(seg(frame, s.b2.from + 40, s.b2.to - 20))) * 66
+          : Math.max(12, 62 - (0.75 * seg(frame, s.b4.from + 120, s.b4.to - 10) + 0.25 * EASE.standard(seg(frame, s.b4.from + 120, s.b4.to - 10))) * 48);
+        return (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              left: 72,
+              top: 716,
+              width: 490,
+              padding: '16px 22px',
+              boxSizing: 'border-box',
+              opacity: clamp01(seg(frame, badgeStart, badgeStart + 6)),
+              transform: `translateY(${((1 - badgePop) * 14).toFixed(1)}px) scale(${(0.94 + 0.06 * badgePop).toFixed(4)})`,
+              background: DIORAMA.cream,
+              border: `3px solid ${DIORAMA.brass}`,
+              borderRadius: 8,
+              boxShadow: '0 6px 18px rgba(71,55,47,0.22)',
+              fontFamily: FONT_SANS,
+              fontWeight: 700,
+              color: DIORAMA.darkWood,
+            }}
+          >
+            <div style={{fontSize: 24, marginBottom: 10, display: 'flex', justifyContent: 'space-between'}}>
+              <span>{beatId === 'B02' ? '斑马线宽：11 米' : '斑马线宽：8 米（-3米）'}</span>
+              <span style={{color: beatId === 'B02' ? DIORAMA.terracotta : DIORAMA.sage}}>
+                {beatId === 'B02' ? '排队积压' : '顺畅清空'}
+              </span>
+            </div>
+            <div style={{height: 18, background: DIORAMA.sand, borderRadius: 4, overflow: 'hidden'}}>
+              <div
+                style={{
+                  height: '100%',
+                  width: `${barRaw.toFixed(1)}%`,
+                  background: beatId === 'B02' ? DIORAMA.terracotta : DIORAMA.sage,
+                }}
+              />
+            </div>
           </div>
-          <div style={{height: 18, background: DIORAMA.sand, borderRadius: 4, overflow: 'hidden'}}>
-            <div
-              style={{
-                height: '100%',
-                width: `${Math.round(
-                  beatId === 'B02'
-                    ? 28 + seg(frame, s.b2.from + 40, s.b2.to - 20) * 66
-                    : Math.max(12, 62 - seg(frame, s.b4.from + 120, s.b4.to - 10) * 48)
-                )}%`,
-                background: beatId === 'B02' ? DIORAMA.terracotta : DIORAMA.sage,
-              }}
-            />
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Registered Wooden Studio Signposts */}
       {s.signs.map((sign) => (

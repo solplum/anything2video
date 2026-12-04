@@ -1,4 +1,4 @@
-import {FONT_SERIF, clamp01, useFilm, type ManifestBuilder} from '../../core';
+import {FONT_SERIF, clamp01, seg, SPRING, springTo, useFilm, type ManifestBuilder} from '../../core';
 import {DIORAMA} from './palette';
 
 export interface DioramaLabel {
@@ -40,8 +40,13 @@ export function emitDioramaTextEvents(manifest: ManifestBuilder, {
 export function DioramaSignpost({text, x, y, width, startFrame, endFrame, size = 48}: DioramaLabel) {
   const {frame} = useFilm();
   if (frame < startFrame || frame > endFrame) return null;
+  const pop = springTo(frame, startFrame, 0, 1, SPRING.snappy);
+  const fadeOut = endFrame - startFrame > 20 ? clamp01((endFrame - frame) / 5) : 1;
   return (
     <div style={{position: 'absolute', left: x, top: y, width, boxSizing: 'border-box', padding: '10px 25px',
+      opacity: clamp01(seg(frame, startFrame, startFrame + 5)) * fadeOut,
+      transform: `translateY(${((1 - pop) * 14).toFixed(1)}px) scale(${(0.94 + 0.06 * pop).toFixed(4)})`,
+      transformOrigin: 'center bottom',
       background: `linear-gradient(96deg, ${DIORAMA.darkWood}, #654b3a 44%, ${DIORAMA.darkWood})`,
       color: DIORAMA.cream, border: `4px solid ${DIORAMA.brass}`, borderRadius: 8,
       boxShadow: '0 5px 0 #725638, 0 12px 28px #47372f32, inset 0 0 0 1px #e6ccb250',

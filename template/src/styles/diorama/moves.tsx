@@ -1,6 +1,6 @@
 import {useMemo, type ReactNode} from 'react';
 import {Shape, type Vector3Tuple} from 'three';
-import {easeInOutCubic, seg, springClosed, useFilm, type ManifestBuilder} from '../../core';
+import {EASE, fbm1, seg, SPRING, springTo, useFilm, type ManifestBuilder} from '../../core';
 import {DIORAMA} from './palette';
 
 function bevelProfile(width: number, depth: number, radius: number) {
@@ -19,8 +19,8 @@ function bevelProfile(width: number, depth: number, radius: number) {
   return shape;
 }
 
-export function ClaySlab({size: [width, height, depth], position, color = DIORAMA.sand, bevel = 0.07}: {
-  size: Vector3Tuple; position?: Vector3Tuple; color?: string; bevel?: number;
+export function ClaySlab({size: [width, height, depth], position, color = DIORAMA.sand, bevel = 0.07, roughness = 0.88}: {
+  size: Vector3Tuple; position?: Vector3Tuple; color?: string; bevel?: number; roughness?: number;
 }) {
   const edge = Math.min(bevel, width / 10, height / 3, depth / 10);
   const shape = useMemo(() => bevelProfile(width - edge * 2, depth - edge * 2, edge * 2), [width, depth, edge]);
@@ -29,7 +29,7 @@ export function ClaySlab({size: [width, height, depth], position, color = DIORAM
   return <group position={position}>
     <mesh position={[0, -height / 2 + edge, 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <extrudeGeometry args={[shape, meshOptions]} />
-      <meshStandardMaterial color={color} roughness={0.8} />
+      <meshStandardMaterial color={color} roughness={roughness} />
     </mesh>
   </group>;
 }
@@ -39,13 +39,14 @@ export function MiniaturePlinth({size = [7.6, 5.9], azimuth = 0, turn = -0.32, s
   size?: [width: number, depth: number]; azimuth?: number; turn?: number; children?: ReactNode;
 }) {
   const {frame} = useFilm();
-  const p = easeInOutCubic(seg(frame, startFrame, endFrame));
+  const raw = seg(frame, startFrame, endFrame);
+  const p = 0.82 * raw + 0.18 * EASE.standard(raw);
   const [width, depth] = size;
   return (
     <group rotation={[0, azimuth + turn * p, 0]}>
-      <ClaySlab size={[width - 0.2, 0.14, depth - 0.2]} position={[0, -0.64, 0]} color={DIORAMA.mortar} bevel={0.04} />
-      <ClaySlab size={[width, 0.55, depth]} position={[0, -0.295, 0]} color={DIORAMA.sand} bevel={0.12} />
-      <ClaySlab size={[width - 0.14, 0.06, depth - 0.14]} position={[0, -0.03, 0]} color={DIORAMA.cream} bevel={0.018} />
+      <ClaySlab size={[width - 0.2, 0.14, depth - 0.2]} position={[0, -0.64, 0]} color={DIORAMA.mortar} bevel={0.04} roughness={0.94} />
+      <ClaySlab size={[width, 0.55, depth]} position={[0, -0.295, 0]} color={DIORAMA.sand} bevel={0.12} roughness={0.92} />
+      <ClaySlab size={[width - 0.14, 0.06, depth - 0.14]} position={[0, -0.03, 0]} color={DIORAMA.cream} bevel={0.018} roughness={0.95} />
       {children}
     </group>
   );
@@ -58,17 +59,18 @@ export function emitTurntableEvents(manifest: ManifestBuilder, {startFrame, endF
 
 export function PlasterHouse({color = DIORAMA.terracotta}: {color?: string}) {
   return <>
-    <ClaySlab size={[1.15, 0.85, 0.88]} position={[0, 0.425, 0]} color={color} />
+    <ClaySlab size={[1.15, 0.85, 0.88]} position={[0, 0.425, 0]} color={color} roughness={0.93} />
+    <ClaySlab size={[1.21, 0.09, 0.94]} position={[0, 0.045, 0]} color={DIORAMA.mortar} bevel={0.015} roughness={0.96} />
     <mesh position={[0, 0.97, 0]} rotation={[0, 0, Math.PI / 4]}>
       <boxGeometry args={[0.81, 0.81, 0.98]} />
-      <meshStandardMaterial color={DIORAMA.slate} roughness={0.88} />
+      <meshStandardMaterial color={DIORAMA.slate} roughness={0.9} />
     </mesh>
-    <ClaySlab size={[0.19, 0.36, 0.21]} position={[0.28, 1.37, -0.16]} color={DIORAMA.mortar} bevel={0.035} />
+    <ClaySlab size={[0.19, 0.36, 0.21]} position={[0.28, 1.37, -0.16]} color={DIORAMA.mortar} bevel={0.035} roughness={0.95} />
     {[-0.32, 0.32].map((x) => <group key={x} position={[x, 0.61, 0.444]}>
-      <ClaySlab size={[0.23, 0.27, 0.032]} color={DIORAMA.cream} bevel={0.006} />
-      <ClaySlab size={[0.147, 0.18, 0.012]} position={[0, 0.012, 0.018]} color={DIORAMA.slate} bevel={0.002} />
+      <ClaySlab size={[0.23, 0.27, 0.032]} color={DIORAMA.cream} bevel={0.006} roughness={0.92} />
+      <ClaySlab size={[0.147, 0.18, 0.012]} position={[0, 0.012, 0.018]} color={DIORAMA.slate} bevel={0.002} roughness={0.55} />
     </group>)}
-    <ClaySlab size={[0.24, 0.4, 0.035]} position={[0, 0.2, 0.444]} color={DIORAMA.darkWood} bevel={0.012} />
+    <ClaySlab size={[0.24, 0.4, 0.035]} position={[0, 0.2, 0.444]} color={DIORAMA.darkWood} bevel={0.012} roughness={0.94} />
   </>;
 }
 
@@ -124,20 +126,51 @@ export function MiniatureLamp({position}: {position: Vector3Tuple}) {
 export interface PopTiming {startFrame: number; settleFrame: number}
 export interface VehicleWaypoint {frame: number; position: Vector3Tuple}
 
-function modelPose(frame: number, origin: Vector3Tuple, path: readonly VehicleWaypoint[], yaw: number) {
-  if (path.length === 0) return {position: origin, yaw};
+function isLegMoving(leg: {a: Vector3Tuple; b: Vector3Tuple}): boolean {
+  return Math.hypot(leg.b[0] - leg.a[0], leg.b[2] - leg.a[2]) > 1e-4;
+}
+
+function evalWaypointsPos(frame: number, path: readonly VehicleWaypoint[]): Vector3Tuple {
   const nextIndex = path.findIndex((point) => point.frame > frame);
   const i = nextIndex === -1 ? path.length - 1 : Math.max(0, nextIndex - 1);
   const a = path[i];
   const b = path[i + 1] ?? a;
-  const [x, y, z] = a.position;
-  const [dx, dy, dz] = [b.position[0] - x, b.position[1] - y, b.position[2] - z];
-  const p = seg(frame, a.frame, b.frame);
-  const prior = path[i - 1]?.position ?? a.position;
-  const direction = dx || dz ? Math.atan2(dx, dz) :
-    (x !== prior[0] || z !== prior[2] ? Math.atan2(x - prior[0], z - prior[2]) : yaw);
-  const position: Vector3Tuple = [x + dx * p, y + dy * p, z + dz * p];
-  return {position, yaw: direction};
+  const dx = b.position[0] - a.position[0];
+  const dy = b.position[1] - a.position[1];
+  const dz = b.position[2] - a.position[2];
+  const raw = seg(frame, a.frame, b.frame);
+  const prevMoves = i > 0 && isLegMoving({a: path[i - 1].position, b: a.position});
+  const nextMoves = i + 2 < path.length && isLegMoving({a: b.position, b: path[i + 2].position});
+  // Accelerate/decelerate only at true stops; keep continuous drive through pass-through bends.
+  let p = raw;
+  if (!prevMoves && !nextMoves) p = EASE.standard(raw);
+  else if (!prevMoves) p = 0.55 * raw + 0.45 * raw * raw;
+  else if (!nextMoves) p = 1 - (0.55 * (1 - raw) + 0.45 * (1 - raw) * (1 - raw));
+  return [a.position[0] + dx * p, a.position[1] + dy * p, a.position[2] + dz * p];
+}
+
+function modelPose(frame: number, origin: Vector3Tuple, path: readonly VehicleWaypoint[], yaw: number) {
+  if (path.length === 0) return {position: origin, yaw};
+  const position = evalWaypointsPos(frame, path);
+  const ahead = evalWaypointsPos(frame + 6, path);
+  const behind = evalWaypointsPos(Math.max(path[0].frame, frame - 6), path);
+  const vx = ahead[0] - behind[0];
+  const vz = ahead[2] - behind[2];
+  const moving = Math.hypot(vx, vz) > 1e-3;
+  let smoothYaw = yaw;
+  if (moving) {
+    smoothYaw = Math.atan2(vx, vz);
+  } else {
+    const nextIndex = path.findIndex((point) => point.frame > frame);
+    const i = nextIndex === -1 ? path.length - 1 : Math.max(0, nextIndex - 1);
+    for (let k = i; k >= 1; k--) {
+      const lx = path[k].position[0] - path[k - 1].position[0];
+      const lz = path[k].position[2] - path[k - 1].position[2];
+      if (Math.hypot(lx, lz) > 1e-4) { smoothYaw = Math.atan2(lx, lz); break; }
+    }
+  }
+  const bob = moving ? Math.abs(Math.sin(frame * 0.45)) * 0.008 : Math.sin(frame * 0.25) * 0.004;
+  return {position: [position[0], position[1] + bob, position[2]] as Vector3Tuple, yaw: smoothYaw};
 }
 
 export function ClayBlockPop({startFrame, settleFrame, position = [0, 0, 0], yaw = 0, path = [], kind = 'house', children}: PopTiming & {
@@ -146,10 +179,12 @@ export function ClayBlockPop({startFrame, settleFrame, position = [0, 0, 0], yaw
 }) {
   const {frame} = useFilm();
   if (frame < startFrame) return null;
-  const progress = seg(frame, startFrame, settleFrame);
-  const scale = 0.22 + 0.78 * (progress === 1 ? 1 : springClosed(progress * 0.76, 14, 0.6));
+  const popSpan = Math.max(1, settleFrame - startFrame);
+  const scale = frame >= settleFrame + 16 ? 1
+    : springTo(frame, startFrame, 0.22, 1.0, {...SPRING.bouncy, f: SPRING.bouncy.f * (26 / popSpan)});
   const current = modelPose(frame, position, path, yaw);
-  return <group position={current.position} rotation={[0, current.yaw, 0]} scale={scale}>
+  const swayZ = kind === 'tree' ? fbm1(Math.round(position[0] * 17), frame * 0.04) * 0.035 : 0;
+  return <group position={current.position} rotation={[0, current.yaw, swayZ]} scale={scale}>
     {children ?? (kind === 'house' ? <PlasterHouse /> : kind === 'tree' ? <ModelTree /> : <ModelCar />)}
   </group>;
 }
