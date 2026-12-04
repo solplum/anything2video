@@ -39,6 +39,7 @@ export function PixelSpriteActor({grid, waypoints, endFrame}: {
   const sample = stepFrame(elapsed, WALK_FPS);
   const progress = seg(from.frame + sample, from.frame, to.frame);
   const pose = moving ? [1, 0, 2, 0][Math.floor(sample / 5) % 4] : 0;
+  const idleBob = !moving ? (Math.floor(sample / 3) % 2) : 0;
   const pixel = grid.pixel ?? 6;
   const size = tileSize(grid);
   return (
@@ -47,8 +48,12 @@ export function PixelSpriteActor({grid, waypoints, endFrame}: {
         top: snapPixel(y0 + (y1 - y0) * progress, pixel), imageRendering: 'pixelated'}}>
       <rect x={2} y={14} width={12} height={2} fill={PIXEL.shadow} opacity={0.52} />
       <g transform={facingLeft ? 'translate(16 0) scale(-1 1)' : undefined}>
-        {[...spriteTop, ...legs[pose]].flatMap((row, y) => Array.from(row, (ch, x) =>
-          spriteInk[ch] && <rect key={`${x},${y}`} {...{x, y}} width={1} height={1} fill={spriteInk[ch]} />))}
+        <g transform={idleBob ? `translate(0 ${idleBob})` : undefined}>
+          {spriteTop.flatMap((row, y) => Array.from(row, (ch, x) =>
+            spriteInk[ch] && <rect key={`t-${x},${y}`} {...{x, y}} width={1} height={1} fill={spriteInk[ch]} />))}
+        </g>
+        {legs[pose].flatMap((row, y) => Array.from(row, (ch, x) =>
+          spriteInk[ch] && <rect key={`l-${x},${y}`} x={x} y={spriteTop.length + y} width={1} height={1} fill={spriteInk[ch]} />))}
       </g>
     </svg>
   );

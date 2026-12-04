@@ -66,13 +66,34 @@ export function PixelTileStage({grid, map, children}: {grid: TileGrid; map: read
           const tile = letter as Tile;
           const phase = (shimmer + x + y * 3) % 4;
           const variant = tile === 'T' ? 'tree' : tile === '*' ? 'flowers' : 'tile';
+          const hasTorch = tile === '#' && ((x * 7 + y * 13) % 5 === 0);
           return (
             <g key={`${x},${y}`} transform={`translate(${x * 16} ${y * 16})`}>
               <use href={`#${id}-${art[tile].base}-${variant}`} />
               {tile === '~' && <>
                 <rect x={2 + phase} y={5} width={4} height={1} fill={PIXEL.waterLight} />
-                <rect x={10 - phase} y={9} width={5} height={1} fill={PIXEL.mana} opacity={0.45} />
+                <rect x={10 - phase} y={9} width={5} height={1} fill={PIXEL.mana} opacity={0.55} />
               </>}
+              {tile === '.' && (x + y) % 3 === 0 && (
+                <rect x={[3, 8, 11, 5][phase]} y={[5, 9, 6, 11][phase]} width={2} height={1} fill={PIXEL.grassLight} />
+              )}
+              {tile === 'T' && (
+                <rect x={5 + (phase % 3) * 2} y={3 + (phase < 2 ? 0 : 1)} width={2} height={1} fill={PIXEL.leaf} />
+              )}
+              {tile === '*' && (
+                <>
+                  <rect x={4 + (phase < 2 ? 0 : 1)} y={6} width={2} height={1} fill={phase < 2 ? '#fff5b8' : PIXEL.gold} />
+                  <rect x={10} y={6 - (phase < 2 ? 1 : 0)} width={2} height={1} fill={phase >= 2 ? '#fff5b8' : PIXEL.gold} />
+                </>
+              )}
+              {hasTorch && (
+                <>
+                  <rect x={phase < 2 ? 6 : 5} y={phase < 2 ? 3 : 2} width={phase < 2 ? 4 : 6} height={phase < 2 ? 4 : 5} fill={PIXEL.gold} opacity={0.14 + phase * 0.07} />
+                  <rect x={7} y={5} width={2} height={3} fill="#78421e" />
+                  <rect x={7} y={phase === 1 || phase === 2 ? 3 : 4} width={2} height={phase === 1 || phase === 2 ? 2 : 1} fill="#ff7b24" />
+                  <rect x={7 + (phase < 2 ? 0 : 1)} y={phase === 2 ? 2 : 3} width={1} height={1} fill="#fff3b0" />
+                </>
+              )}
             </g>
           );
         }))}

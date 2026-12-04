@@ -673,39 +673,46 @@ function HudBarRow({
   value,
   max,
   color,
+  stepClock = 0,
 }: {
   label: string;
   value: number;
   max: number;
   color: string;
+  stepClock?: number;
 }) {
+  const pulseOn = stepClock % 2 === 0;
   return (
-    <div style={{display: 'flex', alignItems: 'center', gap: 16, marginBottom: 16}}>
-      <div style={{width: 170, fontSize: 30, color: PIXEL.parchment}}>{label}</div>
+    <div style={{display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18}}>
+      <div style={{width: 176, fontSize: 32, color: PIXEL.parchment, fontWeight: 700}}>{label}</div>
       <div
         style={{
           flex: 1,
-          height: 30,
+          height: 34,
           background: PIXEL.shadow,
           border: `3px solid ${PIXEL.stoneLight}`,
-          padding: 3,
+          padding: 4,
           display: 'flex',
           gap: 4,
           boxSizing: 'border-box',
         }}
       >
-        {Array.from({length: max}, (_, i) => (
-          <div
-            key={i}
-            style={{
-              flex: 1,
-              background: i < value ? color : PIXEL.stoneDark,
-              borderTop: `3px solid ${i < value ? 'rgba(255,255,255,0.28)' : PIXEL.panel}`,
-            }}
-          />
-        ))}
+        {Array.from({length: max}, (_, i) => {
+          const filled = i < value;
+          const scan = filled && (i === value - 1 ? pulseOn : (i + stepClock) % 4 === 0);
+          return (
+            <div
+              key={i}
+              style={{
+                flex: 1,
+                background: scan ? PIXEL.parchment : filled ? color : PIXEL.stoneDark,
+                borderTop: `3px solid ${filled ? 'rgba(255,255,255,0.34)' : PIXEL.panel}`,
+              }}
+            />
+          );
+        })}
       </div>
-      <div style={{width: 72, textAlign: 'right', fontSize: 32, color}}>{value}</div>
+      <div style={{width: 72, textAlign: 'right', fontSize: 34, fontWeight: 700, color}}>{value}</div>
     </div>
   );
 }
@@ -723,11 +730,19 @@ const PixelRpgDemoScene: React.FC = () => {
   const inB5Close = frame >= s.b5.victoryCut && frame <= s.b5.to;
 
   const activeMap = inB1Close || inB2 ? WEST_MAP : inB5Close ? EAST_MAP : FULL_MAP;
-  const activeGrid = inB1Close || inB2 || inB5Close ? GRID_CLOSE : GRID_FULL;
+  // Integer tile-snapped camera follow micro-offset during hero movement/overview
+  const camFollowX = inB1Close || inB2
+    ? snapPixel(Math.round(Math.sin(Math.floor(stepFrame(frame - 1, 6) / 10) * 0.6) * 6), 6)
+    : inB5Close
+      ? snapPixel(-Math.min(24, Math.floor((frame - s.b5.victoryCut) / 22) * 6), 6)
+      : snapPixel(Math.round(Math.sin(Math.floor(stepFrame(frame - 1, 4) / 8) * 0.5) * 4), 4);
+  const baseGrid = inB1Close || inB2 || inB5Close ? GRID_CLOSE : GRID_FULL;
+  const activeGrid: TileGrid = {...baseGrid, x: baseGrid.x + camFollowX};
   const activeOffset: TileCell = inB1Close || inB2 ? CROP_WEST_OFFSET : inB5Close ? CROP_EAST_OFFSET : [0, 0];
   const chestLocal = shiftCell(CHEST_CELL, activeOffset);
 
   const pulseStep = Math.floor(stepFrame(frame - 1, 6) / 5) % 2;
+  const hudTick = Math.floor(stepFrame(frame - 1, 4) / 7.5);
 
   // B04 dynamic count of explored cells
   const b4Explored = s.b4CuesFull.filter((c) => c.frame <= frame && c.state === 'closed').length;
@@ -779,10 +794,10 @@ const PixelRpgDemoScene: React.FC = () => {
         {/* B01 close-up: Hero slams wall then pivots north */}
         {inB1Close && (
           <>
-            <PixelSpriteActor grid={GRID_CLOSE} waypoints={s.b1WalkClose} endFrame={s.b1.cutFrame - 1} />
+            <PixelSpriteActor grid={activeGrid} waypoints={s.b1WalkClose} endFrame={s.b1.cutFrame - 1} />
             {frame >= s.b1.wallHit && frame < s.b1.reverseMark && (
               <TileGlyph
-                grid={GRID_CLOSE}
+                grid={activeGrid}
                 cell={shiftCell([8, 5], CROP_WEST_OFFSET)}
                 kind="cross"
                 color={pulseStep === 0 ? PIXEL.hp : PIXEL.gold}
@@ -790,7 +805,7 @@ const PixelRpgDemoScene: React.FC = () => {
             )}
             {frame >= s.b1.reverseMark && (
               <TileGlyph
-                grid={GRID_CLOSE}
+                grid={activeGrid}
                 cell={shiftCell([4, 4], CROP_WEST_OFFSET)}
                 kind="up"
                 color={PIXEL.mana}
@@ -804,7 +819,7 @@ const PixelRpgDemoScene: React.FC = () => {
         {inB1Wide && (
           <>
             <PixelSpriteActor
-              grid={GRID_FULL}
+              grid={activeGrid}
               waypoints={[{frame: s.b1.cutFrame, cell: [4, 4]}, {frame: s.b1.to, cell: [4, 4]}]}
               endFrame={s.b1.to}
             />
@@ -812,7 +827,7 @@ const PixelRpgDemoScene: React.FC = () => {
               (cell, i) => (
                 <TileGlyph
                   key={`b1p-${i}`}
-                  grid={GRID_FULL}
+                  grid={activeGrid}
                   cell={cell}
                   kind="ring"
                   color={i % 2 === pulseStep ? PIXEL.mana : PIXEL.gold}
@@ -827,22 +842,22 @@ const PixelRpgDemoScene: React.FC = () => {
         {/* B02 close-up: 4-way rules, blocked stone/diagonal, East vs North distance */}
         {inB2 && (
           <>
-            <TilePathfinderOverlay grid={GRID_CLOSE} cues={s.b2CuesClose} endFrame={s.b2.to} />
+            <TilePathfinderOverlay grid={activeGrid} cues={s.b2CuesClose} endFrame={s.b2.to} />
             <PixelSpriteActor
-              grid={GRID_CLOSE}
+              grid={activeGrid}
               waypoints={[{frame: s.b2.from, cell: shiftCell(START_CELL, CROP_WEST_OFFSET)}, {frame: s.b2.to, cell: shiftCell(START_CELL, CROP_WEST_OFFSET)}]}
               endFrame={s.b2.to}
             />
             {frame >= s.b2.wallMark && (
               <>
-                <TileGlyph grid={GRID_CLOSE} cell={shiftCell([3, 5], CROP_WEST_OFFSET)} kind="cross" color={PIXEL.hp} />
-                <TileGlyph grid={GRID_CLOSE} cell={shiftCell([4, 6], CROP_WEST_OFFSET)} kind="cross" color={PIXEL.hp} />
-                <TileGlyph grid={GRID_CLOSE} cell={shiftCell([5, 4], CROP_WEST_OFFSET)} kind="cross" color={PIXEL.hp} />
+                <TileGlyph grid={activeGrid} cell={shiftCell([3, 5], CROP_WEST_OFFSET)} kind="cross" color={PIXEL.hp} />
+                <TileGlyph grid={activeGrid} cell={shiftCell([4, 6], CROP_WEST_OFFSET)} kind="cross" color={PIXEL.hp} />
+                <TileGlyph grid={activeGrid} cell={shiftCell([5, 4], CROP_WEST_OFFSET)} kind="cross" color={PIXEL.hp} />
               </>
             )}
             {frame >= s.b2.diagMark && (
               <TileGlyph
-                grid={GRID_CLOSE}
+                grid={activeGrid}
                 cell={shiftCell([3, 4], CROP_WEST_OFFSET)}
                 kind="cross"
                 color={pulseStep === 0 ? PIXEL.hp : PIXEL.parchment}
@@ -850,7 +865,7 @@ const PixelRpgDemoScene: React.FC = () => {
             )}
             {frame >= s.b2.eastMark && (
               <ManhattanLine
-                grid={GRID_CLOSE}
+                grid={activeGrid}
                 from={shiftCell([5, 5], CROP_WEST_OFFSET)}
                 to={chestLocal}
                 color={PIXEL.gold}
@@ -859,7 +874,7 @@ const PixelRpgDemoScene: React.FC = () => {
             )}
             {frame >= s.b2.northMark && (
               <ManhattanLine
-                grid={GRID_CLOSE}
+                grid={activeGrid}
                 from={shiftCell([4, 4], CROP_WEST_OFFSET)}
                 to={chestLocal}
                 color={PIXEL.mana}
@@ -892,15 +907,15 @@ const PixelRpgDemoScene: React.FC = () => {
                 />
               );
             })()}
-            <TilePathfinderOverlay grid={GRID_FULL} cues={s.b3CuesFull} endFrame={s.b3.to} />
+            <TilePathfinderOverlay grid={activeGrid} cues={s.b3CuesFull} endFrame={s.b3.to} />
             <PixelSpriteActor
-              grid={GRID_FULL}
+              grid={activeGrid}
               waypoints={[{frame: s.b3.from, cell: START_CELL}, {frame: s.b3.to, cell: START_CELL}]}
               endFrame={s.b3.to}
             />
             {frame >= s.b3.hMark && (
               <ManhattanLine
-                grid={GRID_FULL}
+                grid={activeGrid}
                 from={[4, 4]}
                 to={CHEST_CELL}
                 color={PIXEL.mana}
@@ -909,7 +924,7 @@ const PixelRpgDemoScene: React.FC = () => {
             )}
             {frame >= s.b3.minMark && (
               <TileGlyph
-                grid={GRID_FULL}
+                grid={activeGrid}
                 cell={[4, 4]}
                 kind="ring"
                 color={pulseStep === 0 ? PIXEL.gold : PIXEL.parchment}
@@ -940,15 +955,15 @@ const PixelRpgDemoScene: React.FC = () => {
                 />
               );
             })()}
-            <TilePathfinderOverlay grid={GRID_FULL} cues={s.b4CuesFull} endFrame={s.b4.to} />
+            <TilePathfinderOverlay grid={activeGrid} cues={s.b4CuesFull} endFrame={s.b4.to} />
             <PixelSpriteActor
-              grid={GRID_FULL}
+              grid={activeGrid}
               waypoints={[{frame: s.b4.from, cell: START_CELL}, {frame: s.b4.to, cell: START_CELL}]}
               endFrame={s.b4.to}
             />
             {frame >= s.b4.swapMark && frame < s.b4.traceMark && (
               <TileGlyph
-                grid={GRID_FULL}
+                grid={activeGrid}
                 cell={[5, 2]}
                 kind="left"
                 color={pulseStep === 0 ? PIXEL.gold : PIXEL.mana}
@@ -956,7 +971,7 @@ const PixelRpgDemoScene: React.FC = () => {
             )}
             {frame >= s.b4.deadEndMark &&
               ([[5, 5], [6, 5], [7, 5], [3, 2], [3, 1]] as TileCell[]).map((cell, i) => (
-                <TileGlyph key={`dead-${i}`} grid={GRID_FULL} cell={cell} kind="cross" color={PIXEL.hp} opacity={0.8} />
+                <TileGlyph key={`dead-${i}`} grid={activeGrid} cell={cell} kind="cross" color={PIXEL.hp} opacity={0.8} />
               ))}
           </>
         )}
@@ -965,21 +980,21 @@ const PixelRpgDemoScene: React.FC = () => {
         {inB5Full && (
           <>
             <TilePathfinderOverlay
-              grid={GRID_FULL}
+              grid={activeGrid}
               cues={OPTIMAL_PATH.map((cell) => ({frame: s.b5.from, cell, state: 'path'}))}
               endFrame={s.b5.victoryCut - 1}
             />
             {DETOUR_PATH.map((cell, i) => (
               <TileGlyph
                 key={`det-${i}`}
-                grid={GRID_FULL}
+                grid={activeGrid}
                 cell={cell}
                 kind="ring"
                 color={PIXEL.hp}
                 opacity={frame >= s.b5.admissMark ? 0.72 : 0.35}
               />
             ))}
-            <PixelSpriteActor grid={GRID_FULL} waypoints={s.b5WalkFull} endFrame={s.b5.victoryCut - 1} />
+            <PixelSpriteActor grid={activeGrid} waypoints={s.b5WalkFull} endFrame={s.b5.victoryCut - 1} />
             <HpStatBar x={1120} y={108} width={680} segments={8} cues={s.b5Hp} endFrame={s.b5.victoryCut - 1} />
           </>
         )}
@@ -988,7 +1003,7 @@ const PixelRpgDemoScene: React.FC = () => {
         {inB5Close && (
           <>
             <TilePathfinderOverlay
-              grid={GRID_CLOSE}
+              grid={activeGrid}
               cues={OPTIMAL_PATH.slice(8).map((cell) => ({
                 frame: s.b5.victoryCut,
                 cell: shiftCell(cell, CROP_EAST_OFFSET),
@@ -996,13 +1011,24 @@ const PixelRpgDemoScene: React.FC = () => {
               }))}
               endFrame={s.b5.to}
             />
-            <PixelSpriteActor grid={GRID_CLOSE} waypoints={s.b5WalkClose} endFrame={s.b5.to} />
+            <PixelSpriteActor grid={activeGrid} waypoints={s.b5WalkClose} endFrame={s.b5.to} />
             {chestOpen &&
-              ([-2, -1, 0, 1, 2] as const).map((dx, i) => {
-                const age = (frame - (s.b5.victoryCut + 46) + i * 7) % 36;
+              OPTIMAL_PATH.slice(8).map((cell, i) => (
+                <TileGlyph
+                  key={`vic-beacon-${i}`}
+                  grid={activeGrid}
+                  cell={shiftCell(cell, CROP_EAST_OFFSET)}
+                  kind="ring"
+                  color={(i + hudTick) % 2 === 0 ? PIXEL.parchment : PIXEL.gold}
+                  opacity={(i + hudTick) % 3 === 0 ? 0.92 : 0.45}
+                />
+              ))}
+            {chestOpen &&
+              ([-3, -2, -1, 0, 1, 2, 3] as const).map((dx, i) => {
+                const age = (Math.floor(stepFrame(frame - (s.b5.victoryCut + 46), 6) / 5) * 5 + i * 6) % 42;
                 const [cx, cy] = tileOrigin(GRID_CLOSE, chestLocal);
-                const px = snapPixel(cx + 36 + dx * 30, 6);
-                const py = snapPixel(cy - 18 - age * 4, 6);
+                const px = snapPixel(cx + 36 + dx * 36, 6);
+                const py = snapPixel(cy - 18 - age * 5, 6);
                 return (
                   <div
                     key={i}
@@ -1011,9 +1037,9 @@ const PixelRpgDemoScene: React.FC = () => {
                       position: 'absolute',
                       left: px,
                       top: py,
-                      width: 18,
-                      height: 18,
-                      background: i % 2 === 0 ? PIXEL.gold : PIXEL.mana,
+                      width: 24,
+                      height: 24,
+                      background: (i + hudTick) % 2 === 0 ? PIXEL.gold : PIXEL.mana,
                       border: `3px solid ${PIXEL.parchment}`,
                       boxShadow: `4px 4px 0 ${PIXEL.shadow}`,
                     }}
@@ -1024,7 +1050,7 @@ const PixelRpgDemoScene: React.FC = () => {
           </>
         )}
 
-        {/* Right-hand Tactical RPG Inspector Panel (adapts cleanly to each Beat) */}
+        {/* Right-hand Tactical RPG Inspector Panel (expands to fill lower-right composition & readable >=30px text) */}
         <div
           style={{
             ...hudBoxStyle,
@@ -1032,17 +1058,22 @@ const PixelRpgDemoScene: React.FC = () => {
             left: 1120,
             top: inB1Close || inB1Wide || inB5Full || inB5Close ? 176 : 96,
             width: 680,
-            padding: '24px 28px',
+            minHeight: inB1Close || inB1Wide || inB5Full || inB5Close ? 556 : 636,
+            padding: '28px 30px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            boxSizing: 'border-box',
           }}
         >
           {(inB1Close || inB1Wide) && (
             <>
-              <div style={{fontSize: 34, color: PIXEL.gold, marginBottom: 18}}>
-                {inB1Close ? 'STATUS // 撞墙警报' : 'MAP // 全局地形展开'}
+              <div style={{fontSize: 36, color: PIXEL.gold, marginBottom: 18}}>
+                {inB1Close ? '▸ STATUS // 撞墙警报' : '▸ MAP // 全局地形展开'}
               </div>
-              <HudBarRow label="直冲距离" value={inB1Close ? Math.min(3, Math.floor(frame / 28) + 1) : 3} max={8} color={PIXEL.hp} />
-              <HudBarRow label="绕行探索" value={inB1Wide ? Math.min(8, Math.floor((frame - s.b1.cutFrame) / 18) + 2) : 1} max={8} color={PIXEL.mana} />
-              <div style={{marginTop: 18, paddingTop: 14, borderTop: `3px solid ${PIXEL.stone}`, fontSize: 28, color: PIXEL.parchment, lineHeight: 1.5}}>
+              <HudBarRow label="直冲距离" value={inB1Close ? Math.min(3, Math.floor(frame / 28) + 1) : 3} max={8} color={PIXEL.hp} stepClock={hudTick} />
+              <HudBarRow label="绕行探索" value={inB1Wide ? Math.min(8, Math.floor((frame - s.b1.cutFrame) / 18) + 2) : 1} max={8} color={PIXEL.mana} stepClock={hudTick} />
+              <div style={{marginTop: 18, paddingTop: 16, borderTop: `3px solid ${PIXEL.stone}`, fontSize: 32, color: PIXEL.parchment, lineHeight: 1.55}}>
                 {inB1Close
                   ? '东侧石墙封死直路，NPC 主动调头向北'
                   : '15x8 迷宫格阵：起点 [4,5] → 宝箱 [11,5]'}
@@ -1052,18 +1083,18 @@ const PixelRpgDemoScene: React.FC = () => {
 
           {inB2 && (
             <>
-              <div style={{fontSize: 34, color: PIXEL.gold, marginBottom: 18}}>RULE // 四向移动规则</div>
-              <HudBarRow label="往东 [5,5]" value={frame >= s.b2.eastMark ? 6 : 0} max={10} color={PIXEL.gold} />
-              <HudBarRow label="往北 [4,4]" value={frame >= s.b2.northMark ? 8 : 0} max={10} color={PIXEL.mana} />
+              <div style={{fontSize: 36, color: PIXEL.gold, marginBottom: 18}}>▸ RULE // 四向移动规则</div>
+              <HudBarRow label="往东 [5,5]" value={frame >= s.b2.eastMark ? 6 : 0} max={10} color={PIXEL.gold} stepClock={hudTick} />
+              <HudBarRow label="往北 [4,4]" value={frame >= s.b2.northMark ? 8 : 0} max={10} color={PIXEL.mana} stepClock={hudTick} />
               <div style={{display: 'flex', gap: 16, marginTop: 18}}>
-                <div style={{flex: 1, background: PIXEL.shadow, border: `3px solid ${PIXEL.hp}`, padding: '12px 16px', fontSize: 26, color: PIXEL.hp}}>
-                  石墙 # 禁止穿越
+                <div style={{flex: 1, background: PIXEL.shadow, border: `3px solid ${PIXEL.hp}`, padding: '14px 18px', fontSize: 30, color: PIXEL.hp}}>
+                  石墙 # 禁行
                 </div>
-                <div style={{flex: 1, background: PIXEL.shadow, border: `3px solid ${PIXEL.hp}`, padding: '12px 16px', fontSize: 26, color: PIXEL.hp}}>
-                  斜角 ✕ 禁止抄近
+                <div style={{flex: 1, background: PIXEL.shadow, border: `3px solid ${PIXEL.hp}`, padding: '14px 18px', fontSize: 30, color: PIXEL.hp}}>
+                  斜角 ✕ 禁抄
                 </div>
               </div>
-              <div style={{marginTop: 16, fontSize: 28, color: PIXEL.parchment}}>
+              <div style={{marginTop: 18, fontSize: 32, color: PIXEL.parchment}}>
                 相邻候选：东近 6 格 · 北远 8 格
               </div>
             </>
@@ -1071,33 +1102,33 @@ const PixelRpgDemoScene: React.FC = () => {
 
           {inB3 && (
             <>
-              <div style={{fontSize: 34, color: PIXEL.gold, marginBottom: 18}}>SCORE // f(n) = g(n) + h(n)</div>
-              <HudBarRow label="已走 g" value={frame >= s.b3.gMark ? 3 : 1} max={10} color={PIXEL.mana} />
-              <HudBarRow label="估距 h" value={frame >= s.b3.hMark ? 8 : 6} max={10} color={PIXEL.gold} />
-              <div style={{marginTop: 14, display: 'flex', gap: 16}}>
+              <div style={{fontSize: 36, color: PIXEL.gold, marginBottom: 18}}>▸ SCORE // f(n) = g(n) + h(n)</div>
+              <HudBarRow label="已走 g" value={frame >= s.b3.gMark ? 3 : 1} max={10} color={PIXEL.mana} stepClock={hudTick} />
+              <HudBarRow label="估距 h" value={frame >= s.b3.hMark ? 8 : 6} max={10} color={PIXEL.gold} stepClock={hudTick} />
+              <div style={{marginTop: 16, display: 'flex', gap: 16}}>
                 <div
                   style={{
                     flex: 1,
                     background: PIXEL.shadow,
                     border: `3px solid ${frame >= s.b3.sumMark ? PIXEL.hp : PIXEL.stoneLight}`,
-                    padding: '14px 16px',
-                    fontSize: 26,
+                    padding: '16px 18px',
+                    fontSize: 30,
                   }}
                 >
                   <div style={{color: PIXEL.hp}}>东路死胡同</div>
-                  <div style={{marginTop: 6, color: PIXEL.parchment}}>g=3 h=4 墙堵</div>
+                  <div style={{marginTop: 8, color: PIXEL.parchment}}>g=3 h=4 墙堵</div>
                 </div>
                 <div
                   style={{
                     flex: 1,
                     background: PIXEL.shadow,
                     border: `3px solid ${frame >= s.b3.minMark ? PIXEL.gold : PIXEL.mana}`,
-                    padding: '14px 16px',
-                    fontSize: 26,
+                    padding: '16px 18px',
+                    fontSize: 30,
                   }}
                 >
                   <div style={{color: PIXEL.gold}}>北路 [4,4] ★</div>
-                  <div style={{marginTop: 6, color: PIXEL.parchment}}>1 + 8 = 9 优先</div>
+                  <div style={{marginTop: 8, color: PIXEL.parchment}}>1 + 8 = 9 优先</div>
                 </div>
               </div>
             </>
@@ -1105,25 +1136,25 @@ const PixelRpgDemoScene: React.FC = () => {
 
           {inB4 && (
             <>
-              <div style={{fontSize: 34, color: PIXEL.gold, marginBottom: 18}}>SEARCH // 展开与回溯</div>
-              <HudBarRow label="已查闭集" value={Math.min(12, Math.round(b4Explored * 0.7))} max={12} color="#9d8fca" />
-              <HudBarRow label="待查开集" value={Math.min(12, Math.max(1, b4OpenCount - b4Explored + 3))} max={12} color={PIXEL.mana} />
-              <div style={{marginTop: 14, display: 'flex', gap: 12}}>
-                <div style={{flex: 1, background: PIXEL.shadow, border: `3px solid ${PIXEL.mana}`, padding: '10px 12px', fontSize: 24, color: PIXEL.mana}}>
-                  青框 待查
+              <div style={{fontSize: 36, color: PIXEL.gold, marginBottom: 18}}>▸ SEARCH // 展开与回溯</div>
+              <HudBarRow label="已查闭集" value={Math.min(12, Math.round(b4Explored * 0.7))} max={12} color="#9d8fca" stepClock={hudTick} />
+              <HudBarRow label="待查开集" value={Math.min(12, Math.max(1, b4OpenCount - b4Explored + 3))} max={12} color={PIXEL.mana} stepClock={hudTick} />
+              <div style={{marginTop: 16, display: 'flex', gap: 12}}>
+                <div style={{flex: 1, background: PIXEL.shadow, border: `3px solid ${PIXEL.mana}`, padding: '12px 14px', fontSize: 30, color: PIXEL.mana}}>
+                  青 待查
                 </div>
-                <div style={{flex: 1, background: PIXEL.shadow, border: '3px solid #9d8fca', padding: '10px 12px', fontSize: 24, color: '#c4b5fd'}}>
-                  紫虚 已查
+                <div style={{flex: 1, background: PIXEL.shadow, border: '3px solid #9d8fca', padding: '12px 14px', fontSize: 30, color: '#c4b5fd'}}>
+                  紫 已查
                 </div>
-                <div style={{flex: 1, background: PIXEL.shadow, border: `3px solid ${PIXEL.gold}`, padding: '10px 12px', fontSize: 24, color: PIXEL.gold}}>
-                  金线 最短
+                <div style={{flex: 1, background: PIXEL.shadow, border: `3px solid ${PIXEL.gold}`, padding: '12px 14px', fontSize: 30, color: PIXEL.gold}}>
+                  金 最短
                 </div>
               </div>
-              <div style={{marginTop: 14, fontSize: 27, color: PIXEL.parchment}}>
+              <div style={{marginTop: 16, fontSize: 30, color: PIXEL.parchment}}>
                 {frame >= s.b4.traceMark
-                  ? '抵达宝箱：沿父指针反追出 13 步金路'
+                  ? '抵达宝箱：沿父指针反追 13 步'
                   : frame >= s.b4.swapMark
-                    ? '发现更省步路线：刷新 [5,2] 来路指针'
+                    ? '发现更省步路：刷新 [5,2] 指针'
                     : '按最小 f 依次展开邻居节点'}
               </div>
             </>
@@ -1131,18 +1162,44 @@ const PixelRpgDemoScene: React.FC = () => {
 
           {(inB5Full || inB5Close) && (
             <>
-              <div style={{fontSize: 34, color: PIXEL.gold, marginBottom: 18}}>
-                {chestOpen ? 'CLEAR // 最短路验证成功' : 'PROOF // 可采纳启发保证'}
+              <div
+                style={{
+                  fontSize: 36,
+                  color: chestOpen && pulseStep === 0 ? PIXEL.parchment : PIXEL.gold,
+                  background: chestOpen && pulseStep === 1 ? 'rgba(245, 196, 81, 0.14)' : 'transparent',
+                  padding: '6px 10px',
+                  borderLeft: `6px solid ${chestOpen && pulseStep === 0 ? PIXEL.mana : PIXEL.gold}`,
+                  marginBottom: 14,
+                }}
+              >
+                {chestOpen ? '★ CLEAR // 最短路验证 ★' : '▸ PROOF // 可采纳启发'}
               </div>
-              <HudBarRow label="金线最优" value={inB5Close ? 13 : Math.min(13, b5StepIdx + 1)} max={20} color={PIXEL.gold} />
-              <HudBarRow label="北侧绕远" value={19} max={20} color={PIXEL.hp} />
-              <div style={{marginTop: 16, paddingTop: 14, borderTop: `3px solid ${PIXEL.stone}`, fontSize: 28, color: PIXEL.parchment, lineHeight: 1.5}}>
+              <HudBarRow label="金线最优" value={inB5Close ? 13 : Math.min(13, b5StepIdx + 1)} max={20} color={PIXEL.gold} stepClock={hudTick} />
+              <HudBarRow label="北侧绕远" value={19} max={20} color={PIXEL.hp} stepClock={hudTick} />
+              <div
+                style={{
+                  marginTop: 18,
+                  padding: '14px 16px',
+                  background: chestOpen ? (pulseStep === 0 ? 'rgba(56, 217, 245, 0.14)' : 'rgba(245, 196, 81, 0.14)') : 'transparent',
+                  borderTop: `3px solid ${PIXEL.stone}`,
+                  borderBottom: chestOpen ? `3px solid ${pulseStep === 0 ? PIXEL.mana : PIXEL.gold}` : 'none',
+                  fontSize: 32,
+                  color: PIXEL.parchment,
+                  lineHeight: 1.55,
+                }}
+              >
                 {chestOpen
                   ? 'h(n) ≤ 真实距离 → 永不误删最短路'
                   : '看似向北反跑，实为绕角最短 13 步'}
               </div>
             </>
           )}
+
+          {/* Persistent tactical footer bar inside panel filling lower-right void cleanly */}
+          <div style={{marginTop: 'auto', paddingTop: 14, borderTop: `3px dashed ${PIXEL.stoneLight}`, display: 'flex', justifyContent: 'space-between', fontSize: 30, color: PIXEL.mana}}>
+            <span>{pulseStep === 0 ? '■ SCAN_ACTIVE' : '□ SCAN_ACTIVE'}</span>
+            <span style={{color: PIXEL.gold}}>GOAL [11,5]</span>
+          </div>
         </div>
 
         {/* Registered RPG Dialogue Boxes & Inventory Cards */}
