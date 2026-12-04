@@ -19,6 +19,7 @@ import {
   PlotterCalloutPin,
   PlotterPaperStage,
   PlotterPathDraw,
+  PlotterPenTravel,
   PlotterStrokeLine,
   PlotterSubtitles,
   emitPlotterLineEvents,
@@ -372,15 +373,15 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
     {frame: mArc, cx: 960, cy: 490, zoom: 1.04, ease: 'inOutCubic'},
     {frame: mCross + 12, cx: 1005, cy: 508, zoom: 1.1, ease: 'inOutCubic'},
     {frame: b1.to, cx: 980, cy: 485, zoom: 1.01, ease: 'inOutCubic'},
-    {frame: b2.from + 18, cx: 2880, cy: 485, zoom: 1.0, ease: 'inOutCubic'},
+    {frame: b2.from + 46, cx: 2860, cy: 488, zoom: 0.98, ease: 'inOutCubic'},
     {frame: mDiag, cx: 2930, cy: 480, zoom: 1.05, ease: 'inOutCubic'},
     {frame: b2.to, cx: 2880, cy: 485, zoom: 0.99, ease: 'inOutCubic'},
-    {frame: b3.from + 18, cx: 4760, cy: 485, zoom: 1.0, ease: 'inOutCubic'},
+    {frame: b3.from + 48, cx: 4740, cy: 488, zoom: 0.98, ease: 'inOutCubic'},
     {frame: mVertMore + 10, cx: 4890, cy: 545, zoom: 1.1, ease: 'inOutCubic'},
     {frame: mTop + 12, cx: 4750, cy: 435, zoom: 1.12, ease: 'inOutCubic'},
     {frame: b3.to, cx: 4760, cy: 485, zoom: 1.0, ease: 'inOutCubic'},
-    {frame: b4.from, cx: 2800, cy: 1640, zoom: 1.0, ease: 'cut'},
-    {frame: mPulses, cx: 2820, cy: 1650, zoom: 1.06, ease: 'inOutCubic'},
+    {frame: b4.from, cx: 2800, cy: 1640, zoom: 1.02, ease: 'cut'},
+    {frame: mPulses, cx: 2820, cy: 1650, zoom: 1.08, ease: 'inOutCubic'},
     {frame: mInterleave, cx: 2800, cy: 1660, zoom: 1.1, ease: 'inOutCubic'},
     {frame: mZoomIn + 8, cx: 2855, cy: 1662, zoom: 1.28, ease: 'inOutCubic'},
     {frame: mSmaller + 12, cx: 2858, cy: 1665, zoom: 1.32, ease: 'inOutCubic'},
@@ -489,12 +490,12 @@ const SketchPlotterDemoScene: React.FC = () => {
   return (
     <div className="sketch-plotter-demo" style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
       <style>{`
-        .sketch-plotter-demo pattern[id^="plotter-grid-"] > path:first-child { stroke-width: 0.95; }
-        .sketch-plotter-demo pattern[id^="plotter-grid-"] > path:last-child { stroke-width: 1.7; }
+        .sketch-plotter-demo pattern[id^="plotter-grid-"] > path:first-child { stroke-width: 1.05; }
+        .sketch-plotter-demo pattern[id^="plotter-grid-"] > path:last-child { stroke-width: 1.9; }
         .sketch-plotter-demo [stroke-dasharray]:not([pathLength]) {
-          stroke: #4c5c70;
-          stroke-width: 2.4;
-          opacity: 0.92;
+          stroke: #3a4e66;
+          stroke-width: 2.7;
+          opacity: 0.94;
         }
       `}</style>
       <PlotterPaperStage cam={cam} worldWidth={5800} worldHeight={2400}>
@@ -518,15 +519,16 @@ const SketchPlotterDemoScene: React.FC = () => {
           <PlotterPathDraw
             points={B1_ARC}
             startFrame={1}
-            endFrame={plan.b1.to - 16}
+            endFrame={plan.b1.to - 14}
             stroke={PLOTTER_COLORS.ink}
-            strokeWidth={4.2}
+            strokeWidth={5.2}
             carriage={{railX: 275, railY: 240}}
+            eased
           />
           <HairlineDimension from={[640, 770]} to={[1100, 770]} offset={40} stroke={PLOTTER_COLORS.graphite} />
 
           {frame >= plan.pins.b1Cross.startFrame && (
-            <PlotterCalloutPin {...plan.pins.b1Cross} target={[965, 445]} tone="mint" />
+            <PlotterCalloutPin {...plan.pins.b1Cross} target={[965, 445]} tone="mint" startFrame={plan.pins.b1Cross.startFrame} />
           )}
         </g>
 
@@ -537,44 +539,67 @@ const SketchPlotterDemoScene: React.FC = () => {
 
           {/* Left plot frame: X then Y -> 90-degree corner */}
           <g fill="none">
-            <rect x={2155} y={225} width={600} height={530} stroke={PLOTTER_COLORS.index} strokeWidth={1.5} />
+            <rect x={2155} y={225} width={600} height={530} stroke={PLOTTER_COLORS.index} strokeWidth={2.4} />
             <path d={polylineD(B2_REF_LEFT)} strokeDasharray="7 8" />
             <circle cx={2240} cy={280} r={6} fill={PLOTTER_COLORS.axis} />
             <circle cx={2660} cy={700} r={6} fill={PLOTTER_COLORS.ink} />
           </g>
+          {/* Live stepper drive gauges on Zone 2 frames + sequential L-path vs uniform diagonal */}
+          <PlotterMotorBlock x={2755} y={225} angleDeg={seg(frame, plan.b2.from + 10, plan.mCorner + 16) * 420} />
+          <PlotterMotorBlock x={3555} y={225} angleDeg={seg(frame, plan.mCorner + 10, plan.mDiag + 26) * 420} />
+
+          {/* Pre-stroke rapid carriage approach onto L-path origin */}
+          <PlotterPenTravel
+            from={[2155, 225]}
+            to={B2_CORNER[0]}
+            startFrame={plan.b2.from + 12}
+            endFrame={plan.mXFirst - 7}
+            railX={2155}
+            railY={225}
+          />
           <HighlighterSweep x={2595} y={240} width={115} height={95} tone="coral" startFrame={plan.mCorner} endFrame={plan.mCorner + 20} />
           <PlotterPathDraw
             points={B2_CORNER}
             startFrame={plan.mXFirst - 6}
-            endFrame={plan.mCorner + 16}
+            endFrame={plan.mCorner + 18}
             stroke={PLOTTER_COLORS.ink}
-            strokeWidth={4}
+            strokeWidth={4.8}
             carriage={{railX: 2155, railY: 225}}
+            eased
+          />
+          <PlotterPenTravel
+            from={B2_CORNER[B2_CORNER.length - 1]}
+            to={B2_DIAG[0]}
+            startFrame={plan.mCorner + 19}
+            endFrame={plan.mUniform - 5}
+            railX={2155}
+            railY={225}
           />
           <HairlineDimension from={[2240, 280]} to={[2660, 280]} offset={-36} stroke={PLOTTER_COLORS.graphite} />
           {frame >= plan.pins.b2Corner.startFrame && (
-            <PlotterCalloutPin {...plan.pins.b2Corner} target={[2660, 280]} tone="coral" />
+            <PlotterCalloutPin {...plan.pins.b2Corner} target={[2660, 280]} tone="coral" startFrame={plan.pins.b2Corner.startFrame} />
           )}
 
           {/* Right plot frame: Uniform X & Y -> straight 45° diagonal */}
           <g fill="none">
-            <rect x={2955} y={225} width={600} height={530} stroke={PLOTTER_COLORS.index} strokeWidth={1.5} />
+            <rect x={2955} y={225} width={600} height={530} stroke={PLOTTER_COLORS.index} strokeWidth={2.4} />
             <path d={polylineD(B2_REF_RIGHT)} strokeDasharray="7 8" />
-            <circle cx={3040} cy={280} r={6} fill={PLOTTER_COLORS.axis} />
-            <circle cx={3460} cy={700} r={6} fill={PLOTTER_COLORS.ink} />
+            <circle cx={3040} cy={280} r={7} fill={PLOTTER_COLORS.axis} />
+            <circle cx={3460} cy={700} r={7} fill={PLOTTER_COLORS.ink} />
           </g>
           <HighlighterSweep x={3175} y={445} width={155} height={74} tone="yellow" startFrame={plan.mDiag} endFrame={plan.mDiag + 20} />
           <PlotterPathDraw
             points={B2_DIAG}
             startFrame={plan.mUniform - 4}
-            endFrame={plan.mDiag + 18}
+            endFrame={plan.mDiag + 30}
             stroke={PLOTTER_COLORS.ink}
-            strokeWidth={4}
+            strokeWidth={4.8}
             carriage={{railX: 2955, railY: 225}}
+            eased
           />
           <HairlineDimension from={[3460, 280]} to={[3460, 700]} offset={36} stroke={PLOTTER_COLORS.graphite} />
           {frame >= plan.pins.b2Diag.startFrame && (
-            <PlotterCalloutPin {...plan.pins.b2Diag} target={[3250, 490]} tone="yellow" />
+            <PlotterCalloutPin {...plan.pins.b2Diag} target={[3250, 490]} tone="yellow" startFrame={plan.pins.b2Diag.startFrame} />
           )}
         </g>
 
@@ -609,14 +634,50 @@ const SketchPlotterDemoScene: React.FC = () => {
             endFrame={plan.mHorizMore + 20}
           />
 
+          {/* Zone 3 gantry pre-position & staggered protractor tick graduations */}
+          {[0, 15, 30, 45, 60, 75, 90].map((deg, idx) => {
+            const pTick = easeOutCubic(seg(frame, plan.b3.from + 4 + idx * 7, plan.b3.from + 18 + idx * 7));
+            if (pTick <= 0) return null;
+            const rad = (deg * Math.PI) / 180;
+            const r0 = 426;
+            const r1 = 440 + 18 * pTick;
+            return (
+              <line
+                key={deg}
+                x1={4440 + r0 * Math.cos(rad)}
+                y1={740 - r0 * Math.sin(rad)}
+                x2={4440 + r1 * Math.cos(rad)}
+                y2={740 - r1 * Math.sin(rad)}
+                stroke={PLOTTER_COLORS.axis}
+                strokeWidth={2.4}
+                opacity={0.75 * pTick}
+              />
+            );
+          })}
+          <PlotterPenTravel
+            from={[4440, 740]}
+            to={B3_ARC[0]}
+            startFrame={plan.b3.from + 8}
+            endFrame={plan.mRadius - 1}
+            railX={4390}
+            railY={245}
+          />
           <PlotterPathDraw
             points={B3_ARC}
             startFrame={plan.mRadius}
             endFrame={plan.mTop + 42}
             stroke={PLOTTER_COLORS.ink}
-            strokeWidth={3.8}
+            strokeWidth={4.8}
             carriage={{railX: 4390, railY: 245}}
+            eased
           />
+          {/* Live XY projection sliders riding axes during radius sweep */}
+          {frame >= plan.mRadius && (
+            <g>
+              <circle cx={b3TipX} cy={740} r={7} fill={PLOTTER_COLORS.mint} stroke={PLOTTER_COLORS.axis} strokeWidth={2.2} />
+              <circle cx={4440} cy={b3TipY} r={7} fill={PLOTTER_COLORS.yellow} stroke={PLOTTER_COLORS.axis} strokeWidth={2.2} />
+            </g>
+          )}
 
           {/* Equal-angle spokes & dashed projections */}
           {b3Samples.map((deg, idx) => {
@@ -655,42 +716,47 @@ const SketchPlotterDemoScene: React.FC = () => {
           )}
 
           {frame >= plan.pins.b3Vert.startFrame && (
-            <PlotterCalloutPin {...plan.pins.b3Vert} target={[4880, 683]} tone="mint" />
+            <PlotterCalloutPin {...plan.pins.b3Vert} target={[4880, 683]} tone="mint" startFrame={plan.pins.b3Vert.startFrame} />
           )}
           {frame >= plan.pins.b3Horiz.startFrame && (
-            <PlotterCalloutPin {...plan.pins.b3Horiz} target={[4497, 300]} tone="yellow" />
+            <PlotterCalloutPin {...plan.pins.b3Horiz} target={[4497, 300]} tone="yellow" startFrame={plan.pins.b3Horiz.startFrame} />
           )}
         </g>
 
         {/* ZONE 4 (B04): Stepper Pulses & Macro Staircase Zoom */}
         <g>
-          <HighlighterSweep x={2190} y={1327} width={320} height={58} tone="coral" startFrame={plan.b4.from + 6} endFrame={plan.b4.from + 28} />
-          <PlotterStrokeLine {...plan.titles.b4} strokeWidth={3.5} />
+          <HighlighterSweep x={2190} y={1327} width={320} height={58} tone="coral" startFrame={plan.b4.from - 4} endFrame={plan.b4.from + 22} />
+          <PlotterStrokeLine {...plan.titles.b4} strokeWidth={3.8} />
 
-          {/* Left pulse-train traces */}
-          <g fill="none" stroke={PLOTTER_COLORS.index} strokeWidth={1.8}>
-            <rect {...B4_PULSE_PANEL} />
-            <path d={`M${B4_PULSE_LEFT} 1520h${B4_PULSE_WIDTH} M${B4_PULSE_LEFT} 1690h${B4_PULSE_WIDTH}`} />
+          {/* Left pulse-train traces — crisp technical frame & axes ready before Beat 04 entry cut */}
+          <g fill="none">
+            <rect {...B4_PULSE_PANEL} stroke={PLOTTER_COLORS.ink} strokeWidth={2.8} fill="#ede6d6" fillOpacity={0.35} />
+            <path d={`M${B4_PULSE_LEFT} 1520h${B4_PULSE_WIDTH} M${B4_PULSE_LEFT} 1690h${B4_PULSE_WIDTH}`}
+              stroke={PLOTTER_COLORS.graphite} strokeWidth={2.2} />
           </g>
           <PlotterPathDraw
             points={B4_PULSE_X}
-            startFrame={plan.mPulses - 4}
+            startFrame={plan.b4.from - 6}
             endFrame={plan.mInterleave + 24}
             stroke={PLOTTER_COLORS.axis}
-            strokeWidth={3.2}
+            strokeWidth={4.2}
+            carriage={{railX: B4_PULSE_PANEL.x, railY: B4_PULSE_PANEL.y}}
+            eased
           />
           <PlotterPathDraw
             points={B4_PULSE_Y}
-            startFrame={plan.mPulses + 10}
+            startFrame={plan.b4.from + 6}
             endFrame={plan.mInterleave + 38}
             stroke={PLOTTER_COLORS.ink}
-            strokeWidth={3.2}
+            strokeWidth={4.2}
+            eased
           />
 
-          {/* Right macro staircase comparison stage */}
+          {/* Right macro staircase comparison stage — bold engineering frame + dark reference arc */}
           <g fill="none">
-            <rect x={2740} y={1360} width={780} height={570} stroke={PLOTTER_COLORS.index} strokeWidth={1.9} />
-            <path d={polylineD(B4_REF_ARC)} strokeDasharray="8 8" />
+            <rect x={2740} y={1360} width={780} height={570} stroke={PLOTTER_COLORS.ink} strokeWidth={3.2} fill="#eef3f8" fillOpacity={0.38} />
+            <path d="M2740 1398H3520 M2740 1645H3520 M3130 1360V1930" stroke={PLOTTER_COLORS.index} strokeWidth={1.8} />
+            <path d={polylineD(B4_REF_ARC)} stroke={PLOTTER_COLORS.graphite} strokeWidth={3.4} strokeDasharray="10 8" />
           </g>
 
           <HighlighterSweep x={3050} y={1560} width={160} height={110} tone="coral" startFrame={plan.mZoomIn} endFrame={plan.mZoomIn + 20} />
@@ -699,17 +765,35 @@ const SketchPlotterDemoScene: React.FC = () => {
             startFrame={plan.mInterleave - 4}
             endFrame={plan.mZoomIn + 18}
             stroke={PLOTTER_COLORS.graphite}
-            strokeWidth={3.2}
+            strokeWidth={3.8}
             carriage={{railX: 2740, railY: 1360}}
+            eased
+          />
+          <PlotterPenTravel
+            from={B4_COARSE[B4_COARSE.length - 1]}
+            to={B4_MEDIUM[0]}
+            startFrame={plan.mZoomIn + 19}
+            endFrame={plan.mSmaller - 5}
+            railX={2740}
+            railY={1360}
           />
 
           <PlotterPathDraw
             points={B4_MEDIUM}
             startFrame={plan.mSmaller - 4}
-            endFrame={plan.mSmooth - 6}
+            endFrame={plan.mSmooth - 14}
             stroke={PLOTTER_COLORS.axis}
-            strokeWidth={3.4}
+            strokeWidth={4.0}
             carriage={{railX: 2740, railY: 1360}}
+            eased
+          />
+          <PlotterPenTravel
+            from={B4_MEDIUM[B4_MEDIUM.length - 1]}
+            to={B4_FINE[0]}
+            startFrame={plan.mSmooth - 13}
+            endFrame={plan.mSmooth - 5}
+            railX={2740}
+            railY={1360}
           />
 
           <HighlighterSweep x={2940} y={1450} width={330} height={68} tone="mint" startFrame={plan.mSmooth} endFrame={plan.mSmooth + 24} />
@@ -718,8 +802,9 @@ const SketchPlotterDemoScene: React.FC = () => {
             startFrame={plan.mSmooth - 4}
             endFrame={plan.b4.to - 14}
             stroke={PLOTTER_COLORS.ink}
-            strokeWidth={5.2}
+            strokeWidth={5.6}
             carriage={{railX: 2740, railY: 1360}}
+            eased
           />
 
           {frame >= plan.mZoomIn - 4 && (
@@ -727,10 +812,10 @@ const SketchPlotterDemoScene: React.FC = () => {
           )}
 
           {frame >= plan.pins.b4Coarse.startFrame && (
-            <PlotterCalloutPin {...plan.pins.b4Coarse} target={B4_COARSE[4]} tone="coral" />
+            <PlotterCalloutPin {...plan.pins.b4Coarse} target={B4_COARSE[4]} tone="coral" startFrame={plan.pins.b4Coarse.startFrame} />
           )}
           {frame >= plan.pins.b4Fine.startFrame && (
-            <PlotterCalloutPin {...plan.pins.b4Fine} target={B4_FINE[Math.floor(B4_FINE.length * 0.65)]} tone="mint" />
+            <PlotterCalloutPin {...plan.pins.b4Fine} target={B4_FINE[Math.floor(B4_FINE.length * 0.65)]} tone="mint" startFrame={plan.pins.b4Fine.startFrame} />
           )}
         </g>
 
@@ -752,9 +837,20 @@ const SketchPlotterDemoScene: React.FC = () => {
             startFrame={plan.b5.from + 12}
             endFrame={plan.mFullCircle + 20}
             stroke={PLOTTER_COLORS.ink}
-            strokeWidth={4.2}
+            strokeWidth={5.0}
             carriage={{railX: 320, railY: 1320}}
+            eased
           />
+          <PlotterPenTravel
+            from={B5_REST_CIRCLE[B5_REST_CIRCLE.length - 1]}
+            to={B5_ORBIT_1[0]}
+            startFrame={plan.mFullCircle + 21}
+            endFrame={plan.mOrbits - 4}
+            railX={320}
+            railY={1320}
+          />
+          <PlotterMotorBlock x={320} y={1320} angleDeg={seg(frame, plan.b5.from, plan.b5.to) * 900} />
+          <PlotterMotorBlock x={1640} y={1320} angleDeg={-seg(frame, plan.b5.from, plan.b5.to) * 640} />
 
           {/* Nested elliptical orbits & comet arc */}
           <PlotterPathDraw
@@ -762,8 +858,9 @@ const SketchPlotterDemoScene: React.FC = () => {
             startFrame={plan.mOrbits - 8}
             endFrame={plan.mOrbits + 56}
             stroke={PLOTTER_COLORS.axis}
-            strokeWidth={2.8}
+            strokeWidth={3.4}
             carriage={{railX: 320, railY: 1320}}
+            eased
           />
           <PlotterPathDraw
             points={B5_ORBIT_2}
@@ -784,13 +881,14 @@ const SketchPlotterDemoScene: React.FC = () => {
           {[
             [470, 1430], [1480, 1410], [1545, 1690], [430, 1740], [1280, 1365], [690, 1935],
           ].map(([sx, sy], i) => {
-            const p = easeOutCubic(seg(frame, plan.mOrbits + 14 + i * 7, plan.mOrbits + 28 + i * 7));
+            const p = easeOutCubic(seg(frame, plan.mFullCircle + 6 + i * 9, plan.mOrbits + 28 + i * 7));
             if (p <= 0) return null;
-            const sz = 9 * p;
+            const pulse = 1 + 0.14 * Math.sin(frame * 0.14 + i);
+            const sz = 10 * p * pulse;
             return (
-              <g key={i} transform={`translate(${sx} ${sy})`} stroke={PLOTTER_COLORS.axis} strokeWidth={1.8} opacity={0.85 * p}>
+              <g key={i} transform={`translate(${sx} ${sy})`} stroke={PLOTTER_COLORS.axis} strokeWidth={2.1} opacity={0.88 * p}>
                 <path d={`M ${-sz} 0 H ${sz} M 0 ${-sz} V ${sz}`} />
-                <circle r={2.2} fill={PLOTTER_COLORS.ink} stroke="none" />
+                <circle r={2.6} fill={PLOTTER_COLORS.ink} stroke="none" />
               </g>
             );
           })}
@@ -808,10 +906,10 @@ const SketchPlotterDemoScene: React.FC = () => {
           <HairlineDimension from={[785, 1650]} to={[1175, 1650]} offset={222} stroke={PLOTTER_COLORS.graphite} />
 
           {frame >= plan.pins.b5Circle.startFrame && (
-            <PlotterCalloutPin {...plan.pins.b5Circle} target={[785, 1650]} tone="yellow" />
+            <PlotterCalloutPin {...plan.pins.b5Circle} target={[785, 1650]} tone="yellow" startFrame={plan.pins.b5Circle.startFrame} />
           )}
           {frame >= plan.pins.b5Orbit.startFrame && (
-            <PlotterCalloutPin {...plan.pins.b5Orbit} target={[1405, 1595]} tone="mint" />
+            <PlotterCalloutPin {...plan.pins.b5Orbit} target={[1405, 1595]} tone="mint" startFrame={plan.pins.b5Orbit.startFrame} />
           )}
         </g>
       </PlotterPaperStage>

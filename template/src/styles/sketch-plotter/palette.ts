@@ -1,13 +1,13 @@
 export const PLOTTER_COLORS = {
-  paper: '#fafaf7',
-  grid: '#dce4ee',
-  index: '#c4d2e1',
-  ink: '#192d44',
-  graphite: '#50657d',
-  axis: '#276a9e',
-  yellow: '#fef08a',
-  mint: '#bbf7d0',
-  coral: '#fbcfe8',
+  paper: '#f7f4ec',
+  grid: '#d4dfec',
+  index: '#b2c4d9',
+  ink: '#0f1f33',
+  graphite: '#3a4e66',
+  axis: '#17578a',
+  yellow: '#fde047',
+  mint: '#86efac',
+  coral: '#f9a8d4',
 } as const;
 
 export type MarkerTone = 'yellow' | 'mint' | 'coral';

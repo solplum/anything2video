@@ -1,5 +1,5 @@
 import React from 'react';
-import {FONT_SANS, seg, useFilm, type ManifestBuilder} from '../../core';
+import {clamp01, easeInOutCubic, easeOutCubic, FONT_SANS, seg, springStep, SPRING, useFilm, type ManifestBuilder} from '../../core';
 import {PLOTTER_COLORS as colors, type MarkerTone} from './palette';
 
 interface PlotterFrames {
@@ -36,12 +36,15 @@ export const PlotterPathDraw: React.FC<PlotterFrames & {
   stroke?: string;
   strokeWidth?: number;
   carriage?: {railX?: number; railY?: number};
-}> = ({points, startFrame, endFrame, stroke = colors.ink, strokeWidth = 1.6, carriage}) => {
+  eased?: boolean;
+}> = ({points, startFrame, endFrame, stroke = colors.ink, strokeWidth = 1.6, carriage, eased = false}) => {
   const {frame} = useFilm();
   const {ends, total} = React.useMemo(() => preparePath(points), [points]);
   if (frame < startFrame) return null;
 
-  const target = seg(frame, startFrame, endFrame) * total;
+  const raw = seg(frame, startFrame, endFrame);
+  const progress = eased ? 0.42 * raw + 0.58 * easeInOutCubic(raw) : raw;
+  const target = progress * total;
   const segment = ends.findIndex(end => end >= target);
   const segmentStart = ends[segment - 1] ?? 0;
   const p = seg(target, segmentStart, ends[segment]);
@@ -58,15 +61,45 @@ export const PlotterPathDraw: React.FC<PlotterFrames & {
       {carriage && frame <= endFrame && (
         <g stroke={colors.axis}>
           <path d={`M${carriage.railX ?? 0} ${y}H${x} M${x} ${carriage.railY ?? 0}V${y}`}
-            strokeWidth={0.9} strokeDasharray="3 7" opacity={0.65} />
+            strokeWidth={1.3} strokeDasharray="4 6" opacity={0.78} />
           <g transform={`translate(${x} ${y})`}>
-            <path d="M-24 -17H24 M-17 -24V24 M17 -24V24 M-24 17H24" opacity={0.6} />
-            <rect x={-11} y={-11} width={22} height={22} rx={2} strokeWidth={1.5} fill={colors.paper} fillOpacity={0.55} />
-            <path d="M-7 -8H7L0 0Z" fill={colors.axis} />
-            <circle r={2} fill={colors.ink} stroke="none" />
+            <circle r={24} stroke={colors.axis} strokeWidth={1.1} strokeDasharray="3 4" opacity={0.55} />
+            <path d="M-28 -18H28 M-18 -28V28 M18 -28V28 M-28 18H28" strokeWidth={1.4} opacity={0.75} />
+            <rect x={-13} y={-13} width={26} height={26} rx={3} strokeWidth={2} fill={colors.paper} fillOpacity={0.82} />
+            <path d="M-8 -9H8L0 1Z" fill={colors.axis} />
+            <circle r={4.8} fill={colors.axis} opacity={0.28} stroke="none" />
+            <circle r={2.6} fill={colors.ink} stroke="none" />
           </g>
         </g>
       )}
+    </g>
+  );
+};
+
+/** Raised-nib XY rapid gantry travel between strokes so the plotter carriage never teleports */
+export const PlotterPenTravel: React.FC<PlotterFrames & {
+  from: Point;
+  to: Point;
+  railX?: number;
+  railY?: number;
+}> = ({from, to, startFrame, endFrame, railX = 0, railY = 0}) => {
+  const {frame} = useFilm();
+  if (frame < startFrame || frame > endFrame) return null;
+  const raw = seg(frame, startFrame, endFrame);
+  const p = easeInOutCubic(raw);
+  const lift = Math.sin(p * Math.PI);
+  const x = from[0] + (to[0] - from[0]) * p;
+  const y = from[1] + (to[1] - from[1]) * p;
+  const scale = 1 + lift * 0.22;
+
+  return (
+    <g fill="none" stroke={colors.axis} opacity={0.82}>
+      <path d={`M${railX} ${y}H${x} M${x} ${railY}V${y}`} strokeWidth={1.1} strokeDasharray="3 7" opacity={0.55} />
+      <line x1={from[0]} y1={from[1]} x2={x} y2={y} stroke={colors.graphite} strokeWidth={1} strokeDasharray="2 6" opacity={0.45} />
+      <g transform={`translate(${x} ${y}) scale(${scale.toFixed(3)})`}>
+        <rect x={-12} y={-12} width={24} height={24} rx={3} strokeWidth={1.6} fill={colors.paper} fillOpacity={0.72} />
+        <circle r={4} stroke={colors.axis} strokeWidth={1.5} fill={colors.paper} />
+      </g>
     </g>
   );
 };
@@ -80,20 +113,25 @@ export const HighlighterSweep: React.FC<PlotterFrames & {
 }> = ({x, y, width, height, tone = 'yellow', startFrame, endFrame}) => {
   const {frame} = useFilm();
   const id = `marker-${React.useId()}`;
-  const p = seg(frame, startFrame, endFrame);
+  const raw = seg(frame, startFrame, endFrame);
+  const p = 0.35 * raw + 0.65 * easeOutCubic(raw);
   if (p <= 0) return null;
+  const tipX = width * p;
 
   return (
     <g transform={`translate(${x} ${y})`}>
-      <defs><clipPath id={id}><rect width={width * p} height={height} /></clipPath></defs>
+      <defs><clipPath id={id}><rect width={tipX} height={height} /></clipPath></defs>
       <g clipPath={`url(#${id})`}>
         <path d={`M0 ${height * 0.14} L${width * 0.12} ${height * 0.04}
           L${width * 0.71} ${height * 0.10} L${width * 0.985} 0 L${width} ${height * 0.84}
           L${width * 0.97} ${height * 0.98} L${width * 0.25} ${height * 0.94}
-          L${width * 0.01} ${height}Z`} fill={colors[tone]} opacity={0.76} />
+          L${width * 0.01} ${height}Z`} fill={colors[tone]} opacity={0.74} />
         <path d={`M0 ${height * 0.22} L${width * 0.12} ${height * 0.12} H${width}`}
-          fill="none" stroke={colors[tone]} strokeWidth={2} opacity={0.87} />
+          fill="none" stroke={colors[tone]} strokeWidth={2.2} opacity={0.9} />
       </g>
+      {raw > 0.02 && raw < 0.98 && (
+        <rect x={tipX - 4} y={0} width={8} height={height} rx={2} fill={colors.ink} opacity={0.22} />
+      )}
     </g>
   );
 };
@@ -113,9 +151,9 @@ export const HairlineDimension: React.FC<{
   const side = Math.sign(offset) || 1;
   return (
     <g transform={`translate(${x0} ${y0}) rotate(${angle})`} fill="none" stroke={stroke}>
-      <path d={`M0 ${side * 4}V${offset + side * 11} M${length} ${side * 4}V${offset + side * 11}`} strokeWidth={0.75} />
-      <path d={`M-10 ${offset}H${length + 10}`} strokeWidth={1} />
-      <path d={`M-5 ${offset + 6}l10 -12 M${length - 5} ${offset + 6}l10 -12`} strokeWidth={1.8} />
+      <path d={`M0 ${side * 4}V${offset + side * 12} M${length} ${side * 4}V${offset + side * 12}`} strokeWidth={1.1} />
+      <path d={`M-12 ${offset}H${length + 12}`} strokeWidth={1.4} />
+      <path d={`M-6 ${offset + 7}l12 -14 M${length - 6} ${offset + 7}l12 -14`} strokeWidth={2.2} />
     </g>
   );
 };
@@ -129,22 +167,28 @@ export const PlotterCalloutPin: React.FC<{
   height: number;
   size: number;
   tone?: MarkerTone;
-}> = ({target: [tx, ty], text, x, y, width, height, size, tone}) => {
+  startFrame?: number;
+}> = ({target: [tx, ty], text, x, y, width, height, size, tone, startFrame}) => {
+  const {frame} = useFilm();
+  const sp = startFrame !== undefined ? clamp01(springStep((frame - startFrame) / 30, SPRING.snappy)) : 1;
+  if (startFrame !== undefined && frame < startFrame) return null;
+
   const leftSide = tx < x + width / 2;
   const edge = leftSide ? x : x + width;
   const yMid = y + height / 2;
   const elbow = edge + (leftSide ? -22 : 22);
 
   return (
-    <g>
-      <path d={`M${tx} ${ty} L${elbow} ${yMid} H${edge}`} fill="none" stroke={colors.axis} strokeWidth={1.25} />
-      <circle cx={tx} cy={ty} r={7.5} fill={colors.paper} stroke={colors.axis} strokeWidth={1.4} />
-      <circle cx={tx} cy={ty} r={2.4} fill={colors.axis} />
+    <g opacity={sp} transform={`translate(0 ${((1 - sp) * 14).toFixed(1)})`}>
+      <path d={`M${tx} ${ty} L${elbow} ${yMid} H${edge}`} fill="none" stroke={colors.axis} strokeWidth={1.8} />
+      <circle cx={tx} cy={ty} r={8.5} fill={colors.paper} stroke={colors.axis} strokeWidth={1.8} />
+      <circle cx={tx} cy={ty} r={3} fill={colors.axis} />
       <foreignObject x={x} y={y} width={width} height={height}>
         <div style={{
           boxSizing: 'border-box', height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center',
-          padding: '0 10px', border: `1px solid ${colors.axis}`, background: tone ? colors[tone] : colors.paper,
-          color: colors.ink, font: `650 ${size}px/1.16 ${FONT_SANS}`,
+          padding: '0 10px', border: `1.5px solid ${colors.axis}`, background: tone ? colors[tone] : colors.paper,
+          boxShadow: '0 4px 12px rgba(15, 31, 51, 0.10)',
+          color: colors.ink, font: `700 ${size}px/1.16 ${FONT_SANS}`,
         }}>{text}</div>
       </foreignObject>
     </g>
