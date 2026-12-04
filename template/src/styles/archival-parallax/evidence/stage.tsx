@@ -1,5 +1,5 @@
 import React from 'react';
-import {cameraCssTransform, FONT_MONO, useFilm, type CameraState} from '../../core';
+import {cameraCssTransform, FONT_MONO, useFilm, type CameraState} from '../../../core';
 import {DOSSIER_COLORS as C} from './palette';
 
 export const DossierCorkStage: React.FC<{

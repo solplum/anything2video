@@ -83,7 +83,7 @@ test('chalk subtitles, cel bubble tones and woodcut stage dimensions honor their
     assert.equal($('path').eq(1).attr('stroke'), CEL_PAINT[tone].shade);
   }
 
-  const woodcut = styleFixture('woodcut-print/stage.tsx', {width: 1080, height: 1920});
+  const woodcut = styleFixture('paper-collage/print/stage.tsx', {width: 1080, height: 1920});
   for (const [worldWidth, worldHeight] of [[undefined, undefined], [940, 2100]]) {
     const $ = parse(woodcut.render(h(woodcut.components.WoodcutStage, {worldWidth, worldHeight})));
     assert.equal($('svg').attr('width'), String(worldWidth ?? 1080));

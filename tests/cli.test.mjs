@@ -25,14 +25,14 @@ test('parseInitArgs fails fast on missing topic, unknown style, or unknown flags
   assert.throws(() => preflightMusicArg('/non/existent/bgm.mp3'), /Music file not found/);
 });
 
-test('resolveStyleId maps all 20 canonical IDs, names and aliases', () => {
+test('resolveStyleId maps all 16 canonical IDs, names, merged aliases and rejects retired sand', () => {
   const names = {
-    chalkboard: '板书讲解', sand: '沙画', 'paper-collage': '纸艺拼贴',
-    guofeng: '水墨', 'shadow-puppet': '皮影戏', 'woodcut-print': '印刷质感',
+    chalkboard: '板书讲解', 'paper-collage': '纸艺拼贴',
+    guofeng: '水墨', 'shadow-puppet': '皮影戏',
     jojo: '硬派漫画', 'pixel-rpg': '像素风', 'cel-cartoon': '扁平图形',
-    'kinetic-type': '大字排版', 'sketch-plotter': '线稿图解', 'retro-crt': '复古电子',
-    anatomy: '结构解剖', 'math-field': '暗色科技', diorama: '微缩沙盘',
-    'archive-dossier': '卷宗', 'glass-product': '产品实演', 'noir-cinema': '黑白电影',
+    'kinetic-type': '大字排版', 'sketch-plotter': '线稿图解',
+    anatomy: '精密结构拆解', 'math-field': '暗色科技', diorama: '微缩沙盘',
+    'glass-product': '产品实演', 'noir-cinema': '黑白电影',
     'war-chronicle': '史图兵推', 'archival-parallax': '史画视差',
   };
   for (const [id, name] of Object.entries(names)) {
@@ -40,11 +40,16 @@ test('resolveStyleId maps all 20 canonical IDs, names and aliases', () => {
     assert.equal(resolveStyleId(name), id);
   }
   for (const [alias, id] of Object.entries({
-    print: 'woodcut-print', flat: 'cel-cartoon', sketch: 'sketch-plotter', 'dark-tech': 'math-field',
+    print: 'paper-collage', 'woodcut-print': 'paper-collage', '印刷质感': 'paper-collage',
+    'archive-dossier': 'archival-parallax', '卷宗': 'archival-parallax',
+    'retro-crt': 'glass-product', '复古电子': 'glass-product',
+    flat: 'cel-cartoon', sketch: 'sketch-plotter', 'dark-tech': 'math-field',
   })) {
     assert.equal(resolveStyleId(alias), id);
     assert.equal(parseInitArgs(['--topic', 'Alias test', '--style', alias]).style, id);
   }
+  assert.throws(() => resolveStyleId('sand'), /下架/);
+  assert.throws(() => resolveStyleId('沙画'), /下架/);
   assert.throws(() => resolveStyleId('nonexistent-legacy-style'), /Unknown style/);
 });
 
@@ -57,9 +62,17 @@ test('init scaffolds Film.tsx with A2V_SCAFFOLD_UNAUTHORED which scanSourceHygie
     assert.ok(fs.existsSync(res.filmJsonPath));
     const issues = scanSourceHygiene(filmDir);
     assert.ok(issues.some((m) => m.includes('A2V_SCAFFOLD_UNAUTHORED')));
+
+    const aliasOut = spawnSync(process.execPath, [
+      'scripts/a2v.mjs', 'init', '--topic', '别名测试', '--style', 'woodcut-print', '--slug', slug + '-alias', '--out', tmpOut + '-alias',
+    ], {cwd: REPO_ROOT, encoding: 'utf8'});
+    assert.equal(aliasOut.status, 0, aliasOut.stderr);
+    assert.match(aliasOut.stdout, /\[init\] style alias "woodcut-print" → paper-collage \(merged in v9\)/);
   } finally {
     fs.rmSync(tmpOut, {recursive: true, force: true});
+    fs.rmSync(tmpOut + '-alias', {recursive: true, force: true});
     fs.rmSync(filmDir, {recursive: true, force: true});
+    fs.rmSync(path.join(REPO_ROOT, 'template/src/films', `${slug}-alias__paper-collage`), {recursive: true, force: true});
   }
 });
 
@@ -74,10 +87,10 @@ test('components, resolved film roots and entries are checked before copying', a
     style: 'cel-cartoon',
     slug: 'safe',
     filmDir: 'template/src/demos/cel-cartoon',
-    entryFile: 'template/src/demos/sand/entry.tsx',
+    entryFile: 'template/src/demos/guofeng/entry.tsx',
   };
   assert.throws(() => resolveFilmInputs(film, tmp), /Entry outside/);
-  assert.throws(() => resolveFilmInputs({...film, filmDir: 'template/src/demos/sand'}, tmp), /authorized root/);
+  assert.throws(() => resolveFilmInputs({...film, filmDir: 'template/src/demos/guofeng'}, tmp), /authorized root/);
   fs.writeFileSync(path.join(tmp, 'film.json'), JSON.stringify({...film, style: 'unknown'}));
   assert.throws(() => resolveFilmContext(tmp), /Unknown style/);
 

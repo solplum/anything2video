@@ -11,7 +11,7 @@ import {createTempPublicDir, selectionIdentity, verifySelection} from '../script
 test('every implemented demo film renders deterministically across cold stills and a sequential warm page', async () => {
   const catalog = loadCatalog();
   const implemented = catalog.styles.filter((s) => s.implemented);
-  assert.equal(implemented.length, 20);
+  assert.equal(implemented.length, 16);
 
   for (const s of implemented) {
     const entryPath = path.join(REPO_ROOT, s.demoDir, 'entry.tsx');

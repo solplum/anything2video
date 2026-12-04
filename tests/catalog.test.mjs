@@ -7,19 +7,19 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {REPO_ROOT, STYLES, VALID_STYLE_IDS, loadCatalog, resolveStyleId} from '../scripts/lib/catalog.mjs';
 
-test('catalog v8 registers 20 styles across seven worlds and each has complete assets', () => {
+test('catalog v9 registers 16 styles across seven worlds and each has complete assets', () => {
   const catalog = loadCatalog();
   const expected = {
-    handcraft: ['chalkboard', 'sand', 'paper-collage'],
-    eastern: ['guofeng', 'shadow-puppet', 'woodcut-print'],
+    handcraft: ['chalkboard', 'paper-collage'],
+    eastern: ['guofeng', 'shadow-puppet'],
     'toon-game': ['jojo', 'pixel-rpg', 'cel-cartoon'],
-    'typo-retro': ['kinetic-type', 'sketch-plotter', 'retro-crt'],
+    'typo-retro': ['kinetic-type', 'sketch-plotter'],
     'engineering-3d': ['anatomy', 'math-field', 'diorama'],
-    'real-cinema': ['archive-dossier', 'glass-product', 'noir-cinema'],
+    'real-cinema': ['glass-product', 'noir-cinema'],
     'history-geo': ['war-chronicle', 'archival-parallax'],
   };
-  assert.equal(catalog.version, 8);
-  assert.equal(STYLES.length, 20);
+  assert.equal(catalog.version, 9);
+  assert.equal(STYLES.length, 16);
   assert.deepEqual(catalog.worlds.map(({id}) => id), Object.keys(expected));
   assert.deepEqual([...VALID_STYLE_IDS], Object.values(expected).flat());
   for (const [world, ids] of Object.entries(expected)) {
@@ -53,9 +53,11 @@ test('catalog v8 registers 20 styles across seven worlds and each has complete a
   }
 });
 
-test('legacy aliases resolve to canonical IDs with retired assets removed', () => {
+test('legacy and merged aliases resolve to canonical IDs with retired assets removed', () => {
   for (const [old, canonical] of Object.entries({
-    print: 'woodcut-print', flat: 'cel-cartoon', sketch: 'sketch-plotter', 'dark-tech': 'math-field',
+    print: 'paper-collage', 'woodcut-print': 'paper-collage',
+    'archive-dossier': 'archival-parallax', 'retro-crt': 'glass-product',
+    flat: 'cel-cartoon', sketch: 'sketch-plotter', 'dark-tech': 'math-field',
   })) {
     assert.equal(VALID_STYLE_IDS.has(old), false, old);
     assert.equal(resolveStyleId(old), canonical);
@@ -64,6 +66,13 @@ test('legacy aliases resolve to canonical IDs with retired assets removed', () =
       assert.equal(fs.existsSync(path.join(REPO_ROOT, retired)), false, retired);
     }
   }
+  assert.equal(VALID_STYLE_IDS.has('sand'), false);
+  for (const retired of ['styles/sand', 'template/src/styles/sand', 'template/src/demos/sand',
+    'samples/posters/sand.jpg', 'template/public/demo-audio/sand.mp3']) {
+    assert.equal(fs.existsSync(path.join(REPO_ROOT, retired)), false, retired);
+  }
+  assert.throws(() => resolveStyleId('sand'), /下架/);
+  assert.throws(() => resolveStyleId('沙画'), /下架/);
 });
 
 test('regenerating the catalog reproduces the published README and gallery', async (t) => {

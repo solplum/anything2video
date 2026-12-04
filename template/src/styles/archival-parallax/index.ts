@@ -12,3 +12,4 @@ export {
   type ArchivalPlaqueProps, type ArchivalQuoteStripProps, type ArchivalTextBlock, type ArchivalTextSound,
 } from './typography';
 export {ArchivalSubtitles, type ArchivalSubtitlesProps} from './ArchivalSubtitles';
+export * from './evidence';

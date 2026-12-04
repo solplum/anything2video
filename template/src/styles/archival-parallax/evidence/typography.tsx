@@ -2,7 +2,7 @@ import React from 'react';
 import {
   easeInOutCubic, FONT_MONO, FONT_SERIF, seg, useFilm,
   type ManifestBuilder, type TextBlock,
-} from '../../core';
+} from '../../../core';
 import {DOSSIER_COLORS as C} from './palette';
 
 type DossierTextProps = {

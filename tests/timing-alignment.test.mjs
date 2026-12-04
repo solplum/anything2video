@@ -92,7 +92,7 @@ test('FilmView provides the authored frame, physical elapsed time and resolved d
 test('CRT shutdown shows the bright dot one frame before the only dim dot', () => {
   let f = 99;
   const react = templateRequire('react');
-  const {CrtMonitorStage} = loadTemplate('styles/retro-crt/crtMonitor.tsx', {
+  const {CrtMonitorStage} = loadTemplate('styles/glass-product/terminal/crtMonitor.tsx', {
     react: {...react, useContext: () => ({frame: f, timeline})},
   });
   const render = templateRequire('react-dom/server').renderToStaticMarkup;

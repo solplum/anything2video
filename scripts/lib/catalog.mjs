@@ -42,17 +42,37 @@ export function topicSlug(topic) {
   return ascii ? `${ascii}-${h}` : `topic-${h}`;
 }
 
-export function resolveStyleId(input) {
-  const styles = loadCatalog().styles;
+export function resolveStyleInfo(input) {
+  const catalog = loadCatalog();
+  const styles = catalog.styles;
   if (typeof input !== 'string' || !input.trim()) {
     throw new Error(`Style is required; choose one of: ${styles.map((s) => `${s.id}(${s.name})`).join(', ')}`);
   }
   const q = input.trim().toLowerCase();
+  const retired = catalog.retired ?? {};
+  for (const [rid, info] of Object.entries(retired)) {
+    const rAliases = [rid, info.name, ...(info.aliases ?? [])].map((x) => String(x).toLowerCase());
+    if (rAliases.includes(q)) {
+      const suggest = (info.suggest ?? []).join('、');
+      throw new Error(`${info.name ?? rid} (${rid}) 已在 v9 下架（${info.reason}），可改用：${suggest}`);
+    }
+  }
   for (const s of styles) {
-    if (s.id.toLowerCase() === q || s.name.toLowerCase() === q) return s.id;
-    if (Array.isArray(s.aliases) && s.aliases.some((a) => a.toLowerCase() === q)) return s.id;
+    if (s.id.toLowerCase() === q || s.name.toLowerCase() === q) {
+      return {id: s.id, mergedAlias: false};
+    }
+    if (Array.isArray(s.mergedAliases) && s.mergedAliases.some((a) => a.toLowerCase() === q)) {
+      return {id: s.id, mergedAlias: true};
+    }
+    if (Array.isArray(s.aliases) && s.aliases.some((a) => a.toLowerCase() === q)) {
+      return {id: s.id, mergedAlias: false};
+    }
   }
   throw new Error(`Unknown style "${input}"; choose one of: ${styles.map((s) => `${s.id}(${s.name})`).join(', ')}`);
+}
+
+export function resolveStyleId(input) {
+  return resolveStyleInfo(input).id;
 }
 
 export function getStyleMeta(id) {

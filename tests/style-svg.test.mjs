@@ -33,12 +33,10 @@ const props = {
 };
 
 for (const [entry, names] of [
-  ['woodcut-print/moves', ['CarvedBlockReveal', 'InkBrayerWipe']],
+  ['paper-collage/print/moves', ['CarvedBlockReveal', 'InkBrayerWipe']],
   ['guofeng/moves', ['ScrollUnroll', 'DryBrushConnector']],
-  ['sand/moves', ['PalmSweep', 'SandPour', 'SandBlow']],
   ['chalkboard/moves', ['WriteWipeRewrite']],
   ['guofeng/brushStroke', ['InkBrushText']],
-  ['sand/sandStroke', ['FingerTraceText']],
   ['chalkboard/chalkStroke', ['ChalkText']],
 ]) {
   test(entry + ' keeps mounted instances and local references independent', () => {
@@ -138,31 +136,10 @@ test('brush masks contain axial and diagonal strokes at displaced origins', () =
   }
 });
 
-test('sand path reveals normalize approximate lengths and finish without a dash mask', () => {
-  const {components, film, render} = styleFixture('sand/sandStroke.tsx');
-  const outline = 'M580 250L1340 250L1012 560L1012 615L1280 790L640 790L908 615L908 560Z';
-  const length = 2850;
-  for (const compound of [true, false]) {
-    for (const frame of [50, 100]) {
-      film.frame = frame;
-      const d = compound ? outline + 'M0 0L100 100' : outline;
-      const $ = parse(render(h('svg', {}, h(components.FingerTracePath, {...props, startFrame: 0, d, length}))));
-      const paths = $('path').toArray();
-      assert.equal(paths.length, 3);
-      for (const {attribs} of paths) {
-        const dash = compound ? length + 20 : 1;
-        assert.equal(attribs['stroke-dasharray'], frame === 100 ? undefined : String(dash));
-        assert.equal(attribs['stroke-dashoffset'], frame === 100 ? undefined : String(dash / 2));
-        if (frame < 100) assert.equal(attribs.pathLength, compound ? undefined : '1');
-      }
-    }
-  }
-});
-
-test('Chromium paints independent woodcut clips, plotter and brush strokes, and the completed sand edge', async (t) => {
+test('Chromium paints independent woodcut clips, and plotter and brush strokes', async (t) => {
   const {stylePixels} = await import('./fixtures/style-render.mjs');
   const paint = await stylePixels(t, 480, 240);
-  const wood = styleFixture('woodcut-print/moves.tsx', {frame: 50});
+  const wood = styleFixture('paper-collage/print/moves.tsx', {frame: 50});
   const carve = (x, endFrame) => h(wood.components.CarvedBlockReveal,
     {...props, x, startFrame: 0, endFrame, cuts: 0, d: 'M0 0H200V100H0Z', ink: '#ff0000'});
   const pair = () => wood.render(h('svg', {width: 480, height: 240}, carve(10, 100), carve(250, 200)));
@@ -192,21 +169,4 @@ test('Chromium paints independent woodcut clips, plotter and brush strokes, and 
   assert.ok(ink.at(25, 40)[0] < 180);
   assert.deepEqual(ink.at(37, 45), [255, 255, 255]);
   for (let y = 50; y < 192; y++) assert.ok([307, 308, 309, 310, 311, 312, 313].some((x) => ink.at(x, y)[0] < 175));
-
-  const sand = styleFixture('sand/sandStroke.tsx');
-  const draw = (frame) => {
-    sand.film.frame = frame;
-    return sand.render(h('svg', {width: 480, height: 240, viewBox: '550 210 840 620'},
-      h(sand.components.FingerTracePath, {
-        ...props, d: 'M580 250L1340 250L1012 560L1012 615L1280 790L640 790L908 615L908 560Z',
-        length: 2850, dashed: false,
-      })
-    ));
-  };
-  const full = draw(100);
-  const reference = full.replace(/ stroke-dash(?:array|offset)="[^"]*"/g, '');
-  const pixels = (await paint(reference)).bytes;
-  assert.ok(pixels.some((v) => v < 190));
-  assert.deepEqual((await paint(full)).bytes, pixels);
-  assert.notDeepEqual((await paint(draw(50))).bytes, pixels);
 });

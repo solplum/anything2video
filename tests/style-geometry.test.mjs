@@ -37,9 +37,8 @@ for (const [entry, name] of [
   ['cel-cartoon/typography', 'emitCelTextEvents'],
   ['guofeng/brushStroke', 'emitBrushLineEvents'],
   ['paper-collage/typography', 'emitCollageTextEvents'],
-  ['woodcut-print/typography', 'emitWoodcutTextEvents'],
-  ['retro-crt/moves', 'emitCrtTextEvents'],
-  ['sand/sandStroke', 'emitSandLineEvents'],
+  ['paper-collage/print/typography', 'emitWoodcutTextEvents'],
+  ['glass-product/terminal/moves', 'emitCrtTextEvents'],
   ['sketch-plotter/typography', 'emitPlotterTextEvents'],
 ]) {
   test(name + ' encloses all four corners under rotation', () => {
@@ -75,7 +74,7 @@ for (const [entry, name] of [
 }
 
 test('CRT border and camera layer cancel at the screen origin', () => {
-  const {components, render} = styleFixture('retro-crt/crtMonitor.tsx');
+  const {components, render} = styleFixture('glass-product/terminal/crtMonitor.tsx');
   const $ = parse(render(h(components.CrtMonitorStage, {}, h('span', {id: 'mark'}))));
   const layer = $('#mark').parent();
   const glass = layer.parent().attr('style');

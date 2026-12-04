@@ -13,7 +13,7 @@ from foley import _synth_event, synthesize_foley, SR
 
 V8_SOUNDS = {
     'shadow-puppet': 'gong_hit wood_clack drum_roll screen_rustle',
-    'woodcut-print': 'wood_carve press_stamp ink_roll',
+    'paper-collage': 'wood_carve press_stamp ink_roll',
     'jojo': 'manga_slam speed_whoosh freeze_sting menacing_rumble',
     'pixel-rpg': 'chip_blip chip_confirm chip_levelup chip_damage chip_step',
     'cel-cartoon': 'boing pop_stretch zip_pan',
@@ -21,11 +21,11 @@ V8_SOUNDS = {
     'anatomy': 'metal_click servo_slide caliper_lock xray_hum',
     'math-field': 'harmonic_ping grid_morph pulse_tone',
     'diorama': 'clay_settle camera_shutter mini_pop turntable_whir',
-    'archive-dossier': 'folder_open pin_tack yarn_pull marker_sweep typewriter_clack',
     'glass-product': 'glass_tap ui_whoosh cursor_click code_type',
     'noir-cinema': 'projector_reel shutter_snap noir_sting rain_ambience',
     'war-chronicle': 'war_drum horn_call hoof_beats map_unroll',
     'archival-parallax': 'parchment_turn wax_seal archival_swell camera_focus',
+    'archival-parallax-evidence': 'folder_open pin_tack yarn_pull marker_sweep typewriter_clack',
 }
 
 

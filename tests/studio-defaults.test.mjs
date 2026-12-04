@@ -24,14 +24,14 @@ function studioAssets(t) {
   return requests;
 }
 
-test('all 20 catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
+test('all 16 catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
   studioAssets(t);
   const {Root} = loadTemplate('Root.tsx');
   const demos = Root({}).props.children.map((element) => element.type(element.props).props);
   const ids = loadCatalog()
     .styles.filter((s) => s.implemented)
     .map((s) => s.id);
-  assert.equal(new Set(demos.map((d) => d.id)).size, 20);
+  assert.equal(new Set(demos.map((d) => d.id)).size, 16);
   assert.deepEqual(
     demos.map((d) => d.id),
     ids
@@ -107,9 +107,7 @@ test('metadata requests only drawn Hanzi, including decorative lines and seals',
   const styleText = {
     chalkboard: '倒推看看每次减拿去量步长无商乘法逆运算解任意数穷多意义',
     guofeng: '清明何以总在公历阴日转慢农时唯认太阳冷暖不按月相黄道一节气纯正合定无中置闰',
-    sand: '水钟前快后慢沙漏始终匀速水压直抵底端沙粒满是摩擦微拱锁死压强顶部无关恒定微区航海只恒压恒流分毫不差',
     'sketch-plotter': '两轴画圆直对比等角投影微步逼近进成星空滑架交点拐出斜线起初竖多顶端横粗台阶平整闭环双轨道',
-    'woodcut-print': '',
   };
   for (const el of Root({}).props.children) {
     const demo = el.type(el.props).props;
@@ -164,7 +162,7 @@ test('resolved glyph data draws the authored scenes at the start, middle and end
   }
 });
 
-test('chalk and sand keep settled lettering on the visible board for the entire reading window', async (t) => {
+test('chalk keeps settled lettering on the visible board for the entire reading window', async (t) => {
   studioAssets(t);
   const {layoutStrokeLine, projectRectToScreen} = loadTemplate('core/index.ts');
   const React = templateRequire('react');
@@ -179,7 +177,6 @@ test('chalk and sand keep settled lettering on the visible board for the entire 
   });
   const holds = {
     chalkboard: [['倒推看看', 198, 254], ['无商!', 750, 795], ['无解!', 1055, 1100], ['无穷多解!', 1298, 1356]],
-    sand: [['始终匀速', 266, 322]],
   };
 
   function descendants(element) {
@@ -206,19 +203,15 @@ test('chalk and sand keep settled lettering on the visible board for the entire 
         const {box} = layoutStrokeLine(text, {...label, hanziData: props.hanziData});
         const [x0, y0, x1, y1] = projectRectToScreen(box, cam);
         assert.ok(x0 >= 0 && y0 >= 0 && x1 <= 1920 && y1 <= 910, text + ' at ' + frame);
-        if (demo.id === 'sand') {
-          assert.ok(!nodes.some((n) => n.type.name === 'SandPour' && n.props.startFrame <= frame));
-        } else {
-          const panel = nodes.find((n) => n.props.frontContent).props;
-          if (text === '无解!') assert.ok(frame >= panel.slideEnd && panel.slideDistance <= -panel.panelWidth);
-          if (text === '倒推看看' || text === '无商!') assert.ok(frame <= panel.slideStart);
-        }
+        const panel = nodes.find((n) => n.props.frontContent).props;
+        if (text === '无解!') assert.ok(frame >= panel.slideEnd && panel.slideDistance <= -panel.panelWidth);
+        if (text === '倒推看看' || text === '无商!') assert.ok(frame <= panel.slideStart);
       }
     }
   }
 });
 
-test('Chromium registers and selects all 20 aggregate compositions with the Studio public directory', async (t) => {
+test('Chromium registers and selects all 16 aggregate compositions with the Studio public directory', async (t) => {
   const {resolveBrowserExecutable} = await import('../scripts/lib/remotion-host.mjs');
   const browserExecutable = await resolveBrowserExecutable();
   const renderer = templateRequire('@remotion/renderer');
@@ -234,7 +227,7 @@ test('Chromium registers and selects all 20 aggregate compositions with the Stud
   });
   t.after(() => fs.rmSync(serveUrl, {recursive: true, force: true}));
   const all = await renderer.getCompositions(serveUrl, {inputProps: {}, puppeteerInstance: browser, browserExecutable, chromiumOptions});
-  assert.equal(new Set(all.map(({id}) => id)).size, 20);
+  assert.equal(new Set(all.map(({id}) => id)).size, 16);
   for (const composition of all) {
     const {id, props, durationInFrames} = composition;
     assert.equal(id, props.style);

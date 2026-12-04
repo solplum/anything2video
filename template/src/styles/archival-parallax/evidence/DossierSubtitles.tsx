@@ -1,5 +1,5 @@
 import React from 'react';
-import {FONT_SERIF, Subtitles, type SubtitleTheme} from '../../core';
+import {FONT_SERIF, Subtitles, type SubtitleTheme} from '../../../core';
 import {DOSSIER_COLORS as C} from './palette';
 
 export const DossierSubtitles: React.FC<Pick<SubtitleTheme, 'highlights' | 'emphasis'>> = (props) => (

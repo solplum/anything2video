@@ -10,7 +10,7 @@ import {
   useFilm,
   projectRectToScreen,
   type CameraState,
-} from '../../core';
+} from '../../../core';
 import {CRT_COLORS, resolveCrtColor, type CrtToneKey} from './palette';
 
 export function emitCrtTextEvents(

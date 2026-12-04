@@ -7,3 +7,5 @@ export const WOODCUT_COLORS = {
   ochre: '#d97706',
   lead: '#4e4840',
 } as const;
+
+export const PRINT_COLORS = WOODCUT_COLORS;

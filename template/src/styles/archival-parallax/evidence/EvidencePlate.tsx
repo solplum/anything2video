@@ -1,6 +1,6 @@
 import React from 'react';
 import {Img, staticFile} from 'remotion';
-import {useFilm, type CameraState} from '../../core';
+import {useFilm, type CameraState} from '../../../core';
 import {DOSSIER_COLORS as C} from './palette';
 import type {DossierPoint} from './moves';
 

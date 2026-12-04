@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeInOutCubic, easeOutCubic, seg, useFilm, type ManifestBuilder} from '../../core';
+import {easeInOutCubic, easeOutCubic, seg, useFilm, type ManifestBuilder} from '../../../core';
 import {DOSSIER_COLORS as C} from './palette';
 
 export type DossierPoint = {x: number; y: number};

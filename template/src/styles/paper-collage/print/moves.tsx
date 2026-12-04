@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeInOutCubic, easeOutQuint, hashSeed, jitter, seg, useFilm, type ManifestBuilder} from '../../core';
+import {easeInOutCubic, easeOutQuint, hashSeed, jitter, seg, useFilm, type ManifestBuilder} from '../../../core';
 import {WOODCUT_COLORS as colors} from './palette';
 
 interface PressFrames {

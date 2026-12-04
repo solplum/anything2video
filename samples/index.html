@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>anything2video v8 · 风格展廊</title>
+  <title>anything2video v9 · 风格展廊</title>
   <style>
 
     body { margin: 0 auto; max-width: 1520px; padding: clamp(16px, 4vw, 40px); font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; background: #0d1017; color: #eef2f7; }
@@ -31,13 +31,13 @@
   </style>
 </head>
 <body>
-  <h1>anything2video v8 · 风格展廊</h1>
-  <p class="sub">7 个视觉世界 · 20 种风格</p>
+  <h1>anything2video v9 · 风格展廊</h1>
+  <p class="sub">7 个视觉世界 · 16 种风格</p>
   <aside class="studio">
-    <strong>零密钥 Remotion Studio 试看</strong>。安装模板依赖后，在仓库根目录运行以下命令，即可播放全部 20 部自带音频的示范片。
+    <strong>零密钥 Remotion Studio 试看</strong>。安装模板依赖后，在仓库根目录运行以下命令，即可播放全部 16 部自带音频的示范片。
     <code>npm --prefix template run studio</code>
   </aside>
-  <nav class="filters" aria-label="视觉世界"><button type="button" data-world-filter="all" aria-pressed="true">全部</button><button type="button" data-world-filter="handcraft" aria-pressed="false">手造物理介质</button><button type="button" data-world-filter="eastern" aria-pressed="false">东方美学与戏影</button><button type="button" data-world-filter="toon-game" aria-pressed="false">漫画、动画与游戏世界</button><button type="button" data-world-filter="typo-retro" aria-pressed="false">平面排版与复古电子</button><button type="button" data-world-filter="engineering-3d" aria-pressed="false">精密工程、理科与 3D 实体</button><button type="button" data-world-filter="real-cinema" aria-pressed="false">真实媒介、档案与电影叙事</button><button type="button" data-world-filter="history-geo" aria-pressed="false">历史与地缘叙事</button></nav>
+  <nav class="filters" aria-label="视觉世界"><button type="button" data-world-filter="all" aria-pressed="true">全部</button><button type="button" data-world-filter="handcraft" aria-pressed="false">手造物理介质</button><button type="button" data-world-filter="eastern" aria-pressed="false">东方美学与戏影</button><button type="button" data-world-filter="toon-game" aria-pressed="false">漫画、动画与游戏世界</button><button type="button" data-world-filter="typo-retro" aria-pressed="false">平面排版与精密制图</button><button type="button" data-world-filter="engineering-3d" aria-pressed="false">精密工程、理科与 3D 实体</button><button type="button" data-world-filter="real-cinema" aria-pressed="false">真实媒介与电影叙事</button><button type="button" data-world-filter="history-geo" aria-pressed="false">历史与地缘叙事</button></nav>
   <main class="grid">
     <article class="card" data-world="handcraft">
       <img src="./posters/chalkboard.jpg" alt="板书讲解 示范片海报" loading="lazy" />
@@ -48,19 +48,11 @@
       <a href="../styles/chalkboard/STYLE.md">STYLE.md</a>
     </article>
     <article class="card" data-world="handcraft">
-      <img src="./posters/sand.jpg" alt="沙画 示范片海报" loading="lazy" />
-      <div class="head"><h2>沙画</h2> <code>sand</code></div>
-      <div class="badges"><span class="badge">手造物理介质</span></div>
-      <p>背光暖沙盘贯穿全片，从沙里抹出透光负形、沙纹涟漪与颗粒边缘并被掌扫或倒沙改写</p>
-      <p class="aliases">别名 沙画、指尖沙画、sand-sweep</p>
-      <a href="../styles/sand/STYLE.md">STYLE.md</a>
-    </article>
-    <article class="card" data-world="handcraft">
       <img src="./posters/paper-collage.jpg" alt="纸艺拼贴 示范片海报" loading="lazy" />
       <div class="head"><h2>纸艺拼贴</h2> <code>paper-collage</code></div>
       <div class="badges"><span class="badge">手造物理介质</span></div>
-      <p>多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头</p>
-      <p class="aliases">别名 纸艺、拼贴、手作拼贴、剪纸、paper</p>
+      <p>多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头（内置版画套印皮肤）</p>
+      <p class="aliases">别名 纸艺、拼贴、手作拼贴、剪纸、paper、woodcut-print、print、版画、木刻、活字、印刷、印刷质感、报纸、套色印刷、孔版、swiss-print、riso</p>
       <a href="../styles/paper-collage/STYLE.md">STYLE.md</a>
     </article>
     <article class="card" data-world="eastern">
@@ -78,14 +70,6 @@
       <p>暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音</p>
       <p class="aliases">别名 皮影、皮影戏、shadow、puppet</p>
       <a href="../styles/shadow-puppet/STYLE.md">STYLE.md</a>
-    </article>
-    <article class="card" data-world="eastern">
-      <img src="./posters/woodcut-print.jpg" alt="版画活字 示范片海报" loading="lazy" />
-      <div class="head"><h2>版画活字</h2> <code>woodcut-print</code></div>
-      <div class="badges"><span class="badge">东方美学与戏影</span></div>
-      <p>高反差木刻雕版、Risograph 错版套印、粗网点插画与重压铅字活字块滚筒印制</p>
-      <p class="aliases">别名 print、版画、木刻、活字、印刷、印刷质感、报纸、套色印刷、孔版、swiss-print、riso</p>
-      <a href="../styles/woodcut-print/STYLE.md">STYLE.md</a>
     </article>
     <article class="card" data-world="toon-game">
       <img src="./posters/jojo.jpg" alt="硬派漫画 示范片海报" loading="lazy" />
@@ -114,7 +98,7 @@
     <article class="card" data-world="typo-retro">
       <img src="./posters/kinetic-type.jpg" alt="重音大字 示范片海报" loading="lazy" />
       <div class="head"><h2>重音大字</h2> <code>kinetic-type</code></div>
-      <div class="badges"><span class="badge">平面排版与复古电子</span></div>
+      <div class="badges"><span class="badge">平面排版与精密制图</span></div>
       <p>字就是演员：米白黑朱红三色硬切推页，静态节拍卡点砸入、穿字母内孔与色带推屏</p>
       <p class="aliases">别名 大字、大字排版、动态排版、节奏大字、kinetic</p>
       <a href="../styles/kinetic-type/STYLE.md">STYLE.md</a>
@@ -122,25 +106,17 @@
     <article class="card" data-world="typo-retro">
       <img src="./posters/sketch-plotter.jpg" alt="精密线稿 示范片海报" loading="lazy" />
       <div class="head"><h2>精密线稿</h2> <code>sketch-plotter</code></div>
-      <div class="badges"><span class="badge">平面排版与复古电子</span></div>
+      <div class="badges"><span class="badge">平面排版与精密制图</span></div>
       <p>方格制图纸单线生长、机械绘图仪步进轨迹、荧光笔透明批注与精密引线尺寸标注</p>
       <p class="aliases">别名 sketch、线稿、线稿图解、手绘线稿、工程蓝图、蓝图、图纸、绘图仪、line-art、hairline</p>
       <a href="../styles/sketch-plotter/STYLE.md">STYLE.md</a>
     </article>
-    <article class="card" data-world="typo-retro">
-      <img src="./posters/retro-crt.jpg" alt="复古终端 示范片海报" loading="lazy" />
-      <div class="head"><h2>复古终端</h2> <code>retro-crt</code></div>
-      <div class="badges"><span class="badge">平面排版与复古电子</span></div>
-      <p>CRT 自检开机、光标敲入、示波器余辉波形、扫描线磷光与消磁故障转场</p>
-      <p class="aliases">别名 复古、复古电子、终端、CRT、示波器、赛博复古、crt-terminal</p>
-      <a href="../styles/retro-crt/STYLE.md">STYLE.md</a>
-    </article>
     <article class="card" data-world="engineering-3d">
-      <img src="./posters/anatomy.jpg" alt="结构解剖 示范片海报" loading="lazy" />
-      <div class="head"><h2>结构解剖</h2> <code>anatomy</code></div>
+      <img src="./posters/anatomy.jpg" alt="精密结构拆解 示范片海报" loading="lazy" />
+      <div class="head"><h2>精密结构拆解</h2> <code>anatomy</code></div>
       <div class="badges"><span class="badge">精密工程、理科与 3D 实体</span><span class="badge">3D</span></div>
       <p>Remotion + Three.js 精密 3D 剖视与轴向爆炸分解，游标卡尺读数、局部透视高光与工程引线</p>
-      <p class="aliases">别名 解剖、结构解剖、3D解剖、剖视、爆炸图、cutaway、exploded</p>
+      <p class="aliases">别名 解剖、结构解剖、3D解剖、剖视、爆炸图、机械结构、结构拆解、cutaway、exploded</p>
       <a href="../styles/anatomy/STYLE.md">STYLE.md</a>
     </article>
     <article class="card" data-world="engineering-3d">
@@ -160,25 +136,17 @@
       <a href="../styles/diorama/STYLE.md">STYLE.md</a>
     </article>
     <article class="card" data-world="real-cinema">
-      <img src="./posters/archive-dossier.jpg" alt="档案调查 示范片海报" loading="lazy" />
-      <div class="head"><h2>档案调查</h2> <code>archive-dossier</code></div>
-      <div class="badges"><span class="badge">真实媒介、档案与电影叙事</span></div>
-      <p>档案袋掀开、地图推拉、红线证据软木板、荧光条扫过引文与时间码，支持嵌入真实论文与截图</p>
-      <p class="aliases">别名 档案、调查、红线墙、纪录片、卷宗、dossier、archive、investigative</p>
-      <a href="../styles/archive-dossier/STYLE.md">STYLE.md</a>
-    </article>
-    <article class="card" data-world="real-cinema">
       <img src="./posters/glass-product.jpg" alt="产品实演 示范片海报" loading="lazy" />
       <div class="head"><h2>产品实演</h2> <code>glass-product</code></div>
-      <div class="badges"><span class="badge">真实媒介、档案与电影叙事</span></div>
-      <p>光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与仓库代码</p>
-      <p class="aliases">别名 产品、产品实演、玻璃、演示、UI演示、代码演示、glass、product、demo</p>
+      <div class="badges"><span class="badge">真实媒介与电影叙事</span></div>
+      <p>光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤</p>
+      <p class="aliases">别名 产品、产品实演、玻璃、演示、UI演示、代码演示、glass、product、demo、retro-crt、复古、复古电子、终端、CRT、示波器、赛博复古、crt-terminal</p>
       <a href="../styles/glass-product/STYLE.md">STYLE.md</a>
     </article>
     <article class="card" data-world="real-cinema">
       <img src="./posters/noir-cinema.jpg" alt="胶片电影 示范片海报" loading="lazy" />
       <div class="head"><h2>胶片电影</h2> <code>noir-cinema</code></div>
-      <div class="badges"><span class="badge">真实媒介、档案与电影叙事</span></div>
+      <div class="badges"><span class="badge">真实媒介与电影叙事</span></div>
       <p>高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑</p>
       <p class="aliases">别名 电影、胶片、黑色电影、黑白电影、默片、noir、cinema、film</p>
       <a href="../styles/noir-cinema/STYLE.md">STYLE.md</a>
@@ -195,8 +163,8 @@
       <img src="./posters/archival-parallax.jpg" alt="史画视差 示范片海报" loading="lazy" />
       <div class="head"><h2>史画视差</h2> <code>archival-parallax</code></div>
       <div class="badges"><span class="badge">历史与地缘叙事</span></div>
-      <p>2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉、局部聚光批注与真实古画承接</p>
-      <p class="aliases">别名 史画、视差、古画视差、老照片、2.5D、历史纪录片、立绘、parallax、archival</p>
+      <p>2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景</p>
+      <p class="aliases">别名 史画、视差、古画视差、老照片、2.5D、历史纪录片、立绘、parallax、archival、archive-dossier、档案、调查、红线墙、纪录片、卷宗、dossier、archive、investigative</p>
       <a href="../styles/archival-parallax/STYLE.md">STYLE.md</a>
     </article>
   </main>

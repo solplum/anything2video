@@ -9,7 +9,6 @@ const data = Object.fromEntries(
   Array.from('水钟何', (ch) => [ch, templateRequire('hanzi-writer-data/' + ch + '.json')])
 );
 const styles = [
-  ['sand/sandStroke', 'FingerTraceText'],
   ['chalkboard/chalkStroke', 'ChalkText'],
   ['guofeng/brushStroke', 'InkBrushText'],
   ['sketch-plotter/typography', 'PlotterStrokeLine'],
@@ -87,7 +86,7 @@ for (const [entry, name] of styles) {
   });
 }
 
-test('the second sand glyph in 水钟 begins on authored frame 63', () => {
+test('the second glyph in 水钟 begins on authored frame 63', () => {
   const items = layoutStrokeLine('水钟', {x: 0, y: 0, size: 100, hanziData: data}).items;
   assert.deepEqual(
     handwritingSchedule(items, 48, 94).map((c) => c.onset),
@@ -104,7 +103,7 @@ test('film metadata loads declared and decorative glyphs once and emits sounds o
     return Response.json(templateRequire('hanzi-writer-data/' + glyph + '.json'));
   });
   const timeline = {fps: 30, totalFrames: 120, beats: [], sentences: []};
-  const names = ['emitSandLineEvents', 'emitChalkLineEvents', 'emitBrushLineEvents', 'emitPlotterLineEvents'];
+  const names = ['emitChalkLineEvents', 'emitBrushLineEvents', 'emitPlotterLineEvents'];
   for (const [i, [entry, name]] of styles.entries()) {
     const emit = loadTemplate('styles/' + entry + '.tsx')[names[i]];
     const vertical = name === 'InkBrushText';

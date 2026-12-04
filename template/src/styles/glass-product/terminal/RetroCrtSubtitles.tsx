@@ -1,5 +1,5 @@
 import React from 'react';
-import {FONT_SANS, Subtitles} from '../../core';
+import {FONT_SANS, Subtitles} from '../../../core';
 import {CRT_COLORS} from './palette';
 
 export const RetroCrtSubtitles: React.FC<{

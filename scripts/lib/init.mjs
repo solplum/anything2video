@@ -1,7 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta, resolveStyleId, topicSlug} from './catalog.mjs';
+import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta, resolveStyleInfo, topicSlug} from './catalog.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
@@ -61,7 +61,7 @@ export function parseInitArgs(argv) {
   if (args.imageProvider !== null) args.allowAiImages = true;
   const namedDiorama = args.style?.trim().toLowerCase() === 'diorama';
   if (args.engine === 'blender' && namedDiorama) ensureBlender();
-  args.style = resolveStyleId(args.style);
+  args.style = resolveStyleInfo(args.style).id;
   if (args.engine === 'blender') {
     if (args.style !== 'diorama') throw new Error('--engine blender requires --style diorama');
     if (!namedDiorama) ensureBlender();
@@ -89,6 +89,9 @@ export function preflightMusicArg(musicArg) {
 }
 
 export function runInit(argv) {
+  const rawStyleIdx = argv.indexOf('--style');
+  const rawStyle = rawStyleIdx >= 0 ? argv[rawStyleIdx + 1] : null;
+  const resolvedStyle = rawStyle ? resolveStyleInfo(rawStyle) : null;
   const args = parseInitArgs(argv);
   const music = preflightMusicArg(args.music);
 
@@ -188,6 +191,9 @@ ${args.aspect === '9:16' ? "  defaultAspect: '9:16',\n" : ''}  buildManifest: ()
   );
 
   console.log(`[init] film=${filmJsonPath}`);
+  if (resolvedStyle?.mergedAlias) {
+    console.log(`[init] style alias "${rawStyle}" → ${args.style} (merged in v9)`);
+  }
   console.log(`[init] src=${filmTsxPath}`);
   return {filmJsonPath, filmConfig, filmDir};
 }

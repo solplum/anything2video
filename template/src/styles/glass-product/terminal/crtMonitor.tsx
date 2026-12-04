@@ -7,7 +7,7 @@ import {
   easeOutExpo,
   useFilm,
   type CameraState,
-} from '../../core';
+} from '../../../core';
 import {CRT_COLORS} from './palette';
 
 export const CrtMonitorStage: React.FC<{

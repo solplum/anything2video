@@ -1,5 +1,5 @@
 import React from 'react';
-import {FONT_SERIF, Subtitles, useFilm, type SubtitleTheme} from '../../core';
+import {FONT_SERIF, Subtitles, useFilm, type SubtitleTheme} from '../../../core';
 import {WOODCUT_COLORS as colors} from './palette';
 
 export const WoodcutSubtitles: React.FC<Pick<SubtitleTheme, 'highlights' | 'emphasis'>> = (props) => {

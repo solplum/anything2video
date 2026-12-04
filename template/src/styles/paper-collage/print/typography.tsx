@@ -1,5 +1,5 @@
 import React from 'react';
-import {FONT_SERIF, easeInCubic, seg, useFilm, worldToScreen, type CameraState, type ManifestBuilder} from '../../core';
+import {FONT_SERIF, easeInCubic, seg, useFilm, worldToScreen, type CameraState, type ManifestBuilder} from '../../../core';
 import {WOODCUT_COLORS as colors} from './palette';
 
 interface SlugFace {

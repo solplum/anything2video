@@ -10,17 +10,6 @@
     "audioSha256": "23446bec3377c22fe641f32d4abbfa3c474427513da7596e1b61b3237022bca4",
     "eventsSha256": "e76ea5ec2d7ac56911eb2b9cf7ce5b7ee7343447ea020195fc31ec941b2b1842"
   },
-  "sand": {
-    "title": "沙漏为什么能均匀计时",
-    "frames": 1414,
-    "mark": "十八只",
-    "markFrame": 1244,
-    "events": 63,
-    "texts": 12,
-    "inputsSha256": "80875a7039c9c875a1212ddf387e86137002614c19cc27737a4f337df8681513",
-    "audioSha256": "9303dbd48308d7cffc84a4ee41a617f727378340813d9b07a084bbdf46d3b37e",
-    "eventsSha256": "46c422a28fdac78dcb67a64a6b13398016961dab3291b36321712e665e4615bb"
-  },
   "paper-collage": {
     "title": "冰箱是如何把热搬出屋外的",
     "frames": 1389,
@@ -53,17 +42,6 @@
     "inputsSha256": "825990d91b0c4c34903c4a606555671385f4016fa27e89d7a5fe1b76f2f48b1c",
     "audioSha256": "a4e54d7ac182f2fec3ba714b9b75e66d41d43a1141b6c970bed6fc52a41e3598",
     "eventsSha256": "aad2d20c54624c3fe1293c67932747ee18379d60682a6253369f752212ff570c"
-  },
-  "woodcut-print": {
-    "title": "错位半毫米的印刷魔法",
-    "frames": 1697,
-    "mark": "凸显",
-    "markFrame": 895,
-    "events": 24,
-    "texts": 12,
-    "inputsSha256": "d358a8fcb0d7a4b7783795f0403707b58830d622f5a37a5e52754f598ae6dbdb",
-    "audioSha256": "3af573ffa63566019ceb666e92f51b4df075c61efd0acad32efccccd37231417",
-    "eventsSha256": "dcbb58ff7453620129ee8816939c3bc52e0311a6c6974f150642a453e1bce491"
   },
   "jojo": {
     "title": "背叛才是必胜解？",
@@ -120,17 +98,6 @@
     "audioSha256": "c8c0b4dfd20f4987e064598b769074d17f6e521542997a8a41db548b3c916dff",
     "eventsSha256": "713f77ea87c1f10fe4afa92fc1ed49604aab9109ccce829f14a3db31d30f38dc"
   },
-  "retro-crt": {
-    "title": "为什么计算机只认识 0 和 1",
-    "frames": 1439,
-    "mark": "晶体管",
-    "markFrame": 871,
-    "events": 33,
-    "texts": 10,
-    "inputsSha256": "654d8f9840b28c98f61a966bca65c3595cc331f09bd8f131b309be3d1fbb0b44",
-    "audioSha256": "253d07e91776938ea4ee1c307f496d5e52c368c5bfc454c9e676104e8ba7e0b8",
-    "eventsSha256": "f16e14366456d0f4499aa1176e05d6b3e87644f28c0b45bcd394c067811af02b"
-  },
   "anatomy": {
     "title": "擒纵轮如何锁住时间",
     "frames": 1626,
@@ -163,17 +130,6 @@
     "inputsSha256": "d5f922a884724a62c0136cc482e3851741d3a13e80e927abd60bd53038066577",
     "audioSha256": "8bf78bffdda6acc2131f402ca2d59ca64e786647d4527effe357d4d20c794e7a",
     "eventsSha256": "b965791f942eb53f8b70073717ad7b039019e300909a7feca2bd490387f4c3f4"
-  },
-  "archive-dossier": {
-    "title": "宽街水泵的红点密码",
-    "frames": 1648,
-    "mark": "济贫院",
-    "markFrame": 835,
-    "events": 32,
-    "texts": 12,
-    "inputsSha256": "f87f64b8e62237912cbd6cbb87249484a302078ed7bb77a2d9227ff592f3a8f3",
-    "audioSha256": "6bd8a41052d8302f0c88fc4e115d4b01045eedb713f30822573ded09fa384f2d",
-    "eventsSha256": "e9bbf351eecc495336dd81c83dd026fa5eabda4ef13549bad49d13f76727e1d2"
   },
   "glass-product": {
     "title": "网址回车后的100毫秒",

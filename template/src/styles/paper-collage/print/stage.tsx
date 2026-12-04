@@ -1,5 +1,5 @@
 import React from 'react';
-import {cameraCssTransform, useFilm, type CameraState} from '../../core';
+import {cameraCssTransform, useFilm, type CameraState} from '../../../core';
 import {WOODCUT_COLORS as colors} from './palette';
 
 interface WoodcutStageProps {

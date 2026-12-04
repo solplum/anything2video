@@ -57,23 +57,21 @@ node scripts/a2v.mjs doctor
 若需要用命令行分步制作、输出 9:16 竖屏或长片、导入 PDF 与 GitHub 仓库、接入云端配音，或按需安装 `pypdf`、`whisperx`、`librosa` 和 Blender，请阅读 [上手指南](docs/getting-started.md)。
 
 <!-- style-catalog:start -->
-## 7 个视觉世界 · 20 种风格
+## 7 个视觉世界 · 16 种风格
 
-### 手造物理介质（3 个）
+### 手造物理介质（2 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
 |---|---|---|---|---|
 | <img src="samples/posters/chalkboard.jpg" width="260" alt="板书讲解 预览"> | **板书讲解** | 教室深绿哑光黑板与真实粉笔笔顺书写，粉笔尘爆、擦除重写与推拉板推进课堂推演 | `chalkboard` | [STYLE.md](styles/chalkboard/STYLE.md) |
-| <img src="samples/posters/sand.jpg" width="260" alt="沙画 预览"> | **沙画** | 背光暖沙盘贯穿全片，从沙里抹出透光负形、沙纹涟漪与颗粒边缘并被掌扫或倒沙改写 | `sand` | [STYLE.md](styles/sand/STYLE.md) |
-| <img src="samples/posters/paper-collage.jpg" width="260" alt="纸艺拼贴 预览"> | **纸艺拼贴** | 多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头 | `paper-collage` | [STYLE.md](styles/paper-collage/STYLE.md) |
+| <img src="samples/posters/paper-collage.jpg" width="260" alt="纸艺拼贴 预览"> | **纸艺拼贴** | 多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头（内置版画套印皮肤） | `paper-collage` | [STYLE.md](styles/paper-collage/STYLE.md) |
 
-### 东方美学与戏影（3 个）
+### 东方美学与戏影（2 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
 |---|---|---|---|---|
 | <img src="samples/posters/guofeng.jpg" width="260" alt="水墨国风 预览"> | **水墨国风** | 宣纸留白长卷横移，毛笔按笔顺含湿边晕染、水墨云团与朱砂印章定论 | `guofeng` | [STYLE.md](styles/guofeng/STYLE.md) |
 | <img src="samples/posters/shadow-puppet.jpg" width="260" alt="皮影戏台 预览"> | **皮影戏台** | 暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音 | `shadow-puppet` | [STYLE.md](styles/shadow-puppet/STYLE.md) |
-| <img src="samples/posters/woodcut-print.jpg" width="260" alt="版画活字 预览"> | **版画活字** | 高反差木刻雕版、Risograph 错版套印、粗网点插画与重压铅字活字块滚筒印制 | `woodcut-print` | [STYLE.md](styles/woodcut-print/STYLE.md) |
 
 ### 漫画、动画与游戏世界（3 个）
 
@@ -83,28 +81,26 @@ node scripts/a2v.mjs doctor
 | <img src="samples/posters/pixel-rpg.jpg" width="260" alt="像素游戏 预览"> | **像素游戏** | 16-bit 整数近邻缩放点阵、RPG 对话框、血条装备栏、战术走格寻路与 Chiptune 音效 | `pixel-rpg` | [STYLE.md](styles/pixel-rpg/STYLE.md) |
 | <img src="samples/posters/cel-cartoon.jpg" width="260" alt="赛璐璐科普 预览"> | **赛璐璐科普** | 手绘描边赛璐璐动画、十二法则挤压拉伸预备过冲、12fps 沸腾抖线与宏观微观缩放 | `cel-cartoon` | [STYLE.md](styles/cel-cartoon/STYLE.md) |
 
-### 平面排版与复古电子（3 个）
+### 平面排版与精密制图（2 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
 |---|---|---|---|---|
 | <img src="samples/posters/kinetic-type.jpg" width="260" alt="重音大字 预览"> | **重音大字** | 字就是演员：米白黑朱红三色硬切推页，静态节拍卡点砸入、穿字母内孔与色带推屏 | `kinetic-type` | [STYLE.md](styles/kinetic-type/STYLE.md) |
 | <img src="samples/posters/sketch-plotter.jpg" width="260" alt="精密线稿 预览"> | **精密线稿** | 方格制图纸单线生长、机械绘图仪步进轨迹、荧光笔透明批注与精密引线尺寸标注 | `sketch-plotter` | [STYLE.md](styles/sketch-plotter/STYLE.md) |
-| <img src="samples/posters/retro-crt.jpg" width="260" alt="复古终端 预览"> | **复古终端** | CRT 自检开机、光标敲入、示波器余辉波形、扫描线磷光与消磁故障转场 | `retro-crt` | [STYLE.md](styles/retro-crt/STYLE.md) |
 
 ### 精密工程、理科与 3D 实体（3 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
 |---|---|---|---|---|
-| <img src="samples/posters/anatomy.jpg" width="260" alt="结构解剖 预览"> | **结构解剖** | Remotion + Three.js 精密 3D 剖视与轴向爆炸分解，游标卡尺读数、局部透视高光与工程引线 | `anatomy` | [STYLE.md](styles/anatomy/STYLE.md) |
+| <img src="samples/posters/anatomy.jpg" width="260" alt="精密结构拆解 预览"> | **精密结构拆解** | Remotion + Three.js 精密 3D 剖视与轴向爆炸分解，游标卡尺读数、局部透视高光与工程引线 | `anatomy` | [STYLE.md](styles/anatomy/STYLE.md) |
 | <img src="samples/posters/math-field.jpg" width="260" alt="深空数理 预览"> | **深空数理** | 极净深空画布上的坐标网格形变、公式项平滑迁移与向量场、波形和概率分布实时演化 | `math-field` | [STYLE.md](styles/math-field/STYLE.md) |
 | <img src="samples/posters/diorama.jpg" width="260" alt="微缩沙盘 预览"> | **微缩沙盘** | Remotion + Three.js 移轴景深微缩模型世界，磨砂粘土与柔和顶光，可选 Blender 写实底片 | `diorama` | [STYLE.md](styles/diorama/STYLE.md) |
 
-### 真实媒介、档案与电影叙事（3 个）
+### 真实媒介与电影叙事（2 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
 |---|---|---|---|---|
-| <img src="samples/posters/archive-dossier.jpg" width="260" alt="档案调查 预览"> | **档案调查** | 档案袋掀开、地图推拉、红线证据软木板、荧光条扫过引文与时间码，支持嵌入真实论文与截图 | `archive-dossier` | [STYLE.md](styles/archive-dossier/STYLE.md) |
-| <img src="samples/posters/glass-product.jpg" width="260" alt="产品实演 预览"> | **产品实演** | 光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与仓库代码 | `glass-product` | [STYLE.md](styles/glass-product/STYLE.md) |
+| <img src="samples/posters/glass-product.jpg" width="260" alt="产品实演 预览"> | **产品实演** | 光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤 | `glass-product` | [STYLE.md](styles/glass-product/STYLE.md) |
 | <img src="samples/posters/noir-cinema.jpg" width="260" alt="胶片电影 预览"> | **胶片电影** | 高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑 | `noir-cinema` | [STYLE.md](styles/noir-cinema/STYLE.md) |
 
 ### 历史与地缘叙事（2 个）
@@ -112,7 +108,7 @@ node scripts/a2v.mjs doctor
 | 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
 |---|---|---|---|---|
 | <img src="samples/posters/war-chronicle.jpg" width="260" alt="史图兵推 预览"> | **史图兵推** | 离线矢量分层晕渲历史地图、对数抛物线飞掠镜头、Minard 兵力流向箭、战线推移与兵棋碰撞推演 | `war-chronicle` | [STYLE.md](styles/war-chronicle/STYLE.md) |
-| <img src="samples/posters/archival-parallax.jpg" width="260" alt="史画视差 预览"> | **史画视差** | 2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉、局部聚光批注与真实古画承接 | `archival-parallax` | [STYLE.md](styles/archival-parallax/STYLE.md) |
+| <img src="samples/posters/archival-parallax.jpg" width="260" alt="史画视差 预览"> | **史画视差** | 2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景 | `archival-parallax` | [STYLE.md](styles/archival-parallax/STYLE.md) |
 
 <!-- style-catalog:end -->
 

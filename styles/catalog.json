@@ -1,15 +1,23 @@
 {
-  "version": 8,
+  "version": 9,
+  "retired": {
+    "sand": {
+      "name": "沙画",
+      "aliases": ["沙画", "指尖沙画", "sand-sweep"],
+      "reason": "沙画程序化难以稳定还原背光沙台与真实颗粒透光质感，且适用题材较窄",
+      "suggest": ["paper-collage", "guofeng"]
+    }
+  },
   "worlds": [
     {
       "id": "handcraft",
       "name": "手造物理介质",
-      "description": "真实物理基底与手工痕迹：黑板粉笔、背光沙台与多层纸艺拼贴"
+      "description": "真实物理基底与手工痕迹：黑板粉笔与多层纸艺拼贴（含版画套印皮肤）"
     },
     {
       "id": "eastern",
       "name": "东方美学与戏影",
-      "description": "宣纸笔墨、皮影戏台光影与高反差木刻活字套印"
+      "description": "宣纸笔墨长卷与暖黄油纸背光皮影戏台光影"
     },
     {
       "id": "toon-game",
@@ -18,23 +26,23 @@
     },
     {
       "id": "typo-retro",
-      "name": "平面排版与复古电子",
-      "description": "重音大字节拍排版、机械绘图仪精密线稿与 CRT 复古终端"
+      "name": "平面排版与精密制图",
+      "description": "重音大字节拍排版与机械绘图仪精密线稿"
     },
     {
       "id": "engineering-3d",
       "name": "精密工程、理科与 3D 实体",
-      "description": "Three.js 精密 3D 解剖、深空数理场演化与移轴微缩沙盘"
+      "description": "Three.js 精密结构拆解、深空数理场演化与移轴微缩沙盘"
     },
     {
       "id": "real-cinema",
-      "name": "真实媒介、档案与电影叙事",
-      "description": "红线档案调查、光学玻璃产品实演与高反差黑白胶片电影"
+      "name": "真实媒介与电影叙事",
+      "description": "光学玻璃产品实演（含 CRT 终端皮肤）与高反差黑白胶片电影"
     },
     {
       "id": "history-geo",
       "name": "历史与地缘叙事",
-      "description": "离线矢量历史制图与兵棋推演，以及 2.5D 多平面古画档案纪录片舞台"
+      "description": "离线矢量历史制图与兵棋推演，以及 2.5D 多平面古画与红线档案纪录片舞台"
     }
   ],
   "styles": [
@@ -54,28 +62,14 @@
       "demoDir": "template/src/demos/chalkboard"
     },
     {
-      "id": "sand",
-      "name": "沙画",
-      "family": "handcraft",
-      "implemented": true,
-      "requires3D": false,
-      "summary": "背光暖沙盘贯穿全片，从沙里抹出透光负形、沙纹涟漪与颗粒边缘并被掌扫或倒沙改写",
-      "aliases": ["沙画", "指尖沙画", "sand-sweep"],
-      "defaultMood": "epic",
-      "poster": "posters/sand.jpg",
-      "styleDoc": "styles/sand/STYLE.md",
-      "demoDoc": "styles/sand/DEMO.md",
-      "engineDir": "template/src/styles/sand",
-      "demoDir": "template/src/demos/sand"
-    },
-    {
       "id": "paper-collage",
       "name": "纸艺拼贴",
       "family": "handcraft",
       "implemented": true,
       "requires3D": false,
-      "summary": "多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头",
-      "aliases": ["纸艺", "拼贴", "手作拼贴", "剪纸", "paper"],
+      "summary": "多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头（内置版画套印皮肤）",
+      "aliases": ["纸艺", "拼贴", "手作拼贴", "剪纸", "paper", "woodcut-print", "print", "版画", "木刻", "活字", "印刷", "印刷质感", "报纸", "套色印刷", "孔版", "swiss-print", "riso"],
+      "mergedAliases": ["woodcut-print", "print", "版画", "木刻", "活字", "印刷", "印刷质感", "报纸", "套色印刷", "孔版", "swiss-print", "riso"],
       "defaultMood": "calm",
       "poster": "posters/paper-collage.jpg",
       "styleDoc": "styles/paper-collage/STYLE.md",
@@ -112,21 +106,6 @@
       "demoDoc": "styles/shadow-puppet/DEMO.md",
       "engineDir": "template/src/styles/shadow-puppet",
       "demoDir": "template/src/demos/shadow-puppet"
-    },
-    {
-      "id": "woodcut-print",
-      "name": "版画活字",
-      "family": "eastern",
-      "implemented": true,
-      "requires3D": false,
-      "summary": "高反差木刻雕版、Risograph 错版套印、粗网点插画与重压铅字活字块滚筒印制",
-      "aliases": ["print", "版画", "木刻", "活字", "印刷", "印刷质感", "报纸", "套色印刷", "孔版", "swiss-print", "riso"],
-      "defaultMood": "knowledge",
-      "poster": "posters/woodcut-print.jpg",
-      "styleDoc": "styles/woodcut-print/STYLE.md",
-      "demoDoc": "styles/woodcut-print/DEMO.md",
-      "engineDir": "template/src/styles/woodcut-print",
-      "demoDir": "template/src/demos/woodcut-print"
     },
     {
       "id": "jojo",
@@ -204,28 +183,13 @@
       "demoDir": "template/src/demos/sketch-plotter"
     },
     {
-      "id": "retro-crt",
-      "name": "复古终端",
-      "family": "typo-retro",
-      "implemented": true,
-      "requires3D": false,
-      "summary": "CRT 自检开机、光标敲入、示波器余辉波形、扫描线磷光与消磁故障转场",
-      "aliases": ["复古", "复古电子", "终端", "CRT", "示波器", "赛博复古", "crt-terminal"],
-      "defaultMood": "tech",
-      "poster": "posters/retro-crt.jpg",
-      "styleDoc": "styles/retro-crt/STYLE.md",
-      "demoDoc": "styles/retro-crt/DEMO.md",
-      "engineDir": "template/src/styles/retro-crt",
-      "demoDir": "template/src/demos/retro-crt"
-    },
-    {
       "id": "anatomy",
-      "name": "结构解剖",
+      "name": "精密结构拆解",
       "family": "engineering-3d",
       "implemented": true,
       "requires3D": true,
       "summary": "Remotion + Three.js 精密 3D 剖视与轴向爆炸分解，游标卡尺读数、局部透视高光与工程引线",
-      "aliases": ["解剖", "结构解剖", "3D解剖", "剖视", "爆炸图", "cutaway", "exploded"],
+      "aliases": ["解剖", "结构解剖", "3D解剖", "剖视", "爆炸图", "机械结构", "结构拆解", "cutaway", "exploded"],
       "defaultMood": "tech",
       "poster": "posters/anatomy.jpg",
       "styleDoc": "styles/anatomy/STYLE.md",
@@ -265,28 +229,14 @@
       "demoDir": "template/src/demos/diorama"
     },
     {
-      "id": "archive-dossier",
-      "name": "档案调查",
-      "family": "real-cinema",
-      "implemented": true,
-      "requires3D": false,
-      "summary": "档案袋掀开、地图推拉、红线证据软木板、荧光条扫过引文与时间码，支持嵌入真实论文与截图",
-      "aliases": ["档案", "调查", "红线墙", "纪录片", "卷宗", "dossier", "archive", "investigative"],
-      "defaultMood": "epic",
-      "poster": "posters/archive-dossier.jpg",
-      "styleDoc": "styles/archive-dossier/STYLE.md",
-      "demoDoc": "styles/archive-dossier/DEMO.md",
-      "engineDir": "template/src/styles/archive-dossier",
-      "demoDir": "template/src/demos/archive-dossier"
-    },
-    {
       "id": "glass-product",
       "name": "产品实演",
       "family": "real-cinema",
       "implemented": true,
       "requires3D": false,
-      "summary": "光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与仓库代码",
-      "aliases": ["产品", "产品实演", "玻璃", "演示", "UI演示", "代码演示", "glass", "product", "demo"],
+      "summary": "光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤",
+      "aliases": ["产品", "产品实演", "玻璃", "演示", "UI演示", "代码演示", "glass", "product", "demo", "retro-crt", "复古", "复古电子", "终端", "CRT", "示波器", "赛博复古", "crt-terminal"],
+      "mergedAliases": ["retro-crt", "复古", "复古电子", "终端", "CRT", "示波器", "赛博复古", "crt-terminal"],
       "defaultMood": "tech",
       "poster": "posters/glass-product.jpg",
       "styleDoc": "styles/glass-product/STYLE.md",
@@ -330,8 +280,9 @@
       "family": "history-geo",
       "implemented": true,
       "requires3D": false,
-      "summary": "2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉、局部聚光批注与真实古画承接",
-      "aliases": ["史画", "视差", "古画视差", "老照片", "2.5D", "历史纪录片", "立绘", "parallax", "archival"],
+      "summary": "2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景",
+      "aliases": ["史画", "视差", "古画视差", "老照片", "2.5D", "历史纪录片", "立绘", "parallax", "archival", "archive-dossier", "档案", "调查", "红线墙", "纪录片", "卷宗", "dossier", "archive", "investigative"],
+      "mergedAliases": ["archive-dossier", "档案", "调查", "红线墙", "纪录片", "卷宗", "dossier", "archive", "investigative"],
       "defaultMood": "epic",
       "poster": "posters/archival-parallax.jpg",
       "styleDoc": "styles/archival-parallax/STYLE.md",

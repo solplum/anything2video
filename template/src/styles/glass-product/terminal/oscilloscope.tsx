@@ -1,5 +1,5 @@
 import React from 'react';
-import {useFilm} from '../../core';
+import {useFilm} from '../../../core';
 import {CRT_COLORS} from './palette';
 
 const TAU = Math.PI * 2;
