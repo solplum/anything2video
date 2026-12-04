@@ -502,6 +502,92 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>}> = ({plan}
     </div>
   );
 
+  const renderPayoffMatrix = (animated: boolean) => (
+    <div style={{position: 'absolute', left: 260, top: 185, width: 1400, height: 570}}>
+      <div
+        style={{
+          position: 'absolute', left: 0, top: 0, width: 675, height: 268,
+          transform: `rotate(-1.2deg) scale(${(animated ? springTo(frame, plan.b4.from + 4, 0.8, 1.0, SPRING.bouncy) : 1).toFixed(4)})`,
+          background: `linear-gradient(148deg, ${colors.light} 72%, ${colors.counter} 135%)`,
+          border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
+          clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+        }}
+      >
+        <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
+          backgroundImage: SCREENTONE, backgroundSize: '8px 8px', clipPath: 'polygon(0 65%, 100% 42%, 100% 100%, 0 100%)'}} />
+        <div style={{fontSize: 44, fontWeight: 900, position: 'relative'}}>同沉默</div>
+        <div style={{fontSize: 72, fontWeight: 900, color: colors.field, position: 'relative'}}>1年 / 1年</div>
+      </div>
+
+      <div
+        style={{
+          position: 'absolute', left: 715, top: 0, width: 685, height: 268,
+          transform: `rotate(1.2deg) scale(${(animated ? springTo(frame, plan.b4.from + 8, 0.8, 1.0, SPRING.bouncy) : 1).toFixed(4)})`,
+          background: `linear-gradient(155deg, ${colors.light} 70%, ${colors.field} 150%)`,
+          border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
+          clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+        }}
+      >
+        <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
+          backgroundImage: SCREENTONE, backgroundSize: '8px 8px', clipPath: 'polygon(0 65%, 100% 42%, 100% 100%, 0 100%)'}} />
+        <div style={{fontSize: 44, fontWeight: 900, position: 'relative'}}>单方开口</div>
+        <div style={{fontSize: 72, fontWeight: 900, position: 'relative'}}>0年 / 5年</div>
+      </div>
+
+      <div
+        style={{
+          position: 'absolute', left: 0, top: 298, width: 675, height: 272,
+          transform: `rotate(1.0deg) scale(${(animated ? springTo(frame, plan.b4.from + 12, 0.8, 1.0, SPRING.bouncy) : 1).toFixed(4)})`,
+          background: !animated || frame >= plan.mThreeToFive - 6
+            ? `linear-gradient(150deg, ${colors.counter} 75%, ${colors.ink} 150%)`
+            : `linear-gradient(150deg, ${colors.light} 72%, ${colors.counter} 130%)`,
+          border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
+          clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+        }}
+      >
+        <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.2,
+          backgroundImage: SCREENTONE, backgroundSize: '8px 8px', clipPath: 'polygon(0 58%, 100% 34%, 100% 100%, 0 100%)'}} />
+        <div style={{fontSize: 44, fontWeight: 900, position: 'relative'}}>单独改口 → 吃亏</div>
+        <div style={{fontSize: 78, fontWeight: 900, position: 'relative'}}>5年 / 0年</div>
+      </div>
+
+      <div
+        style={{
+          position: 'absolute', left: 715, top: 298, width: 685, height: 272,
+          background: `linear-gradient(146deg, ${colors.accent} 65%, ${colors.counter} 120%)`,
+          border: `11px solid ${colors.ink}`, boxShadow: `-13px 13px 0 ${colors.counter}`,
+          clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+          color: colors.ink, fontFamily: FONT_SANS,
+          transform: `rotate(-1.4deg) scale(${(animated ? breathe(41, frame, 0.03, 1.35) * springTo(frame, plan.b4.from + 14, 0.82, 1.0, SPRING.bouncy) : 1).toFixed(4)})`,
+          overflow: 'hidden',
+        }}
+      >
+        <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
+          backgroundImage: SCREENTONE, backgroundSize: '8px 8px', clipPath: 'polygon(0 58%, 100% 34%, 100% 100%, 0 100%)'}} />
+        <div style={{fontSize: 44, fontWeight: 900, position: 'relative'}}>双双开口 · 死锁</div>
+        <div style={{fontSize: 84, fontWeight: 900, position: 'relative'}}>3年 / 3年</div>
+      </div>
+
+      {(!animated || devP > 0) && (
+        <svg width={1400} height={570} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+          <path d={`M 755 435 H ${755 - 220 * (animated ? devP : 1)}`} stroke={colors.ink} strokeWidth={22} strokeLinecap="round" />
+          <path d={`M 755 435 H ${755 - 220 * (animated ? devP : 1)}`} stroke={colors.light} strokeWidth={8} strokeLinecap="round" />
+          <polygon
+            points={`${755 - 220 * (animated ? devP : 1) - 24},435 ${755 - 220 * (animated ? devP : 1) + 18},406 ${755 - 220 * (animated ? devP : 1) + 18},464`}
+            fill={colors.ink}
+          />
+        </svg>
+      )}
+    </div>
+  );
+
   return (
     <>
       {/* BEAT 01: Interrogation Clash & Separate Rooms */}
@@ -708,8 +794,16 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>}> = ({plan}
             first={
               <div style={{position: 'absolute', inset: 0}}>
                 {stageBgBackdrop('#8f163f', '#35ead1', colors.ink)}
+                <SpeedlineBurst x={1150} y={445} strength={0.88} startFrame={plan.b4.from} toFrame={plan.b4.from + 14} />
+                <MangaAssetFrame x={55} y={120} width={660} height={585} facing="left"
+                  zoom={1.44} panX={38} panY={16} tiltDeg={2.6} invert posePhase={2.4} />
+                <svg width={660} height={585} aria-hidden="true" style={{position: 'absolute', left: 55, top: 120, pointerEvents: 'none'}}>
+                  <polygon points="30,65 205,120 115,175 265,245 70,225 140,150" fill={colors.accent} stroke={colors.ink} strokeWidth={7} />
+                </svg>
                 <VerdictCard title="你闭嘴" years="5年" x={785} y={250} width={435} height={415} crossed tilt={-4} seed={7} />
                 <VerdictCard title="你也开口" years="3年" x={1295} y={240} width={460} height={430} highlight tilt={3} seed={8} />
+                <MangaBanner text="隔壁也在算同一本账" x={990} y={745} width={810} size={48} />
+                <MangaBanner text="对方开口：5年 → 3年" x={85} y={745} width={820} size={48} accent />
               </div>
             }
             second={
@@ -719,143 +813,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>}> = ({plan}
                 <MenacingAura startFrame={plan.b4.from} toFrame={plan.b4.to} glyph="ゴ" />
 
                 {/* 2x2 Tilted Inked Manga Matrix (NO flat white PPT boxes!) */}
-                <div style={{position: 'absolute', left: 260, top: 185, width: 1400, height: 570}}>
-                  {/* Top-left: 1yr / 1yr */}
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      top: 0,
-                      width: 675,
-                      height: 268,
-                      transform: `rotate(-1.2deg) scale(${springTo(frame, plan.b4.from + 4, 0.8, 1.0, SPRING.bouncy).toFixed(4)})`,
-                      background: `linear-gradient(148deg, ${colors.light} 72%, ${colors.counter} 135%)`,
-                      border: `9px solid ${colors.ink}`,
-                      boxShadow: `-10px 10px 0 ${colors.ink}`,
-                      clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: colors.ink,
-                      fontFamily: FONT_SANS,
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
-                      backgroundImage: SCREENTONE, backgroundSize: '8px 8px', clipPath: 'polygon(0 65%, 100% 42%, 100% 100%, 0 100%)'}} />
-                    <div style={{fontSize: 44, fontWeight: 900, position: 'relative'}}>同沉默</div>
-                    <div style={{fontSize: 72, fontWeight: 900, color: colors.field, position: 'relative'}}>1年 / 1年</div>
-                  </div>
-
-                  {/* Top-right: 0yr / 5yr */}
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: 715,
-                      top: 0,
-                      width: 685,
-                      height: 268,
-                      transform: `rotate(1.2deg) scale(${springTo(frame, plan.b4.from + 8, 0.8, 1.0, SPRING.bouncy).toFixed(4)})`,
-                      background: `linear-gradient(155deg, ${colors.light} 70%, ${colors.field} 150%)`,
-                      border: `9px solid ${colors.ink}`,
-                      boxShadow: `-10px 10px 0 ${colors.ink}`,
-                      clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: colors.ink,
-                      fontFamily: FONT_SANS,
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
-                      backgroundImage: SCREENTONE, backgroundSize: '8px 8px', clipPath: 'polygon(0 65%, 100% 42%, 100% 100%, 0 100%)'}} />
-                    <div style={{fontSize: 44, fontWeight: 900, position: 'relative'}}>单方开口</div>
-                    <div style={{fontSize: 72, fontWeight: 900, position: 'relative'}}>0年 / 5年</div>
-                  </div>
-
-                  {/* Bottom-left: 5yr / 0yr (Target of deviation warning!) */}
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      top: 298,
-                      width: 675,
-                      height: 272,
-                      transform: `rotate(1.0deg) scale(${springTo(frame, plan.b4.from + 12, 0.8, 1.0, SPRING.bouncy).toFixed(4)})`,
-                      background: frame >= plan.mThreeToFive - 6
-                        ? `linear-gradient(150deg, ${colors.counter} 75%, ${colors.ink} 150%)`
-                        : `linear-gradient(150deg, ${colors.light} 72%, ${colors.counter} 130%)`,
-                      border: `9px solid ${colors.ink}`,
-                      boxShadow: `-10px 10px 0 ${colors.ink}`,
-                      clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: colors.ink,
-                      fontFamily: FONT_SANS,
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.2,
-                      backgroundImage: SCREENTONE, backgroundSize: '8px 8px', clipPath: 'polygon(0 58%, 100% 34%, 100% 100%, 0 100%)'}} />
-                    <div style={{fontSize: 44, fontWeight: 900, position: 'relative'}}>单独改口 → 吃亏</div>
-                    <div style={{fontSize: 78, fontWeight: 900, position: 'relative'}}>5年 / 0年</div>
-                  </div>
-
-                  {/* Bottom-right: 3yr / 3yr NASH LOCK */}
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: 715,
-                      top: 298,
-                      width: 685,
-                      height: 272,
-                      background: `linear-gradient(146deg, ${colors.accent} 65%, ${colors.counter} 120%)`,
-                      border: `11px solid ${colors.ink}`,
-                      boxShadow: `-13px 13px 0 ${colors.counter}`,
-                      clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: colors.ink,
-                      fontFamily: FONT_SANS,
-                      transform: `rotate(-1.4deg) scale(${(breathe(41, frame, 0.03, 1.35) * springTo(frame, plan.b4.from + 14, 0.82, 1.0, SPRING.bouncy)).toFixed(4)})`,
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
-                      backgroundImage: SCREENTONE, backgroundSize: '8px 8px', clipPath: 'polygon(0 58%, 100% 34%, 100% 100%, 0 100%)'}} />
-                    <div style={{fontSize: 44, fontWeight: 900, position: 'relative'}}>双双开口 · 死锁</div>
-                    <div style={{fontSize: 84, fontWeight: 900, position: 'relative'}}>3年 / 3年</div>
-                  </div>
-
-                  {/* Rejection deviation arrow from (3,3) -> (5,0) */}
-                  {devP > 0 && (
-                    <svg width={1400} height={570} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
-                      <path
-                        d={`M 755 435 H ${755 - 220 * devP}`}
-                        stroke={colors.ink}
-                        strokeWidth={22}
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d={`M 755 435 H ${755 - 220 * devP}`}
-                        stroke={colors.light}
-                        strokeWidth={8}
-                        strokeLinecap="round"
-                      />
-                      <polygon
-                        points={`${755 - 220 * devP - 24},435 ${755 - 220 * devP + 18},406 ${755 - 220 * devP + 18},464`}
-                        fill={colors.ink}
-                      />
-                    </svg>
-                  )}
-                </div>
+                {renderPayoffMatrix(true)}
 
                 {frame >= plan.mBothTalk && (
                   <MangaBanner text="双双开口 3年 · 独改必变 5年" x={300} y={778} width={1320} size={48} accent startFrame={plan.mBothTalk} />
@@ -883,9 +841,9 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>}> = ({plan}
             first={
               <div style={{position: 'absolute', inset: 0}}>
                 {stageBgBackdrop('#4c1d95', '#ec4899', colors.ink)}
-                <SpeedlineBurst x={960} y={445} strength={0.85} startFrame={plan.b5.from} toFrame={plan.b5.from + 16} />
-                <VerdictCard title="双双开口 · 死锁" years="3年" x={420} y={205} width={500} height={445} highlight tilt={-3} seed={9} />
-                <VerdictCard title="双双开口 · 死锁" years="3年" x={1000} y={205} width={500} height={445} highlight tilt={3} seed={10} />
+                <SpeedlineBurst x={1255} y={585} strength={0.85} startFrame={plan.b5.from} toFrame={plan.b5.from + 16} />
+                {renderPayoffMatrix(false)}
+                <MangaBanner text="双双开口 3年 · 独改必变 5年" x={300} y={778} width={1320} size={48} accent />
               </div>
             }
             second={
