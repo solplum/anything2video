@@ -1,5 +1,5 @@
 import React from 'react';
-import {easeInOutCubic, easeOutCubic, seg, useFilm, type ManifestBuilder} from '../../core';
+import {clamp01, easeInOutCubic, easeOutCubic, fbm1, seg, useFilm, type ManifestBuilder} from '../../core';
 import {NOIR_COLORS as C} from './palette';
 
 export type NoirBounds = {x: number; y: number; width: number; height: number};
@@ -21,7 +21,9 @@ export const VenetianBlindLight: React.FC<{
   const {frame} = useFilm();
   const gradient = React.useId();
   const field = React.useId();
-  const offset = -90 + 170 * easeInOutCubic(seg(frame, startFrame, endFrame));
+  const t = seg(frame, startFrame, endFrame);
+  const offset = -90 + 175 * (0.25 * t + 0.75 * easeInOutCubic(t)) + fbm1('noir-blind', frame * 0.035) * 28;
+  const breathAngle = angle + fbm1('noir-blind-ang', frame * 0.025) * 1.4;
 
   return (
     <svg aria-hidden="true" viewBox="0 0 1000 420" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"
@@ -34,7 +36,7 @@ export const VenetianBlindLight: React.FC<{
           <stop offset="100%" stopColor="#b5b5b8" stopOpacity={0} />
         </linearGradient>
         <pattern id={field} width={1600} height={63} patternUnits="userSpaceOnUse" x={-300} y={offset}
-          patternTransform={`rotate(${angle} 500 210)`}>
+          patternTransform={`rotate(${breathAngle.toFixed(2)} 500 210)`}>
           <rect width={1600} height={26} fill={`url(#${gradient})`} />
           <path d="M0 27H1600" stroke="#f1efe9" strokeOpacity={0.08} />
         </pattern>
@@ -50,40 +52,83 @@ export const MontageCutTransition: React.FC<{
   endFrame?: number;
   outgoing: React.ReactNode;
   children: React.ReactNode;
-}> = ({mode, startFrame, endFrame = startFrame + 10, outgoing, children}) => {
+}> = ({mode, startFrame, endFrame = startFrame + 12, outgoing, children}) => {
   const {frame} = useFilm();
-  const p = seg(frame, startFrame, endFrame);
-  const cut = frame >= startFrame + Math.floor((endFrame - startFrame) / 2);
+  const raw = seg(frame, startFrame, endFrame);
+  const p = 0.2 * raw + 0.8 * easeInOutCubic(raw);
   const picture = {position: 'absolute', inset: 0} as const;
-  if (mode === 'hard') return <div style={picture}>{frame < startFrame ? outgoing : children}</div>;
+  if (mode === 'hard') {
+    if (frame < startFrame) return <div style={picture}>{outgoing}</div>;
+    const flash = clamp01(1 - (frame - startFrame) / 3);
+    return <>
+      <div style={picture}>{children}</div>
+      {flash > 0 && <div aria-hidden="true" style={{...picture, pointerEvents: 'none', background: C.silver, opacity: flash * 0.28}} />}
+    </>;
+  }
   if (frame < startFrame) return <div style={picture}>{outgoing}</div>;
   if (frame >= endFrame) return <div style={picture}>{children}</div>;
   if (mode === 'iris') {
+    const rPct = 10 + 72 * easeOutCubic(raw);
     return <>
       <div style={picture}>{outgoing}</div>
-      <div style={{...picture, clipPath: `circle(${74 * easeOutCubic(p)}% at 50% 50%)`}}>{children}</div>
+      <div style={{...picture, clipPath: `circle(${rPct.toFixed(1)}% at 50% 50%)`}}>
+        {children}
+      </div>
+      <div aria-hidden="true" style={{
+        ...picture, pointerEvents: 'none',
+        background: `radial-gradient(circle at 50% 50%, transparent ${Math.max(0, rPct - 2).toFixed(1)}%, rgba(241,239,233,0.45) ${rPct.toFixed(1)}%, transparent ${(rPct + 3).toFixed(1)}%)`,
+      }} />
     </>;
   }
+  // Optical shutter wipe + tungsten silver gate light-leak push (never an abrupt midpoint hard-cut)
+  const sweepPct = (p * 116 - 8).toFixed(1);
   return <>
-    <div style={picture}>{cut ? children : outgoing}</div>
+    <div style={picture}>{outgoing}</div>
+    <div style={{...picture, clipPath: `polygon(0 0, ${sweepPct}% 0, ${(p * 116 + 6).toFixed(1)}% 100%, 0 100%)`}}>
+      {children}
+    </div>
     <div aria-hidden="true" style={{
       ...picture, pointerEvents: 'none',
-      background: `linear-gradient(${p * 70 - 35}deg, transparent 12%, ${C.silver} 47% 59%, transparent 88%)`,
-      opacity: Math.max(0, 1 - Math.abs(p - 0.5) * 4) * 0.82,
+      background: `linear-gradient(102deg, transparent ${Math.max(0, p * 116 - 14).toFixed(1)}%, rgba(241, 239, 233, ${(0.72 * Math.sin(p * Math.PI)).toFixed(2)}) ${(p * 116).toFixed(1)}%, transparent ${(p * 116 + 14).toFixed(1)}%)`,
     }} />
   </>;
 };
 
-export function NoirSilhouette({tone = C.black, rim = '#777980'}: {tone?: string; rim?: string}) {
+export function NoirSilhouette({tone = C.black, rim = '#8c8e96'}: {tone?: string; rim?: string}) {
   return (
     <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 240 360" style={{display: 'block', overflow: 'visible'}}>
-      <path d="M18 360l19-89 48-43 15-29-5-32-22-18-15-10 18-16 13-48 23-19
-        43 4 24 25 6 29 44 14-8 16-46 6-8 33 14 30 39 30 20 117Z"
-        fill={tone} stroke={rim} strokeWidth={1.8} />
-      <path d="M76 123l109-9 44 14-8 16-105 8-58-13z M85 228l38 30-14 25 26 77H18l19-89z"
-        fill="#24242a" opacity={0.74} />
-      <path d="M176 150l-11 33 14 30 35 28 M60 140l57 12 104-8 M109 283l26 70"
-        fill="none" stroke={rim} strokeWidth={2} opacity={0.62} />
+      {/* Sculpted classic 1940s noir trench-coat & angled fedora profile silhouette (non-poly Bezier contours) */}
+      <path
+        d="M22 360 C26 300 32 252 62 222 C74 210 86 196 86 178 C82 162 72 152 66 138
+           C60 124 68 110 82 106 L44 96 C66 86 84 82 96 76 C98 44 114 26 142 26
+           C166 26 184 42 186 72 L226 84 C208 98 184 102 166 105
+           C168 126 164 148 156 164 C154 176 160 194 174 212
+           C204 240 218 286 226 360 Z"
+        fill={tone}
+        stroke={rim}
+        strokeWidth={2.1}
+        strokeLinejoin="round"
+      />
+      {/* Shadow fold & upturned coat collar Chiaroscuro rim planes */}
+      <path
+        d="M84 196 L104 266 L122 232 L144 274 L166 202 C148 214 106 216 84 196 Z"
+        fill="#1e1f25"
+        opacity={0.78}
+      />
+      <path
+        d="M66 94 C106 84 156 80 218 85 C176 96 116 98 54 96 Z"
+        fill="#2a2b32"
+        stroke={rim}
+        strokeWidth={1.6}
+      />
+      <path
+        d="M166 106 C170 128 164 148 156 166 M174 212 C202 242 214 284 222 356 M96 76 C122 68 156 68 184 72"
+        fill="none"
+        stroke={rim}
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        opacity={0.74}
+      />
     </svg>
   );
 }
@@ -140,7 +185,8 @@ export const VertigoLensRig: React.FC<NoirBounds & {
         ))}
       </svg>
       <div style={{
-        position: 'absolute', left: '50%', bottom: '-0.8%', transform: 'translateX(-50%)',
+        position: 'absolute', left: '50%', bottom: '-0.8%',
+        transform: `translate(-50%, ${(fbm1('noir-breath', frame * 0.045) * 2.6).toFixed(1)}px)`,
         height: '72%', width: '35%',
       }}>{subject ?? <NoirSilhouette />}</div>
     </div>

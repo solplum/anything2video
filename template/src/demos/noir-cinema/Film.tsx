@@ -6,6 +6,8 @@ import {
   easeInOutCubic,
   easeOutCubic,
   seg,
+  springStep,
+  SPRING,
   useFilm,
   type BuildManifestContext,
   type ScriptJson,
@@ -627,30 +629,37 @@ const ViewfinderBadge: React.FC<{
   text: string;
   x: number;
   y: number;
+  startFrame?: number;
   opacity: number;
   accent?: boolean;
-}> = ({text, x, y, opacity, accent = false}) => (
-  <div
-    style={{
-      position: 'absolute',
-      left: x,
-      top: y,
-      padding: '10px 22px',
-      background: accent ? 'rgba(241, 239, 233, 0.94)' : 'rgba(18, 18, 22, 0.84)',
-      color: accent ? C.black : C.silver,
-      border: `2px solid ${C.silver}`,
-      fontFamily: FONT_SERIF,
-      fontSize: 46,
-      fontWeight: 700,
-      lineHeight: 1.2,
-      whiteSpace: 'nowrap',
-      opacity,
-      boxShadow: '0 6px 22px rgba(0,0,0,0.45)',
-    }}
-  >
-    {text}
-  </div>
-);
+}> = ({text, x, y, startFrame, opacity, accent = false}) => {
+  const {frame} = useFilm();
+  const sp = startFrame !== undefined ? springStep(Math.max(0, frame - startFrame) / 30, SPRING.snappy) : 1;
+  const dy = (1 - sp) * 14;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: x,
+        top: y,
+        padding: '10px 22px',
+        background: accent ? 'rgba(241, 239, 233, 0.94)' : 'rgba(18, 18, 22, 0.86)',
+        color: accent ? C.black : C.silver,
+        border: `2px solid ${C.silver}`,
+        fontFamily: FONT_SERIF,
+        fontSize: 46,
+        fontWeight: 700,
+        lineHeight: 1.2,
+        whiteSpace: 'nowrap',
+        opacity,
+        transform: `translateY(${dy.toFixed(1)}px) scale(${(0.95 + 0.05 * sp).toFixed(4)})`,
+        boxShadow: '0 6px 22px rgba(0,0,0,0.45)',
+      }}
+    >
+      {text}
+    </div>
+  );
+};
 
 const FixedFocalDollyScene: React.FC<{
   frame: number;
@@ -703,6 +712,9 @@ const FixedFocalDollyScene: React.FC<{
           <line x1={500 + shoulderHalfPx} y1={130} x2={500 + shoulderHalfPx} y2={580} stroke={C.silver} strokeWidth={3} strokeDasharray="10 8" />
         </svg>
 
+        {/* Venetians confined purely to wall/corridor backdrop behind silhouette */}
+        <VenetianBlindLight startFrame={m.b2.from} endFrame={m.b2.to} angle={-18} strength={0.3} />
+
         {/* Scaling silhouette */}
         <div
           style={{
@@ -716,8 +728,7 @@ const FixedFocalDollyScene: React.FC<{
         >
           <NoirSilhouette tone="#0e0e12" rim="#e6e4de" />
         </div>
-        <VenetianBlindLight startFrame={m.b2.from} endFrame={m.b2.to} angle={-18} strength={0.36} />
-        <ViewfinderBadge text="焦距固定·推车靠近" x={60} y={34} opacity={easeOutCubic(seg(frame, m.b2.from + 14, m.b2.from + 28))} />
+        <ViewfinderBadge text="焦距固定·推车靠近" x={60} y={34} startFrame={m.b2.from + 14} opacity={easeOutCubic(seg(frame, m.b2.from + 14, m.b2.from + 28))} />
       </div>
 
       {/* Right 37%: Top-Down Track Schematic + Distance Ratio Bars */}
@@ -809,45 +820,88 @@ const LensRingsDiagramScene: React.FC<{frame: number; width: number; height: num
   height,
   m,
 }) => {
-  const fovP = 0.5 + 0.5 * Math.sin((frame - 965) * 0.085);
-  const focusP = easeInOutCubic(seg(frame, m.mFocusRing - 4, m.b3.to - 12));
-  const spread = 78 + fovP * 155;
-  const sharpX = 1120 + focusP * 440;
+  const fovP = 0.5 + 0.5 * Math.sin((frame - 965) * 0.11);
+  const focusRaw = seg(frame, 965, m.b3.to - 8);
+  const focusP = 0.35 * focusRaw + 0.65 * easeInOutCubic(focusRaw);
+  const spread = 68 + fovP * 175;
+  const sharpX = 960 + focusP * 640;
+  const zoomShift = -26 + fovP * 54;
+  const focusShift = -20 + focusP * 44;
+  const zoomKnurl = ((fovP * 72) % 34);
+  const focusKnurl = ((focusP * 84) % 34);
 
   return (
-    <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 48%, #8e8d88 0%, #44444b 54%, #1d1d22 100%)'}}>
-      <VenetianBlindLight startFrame={965} endFrame={m.b3.to} angle={-16} strength={0.34} />
-      <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} width="100%" height="100%">
+    <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 48%, #7a7a7f 0%, #3a3a41 56%, #17171c 100%)'}}>
+      {/* Venetian streaks confined strictly to backdrop layer behind optical schematic */}
+      <VenetianBlindLight startFrame={965} endFrame={m.b3.to} angle={-16} strength={0.28} />
+      <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" style={{position: 'relative'}}>
         {/* Cinema lens barrel cutaway on left */}
-        <rect x={140} y={248} width={450} height={310} rx={18} fill="#1d1d23" stroke={C.silver} strokeWidth={4} />
-        {/* Ring 1: Focal Length (Zoom Ring) */}
-        <rect x={225} y={228} width={118} height={350} rx={10} fill="#dad8d0" stroke={C.black} strokeWidth={4} />
-        {[260, 294, 328, 362, 396, 430, 464, 498, 532].map((ry) => (
-          <line key={ry} x1={240} y1={ry} x2={328} y2={ry} stroke="#383840" strokeWidth={5} />
+        <rect x={140} y={248} width={480} height={310} rx={18} fill="#18181e" stroke={C.silver} strokeWidth={4} />
+        {/* Optical sensor & rear baffle */}
+        <rect x={156} y={325} width={16} height={156} rx={3} fill={C.silver} />
+
+        {/* Dynamic moving glass elements inside barrel */}
+        <path
+          d={`M${276 + zoomShift} 296 Q${254 + zoomShift} 403 ${276 + zoomShift} 510 L${298 + zoomShift} 510 Q${320 + zoomShift} 403 ${298 + zoomShift} 296 Z`}
+          fill="rgba(241, 239, 233, 0.24)"
+          stroke={C.silver}
+          strokeWidth={2.6}
+        />
+        <path
+          d={`M${462 + focusShift} 298 Q${486 + focusShift} 403 ${462 + focusShift} 508 L${482 + focusShift} 508 Q${506 + focusShift} 403 ${482 + focusShift} 298 Z`}
+          fill="rgba(241, 239, 233, 0.28)"
+          stroke={C.silver}
+          strokeWidth={2.6}
+        />
+
+        {/* Ring 1: Focal Length (Zoom Ring) with animated rotating knurls */}
+        <rect x={225} y={228} width={118} height={350} rx={10} fill="rgba(218, 216, 208, 0.88)" stroke={C.black} strokeWidth={4} />
+        {[260, 294, 328, 362, 396, 430, 464, 498].map((ry) => (
+          <line key={ry} x1={240} y1={ry + zoomKnurl * 0.45} x2={328} y2={ry + zoomKnurl * 0.45} stroke="#383840" strokeWidth={5} />
         ))}
-        {/* Ring 2: Focus Ring */}
-        <rect x={410} y={228} width={118} height={350} rx={10} fill="#9ca3af" stroke={C.black} strokeWidth={4} />
-        {[260, 294, 328, 362, 396, 430, 464, 498, 532].map((ry) => (
-          <line key={ry} x1={425} y1={ry} x2={513} y2={ry} stroke="#232329" strokeWidth={5} />
+        {/* Ring 2: Focus Ring with animated rotating knurls */}
+        <rect x={410} y={228} width={118} height={350} rx={10} fill="rgba(156, 163, 175, 0.88)" stroke={C.black} strokeWidth={4} />
+        {[260, 294, 328, 362, 396, 430, 464, 498].map((ry) => (
+          <line key={ry} x1={425} y1={ry + focusKnurl * 0.45} x2={513} y2={ry + focusKnurl * 0.45} stroke="#232329" strokeWidth={5} />
         ))}
 
         {/* Dynamic FOV Cone emitted from front glass */}
         <polygon
-          points={`590,340 1790,${(403 - spread).toFixed(1)} 1790,${(403 + spread).toFixed(1)} 590,466`}
+          points={`620,336 1810,${(403 - spread).toFixed(1)} 1810,${(403 + spread).toFixed(1)} 620,470`}
           fill={C.silver}
-          fillOpacity={0.22}
+          fillOpacity={0.2}
           stroke={C.silver}
           strokeWidth={3}
         />
 
-        {/* Sliding Sharp Focus Plane */}
-        <line x1={sharpX} y1={140} x2={sharpX} y2={690} stroke={C.silver} strokeWidth={6} />
+        {/* Animated optical rays converging cleanly at dynamic sharpX focus plane */}
+        {[-1, -0.5, 0, 0.5, 1].map((k) => {
+          const sy = 403 + k * 56;
+          const gy1 = 403 + k * 78;
+          const gy2 = 403 + k * (72 + fovP * 24);
+          const farY = 403 - k * (spread * 0.42);
+          return (
+            <polyline
+              key={k}
+              points={`172,${sy} ${(286 + zoomShift).toFixed(1)},${gy1} ${(472 + focusShift).toFixed(1)},${gy2.toFixed(1)} ${sharpX.toFixed(1)},403 1810,${farY.toFixed(1)}`}
+              fill="none"
+              stroke={k === 0 ? '#ffffff' : C.silver}
+              strokeWidth={k === 0 ? 2.4 : 1.7}
+              strokeOpacity={k === 0 ? 0.85 : 0.55}
+              strokeDasharray={k === 0 ? undefined : '8 6'}
+            />
+          );
+        })}
+
+        {/* Sliding Sharp Focus Plane & Bokeh Ring */}
+        <line x1={sharpX} y1={130} x2={sharpX} y2={695} stroke={C.silver} strokeWidth={6} />
         <rect x={sharpX - 42} y={320} width={84} height={166} fill="none" stroke={C.silver} strokeWidth={4} strokeDasharray="10 6" />
-        <circle cx={sharpX} cy={403} r={22} fill={C.silver} />
+        <circle cx={sharpX} cy={403} r={22 + 5 * Math.sin(frame * 0.25)} fill="none" stroke="#ffffff" strokeWidth={2.5} opacity={0.65} />
+        <circle cx={sharpX} cy={403} r={14} fill={C.silver} />
       </svg>
 
       {/* Two clean HTML role callouts (no SVG text!) */}
-      <ViewfinderBadge text="焦距管范围·对焦管清晰" x={610} y={34} opacity={easeOutCubic(seg(frame, 968, 980))} accent />
+      <ViewfinderBadge text="焦距管范围·对焦管清晰" x={610} y={34} startFrame={968} opacity={easeOutCubic(seg(frame, 968, 980))} accent />
       <div
         style={{
           position: 'absolute',
@@ -874,11 +928,11 @@ const NoirCinemaFilm: React.FC = () => {
   const m = getMarks(time);
   const ap = noirAperture(width, height);
 
-  // Beat 01: Live Dolly-Zoom -> Iris into Hitchcock Intertitle
+  // Beat 01: Live Dolly-Zoom -> Iris into Hitchcock Intertitle (blinds strictly behind HUD)
   const b1Corridor = (
     <div style={{position: 'absolute', inset: 0}}>
+      <VenetianBlindLight startFrame={1} endFrame={224} angle={-22} strength={0.46} />
       <VertigoLensRig x={0} y={0} width={ap.width} height={ap.height} startFrame={16} endFrame={210} direction="push" />
-      <VenetianBlindLight startFrame={1} endFrame={224} angle={-22} strength={0.56} />
       {/* Shoulder Lock Reticle Brackets */}
       <svg aria-hidden="true" viewBox={`0 0 ${ap.width} ${ap.height}`} width="100%" height="100%" style={{position: 'absolute', inset: 0}}>
         <g stroke={C.silver} strokeWidth={3.5} opacity={easeOutCubic(seg(frame, m.mShoulders - 6, m.mShoulders + 12))}>
@@ -888,7 +942,7 @@ const NoirCinemaFilm: React.FC = () => {
           <line x1={1285} y1={472} x2={1330} y2={472} />
         </g>
       </svg>
-      <ViewfinderBadge text="肩宽恒定" x={82} y={46} opacity={easeOutCubic(seg(frame, m.mShoulders, m.mShoulders + 12))} />
+      <ViewfinderBadge text="肩宽恒定" x={82} y={46} startFrame={m.mShoulders} opacity={easeOutCubic(seg(frame, m.mShoulders, m.mShoulders + 12))} />
     </div>
   );
 
@@ -923,8 +977,8 @@ const NoirCinemaFilm: React.FC = () => {
   const b3DistM = (8.0 - 5.0 * b3DualP).toFixed(1);
   const b3DualRig = (
     <div style={{position: 'absolute', inset: 0}}>
+      <VenetianBlindLight startFrame={m.b3.from} endFrame={965} angle={-20} strength={0.34} />
       <VertigoLensRig x={0} y={0} width={ap.width} height={ap.height} startFrame={m.mPushCart - 6} endFrame={m.mShoulderConst + 24} direction="push" />
-      <VenetianBlindLight startFrame={m.b3.from} endFrame={965} angle={-20} strength={0.44} />
       {/* Left Mechanical Dial: Dolly Distance */}
       <div
         style={{
@@ -990,8 +1044,8 @@ const NoirCinemaFilm: React.FC = () => {
   const b4PullP = easeInOutCubic(seg(frame, 1284, m.b4.to - 6));
   const b4PushScene = (
     <div style={{position: 'absolute', inset: 0}}>
+      <VenetianBlindLight startFrame={m.b4.from} endFrame={1276} angle={-24} strength={0.44} />
       <VertigoLensRig x={0} y={0} width={ap.width} height={ap.height} startFrame={m.b4.from + 12} endFrame={m.mDoorShrinks + 20} direction="push" />
-      <VenetianBlindLight startFrame={m.b4.from} endFrame={1276} angle={-24} strength={0.58} />
       <ViewfinderBadge text="肩宽钉住·后门缩小" x={64} y={36} opacity={easeOutCubic(seg(frame, m.mDoorFar, m.mDoorFar + 14))} />
       <div
         style={{
@@ -1013,8 +1067,8 @@ const NoirCinemaFilm: React.FC = () => {
 
   const b4ReverseScene = (
     <div style={{position: 'absolute', inset: 0}}>
+      <VenetianBlindLight startFrame={1276} endFrame={m.b4.to} angle={18} strength={0.44} />
       <VertigoLensRig x={0} y={0} width={ap.width} height={ap.height} startFrame={1284} endFrame={m.b4.to - 6} direction="pull" />
-      <VenetianBlindLight startFrame={1276} endFrame={m.b4.to} angle={18} strength={0.56} />
       <ViewfinderBadge text="后撤拉焦·背景挤近" x={64} y={36} opacity={easeOutCubic(seg(frame, 1280, 1292))} accent />
       <div
         style={{
@@ -1088,6 +1142,7 @@ const NoirCinemaFilm: React.FC = () => {
 
       {/* Right: Vertigo Dolly-Zoom (shoulders pinned, corridor warps) */}
       <div style={{position: 'relative', flex: 1, overflow: 'hidden'}}>
+        <VenetianBlindLight startFrame={m.b5.from} endFrame={1586} angle={-20} strength={0.32} />
         <VertigoLensRig
           x={0}
           y={0}
@@ -1097,7 +1152,6 @@ const NoirCinemaFilm: React.FC = () => {
           endFrame={1582}
           direction="push"
         />
-        <VenetianBlindLight startFrame={m.b5.from} endFrame={1586} angle={-20} strength={0.42} />
         <div
           style={{
             position: 'absolute',
