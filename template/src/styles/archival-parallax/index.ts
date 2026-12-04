@@ -1,5 +1,5 @@
 export {ARCHIVAL_COLORS} from './palette';
-export {multiplaneCameraAt, planeTransform, projectPlaneBox, type MultiplaneCameraState, type MultiplaneKeyframe, type PlaneBox} from './camera';
+export {multiplaneCameraAt, multiplanePathAt, planeTransform, projectPlaneBox, type MultiplaneCameraState, type MultiplaneKeyframe, type PlaneBox} from './camera';
 export {DepthPlane, MultiplaneStage, type DepthPlaneProps, type MultiplaneStageProps} from './stage';
 export type {ArchivalArtworkVariant} from './artwork';
 export {

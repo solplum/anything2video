@@ -1,12 +1,12 @@
 import React, {memo, useId, useMemo} from 'react';
 import {
-  aspectFromDimensions, defineFilm, easeInOutCubic, easeOutCubic, hashSeed, seg, useFilm,
+  SPRING, aspectFromDimensions, defineFilm, easeInOutCubic, easeOutCubic, fbm1, hashSeed, seg, springStep, useFilm, withHandheld,
   type BuildManifestContext, type ScriptJson, type TimeHelper, type Timeline,
 } from '../../core';
 import {
   ArchivalDustCurtain, ArchivalFocusRing, ArchivalKenBurns, ArchivalPlaque,
   ArchivalQuoteStrip, ArchivalSubtitles, DepthPlane, MultiplaneStage, ParallaxCutout,
-  emitArchivalMoveEvents, emitArchivalTextEvents, multiplaneCameraAt,
+  emitArchivalMoveEvents, emitArchivalTextEvents, multiplanePathAt,
   type ArchivalBounds, type ArchivalMoveCue,
 } from '../../styles/archival-parallax';
 
@@ -1600,7 +1600,7 @@ const cities = [
 ] as const;
 
 function Pennant({x, y, frame, seed}: {x: number; y: number; frame: number; seed: number}) {
-  const swish = 5 * Math.sin(frame / 11 + seed);
+  const swish = 4.5 * Math.sin(frame / 11 + seed) + 5.5 * fbm1(`pennant-${seed}`, frame / 12, 2);
   return <g transform={`translate(${x} ${y})`} strokeLinejoin="round">
     <path d="M-6 101 0-25m-7 16 51 6m-39-5-1 10m34-5v12" fill="none" stroke="#5b432e" strokeWidth="3.3" />
     <path d={`M4 2 38 7q-1 29 ${swish} 52l-17 13L6 63Q${10 + swish} 32 4 2Z`}
@@ -1876,11 +1876,13 @@ function Masonry({x, flip, hatch}: {x: number; flip: number; hatch: string}) {
 function LoadTrace({frame, start, side}: {frame: number; start: number; side: number}) {
   const p = easeInOutCubic(seg(frame, start, start + 36));
   const a = `M1000 245Q${1000 + side * 318} 270 ${1000 + side * 566} 513l${side * 90} 100`;
-  return <g opacity={easeOutCubic(seg(frame, start, start + 10))}>
-    <path d={a} stroke="#70452b" strokeWidth="14" fill="none" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} />
-    <path d={a} stroke="#e0a761" strokeWidth="5" fill="none" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} />
-    <path d={`M${1000 + side * 635} 604l${side * 30} 18-5-37`} fill="none"
-      stroke="#b55137" strokeWidth="6" opacity={easeOutCubic(seg(p, .76, 1))} />
+  return <g fill="none">
+    <path d={a} stroke="#70452b" strokeWidth="14" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} />
+    <path d={a} stroke="#e0a761" strokeWidth="5" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} />
+    {p >= 0.72 && (
+      <path d={`M${1000 + side * 635} 604l${side * 30} 18-5-37`} fill="none"
+        stroke="#b55137" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+    )}
   </g>;
 }
 
@@ -1942,7 +1944,7 @@ function StructureArt({view, frame, d}: {view: WindowBox; frame: number; d: Dire
     })}
     <LoadTrace frame={frame} start={d.banks} side={-1} />
     <LoadTrace frame={frame} start={d.banks + 3} side={1} />
-    <g opacity={.58 * easeOutCubic(seg(frame, d.passage - 28, d.passage + 9))}
+    <g opacity={.72 * Math.min(1, seg(frame, d.passage - 22, d.passage + 2) * 3)}
       transform={`translate(${mix(1355, 766, vessel)} 627) scale(1.13)`}>
       <path d="M-118 4q86 19 244-9l-23 25q-126 26-203-3Zm95-1 6-32h38l21 28m-39-26 68-19"
         fill="#8b9a86" stroke="#445b51" strokeWidth="3" />
@@ -1958,38 +1960,35 @@ function Finial({angle = 0}: {angle?: number}) {
   return <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 260 700"
     style={{display: 'block', overflow: 'visible'}}>
     <defs>
-      <linearGradient id={`${id}-jade`}>
-        <stop stopColor="#182c27" /><stop offset=".21" stopColor="#45695a" />
-        <stop offset=".43" stopColor="#a1aa7e" /><stop offset=".66" stopColor="#607d68" />
-        <stop offset=".91" stopColor="#365646" /><stop offset="1" stopColor="#23342a" />
+      {/* Flat painterly mineral-pigment Song/Ming woodblock tones (non-3D matte celadon & raw silk) */}
+      <linearGradient id={`${id}-jade`} x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop stopColor="#2f493e" /><stop offset=".58" stopColor="#466858" /><stop offset="1" stopColor="#355245" />
       </linearGradient>
-      <linearGradient id={`${id}-silk`}>
-        <stop stopColor="#4b472e" /><stop offset=".23" stopColor="#8b7a4d" />
-        <stop offset=".42" stopColor="#c3ac6c" /><stop offset=".73" stopColor="#a68e50" />
-        <stop offset="1" stopColor="#5e5036" />
+      <linearGradient id={`${id}-silk`} x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop stopColor="#756643" /><stop offset=".55" stopColor="#9c8959" /><stop offset="1" stopColor="#7f6e48" />
       </linearGradient>
       <pattern id={`${id}-braid`} width="16" height="18" patternUnits="userSpaceOnUse">
-        <path d="M-2 9l10-8 10 8L8 17Zm7 0 3-3 3 3-3 3Z" fill="none" stroke="#ead194" strokeWidth=".8" />
+        <path d="M-2 9l10-8 10 8L8 17Zm7 0 3-3 3 3-3 3Z" fill="none" stroke="#dfc283" strokeWidth=".9" />
       </pattern>
     </defs>
     <g transform={`rotate(${angle} 130 347)`}>
       <path d="M74 137Q131 121 188 138L192 538q-58 23-117 7Z"
-        fill={`url(#${id}-silk)`} stroke="#543c29" strokeWidth="4" />
-      <path d="M75 147q50-13 111 0l3 387q-59 21-113 6Z" fill={`url(#${id}-braid)`} opacity=".73" />
+        fill={`url(#${id}-silk)`} stroke="#4e3624" strokeWidth="4" />
+      <path d="M75 147q50-13 111 0l3 387q-59 21-113 6Z" fill={`url(#${id}-braid)`} opacity=".62" />
       <path d="M82 170q48-12 101 0m-99 5q39-10 95 1m-93 333q50 14 97-4m-98 9q47 17 97-2"
-        stroke="#ddbd77" fill="none" strokeWidth="3" />
+        stroke="#cda964" fill="none" strokeWidth="2.8" />
       <path d="M81 132q-14-18-11-43 1-29 31-36l10-30q17-19 42 0l10 28q33 6 32 35l-7 42q-44 17-107 4Zm-7 414q56 17 115-8l3 38q15 29-15 48l-16 5-6 31q-27 20-45 2l-9-29q-41-3-37-41Z"
         fill={`url(#${id}-jade)`} stroke="#243931" strokeWidth="4" />
       <path d="M76 110q51 15 115-1m-112 9q56 13 109-3m-116 458q56 16 119-3m-116 9q55 17 113-2"
-        fill="none" stroke="#bfac72" strokeWidth="3.4" />
+        fill="none" stroke="#bfac72" strokeWidth="3.2" />
       <path d="M82 86q52-25 99-2-19 31-83 19 32-12 45-6m-58-2q10-12 22-19 20-14 42-6m-55 524q52 19 85-2-14 39-74 18 16-5 36 0"
-        stroke="#c4c695" strokeWidth="2.15" fill="none" />
+        stroke="#c4c695" strokeWidth="2" fill="none" />
       <path d="M117 33q15-14 28-2m-43 27q33-9 57-4m-55 576q26 8 54 1m-36 22q10 7 20-1"
-        stroke="#ded29f" strokeWidth="2.2" fill="none" opacity=".8" />
+        stroke="#ded29f" strokeWidth="2" fill="none" opacity=".76" />
       <path d="M86 252q-43 23-33 113t57 104m-19-182q-22 44-2 93m8 62q10 15 21 20"
-        stroke="#483829" strokeWidth="9" fill="none" />
+        stroke="#483829" strokeWidth="8.5" fill="none" />
       <path d="M86 252q-43 23-33 113t57 104m-19-182q-22 44-2 93m8 62q10 15 21 20"
-        stroke="#dfbb73" strokeWidth="3" fill="none" strokeDasharray="3 4" />
+        stroke="#d6b26d" strokeWidth="2.8" fill="none" strokeDasharray="3 4" />
     </g>
   </svg>;
 }
@@ -1999,9 +1998,9 @@ function ImperialSeal() {
   return <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 280 300"
     style={{display: 'block', overflow: 'visible'}}>
     <defs>
-      <linearGradient id={id} x2="100%" y2="100%">
-        <stop stopColor="#deb477" /><stop offset=".38" stopColor="#b36641" />
-        <stop offset="1" stopColor="#62382c" />
+      <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop stopColor="#cfa468" /><stop offset=".55" stopColor="#a35e3e" />
+        <stop offset="1" stopColor="#6b3e30" />
       </linearGradient>
     </defs>
     <path d="M42 133l131-28 58 44 3 99-129 37-59-42Z" fill={`url(#${id})`} stroke="#4e2d24" strokeWidth="4.5" />
@@ -2126,7 +2125,7 @@ function windowAt(frame: number, keys: readonly WindowKey[]): WindowBox {
   const a = keys[next - 1];
   const b = keys[next];
   const p = seg(frame, a.frame, b.frame);
-  const glide = .38 * p + .62 * easeInOutCubic(p);
+  const glide = .55 * p + .45 * easeInOutCubic(p);
   return [
     mix(a.view[0], b.view[0], glide), mix(a.view[1], b.view[1], glide),
     mix(a.view[2], b.view[2], glide), mix(a.view[3], b.view[3], glide),
@@ -2166,7 +2165,7 @@ function lensFor(shot: Shot, frame: number, d: Direction) {
       {frame: to, view: [0, 0, 2000, 820]}],
   ];
   return {
-    state: multiplaneCameraAt(frame, cameras[shot]),
+    state: multiplanePathAt(frame, cameras[shot]),
     view: windowAt(frame, windows[shot]),
   };
 }
@@ -2216,15 +2215,21 @@ function MuseumPlate({shot, frame, d, view}: {shot: Shot; frame: number; d: Dire
   ];
   const {width, height} = mount[shot];
   const rim = shot === 3 ? 14 : 10;
-  const reveal = .08 + .92 * easeOutCubic(seg(frame, from, d.light - 18));
+  const spanSec = Math.max(0.4, (d.light - 14 - from) / 30);
+  const reveal = shot === 0
+    ? .12 + .88 * Math.min(1, springStep(Math.max(0, (frame - from) / 30) * (1.85 / spanSec), SPRING.gentle))
+    : 1;
   const pose = bargeAt(frame, d);
   const rope = ropeAt(frame, d.cast, pose);
-  const exit = shot === 1 ? 19 * easeInOutCubic(seg(frame, to - 12, to)) : 0;
+  const enterY = shot > 0 ? 18 * (1 - springStep(Math.max(0, (frame - from) / 30) * 1.8, SPRING.gentle)) : 0;
+  const exitY = shot === 1 ? 19 * easeInOutCubic(seg(frame, to - 12, to)) : 0;
+  const rollerX = 1920 * .82 * (1 - Math.min(1, reveal)) - 4;
+  const rollerOut = Math.max(0, seg(frame, d.light + 4, d.light + 22));
   return (
     <div style={{
       position: 'absolute', inset: 0,
-      clipPath: shot === 0 ? `inset(0 0 0 ${82 * (1 - reveal)}%)` : undefined,
-      transform: `translateY(${exit}px)`,
+      clipPath: shot === 0 ? `inset(0 0 0 ${(82 * (1 - Math.min(1, reveal))).toFixed(2)}%)` : undefined,
+      transform: `translateY(${(enterY + exitY).toFixed(2)}px)`,
     }}>
       <ArchivalKenBurns {...mount[shot]} startFrame={from} endFrame={to}
         startScale={shot === 4 ? 1.1 : 1} endScale={shot === 4 ? 1 : 1.08}
@@ -2233,20 +2238,26 @@ function MuseumPlate({shot, frame, d, view}: {shot: Shot; frame: number; d: Dire
           : <ScrollArt view={view} frame={frame} d={d} pose={pose} rope={rope} shot={shot} />}
         <PlateRings rings={ringsFor(shot, d, pose, rope)} view={view} width={width - 2 * rim} height={height - 2 * rim} />
       </ArchivalKenBurns>
-      {shot === 0 && frame < d.light + 30 && <div aria-hidden="true" style={{
-        position: 'absolute', top: 133, height: 654, left: 1920 * .82 * (1 - reveal) - 15, width: 43,
-        background: 'linear-gradient(90deg,#372c21,#a68756 28%,#e4c486 41%,#77623c 75%,transparent)',
-        boxShadow: '9px 0 24px #2c261bbf',
-        opacity: 1 - easeInOutCubic(seg(frame, d.light - 37, d.light + 30)),
-      }} />}
+      {/* Tactile wooden & celadon scroll-roller shaft unrolling smoothly onto left scroll edge */}
+      {shot === 0 && rollerOut < 0.99 && <svg aria-hidden="true" width={54} height={684} viewBox="0 0 54 684" style={{
+        position: 'absolute', top: 118, left: rollerX - rollerOut * 48, pointerEvents: 'none',
+      }}>
+        <rect x={10} y={2} width={22} height={680} rx={6} fill="#365245" stroke="#1e2a23" strokeWidth={2.5} />
+        <rect x={14} y={32} width={14} height={620} rx={2} fill="#8a6c44" stroke="#4d3523" strokeWidth={2} />
+        <rect x={8} y={8} width={26} height={26} rx={4} fill="#c99b49" stroke="#4a311e" strokeWidth={2} />
+        <rect x={8} y={650} width={26} height={26} rx={4} fill="#c99b49" stroke="#4a311e" strokeWidth={2} />
+        <line x1={34} y1={24} x2={34} y2={660} stroke="#231a13" strokeWidth={4} opacity={0.35} />
+      </svg>}
     </div>
   );
 }
 
 function Foreground({shot, frame, d}: {shot: Shot; frame: number; d: Direction}) {
   const {from, to} = d.beats[shot];
-  const travel = easeInOutCubic(seg(frame, from, to));
-  const land = (cue: number, span: number) => easeOutCubic(seg(frame, cue, cue + span));
+  const rawTravel = seg(frame, from, to);
+  const travel = 0.35 * rawTravel + 0.65 * easeInOutCubic(rawTravel);
+  const land = (cue: number, span: number) =>
+    springStep(Math.max(0, (frame - cue) / 30) * (1.0 / Math.max(0.35, span / 30)), SPRING.gentle);
   if (shot === 0) {
     const sweep = land(from, 101);
     return <>
@@ -2293,15 +2304,17 @@ function Foreground({shot, frame, d}: {shot: Shot; frame: number; d: Direction})
 }
 
 function ArchivalParallaxFilm() {
-  const {frame, time, width, height, safeBottom} = useFilm();
+  const {frame, fps = 30, time, width, height, safeBottom} = useFilm();
   const d = useMemo(() => direction(time), [time]);
   const shot = SHOTS.find((i) => frame <= d.beats[i].to) ?? 4;
   const {state, view} = lensFor(shot, frame, d);
   const scale = Math.min(width / 1920, safeBottom / 910);
-  const camera = {
+  const baseCam = {
     ...state, cx: width / 2 + (state.cx - 960) * scale,
     cy: height / 2 + (state.cy - 540) * scale, tilt: (state.tilt ?? 0) * 1080 * scale / height,
   };
+  const camera = withHandheld(baseCam, 'archival-crane', frame, {amp: 3.2, rotDeg: 0.16, freq: 0.45, fps});
+  const tall = safeBottom > width;
   const picture: React.CSSProperties = {
     position: 'absolute', left: (width - 1920 * scale) / 2, top: (safeBottom - 910 * scale) / 2,
     width: 1920, height: 910, transform: `scale(${scale})`, transformOrigin: 'top left',
@@ -2309,9 +2322,23 @@ function ArchivalParallaxFilm() {
   const lamp = easeInOutCubic(seg(frame, d.light - 27, d.light + 46));
   return <>
     <MultiplaneStage cam={camera}>
-      <DepthPlane depth={.48} warmth={.3} opacity={.42 + lamp * .09}>
+      <DepthPlane depth={.48} warmth={.3} opacity={.44 + lamp * .09}>
         <MistCity frame={frame} />
       </DepthPlane>
+      {tall && (
+        <DepthPlane depth={.82} opacity={0.85}>
+          <div style={{
+            position: 'absolute', left: 54, top: safeBottom * 0.64, right: 54, height: safeBottom * 0.24,
+            border: '2px solid #c99b4977', padding: 22, boxSizing: 'border-box',
+            background: 'linear-gradient(135deg, #251d16dd, #14110edd)',
+          }}>
+            <div style={{fontSize: 38, color: '#e0b978', fontWeight: 700, marginBottom: 10}}>馆藏长卷勘注 · 汴河虹桥段</div>
+            <div style={{fontSize: 30, color: '#ece0c6', lineHeight: 1.45}}>
+              拱券木梁 · 无柱叠涩 · 槽船落桅 · 桥头护栏抛缆
+            </div>
+          </div>
+        </DepthPlane>
+      )}
       <DepthPlane depth={1}>
         <div style={picture}><MuseumPlate shot={shot} frame={frame} d={d} view={view} /></div>
       </DepthPlane>

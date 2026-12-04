@@ -1,7 +1,7 @@
 import React from 'react';
 import {Img, staticFile} from 'remotion';
 import {
-  clamp01, easeInOutCubic, easeOutCubic, seg, useFilm, zlerp,
+  SPRING, clamp01, easeInOutCubic, fbm1, seg, springStep, useFilm, zlerp,
   type AssetsManifest, type ManifestBuilder, type SoundEvent,
 } from '../../core';
 import {EngravingPlate, SealRelief, type ArchivalArtworkVariant} from './artwork';
@@ -84,8 +84,10 @@ export function ArchivalKenBurns({
 }: ArchivalKenBurnsProps) {
   const {frame, assetsManifest} = useFilm();
   const src = stagedImage(assetsManifest, assetId, 'ArchivalKenBurns');
-  const p = easeInOutCubic(seg(frame, startFrame, endFrame));
-  const scale = zlerp(startScale, endScale, p);
+  const raw = seg(frame, startFrame, endFrame);
+  const p = 0.24 * raw + 0.76 * easeInOutCubic(raw);
+  const breath = 0.008 * fbm1(`kb-${x}-${y}`, frame / 40, 2);
+  const scale = zlerp(startScale, endScale, p) + breath;
   const focusX = startFocus[0] + (endFocus[0] - startFocus[0]) * p;
   const focusY = startFocus[1] + (endFocus[1] - startFocus[1]) * p;
   const rim = frameStyle === 'brass' ? 10 : frameStyle === 'vellum' ? 14 : 0;
@@ -134,19 +136,22 @@ export type ParallaxCutoutProps = ArchivalBounds & ArchivalFrameSpan & {
 export function ParallaxCutout({
   x, y, width, height, startFrame, endFrame, assetId, rim = 'paper', float = 5, children,
 }: ParallaxCutoutProps) {
-  const {frame, assetsManifest} = useFilm();
+  const {frame, fps = 30, assetsManifest} = useFilm();
   const src = stagedImage(assetsManifest, assetId, 'ParallaxCutout');
   if (frame < startFrame) return null;
-  const p = easeOutCubic(seg(frame, startFrame, endFrame));
-  const phase = (frame - startFrame) / 54;
-  const dx = float * 0.34 * Math.sin(phase * 0.83);
-  const dy = 20 * (1 - p) - float * Math.sin(phase);
+  const spanSec = Math.max(0.3, (endFrame - startFrame) / fps);
+  const p = springStep(Math.max(0, (frame - startFrame) / fps) * (0.95 / spanSec), SPRING.gentle);
+  const driftX = float * 0.48 * fbm1(`cutout-x-${x}`, frame / 34, 2);
+  const driftY = float * 0.85 * fbm1(`cutout-y-${y}`, frame / 28, 2);
+  const slideY = 26 * (1 - p) - driftY;
   const contour = rim === 'brass' ? C.gold : C.parchment;
+  const revealClip = Math.max(0, Math.min(100, 100 * (1 - Math.min(1, p * 2.1))));
   return (
     <div style={{
-      position: 'absolute', left: x, top: y, width, height, opacity: p,
-      transformOrigin: '50% 90%', transform: `translate(${dx}px, ${dy}px) scale(${0.96 + 0.04 * p})`,
-      filter: 'drop-shadow(2px 6px 3px #1a100bd9) drop-shadow(10px 18px 10px #130d0bb0)',
+      position: 'absolute', left: x, top: y, width, height,
+      clipPath: revealClip > 0.2 ? `inset(0 0 ${revealClip.toFixed(1)}% 0)` : undefined,
+      transformOrigin: '50% 90%', transform: `translate(${driftX.toFixed(2)}px, ${slideY.toFixed(2)}px) scale(${(0.96 + 0.04 * p).toFixed(4)})`,
+      filter: 'drop-shadow(2px 6px 3px #1a100bd9) drop-shadow(8px 14px 8px #130d0b99)',
     }}>
       <div style={{
         width: '100%', height: '100%',
@@ -166,13 +171,18 @@ export type ArchivalFocusRingProps = ArchivalBounds & ArchivalFrameSpan & {
 export function ArchivalFocusRing({
   x, y, width, height, startFrame, endFrame, ink = 'vermilion', toFrame = Infinity,
 }: ArchivalFocusRingProps) {
-  const {frame} = useFilm();
+  const {frame, fps = 30} = useFilm();
   if (frame < startFrame || frame > toFrame) return null;
-  const p = easeInOutCubic(seg(frame, startFrame, endFrame));
+  const spanSec = Math.max(0.25, (endFrame - startFrame) / fps);
+  const p = clamp01(springStep(Math.max(0, (frame - startFrame) / fps) * (1.1 / spanSec), SPRING.snappy));
+  const breath = 1 + 0.018 * fbm1(`ring-${x}`, frame / 18, 2);
   return (
-    <div aria-hidden="true" style={{position: 'absolute', left: x, top: y, width, height, pointerEvents: 'none'}}>
+    <div aria-hidden="true" style={{
+      position: 'absolute', left: x, top: y, width, height, pointerEvents: 'none',
+      transform: `scale(${breath.toFixed(4)})`,
+    }}>
       <div style={{
-        position: 'absolute', inset: '-28%', opacity: easeOutCubic(p),
+        position: 'absolute', inset: '-28%', opacity: Math.min(1, p * 1.4),
         background: 'radial-gradient(ellipse at 49% 48%, #ffe3a84f, #f4bf6d26 32%, #ffcf6d0b 51%, transparent 70%)',
       }} />
       <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={{overflow: 'visible'}}>

@@ -1,4 +1,4 @@
-import {easeInOutCubic, easeOutCubic, easeOutExpo, seg, smooth} from '../../core/time';
+import {clamp01, easeInOutCubic, easeOutCubic, easeOutExpo, seg, smooth} from '../../core/time';
 import {zlerp} from '../../core/camera';
 
 export type MultiplaneCameraState = {
@@ -76,6 +76,66 @@ export function planeTransform(cam: MultiplaneCameraState, depth: number, width:
     translateX: midX - (midX + panX) * scale,
     translateY: midY - (midY + panY) * scale,
     scale,
+  };
+}
+
+function hermiteMonotone(y0: number, y1: number, y2: number, y3: number, t: number): number {
+  const slope = (prev: number, curr: number, next: number) => {
+    const d0 = curr - prev;
+    const d1 = next - curr;
+    if (d0 * d1 <= 0) return 0;
+    const avg = 0.5 * (d0 + d1);
+    const lim = 2 * Math.min(Math.abs(d0), Math.abs(d1));
+    return Math.sign(avg) * Math.min(Math.abs(avg), lim);
+  };
+  const m1 = slope(y0, y1, y2);
+  const m2 = slope(y1, y2, y3);
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const h00 = 2 * t3 - 3 * t2 + 1;
+  const h10 = t3 - 2 * t2 + t;
+  const h01 = -2 * t3 + 3 * t2;
+  const h11 = t3 - t2;
+  return h00 * y1 + h10 * m1 + h01 * y2 + h11 * m2;
+}
+
+/**
+ * Continuous C1 monotone-clamped Hermite multiplane camera interpolation so interior
+ * landmarks glide smoothly without velocity stalls or framing/crop overshoot (honors `ease: 'cut'`).
+ */
+export function multiplanePathAt(frame: number, keyframes: readonly MultiplaneKeyframe[]): MultiplaneCameraState {
+  if (!Number.isFinite(frame) || !keyframes.length) {
+    throw new Error('multiplanePathAt requires a finite frame and at least one keyframe');
+  }
+  const keys = [...keyframes].sort((a, b) => a.frame - b.frame);
+  const states = keys.map((key, i) => {
+    if (!Number.isFinite(key.frame) || key.frame === keys[i - 1]?.frame) {
+      throw new Error(`Invalid or duplicate multiplane camera key at ${key.frame}`);
+    }
+    return cameraState(key);
+  });
+  const end = keys.findIndex((key) => frame <= key.frame);
+  if (end < 0) return states[states.length - 1];
+  if (end === 0) return states[0];
+  if (keys[end].ease === 'cut') return states[end - 1];
+
+  const t = clamp01(seg(frame, keys[end - 1].frame, keys[end].frame));
+  const i0 = Math.max(0, end - 2);
+  const i1 = end - 1;
+  const i2 = end;
+  const i3 = Math.min(states.length - 1, end + 1);
+  const s0 = states[i0];
+  const s1 = states[i1];
+  const s2 = states[i2];
+  const s3 = states[i3];
+
+  const logZoom = hermiteMonotone(Math.log(s0.zoom), Math.log(s1.zoom), Math.log(s2.zoom), Math.log(s3.zoom), t);
+  return {
+    cx: hermiteMonotone(s0.cx, s1.cx, s2.cx, s3.cx, t),
+    cy: hermiteMonotone(s0.cy, s1.cy, s2.cy, s3.cy, t),
+    zoom: Math.max(0.2, Math.exp(logZoom)),
+    dollyZ: hermiteMonotone(s0.dollyZ, s1.dollyZ, s2.dollyZ, s3.dollyZ, t),
+    tilt: Math.max(-85, Math.min(85, hermiteMonotone(s0.tilt, s1.tilt, s2.tilt, s3.tilt, t))),
   };
 }
 
