@@ -1,8 +1,8 @@
-# anything2video v8.1
+# anything2video v9
 
-给一个主题、网页、PDF 或代码仓库，再选一种视觉风格。AI Agent 会先查阅资料、撰写脚本，再用 Remotion 为这部片单独编写画面代码，导出带旁白、拟音、配乐和字幕的 30 fps MP4 视频。
+给一个主题、网页、PDF 或代码仓库，可指定或由系统自动匹配一种物理视觉风格。AI Agent 会先查阅资料、撰写脚本，再用 Remotion 为这部片单独编写画面代码，导出带旁白、拟音、配乐和字幕的 30 fps MP4 视频。
 
-全套包含 7 个视觉世界共 20 种风格，从黑板粉笔、沙画和皮影，到像素游戏、3D 剖视和微缩沙盘。新增的历史与地缘叙事（`history-geo`）包含史图兵推与史画视差，可用地图讲述战事，也可用分层镜头细看古画和档案。
+全套包含 7 个视觉世界共 16 种风格，涵盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影与历史兵推。支持按选题自动选角（`a2v cast` 或省略 `--style`），并内置物理动效内核与 9 项成品自动验收门禁。
 
 [风格展廊](samples/index.html) · [上手指南](docs/getting-started.md) · [创作技能](SKILL.md) · [导演法](DIRECTOR.md) · [技术契约](TECHNIQUE.md)
 
@@ -10,7 +10,7 @@
 
 你可以只给一句话直接出片，也可以把现成材料交进来做深入讲解。
 
-- **输入内容。** 最简只需一个主题和一种风格。需要依据现成资料创作时，可显式导入网页 URL、PDF、Markdown、GitHub 仓库、本地代码目录、真实截图或自带配音干声。
+- **输入内容。** 最简只需一个主题（可显式指定风格，或省略风格由系统按题材自动选角）。需要依据现成资料创作时，可显式导入网页 URL、PDF、Markdown、GitHub 仓库、本地代码目录、真实截图或自带配音干声。
 - **视频规格。** 默认输出 1920×1080 的 16:9 横屏、45 到 60 秒中文成片。需要时可切换 1080×1920 的 9:16 竖屏、2 到 5 分钟长视频，以及英文或其他语言。
 - **交付内容。** 成片包含原生分辨率 30 fps MP4、外挂 `.srt` 字幕、脚本、封面海报和抽帧预览图。音频部分同时混合旁白、贴合动作的拟音，以及在说话时自动压低音量的背景音乐。
 
@@ -26,9 +26,9 @@
 
 ## 开始体验
 
-### 1. 免 API Key，在 Remotion Studio 试看 20 套示范片
+### 1. 免 API Key，在 Remotion Studio 试看 16 套示范片
 
-此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 20 部自带音频的示范片。
+此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 16 部自带音频的示范片。
 
 ```bash
 npm ci --prefix template
@@ -46,10 +46,10 @@ uv sync --project template
 node scripts/a2v.mjs doctor
 ```
 
-核心检查通过后，在已加载 `SKILL.md` 的 AI Agent 中输入主题和风格 ID。
+核心检查通过后，在已加载 `SKILL.md` 的 AI Agent 中输入主题（可附带风格 ID，省略时自动选角）。
 
 ```text
-/anything2video 为什么天空是蓝色的 chalkboard
+/anything2video 为什么天空是蓝色的 [chalkboard]
 ```
 
 只提供主题和风格时，工具会按默认设置直接完成成片。未配置 `MINIMAX_API_KEY` 时，配音默认使用联网免费的 Edge TTS。配置了 `MINIMAX_API_KEY` 时，配音会自动切换到 MiniMax。
@@ -112,7 +112,7 @@ node scripts/a2v.mjs doctor
 
 <!-- style-catalog:end -->
 
-旧版风格 ID `print`、`flat`、`sketch`、`dark-tech` 仍可作为调用别名使用。
+旧版或合并后的风格 ID `print`、`woodcut-print`、`archive-dossier`、`retro-crt`、`flat`、`sketch`、`dark-tech` 仍可作为调用别名使用；`sand`（沙画）已在 v9 下架。
 
 ## 输出文件与进阶文档
 

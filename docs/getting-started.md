@@ -1,8 +1,8 @@
-# anything2video v8.1 上手指南
+# anything2video v9 上手指南
 
 ## 零密钥 Studio 试看
 
-在仓库根目录执行以下命令。只需 Node.js ≥20 和模板依赖。Studio 左侧按风格 ID 选择成片，全部 20 部示范片均使用仓库中的配音与混音 MP3。
+在仓库根目录执行以下命令。只需 Node.js ≥20 和模板依赖。Studio 左侧按风格 ID 选择成片，全部 16 部示范片均使用仓库中的配音与混音 MP3。
 
 ```bash
 npm ci --prefix template
@@ -22,9 +22,10 @@ node scripts/a2v.mjs doctor
 
 `doctor` 的核心前置项须通过。`[OPT]` 表示对应能力按需安装或配置。Edge TTS 随基础 Python 环境安装，需要联网，无需 API 密钥。宿主技能默认用中文出稿、原生 16:9、45–60 秒、程序化画面、自动配乐并直接渲染；有 MiniMax 密钥时，自动配音会选 MiniMax。
 
-在已加载技能的宿主输入 `/anything2video 为什么天空是蓝色的 chalkboard`。在 CLI 流程中，用下面的命令明确选用 Edge，并把本片写入 `runs/sky-blue/chalkboard/`。
+在已加载技能的宿主输入 `/anything2video 为什么天空是蓝色的 [chalkboard]`（省略风格时自动选角）。在 CLI 流程中，可用 `cast` 先评估选角，再通过 `init` 初始化（省略 `--style` 同等触发自动选角），并把本片写入 `runs/sky-blue/chalkboard/`。
 
 ```bash
+node scripts/a2v.mjs cast --topic "为什么天空是蓝色的"
 node scripts/a2v.mjs init --topic "为什么天空是蓝色的" --style chalkboard --slug sky-blue --lang zh --tts edge
 node scripts/a2v.mjs research --film runs/sky-blue/chalkboard
 ```

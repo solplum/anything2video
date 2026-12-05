@@ -2,6 +2,7 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta, resolveStyleInfo, topicSlug} from './catalog.mjs';
+import {castStyle} from './cast.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
@@ -59,9 +60,16 @@ export function parseInitArgs(argv) {
     args.allowRealAssets = true;
   }
   if (args.imageProvider !== null) args.allowAiImages = true;
+  const wantsAutoStyle = !args.style || args.style.trim().toLowerCase() === 'auto';
+  let autoCast = null;
+  if (wantsAutoStyle) {
+    autoCast = castStyle({topic: args.topic, content: args.content ?? '', aspect: args.aspect});
+    args.style = autoCast.selected.id;
+  }
   const namedDiorama = args.style?.trim().toLowerCase() === 'diorama';
   if (args.engine === 'blender' && namedDiorama) ensureBlender();
   args.style = resolveStyleInfo(args.style).id;
+  if (autoCast) args.cast = autoCast;
   if (args.engine === 'blender') {
     if (args.style !== 'diorama') throw new Error('--engine blender requires --style diorama');
     if (!namedDiorama) ensureBlender();
@@ -91,7 +99,8 @@ export function preflightMusicArg(musicArg) {
 export function runInit(argv) {
   const rawStyleIdx = argv.indexOf('--style');
   const rawStyle = rawStyleIdx >= 0 ? argv[rawStyleIdx + 1] : null;
-  const resolvedStyle = rawStyle ? resolveStyleInfo(rawStyle) : null;
+  const resolvedStyle =
+    rawStyle && rawStyle.trim().toLowerCase() !== 'auto' ? resolveStyleInfo(rawStyle) : null;
   const args = parseInitArgs(argv);
   const music = preflightMusicArg(args.music);
 
@@ -118,6 +127,16 @@ export function runInit(argv) {
     topic: args.topic,
     slug: args.slug,
     style: args.style,
+    ...(args.cast
+      ? {
+          casting: {
+            auto: true,
+            score: args.cast.selected.score,
+            rationale: args.cast.selected.rationale,
+            alternatives: args.cast.alternatives.map((a) => ({id: a.id, score: a.score})),
+          },
+        }
+      : {}),
     content: args.content ?? null,
     music,
     aspect: args.aspect,
@@ -191,6 +210,11 @@ ${args.aspect === '9:16' ? "  defaultAspect: '9:16',\n" : ''}  buildManifest: ()
   );
 
   console.log(`[init] film=${filmJsonPath}`);
+  if (args.cast) {
+    console.log(
+      `[init] auto-cast style → ${args.style} (${args.cast.selected.name}) score=${args.cast.selected.score} | alts: ${args.cast.alternatives.map((a) => `${a.id}(${a.score})`).join(', ')}`
+    );
+  }
   if (resolvedStyle?.mergedAlias) {
     console.log(`[init] style alias "${rawStyle}" → ${args.style} (merged in v9)`);
   }

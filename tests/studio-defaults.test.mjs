@@ -105,7 +105,7 @@ test('metadata requests only drawn Hanzi, including decorative lines and seals',
   const requests = studioAssets(t);
   const {Root} = loadTemplate('Root.tsx');
   const styleText = {
-    chalkboard: '倒推看看每次减拿去量步长无商乘法逆运算解任意数穷多意义',
+    chalkboard: '倒推看看每次减拿去量步长无商乘法逆运算解任意数穷多意义或',
     guofeng: '清明何以总在公历阴日转慢农时唯认太阳冷暖不按月相黄道一节气纯正合定无中置闰',
     'sketch-plotter': '两轴画圆直对比等角投影微步逼近进成星空滑架交点拐出斜线起初竖多顶端横粗台阶平整闭环双轨道',
   };

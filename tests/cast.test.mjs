@@ -8,8 +8,9 @@ import {REPO_ROOT, STYLES} from '../scripts/lib/catalog.mjs';
 import {CAST_PROFILES, castStyle, scoreStylesForTopic} from '../scripts/lib/cast.mjs';
 import {parseInitArgs, runInit} from '../scripts/lib/init.mjs';
 
-test('CAST_PROFILES covers all 18 catalog styles completely', () => {
-  assert.equal(STYLES.length, 18);
+test('CAST_PROFILES covers all 16 catalog styles completely', () => {
+  assert.equal(STYLES.length, 16);
+  assert.equal(Object.keys(CAST_PROFILES).length, 16);
   for (const s of STYLES) {
     const p = CAST_PROFILES[s.id];
     assert.ok(p, `Missing CAST_PROFILES for ${s.id}`);
@@ -35,8 +36,6 @@ test('auto-casting matches diverse topics to authentic media and suppresses lazy
     ['傅里叶变换如何把波形拆成频域向量场旋转', 'math-field'],
     ['React 编译器 API 与终端 CLI 调试工作流实演', 'glass-product'],
     ['黑色电影里的百叶窗悬案：黑白胶片悬疑推理美学', 'noir-cinema'],
-    ['彭罗斯阶梯与不可能几何：建筑错觉中的系统思维', 'monument-iso'],
-    ['逆光剪影下的孤独青春与人物传记独白', 'silhouette-cinema'],
   ];
 
   for (const [topic, expected] of cases) {

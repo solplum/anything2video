@@ -4,11 +4,11 @@
     "frames": 1629,
     "mark": "逆运算",
     "markFrame": 911,
-    "events": 102,
-    "texts": 15,
+    "events": 106,
+    "texts": 16,
     "inputsSha256": "35cf7299e3b8dfff059d25ce3a46b497572216b9bebb97afcf7ab06e57d99b1d",
     "audioSha256": "23446bec3377c22fe641f32d4abbfa3c474427513da7596e1b61b3237022bca4",
-    "eventsSha256": "e76ea5ec2d7ac56911eb2b9cf7ce5b7ee7343447ea020195fc31ec941b2b1842"
+    "eventsSha256": "918608986a3d978bfb7e6aeece7f8f55816ef7efd8d2b7ec68b6c509265ef853"
   },
   "paper-collage": {
     "title": "冰箱是如何把热搬出屋外的",
@@ -30,7 +30,7 @@
     "texts": 11,
     "inputsSha256": "b59bd4a339ddd4fc3c29f7238d2f5086e69828a29ab7a4d8d306c708aaeb2cbb",
     "audioSha256": "0e6f05f632800cb4273e5d578da4355b7952ab1dc357063371c6777bf85e7ab6",
-    "eventsSha256": "7a077672200a467660d921f66658a56761e651b0baf054468a11025ee2f809d9"
+    "eventsSha256": "cf624ef9b95047714b139bfbd65c1a426cd2d8a4d52b8866cae6af87e8e5bf8f"
   },
   "shadow-puppet": {
     "title": "幕布背后的杠杆魔法",
@@ -118,7 +118,7 @@
     "texts": 19,
     "inputsSha256": "48fe82f79310705627bbe69462f011599306ae039cd5873630d03f6ed2106205",
     "audioSha256": "6ec58bcc40cb8c167d9f3d4f369b15d9c7601625d78bb45f6aa1ded1bfd86d41",
-    "eventsSha256": "ad5124db9d1eb947241b16a1a08ae890000e59343bdb61965b8a52fa9ffe8940"
+    "eventsSha256": "40a16cd28fd478f4b9853fc509fb10432703cc6b9660fe1329d98e19d488604f"
   },
   "diorama": {
     "title": "缩窄三米为何更顺畅",

@@ -9,7 +9,7 @@
 当用户只给主题（未指定 `--style`）时，**先选对世界，再动笔**：
 
 1. 运行 `node scripts/a2v.mjs cast --topic "<主题>" [--content <材料>]`，依据题材内在物理隐喻与视觉结构选角，严禁遇到什么题都偷懒落回 `chalkboard` / `kinetic-type` / `math-field`。
-2. 审视主选与跨世界 Top-3 备选的适配理由与视觉机制：历史战役与地缘走势优先 `war-chronicle`；古画文物与现场考据优先 `archival-parallax`；机械/器官立体剖视优先 `anatomy`；节气诗词水墨意境优先 `guofeng`；物理直觉与拟人夸张优先 `cel-cartoon`；算法路径与游戏规则优先 `pixel-rpg`；多机位人物情感传记优先 `silhouette-cinema`；空间悖论与系统思维优先 `monument-iso`。
+2. 审视主选与跨世界 Top-3 备选的适配理由与视觉机制：历史战役与地缘走势优先 `war-chronicle`；古画文物与现场考据优先 `archival-parallax`；机械/器官立体剖视优先 `anatomy`；节气诗词水墨意境优先 `guofeng`；物理直觉与拟人夸张优先 `cel-cartoon`；算法路径与游戏规则优先 `pixel-rpg`；微缩建筑与城市空间尺度优先 `diorama`；悬疑推理与高反差胶片氛围优先 `noir-cinema`。
 3. 选角确定后再执行 `a2v init`（支持省略 `--style` 或传 `--style auto`），动效设计与镜头语言完全服从所选媒介物理定律。
 
 ---
