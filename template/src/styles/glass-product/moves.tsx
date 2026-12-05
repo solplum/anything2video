@@ -51,7 +51,7 @@ export const FloatingGlassWindow: React.FC<GlassBounds & {
   return (
     <div style={{
       position: 'absolute', left: x, top: y, width, height, boxSizing: 'border-box',
-      transform: `translate3d(0, ${translateY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`,
+      transform: `translate(0, ${translateY.toFixed(2)}px) scale(${scale.toFixed(4)})`,
       opacity: clamp01(Math.max(env * 0.25, sp)), display: 'flex', flexDirection: 'column', overflow: 'hidden',
       borderRadius: 24, border: `1px solid ${C.edge}`, borderTopColor: C.specular,
       background: 'linear-gradient(155deg, rgba(186, 222, 255, 0.16) 0%, rgba(15, 25, 46, 0.86) 36%, rgba(8, 14, 28, 0.94) 100%)',

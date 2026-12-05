@@ -700,9 +700,8 @@ const PipelineTopRail: React.FC<{activeStage: number; msValue: number; frame: nu
                 fontWeight: on ? 800 : 600,
                 padding: '3px 12px',
                 borderRadius: 8,
-                background: on ? 'rgba(76,228,246,0.18)' : 'transparent',
+                background: on ? `rgba(76,228,246,${(0.14 + 0.08 * pulse).toFixed(2)})` : 'transparent',
                 border: on ? `1.5px solid ${C.cyan}` : '1px solid transparent',
-                boxShadow: on ? `0 0 14px rgba(76,228,246,${(0.28 * pulse).toFixed(2)})` : 'none',
               }}
             >
               {label}

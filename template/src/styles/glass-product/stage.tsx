@@ -45,7 +45,7 @@ export const GlassSpaceStage: React.FC<{
           style={{
             position: 'absolute',
             inset: -96,
-            transform: `translate3d(${gridX}px, ${gridY}px, 0) scale(${(1 + (depthZoom - 1) * 0.35).toFixed(4)})`,
+            transform: `translate(${gridX}px, ${gridY}px) scale(${(1 + (depthZoom - 1) * 0.35).toFixed(4)})`,
             backgroundImage:
               'linear-gradient(rgba(149, 204, 255, 0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(149, 204, 255, 0.09) 1px, transparent 1px)',
             backgroundSize: '84px 84px',

@@ -35,4 +35,4 @@ Studio uses all 16 bundled MP3s in `template/public/demo-audio/`. Normal product
 
 ## Current State (2026-12-05)
 
-Branch `feat/v9-motion` carries the v9 release with 16 canonical styles across seven worlds, continuous motion primitives (`cameraPath`, `springStep`, `drift`, `breathe`, `boil`, `followThrough`), Gate 9 motion coverage, and topic-to-style auto-casting (`a2v cast` / optional `init --style`), backed by 144 Node tests and 25 Python tests. Studio and the sample gallery cover all 16 catalog styles.
+Branch `main` carries the v9 release with 16 canonical styles across seven worlds, continuous motion primitives (`cameraPath`, `springStep`, `drift`, `breathe`, `boil`, `followThrough`), Gate 9 motion coverage, and topic-to-style auto-casting (`a2v cast` / optional `init --style`), backed by 144 Node tests and 25 Python tests. Studio and the sample gallery cover all 16 catalog styles.
