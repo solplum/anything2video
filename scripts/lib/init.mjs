@@ -6,8 +6,9 @@ import {castStyle} from './cast.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
+import {parseMusicSegments} from './music.mjs';
 
-export const TTS_ENGINES = ['auto', 'minimax', 'edge', 'openai', 'elevenlabs', 'audio'];
+export const TTS_ENGINES = ['auto', 'minimax', 'edge', 'openai', 'elevenlabs', 'audio', 'none'];
 export const IMAGE_PROVIDERS = ['auto', 'gemini', 'openai'];
 
 export function argumentValue(argv, i) {
@@ -48,6 +49,7 @@ export function parseInitArgs(argv) {
     catch { throw new Error(`Invalid --lang tag: ${args.lang}`); }
   }
   if (args.voiceFile !== null) {
+    if (args.tts === 'none') throw new Error('Cannot combine --tts none with --voice-file');
     args.voiceFile = checkedPath(args.voiceFile);
     if (!fs.statSync(args.voiceFile, {throwIfNoEntry: false})?.isFile())
       throw new Error(`Voice file not found: ${args.voiceFile}`);
@@ -92,6 +94,10 @@ export function preflightMusicArg(musicArg) {
   const abs = path.resolve(musicArg);
   if (!fs.existsSync(abs)) {
     throw new Error(`Music file not found: ${abs}`);
+  }
+  if (abs.toLowerCase().endsWith('.json')) {
+    parseMusicSegments(abs);
+    return {mode: 'segments', path: abs};
   }
   return {mode: 'file', path: abs};
 }

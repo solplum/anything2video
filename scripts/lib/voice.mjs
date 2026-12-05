@@ -45,6 +45,7 @@ export function voiceIdentity(beats, env = process.env, options = {}) {
       elevenlabs: {model: env.ELEVENLABS_MODEL_ID ?? 'eleven_multilingual_v2',
         voice: env.ELEVENLABS_VOICE_ID ?? '21m00Tcm4TlvDq8ikWAM'},
       audio: {voiceFile: options.voiceFile ?? null, voiceFileSha: options.voiceFile ? fileDigest(options.voiceFile) : null},
+      none: {silent: true, pace: 'subtitle-v1'},
     };
     if (engine === 'minimax') settings.group = env.MINIMAX_GROUP_ID?.trim() || '';
     else settings = {...overrides, lang, fx: settings.fx, prosody: settings.prosody, ...config[engine]};
@@ -111,6 +112,7 @@ function cachedVoice(runDir, sig) {
 
 export function resolveTts(tts = 'auto', voiceFile, env = process.env) {
   if (!TTS_ENGINES.includes(tts)) throw new Error(`Invalid --tts engine: ${tts}`);
+  if (tts === 'none' && voiceFile) throw new Error('Cannot combine --tts none with --voice-file');
   if (voiceFile) return 'audio';
   if (tts === 'auto') return env.MINIMAX_API_KEY?.trim() ? 'minimax' : 'edge';
   return tts;
@@ -164,8 +166,18 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
   const tts = resolveTts(args.tts ?? film.tts, voiceFile);
   if (tts === 'audio' && (!voiceFile || !fs.statSync(voiceFile, {throwIfNoEntry: false})?.isFile()))
     throw new Error('Audio TTS requires an existing --voice-file <path>');
-  const custom = film.music?.mode === 'file' && args.beatAlign === true ? resolveMusicTrack(film.music, script) : null;
-  const staticGrid = film.music?.mode === 'auto' && args.beatAlign !== false ? resolveStaticBeatGrid(script.mood) : null;
+  const musicMode = film.music?.mode ?? 'none';
+  if (args.beatAlign === true) {
+    if (tts === 'none' || tts === 'audio') {
+      throw new Error(`--beat-align requires synthesized speech (not supported with --tts ${tts})`);
+    }
+    if (musicMode !== 'auto' && musicMode !== 'file') {
+      throw new Error(`--beat-align requires --music auto or single-file music (got mode "${musicMode}")`);
+    }
+  }
+  const canUseGrid = tts !== 'none' && tts !== 'audio';
+  const custom = canUseGrid && musicMode === 'file' && args.beatAlign === true ? resolveMusicTrack(film.music, script) : null;
+  const staticGrid = canUseGrid && musicMode === 'auto' && args.beatAlign !== false ? resolveStaticBeatGrid(script.mood) : null;
   const beatTrack = staticGrid?.track ?? (custom && path.basename(custom.path));
   const beatGridSha = staticGrid ? sha256(JSON.stringify(staticGrid)) :
     custom && sha256(JSON.stringify([fileDigest(custom.path), fileDigest(customGridProducer)]));
@@ -205,7 +217,9 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
     }
     const {wavFile, timeline} = tts === 'audio'
       ? alignVoice({runDir, vp, voiceFile, settings})
-      : synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile: beatGrid && gridFile, patch});
+      : tts === 'none'
+        ? synthesizeSilentVoice({script, vp, settings})
+        : synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile: beatGrid && gridFile, patch});
     if (beatGrid) timeline.beatGrid = beatGrid;
     const timelinePath = path.join(vp, 'timeline.json');
     writeJson(timelinePath, timeline);
@@ -267,6 +281,121 @@ function synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile, pat
   const names = fs.readdirSync(blocks);
   names.sort((a, b) => Number(a.endsWith('.complete.json')) - Number(b.endsWith('.complete.json')));
   for (const name of names) fs.renameSync(path.join(blocks, name), checkedPath(path.join(cache, name)));
+  return {wavFile, timeline};
+}
+
+function writeSilentStereoWav(outPath, totalFrames, fps = 30, sampleRate = 48000) {
+  const samples = Math.round((totalFrames * sampleRate) / fps);
+  const dataBytes = samples * 4;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + dataBytes, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(2, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 4, 28);
+  header.writeUInt16LE(4, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(dataBytes, 40);
+  const fd = fs.openSync(outPath, 'w');
+  try {
+    fs.writeSync(fd, header);
+    const zeroChunk = Buffer.alloc(Math.min(dataBytes, 1024 * 1024));
+    let remaining = dataBytes;
+    while (remaining > 0) {
+      const writeLen = Math.min(remaining, zeroChunk.length);
+      fs.writeSync(fd, zeroChunk, 0, writeLen);
+      remaining -= writeLen;
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function synthesizeSilentVoice({script, vp, settings}) {
+  const fps = 30;
+  const leadFrames = 12;
+  const lineGapFrames = 6;
+  const chunkGapFrames = 3;
+  const beatGapFrames = 45;
+  const tailFrames = 60;
+  const sep = settings.lang === 'en' ? ' ' : '';
+  const sentences = [];
+  const beatRanges = [];
+  let cursor = 1 + leadFrames;
+  let sentenceCounter = 0;
+
+  for (const [bIdx, beat] of script.beats.entries()) {
+    if (bIdx > 0) cursor += beatGapFrames;
+    const sentenceStartIdx = sentences.length;
+    const beatFirstLineFrom = cursor;
+    for (const [lIdx, line] of beat.narration.entries()) {
+      if (lIdx > 0) cursor += lineGapFrames;
+      const chunks = spokenChunks(line);
+      const subs = [];
+      const lineFrom = cursor;
+      for (const [cIdx, chunk] of chunks.entries()) {
+        if (cIdx > 0) cursor += chunkGapFrames;
+        const points = Array.from(chunk);
+        let cjk = 0;
+        let other = 0;
+        for (const ch of points) {
+          if (/\s/.test(ch)) continue;
+          if (/[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u.test(ch)) cjk++;
+          else other++;
+        }
+        const sec = cjk / 6.2 + other / 16 + 0.55;
+        const durFrames = Math.max(48, Math.round(sec * fps));
+        const subFrom = cursor;
+        const subTo = subFrom + durFrames - 1;
+        const chars = points.map((_, idx) =>
+          subFrom + Math.floor((idx * durFrames) / Math.max(1, points.length))
+        );
+        subs.push({from: subFrom, to: subTo, text: chunk, chars});
+        cursor = subTo + 1;
+      }
+      const lineTo = subs.at(-1).to;
+      sentences.push({
+        id: `s${++sentenceCounter}`,
+        beatId: beat.id,
+        from: lineFrom,
+        to: lineTo,
+        text: chunks.join(sep),
+        subs,
+      });
+    }
+    beatRanges.push({
+      id: beat.id,
+      intent: beat.intent,
+      sentenceStartIdx,
+      sentenceCount: beat.narration.length,
+      firstFrom: beatFirstLineFrom,
+      lastTo: sentences.at(-1).to,
+    });
+  }
+
+  const totalFrames = cursor + tailFrames - 1;
+  const beats = beatRanges.map((entry, idx) => {
+    const from = idx === 0 ? 1 : Math.floor((beatRanges[idx - 1].lastTo + entry.firstFrom) / 2) + 1;
+    const to = idx + 1 === beatRanges.length
+      ? totalFrames
+      : Math.floor((entry.lastTo + beatRanges[idx + 1].firstFrom) / 2);
+    return {
+      id: entry.id,
+      intent: entry.intent,
+      from,
+      to,
+      sentenceStartIdx: entry.sentenceStartIdx,
+      sentenceCount: entry.sentenceCount,
+    };
+  });
+  const timeline = {fps, totalFrames, sentences, beats};
+  validateBeatRanges(timeline);
+  const wavFile = path.join(vp, 'audio_narration.wav');
+  writeSilentStereoWav(wavFile, totalFrames, fps, 48000);
   return {wavFile, timeline};
 }
 

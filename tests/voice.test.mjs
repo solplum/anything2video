@@ -6,7 +6,9 @@ import path from 'node:path';
 import os from 'node:os';
 import {REPO_ROOT} from '../scripts/lib/catalog.mjs';
 import {readJson, writeJson, fileDigest} from '../scripts/lib/files.mjs';
-import {projectTimeline, voiceIdentity} from '../scripts/lib/voice.mjs';
+import {projectTimeline, resolveTts, voiceIdentity} from '../scripts/lib/voice.mjs';
+import {validateBeatRanges} from '../scripts/lib/remotion-host.mjs';
+import {parseInitArgs} from '../scripts/lib/init.mjs';
 import {loadTemplate} from './fixtures/load-template.mjs';
 
 test('outer key describes the effective producer settings and ordered beat projection', () => {
@@ -99,4 +101,68 @@ test('offline voice CLI reuses validated blocks, repairs either corrupted artifa
     fs.readdirSync(dir).some((n) => n.startsWith('.voice-') && n !== '.voice-cache'),
     false
   );
+});
+
+test('silent --tts none generates deterministic subtitle timeline, 48kHz silent WAV, and rejects voice-file conflict', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-none-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const p = (name) => path.join(dir, name);
+  const dummyVoice = p('dummy.wav');
+  fs.writeFileSync(dummyVoice, 'RIFF');
+  assert.throws(() => resolveTts('none', dummyVoice), /Cannot combine --tts none/);
+  assert.throws(() => parseInitArgs(['--topic', 'x', '--style', 'cel-cartoon', '--tts', 'none', '--voice-file', dummyVoice]), /Cannot combine --tts none/);
+
+  const script = structuredClone(loadTemplate('demos/chalkboard/Film.tsx').Root({}).props.defaultProps.script);
+  writeJson(p('film.json'), {slug: 'silent-test', style: 'archival-parallax', tts: 'none', lang: 'zh', music: {mode: 'auto', path: null}});
+  writeJson(p('research.json'), {grounded: true, sources: script.sources});
+  writeJson(p('script.json'), script);
+
+  execFileSync(process.execPath, ['scripts/a2v.mjs', 'voice', '--film', dir], {stdio: 'pipe'});
+  const timeline = readJson(p('timeline.json'));
+  assert.equal(timeline.beatGrid, undefined);
+  assert.throws(
+    () => execFileSync(process.execPath, ['scripts/a2v.mjs', 'voice', '--film', dir, '--beat-align'], {stdio: 'pipe'}),
+    /--beat-align/
+  );
+  const segManifest = p('segs.json');
+  writeJson(segManifest, {segments: [{path: dummyVoice, fromSec: 0}]});
+  writeJson(p('film.json'), {slug: 'seg-align-test', style: 'archival-parallax', tts: 'edge', lang: 'zh', music: {mode: 'segments', path: segManifest}});
+  assert.throws(
+    () => execFileSync(process.execPath, ['scripts/a2v.mjs', 'voice', '--film', dir, '--beat-align'], {stdio: 'pipe'}),
+    /--beat-align/
+  );
+  writeJson(p('film.json'), {slug: 'silent-test', style: 'archival-parallax', tts: 'none', lang: 'zh'});
+  const wavBuf = fs.readFileSync(p('audio_narration.wav'));
+  assert.equal(timeline.fps, 30);
+  assert.equal(timeline.beats.length, script.beats.length);
+  assert.equal(timeline.sentences.length, script.beats.reduce((sum, b) => sum + b.narration.length, 0));
+  validateBeatRanges(timeline);
+  assert.equal(wavBuf.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(wavBuf.toString('ascii', 8, 16), 'WAVEfmt ');
+  assert.equal(wavBuf.readUInt16LE(22), 2);
+  assert.equal(wavBuf.readUInt32LE(24), 48000);
+  assert.equal(wavBuf.readUInt16LE(34), 16);
+  assert.equal(wavBuf.length, 44 + timeline.totalFrames * 1600 * 4);
+  assert.equal(wavBuf.subarray(44).every((b) => b === 0), true);
+  for (const sent of timeline.sentences) {
+    assert.ok(sent.subs.length >= 1);
+    for (const sub of sent.subs) {
+      assert.equal(sub.chars.length, Array.from(sub.text).length);
+      assert.ok(sub.from >= 1 && sub.to >= sub.from && sub.to <= timeline.totalFrames);
+      let prev = sub.from;
+      for (const onset of sub.chars) {
+        assert.ok(Number.isInteger(onset) && onset >= prev && onset <= sub.to);
+        prev = onset;
+      }
+    }
+  }
+  const firstDigest = fileDigest(p('audio_narration.wav'));
+  const firstTimeline = JSON.stringify(timeline);
+  fs.writeFileSync(p('report.json'), '{"passed":true}');
+  execFileSync(process.execPath, ['scripts/a2v.mjs', 'voice', '--film', dir], {stdio: 'pipe'});
+  assert.equal(readJson(p('report.json')).passed, true);
+  assert.equal(fileDigest(p('audio_narration.wav')), firstDigest);
+  execFileSync(process.execPath, ['scripts/a2v.mjs', 'voice', '--film', dir, '--force'], {stdio: 'pipe'});
+  assert.equal(fileDigest(p('audio_narration.wav')), firstDigest);
+  assert.equal(JSON.stringify(readJson(p('timeline.json'))), firstTimeline);
 });

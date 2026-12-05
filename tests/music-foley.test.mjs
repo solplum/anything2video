@@ -5,7 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
-import {resolveMusicTrack, runMusic, runMusicStage, twoPassLoudnorm} from '../scripts/lib/music.mjs';
+import {parseMusicSegments, resolveMusicTrack, runMusic, runMusicStage, twoPassLoudnorm} from '../scripts/lib/music.mjs';
+import {withRunLock} from '../scripts/lib/run-state.mjs';
+import {preflightMusicArg} from '../scripts/lib/init.mjs';
+import {audioLevels} from '../scripts/lib/check.mjs';
+import {ffmpegLog} from '../scripts/lib/ffmpeg.mjs';
 
 test('auto BGM mood table uses only 5 verified Mixkit tracks and excludes wx-*', () => {
   const files = Object.values(MOOD_TO_BGM);
@@ -218,4 +222,123 @@ test('public Foley CLI renders three repeatable distinct stereo stems at the req
     stems.add(pcm.toString('base64'));
   }
   assert.equal(stems.size, 3);
+});
+
+test('multi-segment BGM mode mixes timed segments with drop gap and silent tts at -16 LUFS', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'music-segments-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const trackA = path.join(dir, 'track_a.wav');
+  const trackB = path.join(dir, 'track_b.wav');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=220:sample_rate=48000:duration=8', '-ac', '2', trackA]);
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=48000:duration=8', '-ac', '2', trackB]);
+
+  const manifestPath = path.join(dir, 'bgm_segments.json');
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    segments: [
+      {path: 'track_a.wav', sourceStartSec: 1.0, fromSec: 0, toSec: 2.0, fadeInSec: 0.1, fadeOutSec: 0.1},
+      {path: 'track_b.wav', sourceStartSec: 2.0, fromSec: 3.5, toSec: 5.5, fadeInSec: 0.1, fadeOutSec: 0.1},
+      {path: 'track_a.wav', sourceStartSec: 4.0, fromSec: 5.5, toSec: 7.0, fadeInSec: 0.1, fadeOutSec: 0.2},
+    ],
+  }));
+
+  const preflight = preflightMusicArg(manifestPath);
+  assert.equal(preflight.mode, 'segments');
+  const resolved = resolveMusicTrack(preflight, {});
+  assert.equal(resolved.mode, 'segments');
+  assert.equal(resolved.segments.length, 3);
+
+  fs.writeFileSync(path.join(dir, 'script.json'), JSON.stringify({mood: 'epic'}));
+  fs.writeFileSync(path.join(dir, 'timeline.json'), JSON.stringify({fps: 30, totalFrames: 210}));
+  fs.writeFileSync(path.join(dir, 'events.json'), JSON.stringify([{frame: 10, type: 'gong_hit', gain: 0.8, duration: 0.3}]));
+  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'seg-test', style: 'archival-parallax', tts: 'none', music: preflight}));
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', '7', '-c:a', 'pcm_s16le', path.join(dir, 'audio_narration.wav')]);
+
+  const mix = runMusic(['--film', dir]);
+  assert.ok(fs.existsSync(mix.wavPath));
+  assert.ok(mix.mixMeta.bgmSha256);
+  assert.ok(audioLevels(mix.mixMeta.lufs, 10 ** (mix.mixMeta.truePeak / 20)).passed);
+
+  // Verify the drop window (2.3s..3.2s) is silent while active segments (0.4s..1.4s and 4.0s..5.0s) carry audio
+  const dropProbe = ffmpegLog(['-ss', '2.3', '-t', '0.9', '-i', mix.wavPath, '-af', 'volumedetect', '-f', 'null', '-']);
+  const activeProbe1 = ffmpegLog(['-ss', '0.4', '-t', '1.0', '-i', mix.wavPath, '-af', 'volumedetect', '-f', 'null', '-']);
+  const activeProbe2 = ffmpegLog(['-ss', '4.0', '-t', '1.0', '-i', mix.wavPath, '-af', 'volumedetect', '-f', 'null', '-']);
+  const meanDb = (log) => {
+    const m = log.match(/mean_volume:\s*(-inf|[-\d.]+)\s*dB/);
+    assert.ok(m, `Missing mean_volume in: ${log}`);
+    return m[1] === '-inf' ? -Infinity : Number(m[1]);
+  };
+  assert.ok(meanDb(activeProbe1) > -25);
+  assert.ok(meanDb(activeProbe2) > -25);
+  assert.ok(meanDb(dropProbe) < -50);
+
+  // MIX-1: duckByNarration=false with audible narration keeps BOTH narration and BGM
+  const unduckedManifest = path.join(dir, 'unducked.json');
+  fs.writeFileSync(unduckedManifest, JSON.stringify({
+    duckByNarration: false,
+    segments: [{path: 'track_a.wav', sourceStartSec: 0, fromSec: 0, toSec: 4, fadeInSec: 3, fadeOutSec: 0}],
+  }));
+  fs.writeFileSync(path.join(dir, 'timeline.json'), JSON.stringify({fps: 30, totalFrames: 120}));
+  fs.writeFileSync(path.join(dir, 'events.json'), '[]');
+  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'seg-unduck', style: 'archival-parallax', tts: 'edge', music: {mode: 'segments', path: unduckedManifest}}));
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=1000:sample_rate=48000:duration=4', '-ac', '2', '-y', path.join(dir, 'audio_narration.wav')]);
+  const unduckedMix = runMusic(['--film', dir]);
+  assert.ok(audioLevels(unduckedMix.mixMeta.lufs, 10 ** (unduckedMix.mixMeta.truePeak / 20)).passed);
+
+  // R15: verify BOTH 220Hz BGM and 1000Hz narration survive in the overlapping unducked mix
+  const pcm = execFileSync(
+    'ffmpeg',
+    ['-v', 'error', '-ss', '2.5', '-t', '1.0', '-i', unduckedMix.wavPath, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'],
+    {maxBuffer: 1024 * 1024}
+  );
+  const toneMag = (freq) => {
+    const n = pcm.length / 2;
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < n; i++) {
+      const s = pcm.readInt16LE(i * 2) / 32768;
+      const phi = (2 * Math.PI * freq * i) / 8000;
+      re += s * Math.cos(phi);
+      im -= s * Math.sin(phi);
+    }
+    return Math.hypot(re, im) / n;
+  };
+  const mag220 = toneMag(220);
+  const mag1000 = toneMag(1000);
+  const mag500 = toneMag(500);
+  assert.ok(mag220 > 0.004 && mag220 > mag500 * 100, `Expected 220Hz BGM stem in mix (220=${mag220}, 500=${mag500})`);
+  assert.ok(mag1000 > 0.01 && mag1000 > mag500 * 100, `Expected 1000Hz narration stem in mix (1000=${mag1000}, 500=${mag500})`);
+
+  // R3: standalone mix and render/archive mix produce identical bgmSha256 for identical segment inputs
+  const stageDir = path.join(dir, '.render-stage');
+  fs.mkdirSync(stageDir, {recursive: true});
+  for (const name of ['script.json', 'timeline.json', 'events.json', 'audio_narration.wav']) {
+    fs.copyFileSync(path.join(dir, name), path.join(stageDir, name));
+  }
+  const archivedMix = withRunLock(dir, 'render', ({owner}) =>
+    runMusicStage({
+      owner,
+      runDir: dir,
+      film: {slug: 'seg-unduck', style: 'archival-parallax', tts: 'edge', music: {mode: 'segments', path: unduckedManifest}},
+      workDir: stageDir,
+      inputDir: stageDir,
+    })
+  );
+  assert.equal(archivedMix.mixMeta.bgmSha256, unduckedMix.mixMeta.bgmSha256);
+
+  // R12: unreadable voice.meta.json fails fast instead of silently omitting narration
+  fs.writeFileSync(path.join(dir, 'voice.meta.json'), '{corrupted json');
+  assert.throws(() => runMusic(['--film', dir]), /Unreadable voice metadata/);
+  fs.rmSync(path.join(dir, 'voice.meta.json'));
+
+  // SEG-4 / SEG-1 / SEG-2 fail-fast checks
+  const badManifest = path.join(dir, 'bad_segments.json');
+  fs.writeFileSync(badManifest, JSON.stringify({segments: [{path: 'missing.wav', fromSec: 0, toSec: 2}]}));
+  assert.throws(() => parseMusicSegments(badManifest), /file not found/);
+  fs.writeFileSync(badManifest, JSON.stringify({segments: [{path: 'track_a.wav', fromSec: 3, toSec: 2}]}));
+  assert.throws(() => parseMusicSegments(badManifest), /toSec must be > fromSec/);
+  fs.writeFileSync(badManifest, JSON.stringify({segments: [{path: 'track_a.wav', fromSec: 0, fadeInSec: null}]}));
+  assert.throws(() => parseMusicSegments(badManifest), /fadeInSec/);
+  fs.writeFileSync(badManifest, JSON.stringify({segments: [{path: 'track_a.wav', fromSec: 0.3, toSec: 0.30000000000000004}]}));
+  fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'seg-bad', style: 'archival-parallax', tts: 'none', music: {mode: 'segments', path: badManifest}}));
+  assert.throws(() => runMusic(['--film', dir]), /shorter than 1 sample/);
 });
