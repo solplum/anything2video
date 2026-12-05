@@ -136,6 +136,7 @@ export async function bundleAndSelect({entryPath, pubDir, inputProps, sourceArch
       rootDir: TEMPLATE_DIR,
       publicDir: pubDir,
       outDir,
+      enableCaching: false,
       symlinkPublicDir: !sourceArchive,
       webpackOverride(config) {
         if (sourceArchive)
