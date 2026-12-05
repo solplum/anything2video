@@ -26,6 +26,12 @@ V8_SOUNDS = {
     'war-chronicle': 'war_drum horn_call hoof_beats map_unroll',
     'archival-parallax': 'parchment_turn wax_seal archival_swell camera_focus',
     'archival-parallax-evidence': 'folder_open pin_tack yarn_pull marker_sweep typewriter_clack',
+    'silhouette-cinema': 'ember_whoosh blade_unsheathe heartbeat_pulse',
+    'sci-fi-chronicle': 'radar_ping warp_hum shield_impact',
+    'storybook-life': 'lamp_click page_flip phone_chime',
+    'pixel-rpg-lifesim': 'stat_tick stat_breakthrough',
+    'diorama-papercut': 'paper_pop sword_chime',
+    'ink-pv': 'blade_ink_slash',
 }
 
 

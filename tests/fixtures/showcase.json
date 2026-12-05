@@ -174,5 +174,38 @@
     "inputsSha256": "5e86dc9aaaf49675d3c6fc5b5a123abbf1d9b199acc8d1f139b4c215603f2249",
     "audioSha256": "cea51ccba8243475ad642ac0428e77018b5a8d897dfb98e3342376c9cc7714fa",
     "eventsSha256": "8dc2d5d4b47c6f066d985cba8682c59edfbc7dc72bdaeee205331161ff3f86f8"
+  },
+  "silhouette-cinema": {
+    "title": "关山尽处的微光",
+    "frames": 1136,
+    "mark": "长戟",
+    "markFrame": 617,
+    "events": 6,
+    "texts": 6,
+    "inputsSha256": "c5cc5e0fa3341fcb99cb82703395c4daba86f7037e90a7dd77e64a59ca38800c",
+    "audioSha256": "24e64a435e6d832b87a937b668aa461d6b1b2d6700f76781749902278f9a5701",
+    "eventsSha256": "c93bc158916004bea81c698705cc678b6754d335c81467f3350030bc8be54e2e"
+  },
+  "sci-fi-chronicle": {
+    "title": "这一箭人类等了五十五年",
+    "frames": 1220,
+    "mark": "恒星激光",
+    "markFrame": 849,
+    "events": 7,
+    "texts": 11,
+    "inputsSha256": "4d6b248e9729d86fa0bc8edcf3eec9bd24113bffecedb3db5a999aef4a29a292",
+    "audioSha256": "adef436dc19229a88b6e1a6409b57d504c25ab5aeccfe08d114d836bd6723091",
+    "eventsSha256": "0f88470836106f4b477fa7417720f294e897072dd213498755d38ee617220d0a"
+  },
+  "storybook-life": {
+    "title": "最后一个离开自习室的人",
+    "frames": 1177,
+    "mark": "错题本",
+    "markFrame": 738,
+    "events": 6,
+    "texts": 12,
+    "inputsSha256": "8bcd9abb449344b7750981769f22d7a92231fb7f08a4e28a9e2c9c4bf770e169",
+    "audioSha256": "f34ad4359f0986a2845954c1e393f0471e2b69b15bbbaeb01185449af5cad4d4",
+    "eventsSha256": "46bad82b18b00b9c9ce81db5ab69ba7f51f2262f78c9343b9096280dadb13508"
   }
 }

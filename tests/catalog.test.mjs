@@ -7,7 +7,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {REPO_ROOT, STYLES, VALID_STYLE_IDS, loadCatalog, resolveStyleId} from '../scripts/lib/catalog.mjs';
 
-test('catalog v9 registers 16 styles across seven worlds and each has complete assets', () => {
+test('catalog v9 registers 19 styles across eight worlds and each has complete assets', () => {
   const catalog = loadCatalog();
   const expected = {
     handcraft: ['chalkboard', 'paper-collage'],
@@ -17,9 +17,10 @@ test('catalog v9 registers 16 styles across seven worlds and each has complete a
     'engineering-3d': ['anatomy', 'math-field', 'diorama'],
     'real-cinema': ['glass-product', 'noir-cinema'],
     'history-geo': ['war-chronicle', 'archival-parallax'],
+    'story-drama': ['silhouette-cinema', 'sci-fi-chronicle', 'storybook-life'],
   };
   assert.equal(catalog.version, 9);
-  assert.equal(STYLES.length, 16);
+  assert.equal(STYLES.length, 19);
   assert.deepEqual(catalog.worlds.map(({id}) => id), Object.keys(expected));
   assert.deepEqual([...VALID_STYLE_IDS], Object.values(expected).flat());
   for (const [world, ids] of Object.entries(expected)) {

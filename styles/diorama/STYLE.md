@@ -49,6 +49,7 @@
 - `DioramaSignpost` 木褐牌体、浅金包边和钉帽呈现可阅读的展签。可用于工区名称、模型比例、路线对照。
 - `BlenderPlateLayer` 显式选定的成像层按资产 ID 读取实际暂存底片。可用于复杂地形反射、展厅摄影、固定机位的沙盘延时。
 - `DioramaSubtitles` 与 `emitDioramaTextEvents` 展签与字幕共用材质颜色，显式登记正文的屏幕位置和时间。可用于步行距离、土地面积、站台容量。
+- `PaperCutTheaterStage`、`PaperCutWaveLayer`、`PaperCutTotem`、`PaperCutStandee`、`PaperCutSwordSwarm` 与 `StageSpotlightCone` 构成「3D 立体剪纸戏台」模式：以带牛皮纸纤维纹理与浅米切口厚边（`#EFE4CC`）的多 Z 轴平片立牌替代粘土体块，配合铰链弹起与体积追光，配 `emitPaperCutEvents`（`paper_pop` / `sword_chime`）。可用于修仙/志怪剧场、折叠立体书与民俗戏台。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 

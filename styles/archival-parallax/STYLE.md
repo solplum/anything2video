@@ -47,6 +47,7 @@
 - `ArchivalFocusRing` 用断笔椭圆圈出画中细节，内侧暖光轻抬暗部。落笔前先让该细节进入框内，读完后在切换焦点时撤圈。
 - `ArchivalDustCurtain` 把低处的薄雾和琥珀尘插进主图与剪影之间。适合层间分隔，避免把高对比字牌和关键纹样盖成一片。
 - `ArchivalPlaque` 显示标题、日期与可选朱印，`ArchivalQuoteStrip` 用印泥色竖线固定一条释文。`ArchivalSubtitles` 给旁白留底带，引用词与正文分清。
+- `InkPortraitPVStage`、`InkPortraitLayer`、`InkCalligraphyImpact` 与 `InkWashWipe` 共享「水墨 2.5D 角色 PV」混合模式：仅在 `--allow-ai-images` 或用户素材下接入分层立绘（经 `resolveHybridPlate` 强校验），严禁纯代码硬画写实人物，可叠加水墨烟云、书法冲击字与墨扫转场（配 `blade_ink_slash`）。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 

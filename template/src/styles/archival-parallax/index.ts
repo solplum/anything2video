@@ -13,3 +13,14 @@ export {
 } from './typography';
 export {ArchivalSubtitles, type ArchivalSubtitlesProps} from './ArchivalSubtitles';
 export * from './evidence';
+export {
+  InkPortraitPVStage,
+  InkPortraitLayer,
+  InkCalligraphyImpact,
+  InkWashWipe,
+  emitInkPvEvents,
+  type InkPvSound,
+  type InkPortraitPVStageProps,
+  type InkPortraitLayerProps,
+  type InkCalligraphyImpactProps,
+} from '../../core/narrative/inkPv';

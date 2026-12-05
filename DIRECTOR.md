@@ -9,8 +9,8 @@
 当用户只给主题（未指定 `--style`）时，**先选对世界，再动笔**：
 
 1. 运行 `node scripts/a2v.mjs cast --topic "<主题>" [--content <材料>]`，依据题材内在物理隐喻与视觉结构选角，严禁遇到什么题都偷懒落回 `chalkboard` / `kinetic-type` / `math-field`。
-2. 审视主选与跨世界 Top-3 备选的适配理由与视觉机制：历史战役与地缘走势优先 `war-chronicle`；古画文物与现场考据优先 `archival-parallax`；机械/器官立体剖视优先 `anatomy`；节气诗词水墨意境优先 `guofeng`；物理直觉与拟人夸张优先 `cel-cartoon`；算法路径与游戏规则优先 `pixel-rpg`；微缩建筑与城市空间尺度优先 `diorama`；悬疑推理与高反差胶片氛围优先 `noir-cinema`。
-3. 选角确定后再执行 `a2v init`（支持省略 `--style` 或传 `--style auto`），动效设计与镜头语言完全服从所选媒介物理定律。
+2. 审视主选与跨世界 Top-3 备选的适配理由与视觉机制：历史战役与地缘走势优先 `war-chronicle`；古画文物与现场考据优先 `archival-parallax`；机械/器官立体剖视优先 `anatomy`；节气诗词水墨意境优先 `guofeng`；物理直觉与拟人夸张优先 `cel-cartoon`；算法路径与系统流人生模拟优先 `pixel-rpg`；微缩建筑与 3D 立体剪纸戏台优先 `diorama`；悬疑推理与高反差胶片氛围优先 `noir-cinema`；人物传记与英雄剪影剧场优先 `silhouette-cinema`；硬科幻与星海文明编年史优先 `sci-fi-chronicle`；现实成长、校园职场与绘本纪实优先 `storybook-life`。
+3. 选角确定后再执行 `a2v init`（支持省略 `--style` 或传 `--style auto`），动效设计与镜头语言完全服从所选媒介物理定律。故事 / 小说漫剧类题材须同步遵循第 11 节规范。
 
 ---
 
@@ -163,4 +163,16 @@
 6. **和 `DEMO.md` 相比，结构、开场、招牌镜头、镜头路线、结尾、声音至少 4 项不同吗？**
 
 把每一条都能答「是」的作品，交出去。
+
+---
+
+## 11. 故事 / 小说漫剧模式规范（Story & Comic-Drama Mode）
+
+当题材为人物传记、小说漫剧、硬科幻推演、现实生活流故事、系统流爽文或国风角色 PV 时，导演层在科普主线之上增加 5 条叙事硬规则：
+
+1. **分幕情绪调色板（Act-Level Color Scripting）**：严禁整片用同一张静态背景。使用 `resolveActMood(frame, actKeys)` 随剧情转折平滑切换调色板（如 `midnight-slate` 冷夜苦读 → `memory-warm` 暖色回忆 → `crisis-crimson` 危机/压迫 → `dawn-gold` 破晓/释怀），每个 Beat 过渡时长 `12..24` 帧。
+2. **共享叙事组件（不重复造 HUD）**：统一复用 [template/src/core/narrative/](template/src/core/narrative/index.ts) 中的 `ChronicleStamp`（右上地名章 `location-dash` / 左上日期倒计时 `date-countdown` / 左上章回年表 `chapter-era`）、`LiveStatHUD`（左上系统流数值跳涨 `single-ticker` / 右上势力能量对比 `versus-bars`）、`StoryBriefingBar`（简报横幅/诗意金句）、`MilestoneCard`（里程碑弹卡）与 `NarrativeSubtitles`（无黑框高对比白字配金色核心词强调）。
+3. **跨分镜构图轮转（杜绝单一模版疲劳）**：每 `10–18` 秒切换一次景别或信息承载形式（广角环境建立 → 实物道具/手机/证书/报纸近景 → 战术图/蓝图/数据对比 → 高反差剪影或情绪定格 → 全景回响结尾），不得连用同一种构图。
+4. **Gate 4 与 Gate 9 双重对齐**：所有可读文本通过 `registerBriefingText` / `registerMilestoneText` / `registerStampText` 登记，字号 `>= 40px` 且留在 `safeBottom` 以上；静景段落依靠粒子漂移、灯光呼吸、光锥微颤或相机推拉保证每 15 帧跨度至少 `15%` 画面区域有效变化（`deadRuns=[]`、`blankFlashes=[]`）。
+5. **混合立绘红线（水墨 2.5D 角色 PV）**：使用 `InkPortraitLayer` 时，**必须**通过 `--allow-ai-images` 或 `--assets-dir` 注入真实或 AI 生成的分层立绘，经 `resolveHybridPlate()` 边界校验并配合 `DeterministicStagedPlate` 渲染；**严禁**在纯代码模式下硬画写实人物面部或人体五官。
 

@@ -2,7 +2,7 @@
 
 给一个主题、网页、PDF 或代码仓库，可指定或由系统自动匹配一种物理视觉风格。AI Agent 会先查阅资料、撰写脚本，再用 Remotion 为这部片单独编写画面代码，导出带旁白、拟音、配乐和字幕的 30 fps MP4 视频。
 
-全套包含 7 个视觉世界共 16 种风格，涵盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影与历史兵推。支持按选题自动选角（`a2v cast` 或省略 `--style`），并内置物理动效内核与 9 项成品自动验收门禁。
+全套包含 8 个视觉世界共 19 种风格，涵盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影、历史兵推与故事剧场。支持按选题自动选角（`a2v cast` 或省略 `--style`），并内置物理动效内核与 9 项成品自动验收门禁。
 
 [风格展廊](samples/index.html) · [上手指南](docs/getting-started.md) · [创作技能](SKILL.md) · [导演法](DIRECTOR.md) · [技术契约](TECHNIQUE.md)
 
@@ -26,16 +26,16 @@
 
 ## 开始体验
 
-### 1. 免 API Key，在 Remotion Studio 试看 16 套示范片
+### 1. 免 API Key，在 Remotion Studio 试看 19 套示范片
 
-此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 16 部自带音频的示范片。
+此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 19 部自带音频的示范片。
 
 ```bash
 npm ci --prefix template
 npm --prefix template run studio
 ```
 
-如果只想先浏览静态画面，用浏览器打开 [风格展廊](samples/index.html) 即可按 7 个视觉世界筛选海报。
+如果只想先浏览静态画面，用浏览器打开 [风格展廊](samples/index.html) 即可按 8 个视觉世界筛选海报。
 
 ### 2. 用免费配音做你的第一部片
 
@@ -57,7 +57,7 @@ node scripts/a2v.mjs doctor
 若需要用命令行分步制作、输出 9:16 竖屏或长片、导入 PDF 与 GitHub 仓库、接入云端配音，或按需安装 `pypdf`、`whisperx`、`librosa` 和 Blender，请阅读 [上手指南](docs/getting-started.md)。
 
 <!-- style-catalog:start -->
-## 7 个视觉世界 · 16 种风格
+## 8 个视觉世界 · 19 种风格
 
 ### 手造物理介质（2 个）
 
@@ -109,6 +109,14 @@ node scripts/a2v.mjs doctor
 |---|---|---|---|---|
 | <img src="samples/posters/war-chronicle.jpg" width="260" alt="史图兵推 预览"> | **史图兵推** | 离线矢量分层晕渲历史地图、对数抛物线飞掠镜头、Minard 兵力流向箭、战线推移与兵棋碰撞推演 | `war-chronicle` | [STYLE.md](styles/war-chronicle/STYLE.md) |
 | <img src="samples/posters/archival-parallax.jpg" width="260" alt="史画视差 预览"> | **史画视差** | 2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景 | `archival-parallax` | [STYLE.md](styles/archival-parallax/STYLE.md) |
+
+### 故事剧场与漫剧叙事（3 个）
+
+| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+|---|---|---|---|---|
+| <img src="samples/posters/silhouette-cinema.jpg" width="260" alt="光影剪影剧场 预览"> | **光影剪影剧场** | 暮色低多边形山脊与高反差背光人物剪影，暖金轮廓逆光边、景深火星光斑、分幕调色与诗意衬线时地戳 | `silhouette-cinema` | [STYLE.md](styles/silhouette-cinema/STYLE.md) |
+| <img src="samples/posters/sci-fi-chronicle.jpg" width="260" alt="星海文明推演 预览"> | **星海文明推演** | 深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD | `sci-fi-chronicle` | [STYLE.md](styles/sci-fi-chronicle/STYLE.md) |
+| <img src="samples/posters/storybook-life.jpg" width="260" alt="现实绘本故事 预览"> | **现实绘本故事** | 冷夜柔焦背景对比暖钨丝台灯光池，无线条二阶赛璐璐人物、倾斜证书手机实物拼贴与金色高亮字幕 | `storybook-life` | [STYLE.md](styles/storybook-life/STYLE.md) |
 
 <!-- style-catalog:end -->
 

@@ -43,6 +43,11 @@
       "id": "history-geo",
       "name": "历史与地缘叙事",
       "description": "离线矢量历史制图与兵棋推演，以及 2.5D 多平面古画与红线档案纪录片舞台"
+    },
+    {
+      "id": "story-drama",
+      "name": "故事剧场与漫剧叙事",
+      "description": "高反差光影剪影剧场、硬科幻文明推演编年史与暖冷对比现实绘本故事"
     }
   ],
   "styles": [
@@ -289,6 +294,51 @@
       "demoDoc": "styles/archival-parallax/DEMO.md",
       "engineDir": "template/src/styles/archival-parallax",
       "demoDir": "template/src/demos/archival-parallax"
+    },
+    {
+      "id": "silhouette-cinema",
+      "name": "光影剪影剧场",
+      "family": "story-drama",
+      "implemented": true,
+      "requires3D": false,
+      "summary": "暮色低多边形山脊与高反差背光人物剪影，暖金轮廓逆光边、景深火星光斑、分幕调色与诗意衬线时地戳",
+      "aliases": ["剪影剧场", "剪影", "人物PV", "逆光剪影", "silhouette", "pv"],
+      "defaultMood": "epic",
+      "poster": "posters/silhouette-cinema.jpg",
+      "styleDoc": "styles/silhouette-cinema/STYLE.md",
+      "demoDoc": "styles/silhouette-cinema/DEMO.md",
+      "engineDir": "template/src/styles/silhouette-cinema",
+      "demoDir": "template/src/demos/silhouette-cinema"
+    },
+    {
+      "id": "sci-fi-chronicle",
+      "name": "星海文明推演",
+      "family": "story-drama",
+      "implemented": true,
+      "requires3D": false,
+      "summary": "深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD",
+      "aliases": ["科幻编年史", "硬科幻", "星海推演", "太空战舰", "吞食者", "scifi", "sci-fi"],
+      "defaultMood": "tech",
+      "poster": "posters/sci-fi-chronicle.jpg",
+      "styleDoc": "styles/sci-fi-chronicle/STYLE.md",
+      "demoDoc": "styles/sci-fi-chronicle/DEMO.md",
+      "engineDir": "template/src/styles/sci-fi-chronicle",
+      "demoDir": "template/src/demos/sci-fi-chronicle"
+    },
+    {
+      "id": "storybook-life",
+      "name": "现实绘本故事",
+      "family": "story-drama",
+      "implemented": true,
+      "requires3D": false,
+      "summary": "冷夜柔焦背景对比暖钨丝台灯光池，无线条二阶赛璐璐人物、倾斜证书手机实物拼贴与金色高亮字幕",
+      "aliases": ["现实绘本", "绘本故事", "成长故事", "生活流", "纪实故事", "storybook"],
+      "defaultMood": "calm",
+      "poster": "posters/storybook-life.jpg",
+      "styleDoc": "styles/storybook-life/STYLE.md",
+      "demoDoc": "styles/storybook-life/DEMO.md",
+      "engineDir": "template/src/styles/storybook-life",
+      "demoDir": "template/src/demos/storybook-life"
     }
   ]
 }

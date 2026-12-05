@@ -48,6 +48,7 @@
 - `TilePathfinderOverlay` 在瓦片上覆青实框、紫虚框与金线，随计算记录写入格子状态。可用于传送门遍历、仓储拣货、棋盘领地。
 - `PixelInventoryCard` 按钮般的装具槽把单条规则和 8×8 图标绑定。可用于钥匙限制、药水次数、勘探方向。
 - `PixelSubtitles` 与 `emitPixelTextEvents` 字幕借用地牢金边。框中文字登记实际开始、完成和停留。可用于物品提示、指令确认、技能演示。
+- `PixelLifeMontageStage`、`SystemLifeHud`、`PixelScoreboardProp` 与 `PixelNewspaperProp` 为「人生模拟器 / 系统流模式」：底层以 `240×135` 纯确定性 `BAYER_4X4` 有序抖动全屏生活蒙太奇（赛场、卧室、都市夜归、巅峰日出）整数倍近邻放大，上层叠合原生 1080p 实时成长数值条与里程碑弹卡，配 `emitLifeSimEvents`（`stat_tick` / `stat_breakthrough`）。可用于复利成长、属性面板、日常打卡人生流。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 

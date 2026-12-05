@@ -1,0 +1,16 @@
+export {SILHOUETTE_COLORS, SILHOUETTE_DEFAULT_MOODS} from './palette';
+export {SilhouetteStage, type SilhouetteStageProps} from './stage';
+export {
+  SilhouetteActor,
+  EmberField,
+  MemoryGlowFigure,
+  ShutterWindowLight,
+  emitSilhouetteEvents,
+  type SilhouetteActorProps,
+  type EmberFieldProps,
+  type MemoryGlowFigureProps,
+  type ShutterWindowLightProps,
+  type SilhouetteSound,
+} from './moves';
+export {SilhouetteStamp, SilhouetteQuote} from './typography';
+export {SilhouetteSubtitles} from './SilhouetteSubtitles';

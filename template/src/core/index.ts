@@ -10,3 +10,4 @@ export * from './manifest';
 export * from './film';
 export * from './Subtitles';
 export * from './post';
+export * from './narrative';

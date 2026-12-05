@@ -2,14 +2,14 @@
 
 ## 零密钥 Studio 试看
 
-在仓库根目录执行以下命令。只需 Node.js ≥20 和模板依赖。Studio 左侧按风格 ID 选择成片，全部 16 部示范片均使用仓库中的配音与混音 MP3。
+在仓库根目录执行以下命令。只需 Node.js ≥20 和模板依赖。Studio 左侧按风格 ID 选择成片，全部 19 部示范片均使用仓库中的配音与混音 MP3。
 
 ```bash
 npm ci --prefix template
 npm --prefix template run studio
 ```
 
-也可以从 [风格展廊](../samples/index.html) 按 7 个视觉世界浏览海报与风格书。
+也可以从 [风格展廊](../samples/index.html) 按 8 个视觉世界浏览海报与风格书。
 
 ## 用 Edge TTS 做第一部片
 

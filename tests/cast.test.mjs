@@ -8,9 +8,9 @@ import {REPO_ROOT, STYLES} from '../scripts/lib/catalog.mjs';
 import {CAST_PROFILES, castStyle, scoreStylesForTopic} from '../scripts/lib/cast.mjs';
 import {parseInitArgs, runInit} from '../scripts/lib/init.mjs';
 
-test('CAST_PROFILES covers all 16 catalog styles completely', () => {
-  assert.equal(STYLES.length, 16);
-  assert.equal(Object.keys(CAST_PROFILES).length, 16);
+test('CAST_PROFILES covers all 19 catalog styles completely', () => {
+  assert.equal(STYLES.length, 19);
+  assert.equal(Object.keys(CAST_PROFILES).length, 19);
   for (const s of STYLES) {
     const p = CAST_PROFILES[s.id];
     assert.ok(p, `Missing CAST_PROFILES for ${s.id}`);
@@ -36,6 +36,11 @@ test('auto-casting matches diverse topics to authentic media and suppresses lazy
     ['傅里叶变换如何把波形拆成频域向量场旋转', 'math-field'],
     ['React 编译器 API 与终端 CLI 调试工作流实演', 'glass-product'],
     ['黑色电影里的百叶窗悬案：黑白胶片悬疑推理美学', 'noir-cinema'],
+    ['人物传记：弯刀之役后孤勇守关的将军背影与剪影独白', 'silhouette-cinema'],
+    ['硬科幻推演：假如吞食者舰队来到地球，人类如何建方舟反攻', 'sci-fi-chronicle'],
+    ['现实成长故事：凌晨图书馆的台灯与考研倒计时25天的坚持', 'storybook-life'],
+    ['系统流网文人生模拟器：每天比昨天强万分之一，力量倍率破百', 'pixel-rpg'],
+    ['珍贵文物揭示玛雅文明的历法', 'archival-parallax'],
   ];
 
   for (const [topic, expected] of cases) {
@@ -50,11 +55,19 @@ test('auto-casting matches diverse topics to authentic media and suppresses lazy
     assert.ok(families.size >= 2, `Expected >=2 worlds in top3 for "${topic}"`);
   }
 
-  // Verify war topic explicitly penalizes lazy generic chalkboard/kinetic-type/math-field below non-generic
-  const warRanked = scoreStylesForTopic({topic: '赤壁之战为什么曹操铁索连船会惨败'});
-  const topIds = warRanked.slice(0, 5).map((r) => r.id);
-  assert.ok(!topIds.includes('chalkboard'), 'chalkboard should not rank top 5 for war topic');
-  assert.ok(!topIds.includes('math-field'), 'math-field should not rank top 5 for war topic');
+  assert.notEqual(castStyle({topic: '城市轨道线路规划'}).selected.id, 'sci-fi-chronicle');
+
+  // Verify war and story topics explicitly suppress lazy generic chalkboard/kinetic-type/math-field
+  for (const antiTopic of [
+    '赤壁之战为什么曹操铁索连船会惨败',
+    '人物传记：硬科幻星海舰队与系统流网文小说人生模拟',
+  ]) {
+    const ranked = scoreStylesForTopic({topic: antiTopic});
+    const topIds = ranked.slice(0, 5).map((r) => r.id);
+    assert.ok(!topIds.includes('chalkboard'), `chalkboard should not rank top 5 for "${antiTopic}"`);
+    assert.ok(!topIds.includes('math-field'), `math-field should not rank top 5 for "${antiTopic}"`);
+    assert.ok(!topIds.includes('kinetic-type'), `kinetic-type should not rank top 5 for "${antiTopic}"`);
+  }
 });
 
 test('init supports omitted --style and --style auto while validating explicit/retired styles', () => {

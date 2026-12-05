@@ -61,6 +61,11 @@ _STYLE_DURATIONS = {
     'projector_reel': 1.05, 'shutter_snap': 0.17, 'noir_sting': 0.90, 'rain_ambience': 2.2,
     'war_drum': 0.55, 'horn_call': 0.95, 'hoof_beats': 0.68, 'map_unroll': 0.52,
     'parchment_turn': 0.58, 'wax_seal': 0.34, 'archival_swell': 1.35, 'camera_focus': 0.42,
+    'ember_whoosh': 0.65, 'blade_unsheathe': 0.54, 'heartbeat_pulse': 0.72,
+    'radar_ping': 0.62, 'warp_hum': 0.96, 'shield_impact': 0.46,
+    'lamp_click': 0.14, 'page_flip': 0.28, 'phone_chime': 0.48,
+    'stat_tick': 0.09, 'stat_breakthrough': 0.64,
+    'paper_pop': 0.22, 'sword_chime': 0.58, 'blade_ink_slash': 0.44,
 }
 
 
@@ -286,6 +291,46 @@ def _style_sound(kind, duration, pitch, rng):
         at = .72 * d
         sig = barrel * glide + modes(((1260, .22, 149), (3190, .13, 206), (4950, .06, 267)), at)
         sig += .19 * grain(1800, 6900) * decay(240, at)
+    elif kind == 'ember_whoosh':
+        sig = (.28 * grain(160, 720) + .16 * grain(1400, 4600) * u + .08 * tone(140 + 280 * swell)) * swell**1.6
+    elif kind == 'blade_unsheathe':
+        ring = modes(((1940, .24, 14), (3480, .16, 22), (5120, .09, 34)), .08 * d)
+        scrape = .22 * grain(2600, 7800) * np.exp(-((u - .22) / .14)**2)
+        sig = ring + scrape
+    elif kind == 'heartbeat_pulse':
+        lub = .44 * tone(52 + 28 * decay(22)) * decay(18)
+        dub = .36 * tone(46 + 24 * decay(26, .26 * d)) * decay(22, .26 * d)
+        sig = lub + dub + .06 * grain(40, 140) * swell
+    elif kind == 'radar_ping':
+        sig = modes(((1320, .32, 7.5), (2640, .09, 14), (3960, .04, 24))) + .07 * grain(1100, 1900) * decay(85)
+    elif kind == 'warp_hum':
+        sweep = 74 + 195 * u**1.4
+        sig = (.22 * tone(sweep) + .14 * tone(sweep * 1.498) + .09 * grain(180, 900)) * swell**0.8
+    elif kind == 'shield_impact':
+        shatter = modes(((185, .30, 16), (420, .18, 28), (1180, .12, 42)))
+        sig = shatter + .24 * grain(620, 4800) * decay(38)
+    elif kind == 'lamp_click':
+        sig = modes(((1480, .34, 125), (3110, .18, 175))) + .22 * grain(2100, 7200) * decay(190)
+    elif kind == 'page_flip':
+        snap = .26 * grain(950, 5200) * np.exp(-((u - .35) / .18)**2)
+        flutter = .14 * grain(340, 1650) * swell**1.4
+        sig = snap + flutter
+    elif kind == 'phone_chime':
+        sig = modes(((880, .24, 9), (1318.5, .20, 11)), 0) + modes(((1760, .18, 10), (2637, .07, 15)), .32 * d)
+    elif kind == 'stat_tick':
+        sig = .26 * tone(np.where(u < .45, 920, 1380), 'square') * decay(36)
+    elif kind == 'stat_breakthrough':
+        arp = (587.33, 739.99, 880.0, 1174.66, 1479.98)
+        idx = np.minimum((u * len(arp)).astype(int), len(arp) - 1)
+        sig = (.24 * tone(np.array(arp)[idx], 'pulse') + .12 * tone(np.array(arp)[idx] * 0.5, 'triangle')) * (1 - .45 * u)
+    elif kind == 'paper_pop':
+        sig = .24 * tone(280 + 360 * decay(32)) * decay(28) + .18 * grain(1200, 4200) * decay(72)
+    elif kind == 'sword_chime':
+        sig = modes(((1174.66, .26, 6.2), (2349.32, .14, 9.5), (3520, .08, 14))) + .09 * grain(2800, 7500) * decay(65)
+    elif kind == 'blade_ink_slash':
+        cut = (.32 * grain(1500, 6800) + .14 * tone(540 * np.exp(-3.2 * u) + 120)) * decay(16)
+        ink = .18 * grain(220, 920) * np.exp(-((u - .42) / .18)**2)
+        sig = cut + ink
     else:
         raise ValueError(f'Unsupported style sound {kind!r}')
     return _fade(sig, 0.0015, 0.018)
