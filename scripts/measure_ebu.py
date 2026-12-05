@@ -10,15 +10,47 @@ import sys
 
 def library(name):
     # Homebrew keeps libav* beside the selected ffmpeg, outside dyld's search path.
-    prefix = Path(shutil.which('ffmpeg')).resolve().parent.parent
-    for ext in ('dylib', 'so'):
-        candidate = prefix / 'lib' / f'lib{name}.{ext}'
-        if candidate.is_file():
-            return C.CDLL(str(candidate))
+    ffmpeg_bin = shutil.which('ffmpeg')
+    if ffmpeg_bin:
+        bin_dir = Path(ffmpeg_bin).resolve().parent
+        prefix = bin_dir.parent
+        for ext in ('dylib', 'so'):
+            candidate = prefix / 'lib' / f'lib{name}.{ext}'
+            if candidate.is_file():
+                return C.CDLL(str(candidate))
+        if sys.platform == 'win32':
+            for candidate in sorted(bin_dir.glob(f'{name}-*.dll')):
+                return C.CDLL(str(candidate))
     location = find_library(name)
     if not location:
         raise RuntimeError(f'Cannot locate FFmpeg shared library lib{name}')
     return C.CDLL(location)
+
+
+def _measure_python(filename):
+    """Fallback ITU-R BS.1770-4 / EBU R128 measurement when shared libavfilter is absent (e.g. static Windows FFmpeg)."""
+    import numpy as np
+    import pyloudnorm as pyln
+    import soundfile as sf
+    from scipy.signal import resample_poly
+
+    samples, rate = sf.read(filename, dtype='float64', always_2d=True)
+    if samples.shape[0] == 0:
+        raise ValueError('Selected AAC stream has no decoded frames')
+    min_len = int(round(rate * 0.4)) + 1
+    meter_samples = samples if samples.shape[0] >= min_len else np.pad(samples, ((0, min_len - samples.shape[0]), (0, 0)))
+    integrated = float(pyln.Meter(rate).integrated_loudness(meter_samples))
+    if not np.isfinite(integrated):
+        integrated = -70.0
+    peak = float(np.max(np.abs(samples)))
+    if peak == 0.0:
+        true_peak_linear = 0.0
+    elif rate < 192000:
+        os_peak = float(np.max(np.abs(resample_poly(samples, 4, 1, axis=0))))
+        true_peak_linear = max(peak, os_peak)
+    else:
+        true_peak_linear = peak
+    return {'integrated': integrated, 'true_peak_linear': true_peak_linear}
 
 
 def function(lib, name, result, *args):
@@ -29,7 +61,10 @@ def function(lib, name, result, *args):
 
 
 def measure(filename):
-    filt, util = library('avfilter'), library('avutil')
+    try:
+        filt, util = library('avfilter'), library('avutil')
+    except RuntimeError:
+        return _measure_python(filename)
     ptr, string, integer = C.c_void_p, C.c_char_p, C.c_int
     graph = ptr(function(filt, 'avfilter_graph_alloc', ptr)())
     frame = ptr(function(util, 'av_frame_alloc', ptr)())

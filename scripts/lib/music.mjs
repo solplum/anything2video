@@ -4,7 +4,7 @@ import path from 'node:path';
 import {ffmpegLog} from './ffmpeg.mjs';
 import {assertOwner, withRunLock, withRunStage} from './run-state.mjs';
 import {checkedPath, component, fileDigest} from './files.mjs';
-import {BGM_DIR, MOOD_TO_BGM, getStyleMeta, REPO_ROOT, TEMPLATE_DIR, sha256} from './catalog.mjs';
+import {BGM_DIR, MOOD_TO_BGM, getStyleMeta, REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, sha256} from './catalog.mjs';
 
 export function parseMusicSegments(manifestPath) {
   const abs = path.resolve(manifestPath);
@@ -165,7 +165,7 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
   const events = fs.existsSync(evFile) ? JSON.parse(fs.readFileSync(evFile, 'utf8')) : [];
   const foleyEvents = fs.existsSync(evFile) ? evFile : path.join(workDir, 'events.json');
   if (!fs.existsSync(foleyEvents)) fs.writeFileSync(foleyEvents, '[]\n');
-  const pyBin = path.join(TEMPLATE_DIR, '.venv/bin/python');
+  const pyBin = VENV_PYTHON;
   if (!fs.existsSync(pyBin)) throw new Error(`Missing Python venv at ${pyBin}`);
   const foleyWav = path.join(workDir, 'audio_foley.wav');
   const foleyMetaPath = path.join(workDir, 'foley.meta.json');

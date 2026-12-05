@@ -30,7 +30,10 @@ import numpy as np
 from pathlib import Path
 from audio_project import AudioProject, validate_signal
 from contextlib import contextmanager
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import tempfile
 from narration_lib import (
     SR,
@@ -113,17 +116,97 @@ def edge_voice_settings(lang):
     return voice or default, os.environ.get('RATE', '+0%' if lang == 'en' else '+2%')
 
 
+def _win_pid_alive(pid):
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    import ctypes
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ctypes.get_last_error() == 5  # ERROR_ACCESS_DENIED
+    try:
+        code = ctypes.c_ulong()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            return False
+        return code.value == 259  # STILL_ACTIVE
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _read_lock_pid(lock_file):
+    for _ in range(10):
+        try:
+            raw = lock_file.read_text(encoding='utf-8').strip()
+        except FileNotFoundError:
+            return ('missing', None)
+        except OSError:
+            time.sleep(0.01)
+            continue
+        if raw:
+            try:
+                pid = json.loads(raw).get('pid')
+                if isinstance(pid, int) and pid > 0:
+                    return ('ok', pid)
+            except (ValueError, AttributeError):
+                pass
+        time.sleep(0.01)
+    return ('corrupt', None)
+
+
 @contextmanager
 def project_lock(root):
-    fd = os.open(root, os.O_RDONLY)
-    try:
+    if fcntl is not None:
+        fd = os.open(root, os.O_RDONLY)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise ValueError(f'Voice project is busy: {root}') from exc
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ValueError(f'Voice project is busy: {root}') from exc
+            yield
+        finally:
+            os.close(fd)
+        return
+
+    canonical = os.path.realpath(root)
+    if canonical.startswith('\\\\?\\'):
+        canonical = canonical[4:]
+    key = hashlib.sha256(canonical.lower().encode('utf-8')).hexdigest()
+    lock_dir = Path(tempfile.gettempdir()) / 'a2v-locks'
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    lock_file = lock_dir / f'{key}.lock'
+    payload = json.dumps({'pid': os.getpid(), 'token': f'{os.getpid()}:{time.time_ns()}'})
+
+    while True:
+        try:
+            fd = os.open(str(lock_file), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            try:
+                os.write(fd, payload.encode('utf-8'))
+            finally:
+                os.close(fd)
+            break
+        except FileExistsError:
+            status, pid = _read_lock_pid(lock_file)
+            if status == 'missing':
+                continue
+            if status == 'ok' and _win_pid_alive(pid):
+                raise ValueError(f'Voice project is busy: {root}')
+            stale = lock_dir / f'{key}.lock.stale.{os.getpid()}.{time.time_ns()}'
+            try:
+                os.replace(lock_file, stale)
+                stale.unlink(missing_ok=True)
+            except OSError:
+                try:
+                    lock_file.unlink(missing_ok=True)
+                except OSError:
+                    pass
+    try:
         yield
     finally:
-        os.close(fd)
+        try:
+            if lock_file.read_text(encoding='utf-8') == payload:
+                lock_file.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def digest(file):
@@ -167,10 +250,19 @@ def publish_pair(audio, timing, data, times, text, prepare=None):
 
 
 def decode_bytes(audio, data):
-    with tempfile.NamedTemporaryFile(dir=audio.parent, suffix=audio.suffix) as tmp:
-        tmp.write(data)
-        tmp.flush()
+    tmp = tempfile.NamedTemporaryFile(dir=audio.parent, suffix=audio.suffix, delete=False)
+    try:
+        try:
+            tmp.write(data)
+            tmp.flush()
+        finally:
+            tmp.close()
         return decode(tmp.name)
+    finally:
+        try:
+            os.unlink(tmp.name)
+        except FileNotFoundError:
+            pass
 
 
 def cached_audio(audio):

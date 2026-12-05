@@ -4,6 +4,7 @@ import argparse
 from difflib import SequenceMatcher
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import unicodedata
@@ -194,8 +195,9 @@ def main():
     except ModuleNotFoundError as exc:
         if exc.name != 'whisperx':
             raise
+        venv_py = 'template/.venv/Scripts/python.exe' if os.name == 'nt' else 'template/.venv/bin/python'
         raise SystemExit('WhisperX is not installed in template/.venv. Install on-demand with: '
-                         'uv pip install --python template/.venv/bin/python whisperx') from None
+                         f'uv pip install --python {venv_py} whisperx') from None
 
     try:
         if not 0 < args.fps <= SR:

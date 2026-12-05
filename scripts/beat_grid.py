@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from audio_project import atomic_target
@@ -51,8 +52,9 @@ def main():
     except ModuleNotFoundError as exc:
         if exc.name != 'librosa':
             raise
+        venv_py = 'template/.venv/Scripts/python.exe' if os.name == 'nt' else 'template/.venv/bin/python'
         raise SystemExit('librosa is not installed in template/.venv. Install on-demand with: '
-                         'uv pip install --python template/.venv/bin/python librosa') from None
+                         f'uv pip install --python {venv_py} librosa') from None
     try:
         if args.audio.resolve() == args.out.resolve():
             raise ValueError('Output must differ from input audio')

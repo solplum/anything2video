@@ -8,6 +8,7 @@ import {parseInitArgs, preflightMusicArg, runInit} from '../scripts/lib/init.mjs
 import {scanSourceHygiene, resolveFilmInputs} from '../scripts/lib/remotion-host.mjs';
 import {spawnSync} from 'node:child_process';
 import {copyDirRecursive} from '../scripts/lib/files.mjs';
+import {spawnCommand} from '../scripts/lib/ffmpeg.mjs';
 import {runStills} from '../scripts/lib/stills.mjs';
 
 test('parseInitArgs resolves Chinese aliases and defaults music=auto', () => {
@@ -135,4 +136,31 @@ test('CLI dispatch and catalog markers reject ambiguous input', () => {
     b = '<!-- style-catalog:end -->';
   for (const cur of [a, b, b + a, a + b + a + b]) assert.throws(() => replaceCatalogSection(cur, 'x'), /markers/);
   assert.equal(replaceCatalogSection('head' + a + 'old' + b + 'tail', '$&$1'), 'head$&$1tail');
+});
+
+test('a2v.mjs runs main when invoked through a symlink or Windows junction', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-link-'));
+  t.after(() => fs.rmSync(tmp, {recursive: true, force: true}));
+  const link = path.join(tmp, 'anything2video');
+  fs.symlinkSync(REPO_ROOT, link, process.platform === 'win32' ? 'junction' : 'dir');
+  const r = spawnSync(process.execPath, [path.join(link, 'scripts/a2v.mjs'), '--help'], {encoding: 'utf8'});
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Usage: node scripts\/a2v\.mjs/);
+});
+
+test('spawnCommand executes shims in spaced directories with spaced arguments', (t) => {
+  if (process.platform !== 'win32') return;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v cmd dir '));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const helper = path.join(dir, 'echo-args.cjs');
+  fs.writeFileSync(helper, 'console.log(JSON.stringify(process.argv.slice(2)));\n');
+  const shim = path.join(dir, 'fakebin.cmd');
+  fs.writeFileSync(shim, `@echo off\r\n"${process.execPath}" "${helper}" %*\r\n`);
+  const pathKey = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') || 'PATH';
+  const env = {...process.env, [pathKey]: `${dir}${path.delimiter}${process.env[pathKey] || ''}`};
+  for (const target of ['fakebin', shim]) {
+    const res = spawnCommand(target, ['--version', 'hello world'], {env, encoding: 'utf8'});
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(JSON.parse(res.stdout.trim()), ['--version', 'hello world']);
+  }
 });

@@ -2,7 +2,7 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {resolveFilmContext, sha256, TEMPLATE_DIR} from './catalog.mjs';
+import {resolveFilmContext, sha256, TEMPLATE_DIR, VENV_PYTHON} from './catalog.mjs';
 import {checkedPath, writeJson} from './files.mjs';
 import {assetKind, assetRecord, loadAssetsManifest, saveAssetsManifest} from './assets.mjs';
 import {argumentValue} from './init.mjs';
@@ -63,7 +63,7 @@ async function githubSource(url, owner, repo, fetchFn) {
   return {title, url, text: text.slice(0, LIMIT)};
 }
 
-export function pdfText(file, {spawn = spawnSync, python = path.join(TEMPLATE_DIR, '.venv/bin/python')} = {}) {
+export function pdfText(file, {spawn = spawnSync, python = VENV_PYTHON} = {}) {
   const opts = {encoding: 'utf8', maxBuffer: 16 * 1024 * 1024};
   const poppler = spawn('pdftotext', ['-enc', 'UTF-8', file, '-'], opts);
   if (poppler.status === 0) return poppler.stdout;

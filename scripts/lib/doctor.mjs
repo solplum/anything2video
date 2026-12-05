@@ -1,14 +1,15 @@
 import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {BGM_DIR, MOOD_TO_BGM, TEMPLATE_DIR} from './catalog.mjs';
+import {BGM_DIR, MOOD_TO_BGM, TEMPLATE_DIR, VENV_PYTHON} from './catalog.mjs';
 
 import {resolveStaticBeatGrid} from './voice.mjs';
 
-const python = path.join(TEMPLATE_DIR, '.venv/bin/python');
+const python = VENV_PYTHON;
 const available = (bin, args, options = {}) => spawnSync(bin, args, {stdio: 'ignore', timeout: 10000, ...options}).status === 0;
 const pythonModule = (module) => available(python, ['-c', `import ${module}`]);
-const uvInstall = (module) => `uv pip install --python template/.venv/bin/python ${module}`;
+const uvPython = process.platform === 'win32' ? 'template/.venv/Scripts/python.exe' : 'template/.venv/bin/python';
+const uvInstall = (module) => `uv pip install --python ${uvPython} ${module}`;
 
 export async function runDoctor() {
   const failures = [];
@@ -42,10 +43,12 @@ export async function runDoctor() {
   });
 
   await check('Remotion CLI & Renderer', () => {
-    const bin = path.join(TEMPLATE_DIR, 'node_modules/.bin/remotion');
+    const bin = path.join(TEMPLATE_DIR, 'node_modules/.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
     if (!fs.existsSync(bin)) throw new Error(`missing ${bin}; run "npm ci --prefix template"`);
     execFileSync(process.execPath, ['-e', "require('@remotion/renderer')"], {cwd: TEMPLATE_DIR, stdio: 'pipe'});
-    const out = execFileSync(bin, ['versions'], {cwd: TEMPLATE_DIR, encoding: 'utf8'});
+    const out = process.platform === 'win32'
+      ? execFileSync(process.execPath, [path.join(TEMPLATE_DIR, 'node_modules/@remotion/cli/remotion-cli.js'), 'versions'], {cwd: TEMPLATE_DIR, encoding: 'utf8'})
+      : execFileSync(bin, ['versions'], {cwd: TEMPLATE_DIR, encoding: 'utf8'});
     const m = out.match(/On version:\s*([^\s]+)/);
     return m ? `remotion ${m[1]}` : 'remotion installed';
   });
