@@ -223,6 +223,7 @@ test('Chromium registers and selects all 16 aggregate compositions with the Stud
     entryPoint: path.join(TEMPLATE_DIR, 'src/index.ts'),
     rootDir: TEMPLATE_DIR,
     publicDir: path.join(TEMPLATE_DIR, 'public'),
+    enableCaching: false,
     symlinkPublicDir: true,
   });
   t.after(() => fs.rmSync(serveUrl, {recursive: true, force: true}));
