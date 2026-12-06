@@ -191,11 +191,11 @@
     "frames": 1220,
     "mark": "恒星激光",
     "markFrame": 849,
-    "events": 7,
+    "events": 8,
     "texts": 11,
     "inputsSha256": "4d6b248e9729d86fa0bc8edcf3eec9bd24113bffecedb3db5a999aef4a29a292",
-    "audioSha256": "adef436dc19229a88b6e1a6409b57d504c25ab5aeccfe08d114d836bd6723091",
-    "eventsSha256": "0f88470836106f4b477fa7417720f294e897072dd213498755d38ee617220d0a"
+    "audioSha256": "bb1a9fd866d8d177530886836cb86f6720aa8e0819d31336dec70db5cc228fed",
+    "eventsSha256": "56ed6975d7a4e251d08c4001fa13abbbd6f159984b9084e01ac333d62cb1faa1"
   },
   "storybook-life": {
     "title": "最后一个离开自习室的人",

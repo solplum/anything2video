@@ -10,9 +10,15 @@ import {
   useFilm,
   type ManifestBuilder,
 } from '../../core';
+import {
+  type ClashReactionPose,
+  evalSeverableChain,
+  ImpactBurstVfx,
+  type StrikePose,
+} from '../../core/narrative';
 import {SCIFI_COLORS} from './palette';
 
-export type SciFiSound = 'radar_ping' | 'warp_hum' | 'shield_impact';
+export type SciFiSound = 'radar_ping' | 'warp_hum' | 'shield_impact' | 'blade_clash' | 'chain_snap';
 
 export function emitSciFiEvents(
   manifest: ManifestBuilder,
@@ -355,12 +361,229 @@ export const EngineeringBlueprint: React.FC<EngineeringBlueprintProps> = ({
         <ellipse cx={640} cy={590} rx={95} ry={58} />
         <line x1={380} y1={590} x2={1560} y2={590} strokeDasharray="10 8" opacity={0.7} />
       </g>
-      <text x={230} y={356} fill="#8EE8FF" fontSize={26} fontFamily={FONT_MONO} fontWeight={700}>
-        {codeId}
-      </text>
-      <text x={230} y={404} fill="#FFFFFF" fontSize={40} fontFamily={FONT_SANS} fontWeight={800}>
-        {label}
-      </text>
+      <foreignObject x={225} y={322} width={880} height={110}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            lineHeight: 1.15,
+            userSelect: 'none',
+          }}
+        >
+          <div style={{fontFamily: FONT_MONO, fontSize: 26, fontWeight: 700, color: '#8EE8FF'}}>{codeId}</div>
+          <div style={{fontFamily: FONT_SANS, fontSize: 40, fontWeight: 800, color: '#FFFFFF'}}>{label}</div>
+        </div>
+      </foreignObject>
+    </g>
+  );
+};
+
+export interface SeverableSiphonNetworkProps {
+  readonly cutFrame: number;
+  readonly strikePose?: StrikePose;
+  readonly coreX?: number;
+  readonly coreY?: number;
+}
+
+export const SeverableSiphonNetwork: React.FC<SeverableSiphonNetworkProps> = ({
+  cutFrame,
+  strikePose,
+  coreX = 1580,
+  coreY = 320,
+}) => {
+  const {frame} = useFilm();
+  const anchors = React.useMemo(
+    () => [
+      {ax: 440, ay: 470, cutIndex: 5},
+      {ax: 760, ay: 540, cutIndex: 6},
+      {ax: 1080, ay: 495, cutIndex: 5},
+      {ax: 1320, ay: 595, cutIndex: 4},
+    ],
+    []
+  );
+
+  const states = anchors.map((a, idx) =>
+    evalSeverableChain(frame, {
+      ax: a.ax,
+      ay: a.ay,
+      bx: coreX,
+      by: coreY,
+      links: 11,
+      sag: -48 + idx * 8,
+      cutIndex: a.cutIndex,
+      cutFrame: cutFrame + idx * 4,
+      gravity: 960,
+    })
+  );
+
+  const primaryCut = states[0];
+  const cutProgress = strikePose && strikePose.phase !== 'idle' ? Math.max(0, Math.min(1, (strikePose.weaponAngleDeg + 145) / -165)) : 0;
+  const slashX = 420 + cutProgress * (primaryCut.cutX - 420);
+  const slashY = 470 + cutProgress * (primaryCut.cutY - 470);
+
+  return (
+    <g>
+      {states.map((st, idx) => (
+        <g key={idx}>
+          {st.links.map((lk, li) => (
+            <g key={li} transform={`translate(${lk.x.toFixed(1)}, ${lk.y.toFixed(1)}) rotate(${lk.angleDeg.toFixed(1)})`} opacity={lk.opacity}>
+              {lk.side === 'shard' ? (
+                <polygon points="0,-7 9,0 0,7 -9,0" fill="#FFE28A" />
+              ) : (
+                <rect x={-16} y={-4} width={32} height={8} rx={3} fill={st.severed ? '#FF6A48' : SCIFI_COLORS.magmaCore} stroke="#FFD6A0" strokeWidth={1.2} />
+              )}
+            </g>
+          ))}
+        </g>
+      ))}
+      {strikePose?.slashTrail.visible && (
+        <path
+          d={`M 420 510 Q ${(420 + slashX) / 2} 280 ${slashX} ${slashY}`}
+          fill="none"
+          stroke="#7EE6FF"
+          strokeWidth={10}
+          strokeLinecap="round"
+          opacity={strikePose.slashTrail.opacity}
+        />
+      )}
+      {strikePose && strikePose.impactIntensity > 0.04 && (
+        <ImpactBurstVfx
+          x={primaryCut.cutX}
+          y={primaryCut.cutY}
+          intensity={strikePose.impactIntensity}
+          sparks={strikePose.sparks}
+          shockwaveRadius={strikePose.shockwaveRadius}
+          shockwaveOpacity={strikePose.shockwaveOpacity}
+          color="#7EE6FF"
+        />
+      )}
+    </g>
+  );
+};
+
+export interface OrbitalBeamStrikeProps {
+  readonly sourceX: number;
+  readonly sourceY: number;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly strikePose: StrikePose;
+}
+
+export const OrbitalBeamStrike: React.FC<OrbitalBeamStrikeProps> = ({
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  strikePose,
+}) => {
+  const chargeP =
+    strikePose.phase === 'idle'
+      ? 0
+      : strikePose.phase === 'approach'
+        ? 0.28
+        : strikePose.phase === 'windup'
+          ? 0.72
+          : strikePose.phase === 'followThrough'
+            ? Math.max(strikePose.impactIntensity, strikePose.slashTrail.opacity)
+            : 1;
+  const beamReach =
+    strikePose.phase === 'slash'
+      ? Math.max(0.25, Math.min(1, (-strikePose.weaponAngleDeg - 138) / 114))
+      : strikePose.phase === 'impact' || strikePose.phase === 'followThrough'
+        ? 1
+        : 0;
+  const bx = sourceX + (targetX - sourceX) * beamReach;
+  const by = sourceY + (targetY - sourceY) * beamReach;
+  const beamOpacity =
+    strikePose.phase === 'followThrough'
+      ? strikePose.slashTrail.visible
+        ? strikePose.slashTrail.opacity
+        : 0
+      : beamReach > 0
+        ? 0.96
+        : 0;
+  const coreR = 26 + chargeP * 44 + strikePose.impactIntensity * 26;
+
+  return (
+    <g>
+      {chargeP > 0 && (
+        <g transform={`translate(${sourceX}, ${sourceY})`}>
+          <circle cx={0} cy={0} r={coreR * 1.6} fill={SCIFI_COLORS.fleetGold} opacity={0.18 * chargeP} />
+          <circle cx={0} cy={0} r={coreR} fill="none" stroke="#FFE28A" strokeWidth={2.5} strokeDasharray="16 10" opacity={0.85 * chargeP} />
+          <circle cx={0} cy={0} r={coreR * 0.45} fill="#FFF8DC" opacity={0.85 * chargeP} />
+        </g>
+      )}
+      {beamOpacity > 0 && (
+        <g opacity={beamOpacity}>
+          <line x1={sourceX} y1={sourceY} x2={bx} y2={by} stroke={SCIFI_COLORS.fleetGold} strokeWidth={42 + strikePose.impactIntensity * 24} strokeLinecap="round" opacity={0.34} />
+          <line x1={sourceX} y1={sourceY} x2={bx} y2={by} stroke="#FFF8DC" strokeWidth={14 + strikePose.impactIntensity * 10} strokeLinecap="round" opacity={0.96} />
+        </g>
+      )}
+      {strikePose.impactIntensity > 0.02 && (
+        <ImpactBurstVfx
+          x={targetX}
+          y={targetY}
+          intensity={strikePose.impactIntensity}
+          sparks={strikePose.sparks}
+          shockwaveRadius={strikePose.shockwaveRadius * 1.4}
+          shockwaveOpacity={strikePose.shockwaveOpacity}
+          color="#FFD86B"
+        />
+      )}
+    </g>
+  );
+};
+
+export interface PlanetaryShieldBreakProps {
+  readonly cx: number;
+  readonly cy: number;
+  readonly r?: number;
+  readonly clashPose: ClashReactionPose;
+}
+
+export const PlanetaryShieldBreak: React.FC<PlanetaryShieldBreakProps> = ({
+  cx,
+  cy,
+  r = 252,
+  clashPose,
+}) => {
+  const shards = React.useMemo(
+    () =>
+      Array.from({length: 8}, (_, i) => {
+        const ang = (i / 8) * Math.PI * 2 + 0.25;
+        return {ang, dist: 0.72 + (i % 3) * 0.14};
+      }),
+    []
+  );
+  const shatterT = clashPose.active ? Math.min(1, Math.abs(clashPose.offsetX) / 140) : 0;
+
+  return (
+    <g>
+      {!clashPose.active && (
+        <g transform={`translate(${cx}, ${cy})`}>
+          <circle cx={0} cy={0} r={r} fill="none" stroke="#FF6B4A" strokeWidth={4} strokeDasharray="28 12" opacity={0.62} />
+          <path d={`M ${-r * 0.78} ${-r * 0.55} Q ${-r * 1.15} 0 ${-r * 0.78} ${r * 0.55}`} fill="none" stroke="#FF9B6A" strokeWidth={6} opacity={0.78} />
+        </g>
+      )}
+      {clashPose.active &&
+        shards.map((sh, i) => {
+          const fly = shatterT * (90 + (i % 3) * 45);
+          const sx = cx + Math.cos(sh.ang) * (r * sh.dist + fly) + clashPose.offsetX * 0.45;
+          const sy = cy + Math.sin(sh.ang) * (r * sh.dist + fly);
+          const op = Math.max(0, 0.92 - shatterT * 0.85);
+          return (
+            <polygon
+              key={i}
+              points="0,-24 22,-8 14,20 -14,20 -22,-8"
+              transform={`translate(${sx.toFixed(1)}, ${sy.toFixed(1)}) rotate(${(i * 45 + shatterT * 140).toFixed(1)}) scale(${(1 - shatterT * 0.35).toFixed(2)})`}
+              fill={clashPose.flash > 0.3 ? '#FFF3D0' : '#FF6B4A'}
+              stroke="#FFD880"
+              strokeWidth={2}
+              opacity={op}
+            />
+          );
+        })}
     </g>
   );
 };

@@ -6,12 +6,18 @@ export {
   TargetingReticle,
   TacticalShockMap,
   EngineeringBlueprint,
+  SeverableSiphonNetwork,
+  OrbitalBeamStrike,
+  PlanetaryShieldBreak,
   emitSciFiEvents,
   type CelestialOrbProps,
   type FleetArcSwarmProps,
   type TargetingReticleProps,
   type TacticalShockMapProps,
   type EngineeringBlueprintProps,
+  type SeverableSiphonNetworkProps,
+  type OrbitalBeamStrikeProps,
+  type PlanetaryShieldBreakProps,
   type SciFiSound,
 } from './moves';
 export {SciFiChapterHeader, SciFiVersusHUD, SciFiBriefing} from './typography';

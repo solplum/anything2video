@@ -5,13 +5,16 @@ import {
   resolveActMood,
   useFilm,
   type ActPaletteKey,
+  type CameraState,
 } from '../../core';
+import {svgCameraTransform} from '../../core/narrative';
 import {SCIFI_COLORS} from './palette';
 
 export interface CosmicStageProps {
   readonly acts?: readonly ActPaletteKey[];
   readonly showViewfinder?: boolean;
   readonly driftSpeed?: number;
+  readonly camera?: CameraState;
   readonly children?: React.ReactNode;
 }
 
@@ -31,12 +34,15 @@ export const CosmicStage: React.FC<CosmicStageProps> = ({
   acts = [{frame: 1, mood: 'deep-space'}],
   showViewfinder = true,
   driftSpeed = 1,
+  camera,
   children,
 }) => {
   const {frame, width, height} = useFilm();
   const portrait = height > width;
   const mood = resolveActMood(frame, acts);
-  const nebShift = Math.sin(frame * 0.025) * 45;
+  const nebShift = camera ? -(camera.cx - 960) * 0.14 : Math.sin(frame * 0.025) * 45;
+  const starParallax = camera ? -(camera.cx - 960) * 0.08 : 0;
+  const camTransform = camera ? svgCameraTransform(camera) : undefined;
   const vbWidth = portrait ? 1080 : 1920;
   const vbHeight = portrait ? 1920 : 1080;
 
@@ -71,7 +77,7 @@ export const CosmicStage: React.FC<CosmicStageProps> = ({
         />
 
         {STARS.map((s, i) => {
-          const sx = ((((s.x + frame * s.drift * driftSpeed) % 1920) + 1920) % 1920) * (vbWidth / 1920);
+          const sx = ((((s.x + frame * s.drift * driftSpeed + starParallax) % 1920) + 1920) % 1920) * (vbWidth / 1920);
           const sy = s.y * (vbHeight / 1080);
           return (
             <circle
@@ -89,7 +95,7 @@ export const CosmicStage: React.FC<CosmicStageProps> = ({
           data-stage-fit={portrait ? 'portrait-fit' : 'landscape'}
           transform={portrait ? 'translate(0, 520) scale(0.5625)' : undefined}
         >
-          {children}
+          <g transform={camTransform}>{children}</g>
         </g>
 
         {showViewfinder && (

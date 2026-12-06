@@ -1,8 +1,8 @@
 import React from 'react';
 import {
-  clamp01,
   defineFilm,
   FONT_MONO,
+  FONT_SANS,
   seg,
   useFilm,
   type ActPaletteKey,
@@ -11,6 +11,11 @@ import {
   type Timeline,
 } from '../../core';
 import {
+  type CameraShakeSpec,
+  type ClashReactionSpec,
+  evalClashReaction,
+  evalStrikeAction,
+  evaluateShotTrack,
   getNarrativeZones,
   MilestoneCard,
   registerBriefingText,
@@ -22,6 +27,8 @@ import {
   type ChronicleStampSpec,
   type LiveStatHudSpec,
   type MilestoneCardSpec,
+  type StoryShot,
+  type StrikeSpec,
 } from '../../core/narrative';
 import {
   CelestialOrb,
@@ -29,11 +36,14 @@ import {
   emitSciFiEvents,
   EngineeringBlueprint,
   FleetArcSwarm,
+  OrbitalBeamStrike,
+  PlanetaryShieldBreak,
   SCIFI_COLORS,
   SciFiBriefing,
   SciFiChapterHeader,
   SciFiSubtitles,
   SciFiVersusHUD,
+  SeverableSiphonNetwork,
   TacticalShockMap,
   TargetingReticle,
 } from '../../styles/sci-fi-chronicle';
@@ -902,6 +912,13 @@ interface SciFiPlan {
   readonly b4Start: number;
   readonly b5Start: number;
   readonly endFrame: number;
+  readonly shots: readonly StoryShot[];
+  readonly shakes: readonly CameraShakeSpec[];
+  readonly siphonStrike: StrikeSpec;
+  readonly siphonCutFrame: number;
+  readonly beamStrike: StrikeSpec;
+  readonly beamImpactFrame: number;
+  readonly devourerClashSpec: ClashReactionSpec;
   readonly chapters: readonly Extract<ChronicleStampSpec, {variant: 'chapter-era'}>[];
   readonly briefings: readonly BriefingBarSpec[];
   readonly versusPhase1: Extract<LiveStatHudSpec, {variant: 'versus-bars'}>;
@@ -921,6 +938,196 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
   const b3Start = Math.max(b2.to + 8, b3.from - 16);
   const b4Start = Math.max(b3.to + 8, b4.from - 12);
   const b5Start = Math.max(b4.to + 8, b5.from - 14);
+
+  const b1End = b2Start - 1;
+  const b2End = b3Start - 1;
+  const b3End = b4Start - 1;
+  const b4End = b5Start - 1;
+  const b1Span = Math.max(40, b1End - 1);
+  const b2Span = Math.max(40, b2End - b2Start + 1);
+  const b3Span = Math.max(40, b3End - b3Start + 1);
+  const b4Span = Math.max(50, b4End - b4Start + 1);
+
+  const s1End = Math.min(b1End - 24, Math.max(24, Math.round(b1Span * 0.56)));
+  const s3End = Math.min(b2End - 28, b2Start + Math.max(24, Math.round(b2Span * 0.44)));
+  const siphonApproach = Math.max(b2Start + 12, s3End - 12);
+  const siphonWindup = Math.min(b2End - 20, siphonApproach + Math.max(8, Math.round(b2Span * 0.14)));
+  const siphonSlash = Math.min(b2End - 12, siphonWindup + Math.max(6, Math.round(b2Span * 0.12)));
+  const siphonCutFrame = Math.min(b2End - 6, siphonSlash + 6);
+  const siphonRecover = Math.max(siphonCutFrame + 8, b2End);
+
+  const s5End = Math.min(b3End - 22, b3Start + Math.max(24, Math.round(b3Span * 0.52)));
+
+  const beamApproach = b4Start + Math.max(4, Math.round(b4Span * 0.06));
+  const beamWindup = Math.min(b4End - 30, beamApproach + Math.max(8, Math.round(b4Span * 0.1)));
+  const beamSlash = Math.min(b4End - 20, beamWindup + Math.max(6, Math.round(b4Span * 0.08)));
+  const beamImpactFrame = Math.min(b4End - 12, beamSlash + 6);
+  const beamRecover = Math.max(beamImpactFrame + 8, b4End);
+  const s7End = Math.min(b4End - 22, Math.max(beamWindup + 2, beamImpactFrame - 8));
+  const b5Span = Math.max(40, endFrame - b5Start + 1);
+  const s9End = Math.min(endFrame - 20, b5Start + Math.max(20, Math.round(b5Span * 0.48)));
+
+  const shots: StoryShot[] = [
+    {
+      id: 'sf-s1-wide-orbit',
+      fromFrame: 1,
+      toFrame: s1End,
+      scale: 'wide',
+      cx: 960,
+      cy: 540,
+      zoom: 0.96,
+      cutMode: 'cut',
+      motion: {kind: 'push', toZoom: 1.06, toCx: 1020, toCy: 535},
+    },
+    {
+      id: 'sf-s2-cu-reticle',
+      fromFrame: s1End + 1,
+      toFrame: b1End,
+      scale: 'close-up',
+      cx: 1290,
+      cy: 525,
+      zoom: 1.28,
+      cutMode: 'cut',
+      motion: {kind: 'push', toZoom: 1.38, toCx: 1350, toCy: 515},
+    },
+    {
+      id: 'sf-s3-shock-map',
+      fromFrame: b2Start,
+      toFrame: s3End,
+      scale: 'wide',
+      cx: 960,
+      cy: 560,
+      zoom: 1.02,
+      cutMode: 'cut',
+      motion: {kind: 'track', toCx: 1040, toCy: 550, toZoom: 1.12},
+    },
+    {
+      id: 'sf-s4-siphon-slash',
+      fromFrame: s3End + 1,
+      toFrame: b2End,
+      scale: 'medium',
+      cx: 1040,
+      cy: 550,
+      zoom: 1.14,
+      cutMode: 'ease',
+      transitionFrames: 12,
+      motion: {kind: 'push', toZoom: 1.28, toCx: 1120, toCy: 535},
+    },
+    {
+      id: 'sf-s5-blueprint-overview',
+      fromFrame: b3Start,
+      toFrame: s5End,
+      scale: 'wide',
+      cx: 900,
+      cy: 540,
+      zoom: 1.0,
+      cutMode: 'cut',
+      motion: {kind: 'push', toZoom: 1.08, toCx: 940, toCy: 540},
+    },
+    {
+      id: 'sf-s6-blueprint-mirror',
+      fromFrame: s5End + 1,
+      toFrame: b3End,
+      scale: 'medium',
+      cx: 940,
+      cy: 540,
+      zoom: 1.08,
+      cutMode: 'ease',
+      transitionFrames: 14,
+      motion: {kind: 'track', toCx: 960, toCy: 540, toZoom: 1.12},
+    },
+    {
+      id: 'sf-s7-dyson-charge',
+      fromFrame: b4Start,
+      toFrame: s7End,
+      scale: 'medium',
+      cx: 760,
+      cy: 530,
+      zoom: 1.14,
+      cutMode: 'cut',
+      motion: {kind: 'track', toCx: 960, toCy: 525, toZoom: 1.04},
+    },
+    {
+      id: 'sf-s8-cu-shield-shatter',
+      fromFrame: s7End + 1,
+      toFrame: b4End,
+      scale: 'close-up',
+      cx: 1180,
+      cy: 530,
+      zoom: 1.24,
+      cutMode: 'cut',
+      motion: {kind: 'pull', toZoom: 1.06, toCx: 1060, toCy: 530},
+    },
+    {
+      id: 'sf-s9-med-dawn',
+      fromFrame: b5Start,
+      toFrame: s9End,
+      scale: 'medium',
+      cx: 960,
+      cy: 535,
+      zoom: 1.38,
+      cutMode: 'cut',
+      ease: 'linear',
+      motion: {kind: 'pull', toZoom: 1.14, toCx: 960, toCy: 535},
+    },
+    {
+      id: 'sf-s10-ewide-horizon',
+      fromFrame: s9End + 1,
+      toFrame: endFrame,
+      scale: 'extreme-wide',
+      cx: 960,
+      cy: 535,
+      zoom: 1.14,
+      cutMode: 'ease',
+      transitionFrames: 12,
+      ease: 'linear',
+      motion: {kind: 'pull', toZoom: 0.88, toCx: 960, toCy: 530},
+    },
+  ];
+
+  const shakes: CameraShakeSpec[] = [
+    {impactFrame: siphonCutFrame, durationFrames: 14, ampX: 20, ampY: 14, rotDeg: 0.9, seed: 'sf-siphon-cut'},
+    {impactFrame: beamImpactFrame, durationFrames: 18, ampX: 28, ampY: 18, rotDeg: 1.5, seed: 'sf-shield-break'},
+  ];
+
+  const siphonStrike: StrikeSpec = {
+    approachFromFrame: siphonApproach,
+    windupFrame: siphonWindup,
+    slashFrame: siphonSlash,
+    impactFrame: siphonCutFrame,
+    recoverEndFrame: siphonRecover,
+    hitStopFrames: 3,
+    startX: 480,
+    strikeX: 1120,
+    facing: 1,
+    arcStartDeg: -145,
+    arcEndDeg: -310,
+    seed: 'sf-siphon-slash',
+  };
+
+  const beamStrike: StrikeSpec = {
+    approachFromFrame: beamApproach,
+    windupFrame: beamWindup,
+    slashFrame: beamSlash,
+    impactFrame: beamImpactFrame,
+    recoverEndFrame: beamRecover,
+    hitStopFrames: 3,
+    startX: 620,
+    strikeX: 1340,
+    facing: 1,
+    arcStartDeg: -138,
+    arcEndDeg: -252,
+    seed: 'sf-dyson-beam',
+  };
+
+  const devourerClashSpec: ClashReactionSpec = {
+    impactFrame: beamImpactFrame,
+    durationFrames: 38,
+    knockbackPx: 145,
+    pushDir: 1,
+    guardArmDeg: 45,
+    hitStopFrames: 3,
+  };
 
   const acts: ActPaletteKey[] = [
     {frame: 1, mood: 'deep-space'},
@@ -999,7 +1206,7 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
     },
     right: {
       label: '吞食者',
-      keys: [{frame: b1.from, value: 1.60}],
+      keys: [{frame: b1.from, value: 1.6}],
       decimals: 2,
       colorFrom: '#942820',
       colorTo: '#FF5E24',
@@ -1010,7 +1217,7 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
       keys: [
         {frame: b1.from, value: 0},
         {frame: b2Start, value: 156},
-        {frame: b3Start - 12, value: 112},
+        {frame: siphonCutFrame, value: 112},
       ],
       accentColor: '#FF6B4A',
     },
@@ -1031,7 +1238,7 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
       label: '地球',
       keys: [
         {frame: b4Start, value: 0.92},
-        {frame: b4Start + 64, value: 1.72},
+        {frame: beamImpactFrame, value: 1.72},
         {frame: b5Start, value: 1.74},
       ],
       decimals: 2,
@@ -1041,8 +1248,8 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
     right: {
       label: '吞食者',
       keys: [
-        {frame: b4Start, value: 1.60},
-        {frame: b4Start + 70, value: 0.24},
+        {frame: b4Start, value: 1.6},
+        {frame: beamImpactFrame + 16, value: 0.24},
       ],
       decimals: 2,
       colorFrom: '#942820',
@@ -1052,7 +1259,7 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
 
   const milestone: MilestoneCardSpec = {
     id: 'sf-mile-b4',
-    fromFrame: b4Start + 72,
+    fromFrame: Math.min(b5Start - 16, beamImpactFrame + 2),
     toFrame: b5Start - 8,
     headline: '能量反超',
     badge: '2060',
@@ -1070,6 +1277,13 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
     b4Start,
     b5Start,
     endFrame,
+    shots,
+    shakes,
+    siphonStrike,
+    siphonCutFrame,
+    beamStrike,
+    beamImpactFrame,
+    devourerClashSpec,
     chapters,
     briefings,
     versusPhase1,
@@ -1087,6 +1301,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
   registerStatHudText(manifest, plan.versusPhase1, zones);
   registerStatHudText(manifest, plan.versusPhase2, zones);
   registerMilestoneText(manifest, plan.milestone, zones);
+  const portrait = height > width;
   registerNarrativeText(manifest, {
     id: 'sf-blueprint-b3',
     text: '恒星级戴森反射镜矩阵',
@@ -1094,7 +1309,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     writeEndFrame: plan.b3Start + 10,
     toFrame: plan.b4Start - 8,
     fontSize: 40,
-    box: [210, 355, 760, 425],
+    box: portrait ? [140, 680, 690, 750] : [210, 355, 760, 425],
     width,
     safeBottom: zones.stage[3],
   });
@@ -1102,10 +1317,11 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
   emitSciFiEvents(manifest, [
     {type: 'radar_ping', frame: 27, gain: 0.6, pan: -0.25},
     {type: 'radar_ping', frame: plan.b2Start + 8, gain: 0.65, pan: 0.2},
-    {type: 'shield_impact', frame: plan.b2Start + 90, gain: 0.72, pan: 0},
+    {type: 'chain_snap', frame: plan.siphonCutFrame, gain: 0.8, pan: 0},
     {type: 'warp_hum', frame: plan.b3Start, gain: 0.62, pan: 0},
     {type: 'warp_hum', frame: plan.b4Start, gain: 0.68, pan: -0.15},
-    {type: 'shield_impact', frame: plan.b4Start + 115, gain: 0.75, pan: 0.25},
+    {type: 'blade_clash', frame: plan.beamStrike.slashFrame, gain: 0.68, pan: -0.1},
+    {type: 'shield_impact', frame: plan.beamImpactFrame, gain: 0.85, pan: 0.2},
     {type: 'radar_ping', frame: plan.b5Start, gain: 0.56, pan: 0},
   ]);
 }
@@ -1113,6 +1329,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
 const SciFiChronicleScene: React.FC = () => {
   const {frame, width, height, time} = useFilm();
   const plan = React.useMemo(() => buildPlan(time), [time]);
+  const evaluated = evaluateShotTrack(frame, plan.shots, plan.shakes);
 
   const inB1 = frame < plan.b2Start;
   const inB2 = frame >= plan.b2Start && frame < plan.b3Start;
@@ -1120,32 +1337,30 @@ const SciFiChronicleScene: React.FC = () => {
   const inB4 = frame >= plan.b4Start && frame < plan.b5Start;
   const inB5 = frame >= plan.b5Start;
 
-  const laserCharge = inB4 ? seg(frame, plan.b4Start + 45, plan.b4Start + 140) : 0;
-  const laserPulse = 12 + Math.sin(frame * 0.35) * 5;
-  const earthFloatY = Math.sin(frame * 0.04) * 18;
-  const devFloatY = Math.cos(frame * 0.036) * 16;
+  const siphonPose = evalStrikeAction(frame, plan.siphonStrike);
+  const beamPose = evalStrikeAction(frame, plan.beamStrike);
+  const devourerClash = evalClashReaction(frame, plan.devourerClashSpec);
+
   const mapSweepX = 240 + (((frame - plan.b2Start) * 14) % 1440);
   const bpSweepX = 240 + (((frame - plan.b3Start) * 16) % 1440);
-  const coronaR = 235 + Math.sin(frame * 0.09) * 32;
+  const coronaR = 235 + seg(frame, plan.b4Start, plan.beamImpactFrame) * 65;
+  const devX = 1435 + (devourerClash.active ? devourerClash.offsetX : 0);
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
-      <CosmicStage acts={plan.acts} showViewfinder driftSpeed={inB4 ? 1.8 : 1.4}>
+      <CosmicStage acts={plan.acts} showViewfinder driftSpeed={inB5 ? 2.4 : inB4 ? 1.8 : 1.4} camera={evaluated.camera}>
         {inB1 && (
           <g>
-            <g transform={`translate(0, ${earthFloatY})`}>
-              <CelestialOrb kind="earth" cx={470} cy={535} r={202} spinSpeed={0.65} />
-            </g>
-            <g transform={`translate(0, ${devFloatY})`}>
-              <TargetingReticle cx={1365} cy={510} r={345} />
-              <CelestialOrb kind="devourer" cx={1365} cy={510} r={268} />
-            </g>
+            <CelestialOrb kind="earth" cx={470} cy={535} r={202} spinSpeed={0.65} />
+            <TargetingReticle cx={1365} cy={510} r={345} />
+            <CelestialOrb kind="devourer" cx={1365} cy={510} r={268} />
           </g>
         )}
 
         {inB2 && (
-          <g transform={`translate(${Math.sin(frame * 0.04) * 22}, ${Math.cos(frame * 0.035) * 12})`}>
+          <g>
             <TacticalShockMap startFrame={plan.b2Start} siphonCount={9} />
+            <SeverableSiphonNetwork cutFrame={plan.siphonCutFrame} strikePose={siphonPose} />
             <defs>
               <linearGradient id="sf-tac-sweep" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#FF4838" stopOpacity="0" />
@@ -1154,21 +1369,12 @@ const SciFiChronicleScene: React.FC = () => {
               </linearGradient>
             </defs>
             <rect x={mapSweepX - 180} y={295} width={360} height={590} fill="url(#sf-tac-sweep)" />
-            <circle
-              cx={960 + Math.sin(frame * 0.06) * 260}
-              cy={560 + Math.cos(frame * 0.05) * 90}
-              r={140 + ((frame * 5) % 190)}
-              fill="none"
-              stroke="#FF7058"
-              strokeWidth={4}
-              opacity={0.42}
-            />
           </g>
         )}
 
         {inB3 && (
-          <g transform={`translate(${Math.sin(frame * 0.038) * 18}, ${Math.cos(frame * 0.032) * 10})`}>
-            <EngineeringBlueprint codeId="MODEL · TIANWEN-IV" label="恒星级戴森反射镜矩阵" startFrame={plan.b3Start} />
+          <g>
+            <EngineeringBlueprint codeId="MODEL · TIANWEN-IV" label="" startFrame={plan.b3Start} />
             <defs>
               <linearGradient id="sf-bp-wash" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#6CE2FF" stopOpacity="0" />
@@ -1182,9 +1388,11 @@ const SciFiChronicleScene: React.FC = () => {
               <ellipse cx={0} cy={0} rx={240} ry={78} strokeWidth={2.5} />
               <ellipse cx={0} cy={0} rx={78} ry={240} strokeWidth={2.5} />
             </g>
-            <text x={230} y={845} fill="#8EE8FF" fontSize={22} fontFamily={FONT_MONO} opacity={0.88}>
-              MIRROR-ARRAY · 1,000,000 UNITS · DYSON SECTOR ALPHA
-            </text>
+            <foreignObject x={230} y={816} width={960} height={42}>
+              <div style={{fontFamily: FONT_MONO, fontSize: 22, color: '#8EE8FF', opacity: 0.88, userSelect: 'none'}}>
+                MIRROR-ARRAY · 1,000,000 UNITS · DYSON SECTOR ALPHA
+              </div>
+            </foreignObject>
           </g>
         )}
 
@@ -1197,68 +1405,57 @@ const SciFiChronicleScene: React.FC = () => {
                 <stop offset="100%" stopColor="#F47A1E" stopOpacity="0" />
               </radialGradient>
             </defs>
-            <g transform={`translate(${Math.cos(frame * 0.03) * 14}, ${earthFloatY})`}>
-              <circle cx={440} cy={515} r={coronaR * 1.45} fill="url(#sf-dyson-halo)" />
-              <CelestialOrb kind="dyson-sun" cx={440} cy={515} r={190} />
-            </g>
-            <g opacity={0.42 + laserCharge * 0.58}>
-              <line
-                x1={630}
-                y1={515 + earthFloatY}
-                x2={1410}
-                y2={530 + devFloatY}
-                stroke={SCIFI_COLORS.fleetGold}
-                strokeWidth={laserPulse * 3.2}
-                opacity={0.38}
-              />
-              <line
-                x1={630}
-                y1={515 + earthFloatY}
-                x2={1410}
-                y2={530 + devFloatY}
-                stroke="#FFF7D0"
-                strokeWidth={laserPulse * 0.9}
-                opacity={0.96}
-              />
-            </g>
+            <circle cx={440} cy={515} r={coronaR * 1.45} fill="url(#sf-dyson-halo)" />
+            <CelestialOrb kind="dyson-sun" cx={440} cy={515} r={190} />
             <FleetArcSwarm
-              p0={[460, 665 + earthFloatY]}
+              p0={[460, 665]}
               p1={[780, 770]}
               p2={[1120, 340]}
-              p3={[1390, 520 + devFloatY]}
+              p3={[devX - 50, 520]}
               count={20}
               faction="human"
               startFrame={plan.b4Start}
               endFrame={plan.b5Start}
             />
-            <g transform={`translate(${Math.sin(frame * 0.032) * 14}, ${devFloatY})`}>
-              <TargetingReticle cx={1435} cy={530} r={305} color={SCIFI_COLORS.fleetGold} />
-              <CelestialOrb kind="devourer" cx={1435} cy={530} r={235} />
-            </g>
+            <TargetingReticle cx={devX} cy={530} r={305} color={SCIFI_COLORS.fleetGold} />
+            <CelestialOrb kind="devourer" cx={devX} cy={530} r={235} />
+            <PlanetaryShieldBreak cx={devX} cy={530} r={252} clashPose={devourerClash} />
+            <OrbitalBeamStrike sourceX={630} sourceY={515} targetX={devX - 252} targetY={526} strikePose={beamPose} />
           </g>
         )}
 
         {inB5 && (
           <g>
-            <circle
-              cx={960}
-              cy={535 + earthFloatY}
-              r={335 + Math.sin(frame * 0.08) * 18}
-              fill="none"
-              stroke={SCIFI_COLORS.fresnelCyan}
-              strokeWidth={2}
-              strokeDasharray="16 12"
-              opacity={0.45}
-            />
-            <g transform={`translate(0, ${earthFloatY})`}>
-              <CelestialOrb kind="earth" cx={960} cy={535} r={248} spinSpeed={0.85} />
+            <g transform={`translate(960, 535) rotate(${(frame - plan.b5Start) * 0.9})`}>
+              <circle
+                cx={0}
+                cy={0}
+                r={320 + seg(frame, plan.b5Start, plan.endFrame) * 145}
+                fill="none"
+                stroke={SCIFI_COLORS.fresnelCyan}
+                strokeWidth={3}
+                strokeDasharray="24 14"
+                opacity={0.55}
+              />
+              <ellipse
+                cx={0}
+                cy={0}
+                rx={420 + seg(frame, plan.b5Start, plan.endFrame) * 90}
+                ry={165 + seg(frame, plan.b5Start, plan.endFrame) * 35}
+                fill="none"
+                stroke={SCIFI_COLORS.fleetGold}
+                strokeWidth={2.2}
+                strokeDasharray="14 10"
+                opacity={0.48}
+              />
             </g>
+            <CelestialOrb kind="earth" cx={960} cy={535} r={248} spinSpeed={1.25} />
             <FleetArcSwarm
-              p0={[520, 620]}
-              p1={[780, 380]}
-              p2={[1140, 690]}
-              p3={[1460, 440]}
-              count={8}
+              p0={[260, 720]}
+              p1={[640, 290]}
+              p2={[1240, 740]}
+              p3={[1680, 340]}
+              count={18}
               faction="human"
               startFrame={plan.b5Start}
               endFrame={plan.endFrame}
@@ -1266,6 +1463,31 @@ const SciFiChronicleScene: React.FC = () => {
           </g>
         )}
       </CosmicStage>
+
+      {inB3 && (
+        <div
+          style={{
+            position: 'absolute',
+            left: height > width ? 140 : 210,
+            top: height > width ? 680 : 355,
+            width: 550,
+            height: 70,
+            display: 'flex',
+            alignItems: 'center',
+            padding: '0 14px',
+            boxSizing: 'border-box',
+            backgroundColor: 'rgba(10, 22, 42, 0.78)',
+            borderLeft: '4px solid #7EE6FF',
+            fontFamily: FONT_SANS,
+            fontSize: 40,
+            fontWeight: 800,
+            color: '#FFFFFF',
+            pointerEvents: 'none',
+          }}
+        >
+          恒星级戴森反射镜矩阵
+        </div>
+      )}
 
       {plan.chapters.map((c) => (
         <SciFiChapterHeader

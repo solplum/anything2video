@@ -475,3 +475,264 @@ test('R4, R5 & R10: storybook notebook IK/page-flip ink continuity and legacy de
     assert.notEqual(f1, f18, `legacy StorybookFigure pose=${pose} must animate without optional kinetic props`);
   }
 });
+
+test('Phase 2 diorama: evalPaperCutWeaponWorld FK aligns sword/chain/rival clash and film emits physical events', async () => {
+  const React = templateRequire('react');
+  const {renderToStaticMarkup} = templateRequire('react-dom/server');
+  const stubCtx = {
+    frame: 40,
+    fps: 30,
+    width: 1920,
+    height: 1080,
+    safeBottom: 910,
+    time: {totalFrames: 120, cueAt: () => null, beat: () => ({from: 1, to: 120}), sentence: () => ({from: 1, to: 120}), mark: () => 1},
+    script: {version: 3, topic: 't', title: 't', mood: 'epic', sources: [], beats: []},
+    hanziData: {},
+    noSubtitles: true,
+  };
+  const paperCut = loadTemplate('styles/diorama/paperCut.tsx', {
+    react: {...React, useContext: () => stubCtx},
+  });
+
+  const WORLD_UNIT = 0.0046;
+  const duelStrike = {
+    approachFromFrame: 10,
+    windupFrame: 22,
+    slashFrame: 34,
+    impactFrame: 42,
+    recoverEndFrame: 66,
+    hitStopFrames: 3,
+    startX: -45,
+    strikeX: 45,
+    facing: 1,
+    arcStartDeg: -138,
+    arcEndDeg: -252,
+  };
+  const duelHit = combat.evalStrikeAction(42, duelStrike);
+  const heroBlade = paperCut.evalPaperCutWeaponWorld({
+    x: duelHit.worldX * WORLD_UNIT,
+    y: -1.32,
+    z: 0.25,
+    facing: 1,
+    weapon: 'sword',
+    strikePose: duelHit,
+  });
+  const rivalClashSpec = {impactFrame: 42, durationFrames: 34, knockbackPx: 195, pushDir: 1, guardArmDeg: 70, hitStopFrames: 3};
+  const rivalClash = combat.evalClashReaction(42, rivalClashSpec);
+  const rivalOffset = paperCut.evalPaperCutWeaponWorld({
+    x: 0,
+    y: -1.32,
+    z: 0.25,
+    scale: 0.96,
+    facing: -1,
+    weapon: 'sword',
+    clashPose: rivalClash,
+  });
+  const rivalX = Number((heroBlade.bladeMidPos[0] - rivalOffset.bladeMidPos[0]).toFixed(3));
+  const rivalBlade = paperCut.evalPaperCutWeaponWorld({
+    x: rivalX,
+    y: -1.32,
+    z: 0.25,
+    scale: 0.96,
+    facing: -1,
+    weapon: 'sword',
+    clashPose: rivalClash,
+  });
+  const dist3D = Math.hypot(
+    heroBlade.bladeMidPos[0] - rivalBlade.bladeMidPos[0],
+    heroBlade.bladeMidPos[1] - rivalBlade.bladeMidPos[1]
+  );
+  assert.ok(dist3D < 0.02, `paper-cut blades must meet in 3D space, got ${dist3D}`);
+
+  const ssrHtml = renderToStaticMarkup(
+    React.createElement(paperCut.PaperCutTheaterStage, {camera: {cx: 960, cy: 540, zoom: 1.2, rot: 0}})
+  );
+  assert.ok(ssrHtml.includes('data-papercut-stage="ssr"'));
+
+  const dmFilm = loadTemplate('demos/diorama/PaperCutStory.tsx');
+  const dmResolved = await dmFilm.resolveProps({});
+  const types = new Set(dmResolved.manifest.events.map((e) => e.type));
+  assert.ok(types.has('footstep_gravel') && types.has('chain_snap') && types.has('blade_clash'));
+
+  // DM-01: shortened 45-frame B03 timeline must resolve without throwing in evalWalkCycle
+  const dmBeats = [
+    {...dmFilm.defaultProps.timeline.beats[0], from: 1, to: 300},
+    {...dmFilm.defaultProps.timeline.beats[1], from: 301, to: 600},
+    {...dmFilm.defaultProps.timeline.beats[2], from: 601, to: 645},
+    {...dmFilm.defaultProps.timeline.beats[3], from: 646, to: 1145},
+  ];
+  const compactDm = {
+    ...dmFilm.defaultProps.timeline,
+    totalFrames: 1145,
+    beats: dmBeats,
+    sentences: dmFilm.defaultProps.timeline.sentences.map((s) => {
+      const bi = dmBeats.findIndex((b) => b.id === s.beatId);
+      const nb = dmBeats[bi];
+      const ob = dmFilm.defaultProps.timeline.beats[bi];
+      const mapF = (f) => Math.max(nb.from, Math.min(nb.to, Math.round(nb.from + ((f - ob.from) / Math.max(1, ob.to - ob.from)) * (nb.to - nb.from))));
+      const from = mapF(s.from);
+      const to = Math.max(from + 1, mapF(s.to));
+      return {
+        ...s,
+        from,
+        to,
+        subs: (s.subs ?? []).map((sub) => {
+          const sf = Math.max(from, Math.min(to, mapF(sub.from)));
+          const st = Math.max(sf + 1, Math.min(to, mapF(sub.to)));
+          return {...sub, from: sf, to: st, chars: (sub.chars ?? []).map((cf) => Math.max(sf, Math.min(st, mapF(cf))))};
+        }),
+      };
+    }),
+  };
+  await dmFilm.resolveProps({timeline: compactDm});
+
+  // DM-02, DM-04, DM-05, DM-07: exact tip distance, pre-impact guard, grounded feet, default cutIndex on links=8
+  const tipDist = Math.hypot(
+    heroBlade.tipPos[0] - heroBlade.handPos[0],
+    heroBlade.tipPos[1] - heroBlade.handPos[1]
+  );
+  assert.ok(Math.abs(tipDist - (0.48 + 1.15 * 0.75)) < 1e-4, `sword tip length mismatch: ${tipDist}`);
+
+  const preGuard = combat.evalClashReaction(10, rivalClashSpec);
+  const preGuardRig = paperCut.resolvePaperCutRig({facing: -1, clashPose: preGuard});
+  assert.equal(preGuardRig.fShoulderRad, (70 * Math.PI) / 180, 'pre-impact guard must honor clashPose.guardArmDeg');
+
+  const groundedRig = paperCut.resolvePaperCutRig({
+    y: -1.32,
+    walkPose: kinetics.evalWalkCycle(559, {fromFrame: 520, toFrame: 630, fromX: -480, toX: -140, stepFrames: 16}),
+  });
+  const lowFront = 0.5 * Math.cos(groundedRig.fThighRad) + 0.52 * Math.cos(groundedRig.fThighRad + groundedRig.fKneeRad);
+  const lowBack = 0.5 * Math.cos(groundedRig.bThighRad) + 0.52 * Math.cos(groundedRig.bThighRad + groundedRig.bKneeRad);
+  assert.ok(Math.abs(groundedRig.posY + groundedRig.hipY - Math.max(lowFront, lowBack) - -1.35) < 0.02);
+
+  renderToStaticMarkup(React.createElement(paperCut.PaperCutSealChain, {ax: -1, ay: 0, bx: 1, by: 0, links: 8, cutFrame: 50}));
+});
+
+test('Phase 2 pixel-rpg: lifeSim montage film emits physical kinetics events and renders zero SVG text', async () => {
+  const React = templateRequire('react');
+  const {renderToStaticMarkup} = templateRequire('react-dom/server');
+  let activeFrame = 1;
+  const remotionStub = {
+    useCurrentFrame: () => activeFrame - 1,
+    useVideoConfig: () => ({fps: 30, width: 1920, height: 1080, durationInFrames: 1020}),
+    Audio: () => null,
+    staticFile: (s) => s,
+    Sequence: ({children}) => children ?? null,
+    AbsoluteFill: ({children}) => React.createElement('div', null, children),
+    interpolate: (v, i, o) => o[0],
+    spring: () => 1,
+    Composition: () => null,
+  };
+  const pxFilm = loadTemplate('demos/pixel-rpg/LifeSimStory.tsx', {
+    remotion: remotionStub,
+    react: {...React, useState: (init) => [init === false ? true : init, () => {}]},
+  });
+  const resolved = await pxFilm.resolveProps({});
+  const types = new Set(resolved.manifest.events.map((e) => e.type));
+  assert.ok(types.has('page_flip') && types.has('puddle_step') && types.has('blade_clash') && types.has('footstep_gravel'));
+
+  for (const f of [45, 360, 610, 920]) {
+    activeFrame = f;
+    const html = renderToStaticMarkup(React.createElement(pxFilm.FilmView, {...resolved, noSubtitles: true}));
+    assert.ok(!html.includes('<text'), `pixel-rpg frame ${f} must not emit SVG <text>`);
+  }
+
+  // PX-07: MULT badge at frame 920 must match live HUD exp value at frame 920
+  activeFrame = 920;
+  const f920Html = renderToStaticMarkup(React.createElement(pxFilm.FilmView, {...resolved, noSubtitles: true}));
+  const mMult = /MULT ×([0-9]+\.[0-9]{3})/.exec(f920Html);
+  assert.ok(mMult && f920Html.includes(mMult[1]), `expected HUD and MULT badge to agree at f920, got ${mMult?.[1]}`);
+});
+
+test('Phase 2 sci-fi-chronicle: CosmicStage portrait/camera fit, kinetic beam/shield components, and zero SVG <text>', async () => {
+  const React = templateRequire('react');
+  const {renderToStaticMarkup} = templateRequire('react-dom/server');
+  let activeFrame = 1;
+  let dims = {width: 1080, height: 1920};
+  const ctxForFrame = () => ({
+    frame: activeFrame,
+    fps: 30,
+    width: dims.width,
+    height: dims.height,
+    safeBottom: dims.height > dims.width ? 1600 : 910,
+    time: {totalFrames: 1220, cueAt: () => null, beat: () => ({from: 1, to: 1220}), sentence: () => ({from: 1, to: 1220}), mark: () => 1},
+    script: {version: 3, topic: 't', title: 't', mood: 'tech', sources: [], beats: []},
+    hanziData: {},
+    noSubtitles: true,
+  });
+  const reactCtx = {...React, useContext: () => ctxForFrame()};
+  const sfStage = loadTemplate('styles/sci-fi-chronicle/stage.tsx', {react: reactCtx});
+  const sfMoves = loadTemplate('styles/sci-fi-chronicle/moves.tsx', {react: reactCtx});
+
+  const portraitHtml = renderToStaticMarkup(
+    React.createElement(sfStage.CosmicStage, {camera: {cx: 1020, cy: 520, zoom: 1.25, rot: 0}}, React.createElement('circle', {cx: 960, cy: 540, r: 50}))
+  );
+  assert.ok(portraitHtml.includes('data-stage-fit="portrait-fit"'));
+  assert.ok(portraitHtml.includes('scale(1.2500)'));
+
+  dims = {width: 1920, height: 1080};
+  const bpHtml = renderToStaticMarkup(
+    React.createElement('svg', null, React.createElement(sfMoves.EngineeringBlueprint, {codeId: 'T-IV', label: '戴森镜阵'}))
+  );
+  assert.ok(!bpHtml.includes('<text'), 'EngineeringBlueprint must use foreignObject instead of SVG <text>');
+  assert.ok(bpHtml.includes('<foreignObject'));
+
+  const clashPre = combat.evalClashReaction(10, {impactFrame: 50, durationFrames: 30, knockbackPx: 140, pushDir: 1});
+  const clashPost = combat.evalClashReaction(62, {impactFrame: 50, durationFrames: 30, knockbackPx: 140, pushDir: 1});
+  const shieldPre = renderToStaticMarkup(
+    React.createElement('svg', null, React.createElement(sfMoves.PlanetaryShieldBreak, {cx: 1435, cy: 530, clashPose: clashPre}))
+  );
+  const shieldPost = renderToStaticMarkup(
+    React.createElement('svg', null, React.createElement(sfMoves.PlanetaryShieldBreak, {cx: 1435, cy: 530, clashPose: clashPost}))
+  );
+  assert.notEqual(shieldPre, shieldPost, 'PlanetaryShieldBreak must fracture into shards on impact');
+
+  const remotionStub = {
+    useCurrentFrame: () => activeFrame - 1,
+    useVideoConfig: () => ({fps: 30, width: 1920, height: 1080, durationInFrames: 1220}),
+    Audio: () => null,
+    staticFile: (s) => s,
+    Sequence: ({children}) => children ?? null,
+    AbsoluteFill: ({children}) => React.createElement('div', null, children),
+    interpolate: (v, i, o) => o[0],
+    spring: () => 1,
+    Composition: () => null,
+  };
+  const sfFilm = loadTemplate('demos/sci-fi-chronicle/Film.tsx', {
+    remotion: remotionStub,
+    react: {...React, useState: (init) => [init === false ? true : init, () => {}]},
+  });
+  const sfResolved = await sfFilm.resolveProps({});
+  for (const f of [30, 310, 560, 840, 1080]) {
+    activeFrame = f;
+    const html = renderToStaticMarkup(React.createElement(sfFilm.FilmView, sfResolved));
+    assert.ok(!html.includes('<text'), `sci-fi-chronicle frame ${f} must not contain SVG <text>`);
+  }
+
+  // SF-05: rightward pan shifts distant stars left in the same screen direction as foreground
+  dims = {width: 1920, height: 1080};
+  const panLeftRef = renderToStaticMarkup(
+    React.createElement(sfStage.CosmicStage, {driftSpeed: 0, camera: {cx: 960, cy: 540, zoom: 1, rot: 0}})
+  );
+  const panRight = renderToStaticMarkup(
+    React.createElement(sfStage.CosmicStage, {driftSpeed: 0, camera: {cx: 1060, cy: 540, zoom: 1, rot: 0}})
+  );
+  const star0a = Number(/<circle cx="([0-9.]+)"/.exec(panLeftRef)?.[1]);
+  const star0b = Number(/<circle cx="([0-9.]+)"/.exec(panRight)?.[1]);
+  assert.ok(star0b < star0a && star0a - star0b < 20, `expected star0 to shift slightly left on pan right (${star0a} -> ${star0b})`);
+
+  // SF-06: OrbitalBeamStrike extinguishes completely once strike finishes follow-through
+  const postStrikePose = combat.evalStrikeAction(1200, {
+    approachFromFrame: 700,
+    windupFrame: 720,
+    slashFrame: 740,
+    impactFrame: 750,
+    recoverEndFrame: 800,
+    startX: 600,
+    strikeX: 1180,
+  });
+  const settledBeam = renderToStaticMarkup(
+    React.createElement('svg', null, React.createElement(sfMoves.OrbitalBeamStrike, {sourceX: 630, sourceY: 515, targetX: 1183, targetY: 526, strikePose: postStrikePose}))
+  );
+  assert.ok(!settledBeam.includes('<line'), 'settled OrbitalBeamStrike must not emit residual permanent beam lines');
+});
