@@ -1,6 +1,6 @@
 # anything2video 动效参考调研（v9）
 
-> 目的：调研 GitHub 上成熟的程序化动效库、曲线标准与开源影片引擎，提炼可复用于 `template/src/core/` 共享动效内核（纯函数 `(frame, params)` 确定性求值）与 16 种物理媒介风格的技法。仅学习算法与设计思路，未拷贝非 MIT/Apache 代码。
+> 目的：调研 GitHub 上成熟的程序化动效库、曲线标准与开源影片引擎，提炼可复用于 `template/src/core/` 共享动效内核（纯函数 `(frame, params)` 确定性求值）与 20 种物理媒介风格的技法。仅学习算法与设计思路，未拷贝非 MIT/Apache 代码。
 
 ## 1. 核心参考项目清单
 
@@ -76,12 +76,13 @@
 
 | 参考来源 | 提炼技法 | 内核原语（`core/`） | 主要应用风格 |
 |---|---|---|---|
-| t3ssel8r 二阶动力学 + Motion Canvas | 解析闭式过冲与负响应预备 | `springStep`, `SPRING`, `springTo`, `settleFrames` | 全部 16 风格（印章、落字、弹窗、机械回弹） |
-| Material 3 + Remotion Scenes | 非对称减速入场 / 加速快退 | `cubicBezier`, `EASE.*`, `tween` | 全部 16 风格（取代裸 `seg()`） |
+| t3ssel8r 二阶动力学 + Motion Canvas | 解析闭式过冲与负响应预备 | `springStep`, `SPRING`, `springTo`, `settleFrames` | 全部 20 风格（印章、落字、弹窗、机械回弹） |
+| Material 3 + Remotion Scenes | 非对称减速入场 / 加速快退 | `cubicBezier`, `EASE.*`, `tween` | 全部 20 风格（取代裸 `seg()`） |
 | Manim + Anime.js | 预备回拉与多原点队列错峰 | `EASE.anticipate`, `stagger`, `lagged` | `kinetic-type`, `math-field`, `jojo`, `paper-collage`, `war-chronicle` |
 | Motion Canvas + Hermite 样条 | 过点不停顿连续运镜 + 停靠回弹 | `cameraPath`, `cameraPathVelocity`, `handheld` | 12+ 使用相机的风格（`chalkboard`, `archival-parallax`, `diorama`, `war-chronicle` 等） |
 | Remotion Noise + boil | 时间连续梯度噪声 & 12fps 线沸 | `noise1`, `fbm1`, `drift`, `breathe`, `boil` | 全风格呼吸微动（消灭死帧）、`cel-cartoon`, `jojo`, `shadow-puppet` |
 | 传统动画 Follow-through | 纯函数 FIR 阻尼滞后卷积 | `followThrough`, `velocity` | `shadow-puppet`（杆/袖滞后）、`cel-cartoon`、`paper-collage` |
 | Remotion Transitions / Motion Blur | 速度矢量方向模糊 + 无空帧转场 | `blurFromVelocity`, `DirectionalBlur`, `WhipPan`, `PushTransition`, `IrisTransition`, `FilmGrain`, `CrtFilter` | `noir-cinema`, `jojo`, `kinetic-type`, `glass-product`（Terminal 皮肤） |
 | perfect-freehand | 压感顿挫与变宽笔触 | 样式层集成 `getStroke` | `guofeng`、`chalkboard` |
-| 漫剧运动学与多机位语法（Story Kinetics） | 关节步行/眨眼落笔翻页、五段式交手短顿帧与物理断链、远中特切镜与受击震屏 | `evaluateShotTrack`, `svgCameraTransform`, `evalWalkCycle`, `evalDramaPose`, `evalWritingMotion`, `evalPageFlip`, `evalStrikeAction`, `evalClashReaction`, `evalSeverableChain` | 5 种故事漫剧风格（`silhouette-cinema`, `storybook-life`, `diorama`, `pixel-rpg`, `sci-fi-chronicle`） |
+| 漫剧运动学与多机位语法（Story Kinetics） | 关节步行/眨眼落笔翻页、五段式交手短顿帧与物理断链、远中特切镜与受击震屏 | `evaluateShotTrack`, `svgCameraTransform`, `evalWalkCycle`, `evalDramaPose`, `evalWritingMotion`, `evalPageFlip`, `evalStrikeAction`, `evalClashReaction`, `evalSeverableChain` | 6 种故事漫剧风格（`silhouette-cinema`, `storybook-life`, `diorama`, `popup-book`, `pixel-rpg`, `sci-fi-chronicle`） |
+| `xikhar/papercraft`（MIT） | 程序化卡纸纤维、阴影漏色与折痕弹起结构 | `template/src/styles/popup-book/`（`PopUpBookStage`, `PopUpFoldedPavilion`, `PopUpSlottedCross` 等） | `popup-book` |

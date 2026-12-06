@@ -4,8 +4,8 @@
 
 ## Stack & Layout
 
-- **Core engine** at [template/src/core/](template/src/core/) uses Remotion 4.0.507, React 19, TypeScript 5.9, `hanzi-writer-data`, `hersheytext`, and `perfect-freehand`. The anatomy and diorama engines use `@remotion/three`. The war-chronicle engine uses `d3-geo`, `d3-interpolate`, `topojson-client`, and `world-atlas` for offline maps and camera motion.
-- **Styles and demos** come from [styles/catalog.json](styles/catalog.json). Its 19 canonical styles span `handcraft`, `eastern`, `toon-game`, `typo-retro`, `engineering-3d`, `real-cinema`, `history-geo`, and `story-drama` (`sand` is retired; 7 legacy/merged aliases resolve cleanly via `resolveStyleId`). Use the per-style `STYLE.md` and `DEMO.md`, engines in `template/src/styles/<id>/`, and demos in `template/src/demos/<id>/`.
+- **Core engine** at [template/src/core/](template/src/core/) uses Remotion 4.0.507, React 19, TypeScript 5.9, `hanzi-writer-data`, `hersheytext`, and `perfect-freehand`. The anatomy, diorama, and popup-book engines use `@remotion/three`. The war-chronicle engine uses `d3-geo`, `d3-interpolate`, `topojson-client`, and `world-atlas` for offline maps and camera motion.
+- **Styles and demos** come from [styles/catalog.json](styles/catalog.json). Its 20 canonical styles span `handcraft`, `eastern`, `toon-game`, `typo-retro`, `engineering-3d`, `real-cinema`, `history-geo`, and `story-drama` (`sand` is retired; 7 legacy/merged aliases resolve cleanly via `resolveStyleId`). Use the per-style `STYLE.md` and `DEMO.md`, engines in `template/src/styles/<id>/`, and demos in `template/src/demos/<id>/`.
 - **Pipeline and audio** live in `scripts/a2v.mjs`, `scripts/lib/*.mjs`, and `scripts/*.py` (Python environment in `template/.venv`). Bundled Mixkit BGM and its static beat grids live in `assets/audio/bgm/`. [Audio attribution](assets/audio/ATTRIBUTION.md)
 - **Authoring guides** are [SKILL.md](SKILL.md), [DIRECTOR.md](DIRECTOR.md), and [TECHNIQUE.md](TECHNIQUE.md).
 
@@ -22,7 +22,7 @@ node --test tests/*.test.mjs
 ./template/.venv/bin/python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-Studio uses all 19 bundled MP3s in `template/public/demo-audio/`. Normal production defaults to 16:9, 45–60 seconds, procedural scenes, auto-casting via `castStyle()` when `--style` is omitted or `auto`, and automatic music. Explicit options enable 9:16, 2–5 minute scripts, user audio, real or generated assets, storyboard approval, and beat-level edits. Automatic TTS selects MiniMax when its key is present and Edge otherwise. Explicit engines include Edge, MiniMax, OpenAI, ElevenLabs, and WhisperX-aligned user audio.
+Studio uses all 20 bundled MP3s in `template/public/demo-audio/`. Normal production defaults to 16:9, 45–60 seconds, procedural scenes, auto-casting via `castStyle()` when `--style` is omitted or `auto`, and automatic music. Explicit options enable 9:16, 2–5 minute scripts, user audio, real or generated assets, storyboard approval, and beat-level edits. Automatic TTS selects MiniMax when its key is present and Edge otherwise. Explicit engines include Edge, MiniMax, OpenAI, ElevenLabs, and WhisperX-aligned user audio.
 
 ## Non-Obvious Invariants
 
@@ -33,6 +33,6 @@ Studio uses all 19 bundled MP3s in `template/public/demo-audio/`. Normal product
 5. **Acceptance.** The nine gates include richness `meanDiff >= 7.0`, motion quality (`192x108` 15-frame lag active 12x12 blocks `>= 15%` at `eps >= 2.5` without `>= 36` dead frames, plus no `2..15` frame blank flash `std < 4.0`), final AAC within −17 to −15 LUFS and at most −1.5 dBTP, a −2.0 dBTP master WAV target, and three-frame cold/warm pixel identity.
 6. **Test contracts and git hygiene.** Changes to examples in `SKILL.md`, `TECHNIQUE.md`, and `styles/*/STYLE.md` must pass [tests/docs-examples.test.mjs](tests/docs-examples.test.mjs). `runs/` and `template/src/films/` are ignored. Keep `.audit/` untracked unless explicitly requested.
 
-## Current State (2026-12-05)
+## Current State (2026-12-06)
 
-Branch `feat/narrative-story-engine` upgrades the engine to an Explainer + Story/Novel Comic-Drama dual engine with 19 canonical styles across eight worlds, shared narrative primitives in `template/src/core/narrative/`, continuous motion primitives (`cameraPath`, `springStep`, `drift`, `breathe`, `boil`, `followThrough`), Gate 9 motion coverage, and topic-to-style auto-casting (`a2v cast` / optional `init --style`). Studio and the sample gallery cover all 19 catalog styles.
+Branch `feat/story-kinetics-storyboard` (merged to `main`) provides the Explainer + Story/Novel Comic-Drama dual engine with 20 canonical styles across eight worlds (including standalone `popup-book` Three.js handcrafted pop-up book style), shared narrative primitives and story kinetics/multi-shot staging (`template/src/core/narrative/`), continuous motion primitives (`cameraPath`, `springStep`, `drift`, `breathe`, `boil`, `followThrough`), Gate 9 motion coverage, and topic-to-style auto-casting (`a2v cast` / optional `init --style`). Studio and the sample gallery cover all 20 catalog styles.
