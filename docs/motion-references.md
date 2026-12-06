@@ -84,3 +84,4 @@
 | 传统动画 Follow-through | 纯函数 FIR 阻尼滞后卷积 | `followThrough`, `velocity` | `shadow-puppet`（杆/袖滞后）、`cel-cartoon`、`paper-collage` |
 | Remotion Transitions / Motion Blur | 速度矢量方向模糊 + 无空帧转场 | `blurFromVelocity`, `DirectionalBlur`, `WhipPan`, `PushTransition`, `IrisTransition`, `FilmGrain`, `CrtFilter` | `noir-cinema`, `jojo`, `kinetic-type`, `glass-product`（Terminal 皮肤） |
 | perfect-freehand | 压感顿挫与变宽笔触 | 样式层集成 `getStroke` | `guofeng`、`chalkboard` |
+| 漫剧运动学与多机位语法（Story Kinetics） | 关节步行/眨眼落笔翻页、五段式交手短顿帧与物理断链、远中特切镜与受击震屏 | `evaluateShotTrack`, `svgCameraTransform`, `evalWalkCycle`, `evalDramaPose`, `evalWritingMotion`, `evalPageFlip`, `evalStrikeAction`, `evalClashReaction`, `evalSeverableChain` | 5 种故事漫剧风格（`silhouette-cinema`, `storybook-life`, `diorama`, `pixel-rpg`, `sci-fi-chronicle`） |

@@ -30,37 +30,38 @@
 
 ## 5. 运动质感（Motion quality）
 
-- **风动二次贝塞尔飘带**：发尾、披风与衣摆控制在 `30fps` 下连续三角函数波浪摆动，频率错开避免同步机械感。
-- **慢速氛围呼吸与克制入场**：舞台谷雾与远光晕以 `2–6px` 缓速漂移；核心人物用 `SPRING.gentle` 稳步立定，严禁无动机高频震颤。
-- **恒定火星流**：跨镜切分时保持至少 `15%` 区域的光雾与粒子漂移，杜绝 Gate 9 死定格。
+- **关节运动学与步行接地**：人物不再静止左右摆动；通过 `evalWalkCycle` 驱动跨步腿部曲伸、摆臂、重心起伏与位移，并通过 `collectFootstepFrames` 在足底落地点触发碎石尘土与 `footstep_gravel`。
+- **五段式交手与短顿帧（Hit-stop）**：劈斩与对撞通过 `evalStrikeAction` 分阶段演绎“迈步逼近 → 举兵蓄力（由 `approach` 末端角度连续过渡） → 弧形刀光劈斩 → `hitStopFrames` 短顿帧与火花冲击波 → 收招”，配合 `evalClashReaction` 震退、足跟扬尘及 `evalSeverableChain` 物理断链坠落。
+- **武器 FK 接触同步**：利用 `evalSilhouetteWeaponWorld` 求取世界空间戟刃/刀锋坐标，确保斩断铁索、双兵对撞迸火与武器轮廓严格重合。
 
 ## 6. 镜头语法（Camera grammar）
 
-- **慢横移、慢推进与同构图变色**：沿谷底行军方向做 `panX` 分层视差横移；回忆段落保留原景别只做调色板暖金切换；破晓结局拉远揭示关山全貌。
-- **构图约束**：剪影人物高度至少占画幅 `1/3`，头顶避开右上角 `location-dash` 戳，足部止步于 `y <= safeBottom - 40`，严禁侵占底部字幕禁区。
+- **同一 Beat 多景别切镜与震屏**：通过 `evaluateShotTrack` 在远景、中景与武器特写之间切镜或有动机推拉跟拍，并在断链与对撞瞬间叠加阻尼 `CameraShakeSpec`，背景山脊通过 `parallaxOffset` 产生真实纵深视差。
+- **构图与文字避让**：剪影主体留足安全底边，诗意引言 `SilhouetteQuote` 在存在左翼对手或高举兵器的镜头应选用 `upper-left` 避让主体；动态缩放 `<g>` 内禁放 SVG `<text>` 与 `<feGaussianBlur>`。
 
 ## 7. 声音与拟音（Sound palette）
 
-推荐 `script.mood` 为 `epic`。主声源围绕热风余烬、冷兵器出鞘与压抑心跳：
+推荐 `script.mood` 为 `epic`。主声源围绕热风余烬、冷兵器出鞘、金属对撞与物理动作：
 - `ember_whoosh`：低中频热流风声叠高频火星曳尾，配合开场破晓或雾气推镜；
-- `blade_unsheathe`：金属高频共鸣刮擦声，落在武器显影或人物转折；
+- `blade_unsheathe`：金属高频共鸣刮擦声，落在举戟蓄力帧；
+- `footstep_gravel`、`chain_snap`、`blade_clash`：分别精准落在步态接地帧、铁索崩断帧与双兵火花交叉帧；
 - `heartbeat_pulse`：双拍低频心跳鼓点，落在悬念停顿或回忆切入。
 目标响度 `-16 LUFS`（`-17..-15`），母带 WAV `-2.0 dBTP`，成片 AAC `<= -1.5 dBTP`。
 
 ## 8. 介质独有动作（Native moves）
 
-- `SilhouetteStage` 驱动五层低多边形山脊、羽化谷雾、地平线光缝与分幕情绪渐变天穹；可用于历史雄关立势、英雄登城眺望、战后孤影远眺。
-- `SilhouetteActor` 绘制带逆光金边、风动发尾披风与单一高光内衬的武士/行者剪影；可用于人物传记立像、决战前夜蓄势、孤身赴险行进。
+- `SilhouetteStage` 驱动五层视差山脊、羽化谷雾、地平线光缝、分幕情绪渐变天穹以及动态镜头变换；可用于历史雄关立势、近景交锋运镜与孤影远眺。
+- `SilhouetteActor`（配合 `evalSilhouetteWeaponWorld`）绘制带逆光金边、关节双腿双臂、长戟/战刀与风动披风的剪影武者，支持步行、五段式挥砍、文戏神态与受击震退；可用于潜行踱步、一击断链、双人对峙交锋。
 - `EmberField` 生成锐利火星与大光斑景深前景粒子的双层上升流；可用于战火余烬记忆、篝火夜谈氛围、情感爆发升温。
 - `MemoryGlowFigure` 呈现暖金半透明发光记忆人影并随呼吸微烁；可用于追忆亡友或故人、信念传承幻影、跨时空呼应。
 - `ShutterWindowLight` 构造圆形或百叶逆光窗束与倾斜投影空间；可用于审讯/密室独白、室内觉悟时刻、孤灯长夜独思。
-- `SilhouetteStamp`、`SilhouetteQuote` 与 `SilhouetteSubtitles` 统一接入共享 ChronicleStamp 与诗意字幕，配合 `emitSilhouetteEvents` 登记音效；可用于章回时空锚点、人物台词定论、片尾诗眼收束。
+- `SilhouetteStamp`、`SilhouetteQuote` 与 `SilhouetteSubtitles` 统一接入共享文字与诗意字幕，配合 `emitSilhouetteEvents` 登记音效；可用于章回时空锚点、人物台词定论、片尾诗眼收束。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
-- **剪影糊成黑块**：缺少 `-3px` 逆光描边和背景暖光晕时，人物会粘连进暗色山脊。必须给主体背面留足亮暖光缝。
-- **谷雾硬边矩形裁切**：军阵或雾带如果直接用单色多边形到边界截断，会露垂直硬边；须套用左右渐隐线性渐变。
-- **全片色调一成不变**：长片段如果一直黑橙暮色容易审美疲劳；须按剧情用 `resolveActMood` 切入绯红噩梦或冷蓝审讯光。
+- **隔空砍空气或对不上刃**：不可手填固定火花坐标，必须由 `evalSilhouetteWeaponWorld` 反求铁链端点与对手 `guardArmDeg` 格挡位置。
+- **短时间线镜头区间倒挂**：多镜头切镜偏移量必须按节拍实际跨度比例计算，不可写死大帧数偏移。
+- **动态缩放组内文字闪烁**：缩放或震屏 `<g>` 内若出现 SVG `<text>` 或 `<feGaussianBlur>` 会触发 Chromium 冷热帧渲染差异；文字须使用 `<foreignObject><div>`。
 
 ## 10. 引擎接口（Engine）
 

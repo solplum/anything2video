@@ -175,4 +175,7 @@
 3. **跨分镜构图轮转（杜绝单一模版疲劳）**：每 `10–18` 秒切换一次景别或信息承载形式（广角环境建立 → 实物道具/手机/证书/报纸近景 → 战术图/蓝图/数据对比 → 高反差剪影或情绪定格 → 全景回响结尾），不得连用同一种构图。
 4. **Gate 4 与 Gate 9 双重对齐**：所有可读文本通过 `registerBriefingText` / `registerMilestoneText` / `registerStampText` 登记，字号 `>= 40px` 且留在 `safeBottom` 以上；静景段落依靠粒子漂移、灯光呼吸、光锥微颤或相机推拉保证每 15 帧跨度至少 `15%` 画面区域有效变化（`deadRuns=[]`、`blankFlashes=[]`）。
 5. **混合立绘红线（水墨 2.5D 角色 PV）**：使用 `InkPortraitLayer` 时，**必须**通过 `--allow-ai-images` 或 `--assets-dir` 注入真实或 AI 生成的分层立绘，经 `resolveHybridPlate()` 边界校验并配合 `DeterministicStagedPlate` 渲染；**严禁**在纯代码模式下硬画写实人物面部或人体五官。
+6. **人物真实运动与五段式交手（禁用静止立牌晃动）**：故事片严禁靠无动机 `Math.sin` 左右/上下摇摆撑画面。统一使用 [core/narrative](template/src/core/narrative/index.ts) 的 `evalWalkCycle` / `collectFootstepFrames`（跨步/摆臂/重心起伏/足底接地尘土与水花）、`evalDramaPose`（呼吸、自然眨眼、低头至抬头神态转换）、`evalWritingMotion` / `evalPageFlip`（落笔墨迹与物理翻页携带字迹）以及 `evalStrikeAction` / `evalClashReaction` / `evalSeverableChain`（迈步逼近 → 蓄力 → 刀光/能束劈斩 → 短顿帧 hit-stop、火花与震退/物理断裂）。武器命中与落笔点必须由同源正/逆运动学坐标求出，杜绝隔空打空或浮空笔迹。
+7. **多景别切镜与有动机运镜（打破一拍一页）**：同一 Beat 内必须按叙事推进通过 `evaluateShotTrack` 在远景（`extreme-wide`/`wide`）、中景（`medium`）与特写（`close-up`）间硬切（`cutMode: 'cut'`）或缓动推拉跟拍（`push`/`pull`/`track`），并在物理撞击瞬间触发阻尼震屏 `CameraShakeSpec`；文字可读窗口须按相机投影后的可见帧范围登记。
+8. **动态缩放组与 Blink 确定性**：在带相机 `svgCameraTransform` 或 `transform` 缩放旋转的 `<g>` 内部，所有文字标注须使用 `<foreignObject><div>` 且禁止使用 `<feGaussianBlur>`，杜绝 Chromium 冷静帧与热播帧的亚像素渲染漂移。
 

@@ -30,37 +30,39 @@
 
 ## 5. 运动质感（Motion quality）
 
-- **弹簧物理小物出场**：证书叠放与手机弹出使用 `SPRING.snappy` / `SPRING.gentle` 依次错峰进入，停稳后保持轻微投影分离。
-- **人物生活微动作**：书写笔尖随正弦律动轻摆，呼吸起伏 `2–3px`，灯锥光晕微幅呼吸，避免全屏呆滞。
-- **雨滴与暖尘连续运动**：雨夜段落保持斜雨匀速下落，确保静态情绪独白段同样满足 Gate 9 活性要求。
+- **伏案落笔与真实翻页**：`evalWritingMotion` 与 `evalNotebookPenWorld` 通过正逆运动学将人物握笔手腕、笔尖位置与 `StorybookNotebookProp` 纸面行内墨迹末端实时对齐；`evalPageFlip` 驱动卷曲页瓣将已写字迹带往左页并露出全新空白右页，配合 `page_flip` 音效。
+- **文戏神态与有机眨眼**：`evalDramaPose` 驱动非对称呼吸、自然闭眼眨眼、低头伏案到抬头坚定直视的神态过渡，以及雨夜皱眉到破晓释怀的眉眼表情变化。
+- **雨夜撑伞步行与水花联动**：`evalWalkCycle` 与 `collectFootstepFrames`（配合 `footReachPx`）同步角色髋部起伏、摆臂撑伞与前脚掌着地水花涟漪、落水音效 `puddle_step`。
 
 ## 6. 镜头语法（Camera grammar）
 
-- **环境建立 → 实物特写 → 群体压迫 → 破晓全景**：开场由暖灯书桌立住人物，中段叠入倾斜证书与手机聊天逐条弹出，低谷切换黑影人群气泡围堵，结局拉回晨光桌面形成首尾呼应。
-- **安全区边界**：左侧人物与桌面集中在 `x=60..1080`，右侧 `x=1180..1860` 专留给倾斜证据卡与手机，避免互遮；底部 `y > safeBottom` 只放字幕。
+- **多景别切镜与跟拍**：`StorybookStage` 接收 `evaluateShotTrack` 镜头状态，实现从伏案近景、翻页书页特写到雨夜长街跟拍及破晓拉远的多景别切换；无外部 `dramaPose` 时兼容旧版 `StorybookFigure` 默认动态。
+- **安全区与文字可读窗口**：右侧 `PhoneChatProp`、`ArtifactFanStack` 与相机 `push`/`pull` 必须对齐，确保可读期内文字 `100%` 留在画幅内且在 `safeBottom` 以上。
 
 ## 7. 声音与拟音（Sound palette）
 
-推荐 `script.mood` 为 `calm` 或 `knowledge`。程序化 Foley 紧扣日常学习与生活物品触感：
+推荐 `script.mood` 为 `calm` 或 `knowledge`。程序化 Foley 紧扣日常学习、雨夜脚步与生活触感：
 - `lamp_click`：台灯开关金属清脆弹响，落在开灯或转场切入桌面；
-- `page_flip`：纸页翻动带通沙沙声，落在证书弹出或翻开书页帧；
+- `page_flip`：纸页翻动带通沙沙声，落在证书弹出或真翻页瞬间；
+- `puddle_step`：雨夜前脚掌踩水溅射声，落在步行接触帧；
 - `phone_chime`：双音手机消息提示音，落在聊天气泡弹出帧。
 目标 `-16 LUFS`（`-17..-15`），母带 WAV `-2.0 dBTP`，成片 AAC `<= -1.5 dBTP`。
 
 ## 8. 介质独有动作（Native moves）
 
-- `StorybookStage` 在 `library`、`rainy-street`、`campus-dawn`、`quiet-room` 四种生活场景间按 `resolveActMood` 切换冷暖光色与漂浮微粒；可用于挑灯夜读、暴雨独行、清晨返校。
+- `StorybookStage` 在四种生活场景间按分幕情绪色表切换冷暖光色、斜雨、漂浮微粒与多景别镜头视差；可用于挑灯夜读、暴雨独行、清晨返校。
 - `WarmLampCone` 绘制可调臂台灯、微烁灯丝光晕与桌面扇形暖光池；可用于深夜陪伴感、点亮希望瞬间、定格伏案背影。
-- `StorybookFigure` 渲染无线条二阶赛璐璐人物并支持 `study`、`walk`、`resolve` 三态姿势与呼吸写字动作；可用于人物成长线主角演出、独处思考、坚定转身。
-- `ArtifactFanStack` 将多张斜置 `荣誉证书` 或纸质奖状按弹簧阶梯弹落成扇形拼贴；可用于展示履历积累、过往荣耀、多份关键证明。
+- `StorybookFigure`（配合 `evalNotebookPenWorld`）渲染无线条二阶赛璐璐人物，支持伏案写字与翻页臂 IK、步行撑伞、自然眨眼与低头/抬头神态切换，并向后兼容缺省参调用；可用于人物成长线主角演出、独处思考、坚定转身。
+- `StorybookNotebookProp` 呈现可逐行生长墨迹并支持真实卷页翻转的摊开笔记本，翻页时将旧页字迹转入左页并展示空白右页；可用于错题重写、日记独白、复盘推演。
+- `ArtifactFanStack` 将多张斜置荣誉证书或纸质奖状按弹簧阶梯弹落成扇形拼贴；可用于展示履历积累、过往荣耀、多份关键证明。
 - `PhoneChatProp` 渲染斜置智能手机屏幕并按帧依次弹出对白气泡；可用于深夜短信关怀、关键转折消息、家人朋友对话。
 - `SpeechBubbleCrowd`、`FlipCalendarProp`、`StorybookDateStamp` 与 `StorybookSubtitles` 提供议论黑影群像气泡、台历倒计时、左上日期戳与关键词点亮字幕（配 `emitStorybookEvents`）；可用于外部压力围堵、时间节点倒数、金句旁白点题。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
-- **右侧手机与证书互相遮挡裁字**：倾斜角度加上投影占地比矩形本身更宽，左证右机需留足横向间距（如中心 `x=1320` 与 `x=1720`）。
-- **聊天气泡溢出手机黑框**：长句必须先控短或自动折行，保证文字边缘距屏幕内框至少 `12px`。
-- **人物额头穿帮**：发冠路径必须完全包裹颅顶上方，避免出现脱发际线既视感。
+- **缩放 SVG 内 `<text>` / `<feGaussianBlur>` 导致闪烁**：在 `StorybookStage` 镜头变换组内必须使用 `<foreignObject><div>` 排版道具文字并禁用滤镜模糊，否则冷热帧像素确定性验证会失败。
+- **右侧手机被镜头推进裁出画外**：分镜推近人物时若手机未跟随视口，需在文本到达可读尾帧前收窄推镜幅度或提前回拉镜头。
+- **人物额头穿帮或刘海遮眼**：发冠路径须紧包颅顶并留出眉眼视区，避免走路低头状态遮挡面部表情。
 
 ## 10. 引擎接口（Engine）
 

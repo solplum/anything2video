@@ -30,7 +30,8 @@
 
 30fps 帧采样。建筑与植物入场使用 `SPRING.bouncy` 二阶物理弹簧落下到位后安定；载具沿分段路径行驶，仅在真实停车起点/终点做柔和加减速，经过拐点保持连续速度并与前瞻航向（lookahead）同步微倾过弯，停车期间保留怠速微振与刹车灯呼吸；行人停步时保有微幅重心摆动。
 
-转台使用平滑线性主调（`0.82 * t + 0.18 * EASE.standard(t)`）保持持续运转，全片摄影机（`cameraPose` + 轻工作室微漂）跨越段落平滑滑移而非生硬硬切，避免中间断帧或零速死停。景深以两侧逐渐增强的光学模糊为主，展签采用 `SPRING.snappy` 利落落位。
+- **3D 剪纸关节演出与物理断链**：除经典沙盘慢转外，「3D 立体剪纸戏台」支持 `evalWalkCycle` 驱动多层纸偶跨步走上戏台、`evalStrikeAction` 五段式挥剑（配 `hitStopFrames` 短顿帧、3D 弧光斩击波与星芒火花）、`PaperCutSealChain` 物理断链坠落，以及 `evalClashReaction` 驱动敌方持械纸偶受击震退。
+- **有动机机位分镜（无正弦晃动）**：通过 `evaluateShotTrack` 将全片拆分为远景开台、图腾入场、步行中景、断链与对撞特写及片尾拉远，并由冲击 `CameraShakeSpec` 触发正交相机滚转与震颤。
 
 ## 6. 镜头语法（Camera grammar）
 
@@ -49,7 +50,7 @@
 - `DioramaSignpost` 木褐牌体、浅金包边和钉帽呈现可阅读的展签。可用于工区名称、模型比例、路线对照。
 - `BlenderPlateLayer` 显式选定的成像层按资产 ID 读取实际暂存底片。可用于复杂地形反射、展厅摄影、固定机位的沙盘延时。
 - `DioramaSubtitles` 与 `emitDioramaTextEvents` 展签与字幕共用材质颜色，显式登记正文的屏幕位置和时间。可用于步行距离、土地面积、站台容量。
-- `PaperCutTheaterStage`、`PaperCutWaveLayer`、`PaperCutTotem`、`PaperCutStandee`、`PaperCutSwordSwarm` 与 `StageSpotlightCone` 构成「3D 立体剪纸戏台」模式：以带牛皮纸纤维纹理与浅米切口厚边（`#EFE4CC`）的多 Z 轴平片立牌替代粘土体块，配合铰链弹起与体积追光，配 `emitPaperCutEvents`（`paper_pop` / `sword_chime`）。可用于修仙/志怪剧场、折叠立体书与民俗戏台。
+- `PaperCutTheaterStage`、`PaperCutWaveLayer`、`PaperCutTotem`、`PaperCutStandee`、`PaperCutSealChain`、`PaperCutSwordSwarm` 与 `StageSpotlightCone` 构成「3D 立体剪纸戏台」模式：支持以 `camera` 状态驱动多景别机位切换与震屏、带牛皮纸纹理与关节肢体的剪纸角色步行/挥剑交锋（配 `evalPaperCutWeaponWorld` 3D 武器坐标同步）、可崩断下坠的封印铁链，以及配合 `emitPaperCutEvents` 的 `paper_pop`、`sword_chime`、`footstep_gravel`、`chain_snap` 与 `blade_clash` 拟音。可用于修仙/志怪剧场、折叠立体书与武侠戏台。
 
 ## 9. 介质陷阱（Pitfalls of the medium）
 
