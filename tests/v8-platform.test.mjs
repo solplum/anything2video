@@ -160,7 +160,7 @@ test('catalog gallery publishes eight filterable worlds, Studio instructions and
   assert.deepEqual(buttons.map((el) => el.attribs['data-world-filter']), worldFilters);
   assert.deepEqual(buttons.filter((el) => el.attribs['aria-pressed'] === 'true'), [buttons[0]]);
   const expectedCounts = {
-    handcraft: 2, eastern: 2, 'toon-game': 3, 'typo-retro': 2,
+    handcraft: 3, eastern: 2, 'toon-game': 3, 'typo-retro': 2,
     'engineering-3d': 3, 'real-cinema': 2, 'history-geo': 2, 'story-drama': 3,
   };
   for (const world of worldFilters.slice(1)) {
@@ -168,9 +168,9 @@ test('catalog gallery publishes eight filterable worlds, Studio instructions and
   }
   assert.match($('.studio').text(), /零密钥.*Studio/);
   assert.equal($('.studio code').text(), 'npm --prefix template run studio');
-  assert.equal($('.card').length, 19);
-  assert.equal($('.card img').length, 19);
-  assert.equal($('.card a').length, 19);
+  assert.equal($('.card').length, 20);
+  assert.equal($('.card img').length, 20);
+  assert.equal($('.card a').length, 20);
   assert.match($('.card').has('code:contains("paper-collage")').find('.aliases').text(), /\bprint\b/);
   const diorama = $('.card').has('a[href="../styles/diorama/STYLE.md"]');
   assert.match(diorama.find('.badges').text(), /3D.*Blender/);
@@ -195,7 +195,7 @@ test('catalog gallery publishes eight filterable worlds, Studio instructions and
     const {worldFilter} = selected.dataset;
     click({target: {closest: () => selected}});
     const visible = cards.filter((card) => !card.hidden);
-    const expectedCount = worldFilter === 'all' ? 19 : $(`.card[data-world="${worldFilter}"]`).length;
+    const expectedCount = worldFilter === 'all' ? 20 : $(`.card[data-world="${worldFilter}"]`).length;
     assert.equal(visible.length, expectedCount, worldFilter);
     assert.ok(visible.every((card) => worldFilter === 'all' || card.dataset.world === worldFilter));
     assert.deepEqual(filterButtons.filter((button) => button['aria-pressed'] === 'true'), [selected]);

@@ -21,6 +21,17 @@
     "audioSha256": "2d5fc6c0c9a69a7ad06c072c242866f8678382083a90426a67eca8d152a5a5a2",
     "eventsSha256": "6a7ca3cfeed5f35a65b6562cc6ece590be140c5e98c5ddffc982de6a7d65a980"
   },
+  "popup-book": {
+    "title": "翻开这本手工立体书",
+    "frames": 1488,
+    "mark": "立体书",
+    "markFrame": 121,
+    "events": 20,
+    "texts": 2,
+    "inputsSha256": "a7aa90e98fc8384305600e05d2ba33ccb6f775298053b7d403a26c958a5f772b",
+    "audioSha256": "b2121cb6930ae0ce230bf325445b801276bf0006c89ef5a966e5977c76946403",
+    "eventsSha256": "4dc220444748b25677eec94365c10a65fb5a035930a293659b3e842d58499a93"
+  },
   "guofeng": {
     "title": "二十四节气为什么不是按农历算的",
     "frames": 1428,

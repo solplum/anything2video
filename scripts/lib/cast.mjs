@@ -27,6 +27,18 @@ export const CAST_PROFILES = {
     motionSignature: '12fps 定格纸片折页弹出叠合 30fps 平滑多平面巡航，无透明度幽灵淡出',
     rationale: '撕边纸感与套色版画天然适合人文科普、工艺文化、出版印刷史与绘本叙事。',
   },
+  'popup-book': {
+    archetype: 'Three.js 实拍级三维手工立体书：哑光纤维卡纸、折痕弹起、十字插接树、折叠纸亭与暖色移轴柔影',
+    baseScore: 40,
+    strongSignals: ['立体书', '翻页立体书', '手工立体书', '立体纸艺', '立体剪纸', '剪纸戏台', '纸雕', '折纸', '童话剧场', '志怪', '修仙', '武侠戏台', 'popup', 'pop-up', 'papercraft'],
+    mediumSignals: ['立体舞台', '机关书', '折叠建筑', '纸偶', '微距剧场', '翻页', '故事书'],
+    supportSignals: ['传说', '寓言', '故事', '戏剧', '手工', '剧场'],
+    antiSignals: ['示波器', 'api', 'cli', '代码', '涡扇', '矩阵', '特征值', '黑色电影'],
+    aspectBonus: {'16:9': 3, '9:16': 3},
+    moodAffinity: ['epic', 'calm'],
+    motionSignature: '折痕底部弹簧弹起 + 十字插接/双坡纸屋逐段展开 + 26° 长焦微距俯拍与暖色柔影',
+    rationale: '有厚度与纤维纹理的立体书结构天然契合童话寓言、志怪武侠戏台、折叠空间剧场与手工故事叙事。',
+  },
   guofeng: {
     archetype: '宣纸水墨长卷：毛笔湿边晕染、留白写意、墨云流转与朱砂印章定论',
     baseScore: 42,
@@ -138,7 +150,7 @@ export const CAST_PROFILES = {
   diorama: {
     archetype: 'Three.js 移轴微缩沙盘：粘土/体素微缩模型、柔和顶光景深与立体地形演化',
     baseScore: 40,
-    strongSignals: ['沙盘', '微缩', '移轴', '城市规划', '交通拥堵', '水利工程', '水库', '地形', '火山', '板块', '生态循环', '建筑群', '物流园区', '港口', '立体剪纸', '剪纸戏台', '修仙', '志怪', 'diorama', 'miniature'],
+    strongSignals: ['沙盘', '微缩', '移轴', '城市规划', '交通拥堵', '水利工程', '水库', '地形', '火山', '板块', '生态循环', '建筑群', '物流园区', '港口', 'diorama', 'miniature'],
     mediumSignals: ['模型', '场景重建', '空间布局', '地理', '城镇', '社区', '农场', '基础设施'],
     supportSignals: ['环境', '自然', '规划', '系统', '流程'],
     antiSignals: ['代码', 'cli', '公式推导', '黑色电影'],

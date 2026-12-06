@@ -9,7 +9,7 @@
 当用户只给主题（未指定 `--style`）时，**先选对世界，再动笔**：
 
 1. 运行 `node scripts/a2v.mjs cast --topic "<主题>" [--content <材料>]`，依据题材内在物理隐喻与视觉结构选角，严禁遇到什么题都偷懒落回 `chalkboard` / `kinetic-type` / `math-field`。
-2. 审视主选与跨世界 Top-3 备选的适配理由与视觉机制：历史战役与地缘走势优先 `war-chronicle`；古画文物与现场考据优先 `archival-parallax`；机械/器官立体剖视优先 `anatomy`；节气诗词水墨意境优先 `guofeng`；物理直觉与拟人夸张优先 `cel-cartoon`；算法路径与系统流人生模拟优先 `pixel-rpg`；微缩建筑与 3D 立体剪纸戏台优先 `diorama`；悬疑推理与高反差胶片氛围优先 `noir-cinema`；人物传记与英雄剪影剧场优先 `silhouette-cinema`；硬科幻与星海文明编年史优先 `sci-fi-chronicle`；现实成长、校园职场与绘本纪实优先 `storybook-life`。
+2. 审视主选与跨世界 Top-3 备选的适配理由与视觉机制：历史战役与地缘走势优先 `war-chronicle`；古画文物与现场考据优先 `archival-parallax`；机械/器官立体剖视优先 `anatomy`；节气诗词水墨意境优先 `guofeng`；物理直觉与拟人夸张优先 `cel-cartoon`；算法路径与系统流人生模拟优先 `pixel-rpg`；三维折叠纸艺与立体书剧场优先 `popup-book`；粘土微缩建筑与城市工程沙盘优先 `diorama`；悬疑推理与高反差胶片氛围优先 `noir-cinema`；人物传记与英雄剪影剧场优先 `silhouette-cinema`；硬科幻与星海文明编年史优先 `sci-fi-chronicle`；现实成长、校园职场与绘本纪实优先 `storybook-life`。
 3. 选角确定后再执行 `a2v init`（支持省略 `--style` 或传 `--style auto`），动效设计与镜头语言完全服从所选媒介物理定律。故事 / 小说漫剧类题材须同步遵循第 11 节规范。
 
 ---

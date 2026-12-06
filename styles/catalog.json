@@ -12,7 +12,7 @@
     {
       "id": "handcraft",
       "name": "手造物理介质",
-      "description": "真实物理基底与手工痕迹：黑板粉笔与多层纸艺拼贴（含版画套印皮肤）"
+      "description": "真实物理基底与手工痕迹：黑板粉笔、多层纸艺拼贴（含版画套印皮肤）与实拍级三维手工立体书"
     },
     {
       "id": "eastern",
@@ -81,6 +81,21 @@
       "demoDoc": "styles/paper-collage/DEMO.md",
       "engineDir": "template/src/styles/paper-collage",
       "demoDir": "template/src/demos/paper-collage"
+    },
+    {
+      "id": "popup-book",
+      "name": "手工立体书",
+      "family": "handcraft",
+      "implemented": true,
+      "requires3D": true,
+      "summary": "Remotion + Three.js 实拍级折叠立体书舞台，哑光纤维卡纸、物理折痕弹起、十字插接树、折纸亭台与暖色柔影移轴微距",
+      "aliases": ["立体书", "翻页立体书", "手工立体书", "立体纸艺", "剪纸戏台", "pop-up", "popup", "papercraft", "pop-up-book"],
+      "defaultMood": "epic",
+      "poster": "posters/popup-book.jpg",
+      "styleDoc": "styles/popup-book/STYLE.md",
+      "demoDoc": "styles/popup-book/DEMO.md",
+      "engineDir": "template/src/styles/popup-book",
+      "demoDir": "template/src/demos/popup-book"
     },
     {
       "id": "guofeng",

@@ -2,6 +2,7 @@ import React from 'react';
 import catalog from '../../styles/catalog.json';
 import {Root as ChalkboardDemoRoot} from './demos/chalkboard/Film';
 import {Root as PaperCollageDemoRoot} from './demos/paper-collage/Film';
+import {Root as PopUpBookDemoRoot} from './demos/popup-book/Film';
 import {Root as GuofengDemoRoot} from './demos/guofeng/Film';
 import {Root as ShadowPuppetDemoRoot} from './demos/shadow-puppet/Film';
 import {Root as JojoDemoRoot} from './demos/jojo/Film';
@@ -23,6 +24,7 @@ import {Root as StorybookLifeDemoRoot} from './demos/storybook-life/Film';
 const demos: Record<string, React.FC<{compositionId?: string}>> = {
   chalkboard: ChalkboardDemoRoot,
   'paper-collage': PaperCollageDemoRoot,
+  'popup-book': PopUpBookDemoRoot,
   guofeng: GuofengDemoRoot,
   'shadow-puppet': ShadowPuppetDemoRoot,
   jojo: JojoDemoRoot,

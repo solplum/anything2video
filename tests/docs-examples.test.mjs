@@ -54,6 +54,7 @@ test('documented check command reaches render provenance validation', (t) => {
 const expected = {
   chalkboard: [['scatter'], 'bell'],
   'paper-collage': [['question'], 'tape_pull'],
+  'popup-book': [['stage-plate'], 'paper_pop'],
   guofeng: [['title', 'seal'], 'scroll_unroll'],
   'shadow-puppet': [['lantern-plaque'], 'drum_roll'],
   jojo: [['clash'], 'freeze_sting'],

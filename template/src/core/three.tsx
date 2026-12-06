@@ -2,9 +2,9 @@ import {ThreeCanvas, type ThreeCanvasProps} from '@remotion/three';
 import {MathUtils, type Vector3Tuple} from 'three';
 import {useFilm} from './film';
 
-type DeterministicThreeCanvasProps = Omit<ThreeCanvasProps, 'width' | 'height' | 'gl' | 'dpr' | 'shadows' | 'frameloop'>;
+type DeterministicThreeCanvasProps = Omit<ThreeCanvasProps, 'width' | 'height' | 'gl' | 'dpr' | 'frameloop'>;
 
-export function DeterministicThreeCanvas(props: DeterministicThreeCanvasProps) {
+export function DeterministicThreeCanvas({shadows = false, ...props}: DeterministicThreeCanvasProps) {
   const {width, height} = useFilm();
   return (
     <ThreeCanvas
@@ -13,7 +13,7 @@ export function DeterministicThreeCanvas(props: DeterministicThreeCanvasProps) {
       height={height}
       gl={{antialias: true, preserveDrawingBuffer: true, alpha: true, powerPreference: 'high-performance'}}
       dpr={1}
-      shadows={false}
+      shadows={shadows}
       frameloop="demand"
     />
   );

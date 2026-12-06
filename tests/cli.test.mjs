@@ -26,9 +26,9 @@ test('parseInitArgs fails fast on missing topic, unknown style, or unknown flags
   assert.throws(() => preflightMusicArg('/non/existent/bgm.mp3'), /Music file not found/);
 });
 
-test('resolveStyleId maps all 19 canonical IDs, names, merged aliases and rejects retired sand', () => {
+test('resolveStyleId maps all 20 canonical IDs, names, merged aliases and rejects retired sand', () => {
   const names = {
-    chalkboard: '板书讲解', 'paper-collage': '纸艺拼贴',
+    chalkboard: '板书讲解', 'paper-collage': '纸艺拼贴', 'popup-book': '手工立体书',
     guofeng: '水墨', 'shadow-puppet': '皮影戏',
     jojo: '硬派漫画', 'pixel-rpg': '像素风', 'cel-cartoon': '扁平图形',
     'kinetic-type': '大字排版', 'sketch-plotter': '线稿图解',

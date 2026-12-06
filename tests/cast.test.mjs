@@ -8,9 +8,9 @@ import {REPO_ROOT, STYLES} from '../scripts/lib/catalog.mjs';
 import {CAST_PROFILES, castStyle, scoreStylesForTopic} from '../scripts/lib/cast.mjs';
 import {parseInitArgs, runInit} from '../scripts/lib/init.mjs';
 
-test('CAST_PROFILES covers all 19 catalog styles completely', () => {
-  assert.equal(STYLES.length, 19);
-  assert.equal(Object.keys(CAST_PROFILES).length, 19);
+test('CAST_PROFILES covers all 20 catalog styles completely', () => {
+  assert.equal(STYLES.length, 20);
+  assert.equal(Object.keys(CAST_PROFILES).length, 20);
   for (const s of STYLES) {
     const p = CAST_PROFILES[s.id];
     assert.ok(p, `Missing CAST_PROFILES for ${s.id}`);
@@ -41,6 +41,8 @@ test('auto-casting matches diverse topics to authentic media and suppresses lazy
     ['现实成长故事：凌晨图书馆的台灯与考研倒计时25天的坚持', 'storybook-life'],
     ['系统流网文人生模拟器：每天比昨天强万分之一，力量倍率破百', 'pixel-rpg'],
     ['珍贵文物揭示玛雅文明的历法', 'archival-parallax'],
+    ['手工立体书里的折纸戏台：三十六层纸艺万剑阵', 'popup-book'],
+    ['城市规划微缩沙盘：收窄三米路口为何更顺畅', 'diorama'],
   ];
 
   for (const [topic, expected] of cases) {
