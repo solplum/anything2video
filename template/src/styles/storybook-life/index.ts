@@ -3,6 +3,8 @@ export {StorybookStage, type StorybookStageProps} from './stage';
 export {
   WarmLampCone,
   StorybookFigure,
+  evalNotebookPenWorld,
+  StorybookNotebookProp,
   ArtifactFanStack,
   PhoneChatProp,
   SpeechBubbleCrowd,
@@ -10,6 +12,7 @@ export {
   emitStorybookEvents,
   type WarmLampConeProps,
   type StorybookFigureProps,
+  type StorybookNotebookPropProps,
   type ArtifactFanStackProps,
   type PhoneChatPropProps,
   type SpeechBubbleCrowdProps,

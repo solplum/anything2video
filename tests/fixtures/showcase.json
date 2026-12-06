@@ -180,11 +180,11 @@
     "frames": 1136,
     "mark": "长戟",
     "markFrame": 617,
-    "events": 6,
+    "events": 24,
     "texts": 6,
     "inputsSha256": "c5cc5e0fa3341fcb99cb82703395c4daba86f7037e90a7dd77e64a59ca38800c",
-    "audioSha256": "24e64a435e6d832b87a937b668aa461d6b1b2d6700f76781749902278f9a5701",
-    "eventsSha256": "c93bc158916004bea81c698705cc678b6754d335c81467f3350030bc8be54e2e"
+    "audioSha256": "b21b3c64124ecd8a61718d043034ef068d7d79bcd8176d816f1f1ab626e302b8",
+    "eventsSha256": "ce0bbe73a4329fe6b1a4cb9b35ff88acd4e0d001c125bae7f67fe370e9d4d5ec"
   },
   "sci-fi-chronicle": {
     "title": "这一箭人类等了五十五年",
@@ -202,10 +202,10 @@
     "frames": 1177,
     "mark": "错题本",
     "markFrame": 738,
-    "events": 6,
+    "events": 18,
     "texts": 12,
     "inputsSha256": "8bcd9abb449344b7750981769f22d7a92231fb7f08a4e28a9e2c9c4bf770e169",
-    "audioSha256": "f34ad4359f0986a2845954c1e393f0471e2b69b15bbbaeb01185449af5cad4d4",
-    "eventsSha256": "46bad82b18b00b9c9ce81db5ab69ba7f51f2262f78c9343b9096280dadb13508"
+    "audioSha256": "401859c3c04e05bde818a01c3e3b79ab95c975f4b73245e841298d25bbd41252",
+    "eventsSha256": "ebc74aa99564188053fc2e335e6b6abfa6dcaf9d3becb40fd24d09dc0e270c46"
   }
 }

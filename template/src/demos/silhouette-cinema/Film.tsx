@@ -1,13 +1,32 @@
 import React from 'react';
 import {
   clamp01,
+  collectFootstepFrames,
   defineFilm,
+  evalClashReaction,
+  evalDramaPose,
+  evalSeverableChain,
+  evalStrikeAction,
+  evaluateShotTrack,
+  evalWalkCycle,
+  fbm1,
+  FootstepGroundVfx,
+  ImpactBurstVfx,
   seg,
+  SeverableChainProp,
+  SlashArcVfx,
   useFilm,
   type ActPaletteKey,
   type BuildManifestContext,
+  type CameraShakeSpec,
+  type ChainSpec,
+  type ClashReactionSpec,
+  type DramaKey,
   type ScriptJson,
+  type StoryShot,
+  type StrikeSpec,
   type Timeline,
+  type WalkSpec,
 } from '../../core';
 import {
   getNarrativeZones,
@@ -19,6 +38,7 @@ import {
 import {
   EmberField,
   emitSilhouetteEvents,
+  evalSilhouetteWeaponWorld,
   MemoryGlowFigure,
   ShutterWindowLight,
   SILHOUETTE_COLORS,
@@ -1108,7 +1128,6 @@ const DEFAULT_TIMELINE: Timeline = {
 
 interface SilhouetteBeatPlan {
   readonly acts: readonly ActPaletteKey[];
-  readonly b1End: number;
   readonly b2Start: number;
   readonly b2End: number;
   readonly b3Start: number;
@@ -1117,6 +1136,17 @@ interface SilhouetteBeatPlan {
   readonly b4End: number;
   readonly b5Start: number;
   readonly endFrame: number;
+  readonly shots: readonly StoryShot[];
+  readonly shakes: readonly CameraShakeSpec[];
+  readonly walkB1: WalkSpec;
+  readonly walkB5: WalkSpec;
+  readonly chainCutStrike: StrikeSpec;
+  readonly chainSpec: ChainSpec;
+  readonly duelStrike: StrikeSpec;
+  readonly enemyWalk: WalkSpec;
+  readonly enemyClashSpec: ClashReactionSpec;
+  readonly duelImpactPoint: {readonly x: number; readonly y: number};
+  readonly dramaKeys: readonly DramaKey[];
   readonly stamps: readonly ChronicleStampSpec[];
   readonly quotes: readonly BriefingBarSpec[];
 }
@@ -1133,6 +1163,306 @@ function buildBeatPlan(time: BuildManifestContext['time']): SilhouetteBeatPlan {
   const b3Start = Math.max(b2.to + 10, b3.from - 16);
   const b4Start = Math.max(b3.to + 10, b4.from - 12);
   const b5Start = Math.max(b4.to + 10, b5.from - 14);
+
+  const b1End = b2Start - 1;
+  const b2End = b3Start - 1;
+  const b3End = b4Start - 1;
+  const b4End = b5Start - 1;
+
+  const b1Span = b1End;
+  const b2Span = b2End - b2Start + 1;
+  const b3Span = b3End - b3Start + 1;
+  const b4Span = b4End - b4Start + 1;
+  const b5Span = endFrame - b5Start + 1;
+
+  const s1End = Math.min(b1End - 24, Math.max(24, Math.round(b1Span * 0.49)));
+  const s2Start = s1End + 1;
+
+  const s3End = Math.min(b2End - 36, b2Start + Math.max(16, Math.round(b2Span * 0.38)));
+  const s4Start = s3End + 1;
+  const s4End = Math.min(b2End - 12, s4Start + Math.max(26, Math.round(b2Span * 0.39)));
+  const s5Start = s4End + 1;
+
+  const s6End = Math.min(b3End - 36, b3Start + Math.max(18, Math.round(b3Span * 0.36)));
+  const s7Start = s6End + 1;
+  const s7End = Math.min(b3End - 10, s7Start + Math.max(24, Math.round(b3Span * 0.43)));
+  const s8Start = s7End + 1;
+
+  const s9End = Math.min(b4End - 14, b4Start + Math.max(18, Math.round(b4Span * 0.5)));
+  const s10Start = s9End + 1;
+
+  const s4Span = s4End - s4Start;
+  const chainApproach = Math.max(b2Start, s4Start - Math.round(b2Span * 0.08));
+  const chainWindup = Math.min(s4End - 14, Math.max(chainApproach + 4, s4Start + Math.round(s4Span * 0.13)));
+  const chainSlash = Math.min(s4End - 9, Math.max(chainWindup + 4, s4Start + Math.round(s4Span * 0.35)));
+  const chainCutImpact = Math.min(s4End - 5, Math.max(chainSlash + 4, s4Start + Math.round(s4Span * 0.49)));
+  const chainRecover = Math.max(chainCutImpact + 6, s4End);
+
+  const s7Span = s7End - s7Start;
+  const duelApproach = Math.max(b3Start, s7Start - Math.round(b3Span * 0.06));
+  const duelWindup = Math.min(s7End - 14, Math.max(duelApproach + 4, s7Start + Math.round(s7Span * 0.14)));
+  const duelSlash = Math.min(s7End - 9, Math.max(duelWindup + 4, s7Start + Math.round(s7Span * 0.35)));
+  const duelImpact = Math.min(s7End - 5, Math.max(duelSlash + 4, s7Start + Math.round(s7Span * 0.49)));
+  const duelRecover = Math.max(duelImpact + 6, s7End);
+
+  const shots: StoryShot[] = [
+    {
+      id: 'sc-s1-wide-dusk',
+      fromFrame: 1,
+      toFrame: s1End,
+      scale: 'wide',
+      cx: 1080,
+      cy: 560,
+      zoom: 1.0,
+      motion: {kind: 'push', toZoom: 1.14, toCx: 1240, toCy: 550},
+    },
+    {
+      id: 'sc-s2-med-walk',
+      fromFrame: s2Start,
+      toFrame: b1End,
+      scale: 'medium',
+      cx: 1380,
+      cy: 575,
+      zoom: 1.24,
+      cutMode: 'cut',
+      motion: {kind: 'track', toCx: 1160, toCy: 565, toZoom: 1.32},
+    },
+    {
+      id: 'sc-s3-med-chain',
+      fromFrame: b2Start,
+      toFrame: s3End,
+      scale: 'medium',
+      cx: 980,
+      cy: 575,
+      zoom: 1.22,
+      cutMode: 'cut',
+      motion: {kind: 'push', toZoom: 1.35, toCx: 900, toCy: 590},
+    },
+    {
+      id: 'sc-s4-cu-chain-cut',
+      fromFrame: s4Start,
+      toFrame: s4End,
+      scale: 'close-up',
+      cx: 865,
+      cy: 585,
+      zoom: 1.54,
+      cutMode: 'cut',
+      motion: {kind: 'push', toZoom: 1.68, toCx: 835, toCy: 610},
+    },
+    {
+      id: 'sc-s5-wide-chain-fall',
+      fromFrame: s5Start,
+      toFrame: b2End,
+      scale: 'wide',
+      cx: 860,
+      cy: 595,
+      zoom: 1.12,
+      cutMode: 'cut',
+      motion: {kind: 'pull', toZoom: 1.0, toCx: 920, toCy: 570},
+    },
+    {
+      id: 'sc-s6-wide-duel-approach',
+      fromFrame: b3Start,
+      toFrame: s6End,
+      scale: 'wide',
+      cx: 1080,
+      cy: 575,
+      zoom: 1.08,
+      cutMode: 'cut',
+      motion: {kind: 'track', toCx: 1120, toCy: 575, toZoom: 1.2},
+    },
+    {
+      id: 'sc-s7-cu-duel-clash',
+      fromFrame: s7Start,
+      toFrame: s7End,
+      scale: 'close-up',
+      cx: 1120,
+      cy: 540,
+      zoom: 1.36,
+      cutMode: 'cut',
+      motion: {kind: 'pull', toZoom: 1.2, toCx: 1080, toCy: 550},
+    },
+    {
+      id: 'sc-s8-med-crimson-breath',
+      fromFrame: s8Start,
+      toFrame: b3End,
+      scale: 'medium',
+      cx: 1220,
+      cy: 565,
+      zoom: 1.28,
+      cutMode: 'ease',
+      transitionFrames: Math.min(12, Math.max(1, b3End - s8Start)),
+      motion: {kind: 'hold-drift', amp: 7, rotDeg: 0.25, seed: 'sc-s8'},
+    },
+    {
+      id: 'sc-s9-med-memory',
+      fromFrame: b4Start,
+      toFrame: s9End,
+      scale: 'medium',
+      cx: 1180,
+      cy: 570,
+      zoom: 1.22,
+      cutMode: 'cut',
+      motion: {kind: 'push', toZoom: 1.34, toCx: 1140, toCy: 550},
+    },
+    {
+      id: 'sc-s10-cu-salute',
+      fromFrame: s10Start,
+      toFrame: b4End,
+      scale: 'close-up',
+      cx: 1255,
+      cy: 475,
+      zoom: 1.48,
+      cutMode: 'cut',
+      motion: {kind: 'pull', toZoom: 1.28, toCx: 1190, toCy: 515},
+    },
+    {
+      id: 'sc-s11-ewide-dawn',
+      fromFrame: b5Start,
+      toFrame: endFrame,
+      scale: 'extreme-wide',
+      cx: 1240,
+      cy: 560,
+      zoom: 1.18,
+      cutMode: 'cut',
+      motion: {kind: 'pull', toZoom: 0.96, toCx: 1020, toCy: 530},
+    },
+  ];
+
+  const shakes: CameraShakeSpec[] = [
+    {impactFrame: chainCutImpact, durationFrames: 14, ampX: 18, ampY: 16, rotDeg: 1.1, seed: 'chain-cut-shake'},
+    {impactFrame: duelImpact, durationFrames: 16, ampX: 24, ampY: 15, rotDeg: 1.4, seed: 'duel-clash-shake'},
+  ];
+
+  const walkB1: WalkSpec = {
+    fromFrame: s2Start + 1,
+    toFrame: Math.max(s2Start + 10, b1End - 15),
+    fromX: 1480,
+    toX: 1160,
+    stepFrames: 18,
+    strideAmp: 26,
+    bounceAmp: 9,
+    leanDeg: 6,
+    facing: -1,
+    footReachPx: 118,
+    ease: 'easeInOut',
+  };
+
+  const chainCutStrike: StrikeSpec = {
+    approachFromFrame: chainApproach,
+    windupFrame: chainWindup,
+    slashFrame: chainSlash,
+    impactFrame: chainCutImpact,
+    recoverEndFrame: chainRecover,
+    hitStopFrames: 3,
+    startX: 1165,
+    strikeX: 1110,
+    facing: -1,
+    arcStartDeg: -145,
+    arcEndDeg: -312,
+    seed: 'sc-chain-cut',
+  };
+
+  const chainHitPose = evalStrikeAction(chainCutImpact, chainCutStrike);
+  const heroChainBlade = evalSilhouetteWeaponWorld({
+    x: chainHitPose.worldX,
+    y: 848,
+    scale: 1,
+    facing: -1,
+    weapon: 'halberd',
+    strikePose: chainHitPose,
+  });
+
+  const chainSpec: ChainSpec = {
+    ax: Math.round(heroChainBlade.bladeMidX - 230),
+    ay: Math.round(heroChainBlade.bladeMidY - 34),
+    bx: Math.round(heroChainBlade.bladeMidX + 230),
+    by: Math.round(heroChainBlade.bladeMidY - 22),
+    links: 15,
+    sag: 28,
+    cutIndex: 7,
+    cutFrame: chainCutImpact,
+    gravity: 1180,
+  };
+
+  const duelStrike: StrikeSpec = {
+    approachFromFrame: duelApproach,
+    windupFrame: duelWindup,
+    slashFrame: duelSlash,
+    impactFrame: duelImpact,
+    recoverEndFrame: duelRecover,
+    hitStopFrames: 3,
+    startX: 1465,
+    strikeX: 1410,
+    facing: -1,
+    arcStartDeg: -142,
+    arcEndDeg: -268,
+    seed: 'sc-duel-clash',
+  };
+
+  const enemyClashSpec: ClashReactionSpec = {
+    impactFrame: duelImpact,
+    durationFrames: 36,
+    knockbackPx: 175,
+    pushDir: -1,
+    guardArmDeg: 54,
+    hitStopFrames: 3,
+  };
+
+  const duelHitPose = evalStrikeAction(duelImpact, duelStrike);
+  const heroDuelBlade = evalSilhouetteWeaponWorld({
+    x: duelHitPose.worldX,
+    y: 848,
+    scale: 1,
+    facing: -1,
+    weapon: 'halberd',
+    strikePose: duelHitPose,
+  });
+  const enemyGuardOffset = evalSilhouetteWeaponWorld({
+    x: 0,
+    y: 848,
+    scale: 0.96,
+    facing: 1,
+    pose: 'stride',
+    weapon: 'blade',
+    clashPose: evalClashReaction(duelImpact, enemyClashSpec),
+  });
+  const enemyClashX = Math.round(heroDuelBlade.bladeMidX - enemyGuardOffset.bladeMidX);
+
+  const enemyWalk: WalkSpec = {
+    fromFrame: b3Start + 6,
+    toFrame: Math.max(b3Start + 18, duelWindup),
+    fromX: enemyClashX - 240,
+    toX: enemyClashX,
+    stepFrames: 15,
+    strideAmp: 28,
+    bounceAmp: 8,
+    leanDeg: 9,
+    facing: 1,
+    footReachPx: 115,
+    ease: 'decel',
+  };
+
+  const walkB5: WalkSpec = {
+    fromFrame: b5Start + 14,
+    toFrame: b5Start + Math.min(92, Math.max(24, Math.round(b5Span * 0.32))),
+    fromX: 1340,
+    toX: 1165,
+    stepFrames: 20,
+    strideAmp: 24,
+    bounceAmp: 8,
+    leanDeg: 5,
+    facing: -1,
+    footReachPx: 112,
+    ease: 'easeInOut',
+  };
+
+  const dramaKeys: DramaKey[] = [
+    {frame: 1, expression: 'focused', headPitchDeg: -2},
+    {frame: b4Start, expression: 'weary', headPitchDeg: 15, transitionFrames: 16},
+    {frame: Math.max(b4Start + 1, s10Start - 3), expression: 'resolved', headPitchDeg: -5, transitionFrames: 18},
+    {frame: b5Start, expression: 'resolved', headPitchDeg: -3, transitionFrames: 14},
+  ];
 
   const acts: ActPaletteKey[] = [
     {frame: 1, mood: 'dusk-amber'},
@@ -1178,7 +1508,7 @@ function buildBeatPlan(time: BuildManifestContext['time']): SilhouetteBeatPlan {
       subline: '山谷火光再燃',
       fromFrame: b3Start + 8,
       toFrame: b4Start - 10,
-      placement: 'mid-left',
+      placement: 'upper-left',
       variant: 'poetic-serif',
       accentColor: '#EA5E44',
     },
@@ -1205,15 +1535,25 @@ function buildBeatPlan(time: BuildManifestContext['time']): SilhouetteBeatPlan {
 
   return {
     acts,
-    b1End: b2Start - 1,
     b2Start,
-    b2End: b3Start - 1,
+    b2End,
     b3Start,
-    b3End: b4Start - 1,
+    b3End,
     b4Start,
-    b4End: b5Start - 1,
+    b4End,
     b5Start,
     endFrame,
+    shots,
+    shakes,
+    walkB1,
+    walkB5,
+    chainCutStrike,
+    chainSpec,
+    duelStrike,
+    enemyWalk,
+    enemyClashSpec,
+    duelImpactPoint: {x: heroDuelBlade.bladeMidX, y: heroDuelBlade.bladeMidY},
+    dramaKeys,
     stamps,
     quotes,
   };
@@ -1226,21 +1566,37 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
   for (const s of plan.stamps) registerStampText(manifest, s, zones);
   for (const q of plan.quotes) registerBriefingText(manifest, q, zones);
 
-  emitSilhouetteEvents(manifest, [
-    {type: 'ember_whoosh', frame: 27, gain: 0.6, pan: 0.1},
-    {type: 'blade_unsheathe', frame: plan.b2Start + 8, gain: 0.72, pan: -0.2},
-    {type: 'ember_whoosh', frame: plan.b3Start, gain: 0.7, pan: 0},
-    {type: 'heartbeat_pulse', frame: plan.b3Start + 50, gain: 0.68, pan: 0},
+  const rawEvents: Array<{type: Parameters<typeof emitSilhouetteEvents>[1][number]['type']; frame: number; gain?: number; pan?: number}> = [
+    {type: 'ember_whoosh', frame: 27, gain: 0.58, pan: 0.1},
+    ...collectFootstepFrames(plan.walkB1).map((s) => ({type: 'footstep_gravel' as const, frame: s.frame, gain: 0.45, pan: 0.15})),
+    {type: 'blade_unsheathe', frame: plan.chainCutStrike.windupFrame, gain: 0.68, pan: -0.15},
+    {type: 'blade_ink_slash', frame: plan.chainCutStrike.slashFrame, gain: 0.72, pan: -0.1},
+    {type: 'chain_snap', frame: plan.chainSpec.cutFrame, gain: 0.85, pan: -0.2},
+    {type: 'ember_whoosh', frame: plan.b3Start, gain: 0.64, pan: 0},
+    ...collectFootstepFrames(plan.enemyWalk).map((s) => ({type: 'footstep_gravel' as const, frame: s.frame, gain: 0.42, pan: -0.25})),
+    {type: 'blade_unsheathe', frame: plan.duelStrike.windupFrame, gain: 0.66, pan: 0.15},
+    {type: 'blade_clash', frame: plan.duelStrike.impactFrame, gain: 0.88, pan: 0},
     {type: 'heartbeat_pulse', frame: plan.b4Start, gain: 0.62, pan: 0},
-    {type: 'ember_whoosh', frame: plan.b5Start, gain: 0.65, pan: 0.15},
-  ]);
+    {type: 'ember_whoosh', frame: plan.b5Start, gain: 0.62, pan: 0.12},
+    ...collectFootstepFrames(plan.walkB5).map((s) => ({type: 'footstep_gravel' as const, frame: s.frame, gain: 0.44, pan: 0.1})),
+    {type: 'thud', frame: plan.walkB5.toFrame + 4, gain: 0.62, pan: 0.05},
+  ];
+  rawEvents.sort((a, b) => a.frame - b.frame);
+  emitSilhouetteEvents(manifest, rawEvents);
 }
 
 const SilhouetteCinemaScene: React.FC = () => {
   const {frame, width, height, time} = useFilm();
   const plan = React.useMemo(() => buildBeatPlan(time), [time]);
+  const shot = evaluateShotTrack(frame, plan.shots, plan.shakes);
+  const drama = evalDramaPose(frame, plan.dramaKeys, {seed: 'sc-hero'});
 
-  const cameraPan = Math.sin(frame * 0.032) * 34 - seg(frame, 1, plan.endFrame) * 48;
+  const inB1 = frame < plan.b2Start;
+  const inB2 = frame >= plan.b2Start && frame < plan.b3Start;
+  const inB3 = frame >= plan.b3Start && frame < plan.b4Start;
+  const inB4 = frame >= plan.b4Start && frame < plan.b5Start;
+  const inB5 = frame >= plan.b5Start;
+
   const horizonDrop = 0.68 - 0.04 * seg(frame, plan.b5Start, plan.endFrame);
   const act2Weight =
     frame >= plan.b2Start && frame <= plan.b2End
@@ -1250,83 +1606,190 @@ const SilhouetteCinemaScene: React.FC = () => {
     frame >= plan.b3Start && frame <= plan.b3End
       ? clamp01(Math.min((frame - plan.b3Start) / 14, (plan.b3End - frame) / 14))
       : 0;
-  const act5Weight = seg(frame, plan.b5Start, plan.b5Start + 42);
 
-  const actorPose =
-    frame >= plan.b4Start && frame <= plan.b4End
-      ? 'salute'
-      : frame >= plan.b2Start && frame <= plan.b2End
-        ? 'stride'
-        : 'watcher';
+  const bannerWave = fbm1('sc-banner', frame / 10, 2) * 28;
+  const beamSwing = fbm1('sc-beam', frame / 24, 2) * 7;
 
-  const actorX = 1435 - act5Weight * 160 + Math.sin(frame * 0.045) * 14;
-  const bannerWave = Math.sin(frame * 0.14) * 26;
-  const beamSwing = Math.sin(frame * 0.05) * 8;
+  const walkB1 = evalWalkCycle(frame, plan.walkB1);
+  const walkB5 = evalWalkCycle(frame, plan.walkB5);
+  const chainStrike = evalStrikeAction(frame, plan.chainCutStrike);
+  const chainState = evalSeverableChain(frame, plan.chainSpec);
+
+  const enemyWalk = evalWalkCycle(frame, plan.enemyWalk);
+  const duelStrike = evalStrikeAction(frame, plan.duelStrike);
+  const enemyClash = evalClashReaction(frame, plan.enemyClashSpec);
+
+  let heroX = 1480;
+  let heroPose: 'watcher' | 'stride' | 'salute' = 'watcher';
+  let activeWalk: typeof walkB1 | undefined;
+  let activeStrike: typeof chainStrike | undefined;
+
+  if (inB1) {
+    heroX = frame < plan.walkB1.fromFrame ? 1480 : walkB1.worldX;
+    if (walkB1.active) {
+      activeWalk = walkB1;
+      heroPose = 'stride';
+    }
+  } else if (inB2) {
+    activeStrike = chainStrike;
+    heroX = chainStrike.worldX;
+    heroPose = 'stride';
+  } else if (inB3) {
+    activeStrike = duelStrike;
+    heroX = duelStrike.worldX;
+    heroPose = 'stride';
+  } else if (inB4) {
+    heroX = 1320;
+    heroPose = frame >= plan.b4Start + 106 ? 'salute' : 'watcher';
+  } else {
+    heroX = frame < plan.walkB5.fromFrame ? 1340 : walkB5.worldX;
+    if (walkB5.active) {
+      activeWalk = walkB5;
+      heroPose = 'stride';
+    }
+  }
+
+  const accentColor = inB3 ? '#D44834' : inB5 ? '#E8BA6B' : SILHOUETTE_COLORS.tealLining;
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
       <SilhouetteStage
         acts={plan.acts}
         horizonY={horizonDrop}
-        panX={cameraPan}
+        camera={shot.camera}
         showArmy={frame < plan.b2Start || frame >= plan.b5Start - 16}
       >
         {act2Weight > 0.01 && (
           <g opacity={act2Weight}>
-            <ShutterWindowLight cx={1160 + Math.sin(frame * 0.04) * 32} cy={315} radius={225} beamAngle={beamSwing} />
+            <ShutterWindowLight cx={1040} cy={315} radius={225} beamAngle={beamSwing} />
           </g>
         )}
 
         {act3Weight > 0.01 && (
           <g opacity={act3Weight * 0.65}>
             <ellipse
-              cx={820 + Math.sin(frame * 0.09) * 110}
+              cx={960 + fbm1('sc-crimson-orb', frame / 20, 2) * 90}
               cy={580}
-              rx={520 + Math.cos(frame * 0.11) * 70}
-              ry={180}
+              rx={540}
+              ry={185}
               fill={SILHOUETTE_COLORS.duskCrimson}
               opacity={0.34}
             />
           </g>
         )}
 
-        <g transform={`translate(${1120 + bannerWave * 0.15}, 835)`} opacity={0.86}>
+        <g transform={`translate(${1260 + bannerWave * 0.12}, 820)`} opacity={0.88}>
           <line x1={0} y1={0} x2={0} y2={-360} stroke="#1B191E" strokeWidth={7} />
           <path
             d={`M0 -345 Q${105 + bannerWave} -320 ${210 + bannerWave * 1.4} -336 L${185 + bannerWave} -240 Q${95 + bannerWave * 0.5} -228 0 -248 Z`}
-            fill={frame >= plan.b3Start && frame <= plan.b3End ? '#942820' : '#244A54'}
+            fill={inB3 ? '#942820' : '#244A54'}
             stroke={SILHOUETTE_COLORS.rimGold}
             strokeWidth={2}
           />
         </g>
 
+        {inB2 && (
+          <>
+            <line x1={plan.chainSpec.ax} y1={plan.chainSpec.ay - 18} x2={plan.chainSpec.ax} y2={848} stroke="#131B28" strokeWidth={18} />
+            <line x1={plan.chainSpec.bx} y1={plan.chainSpec.by - 16} x2={plan.chainSpec.bx} y2={852} stroke="#131B28" strokeWidth={18} />
+            <SeverableChainProp chain={chainState} strokeColor="#0C131D" rimColor="#8EB8E8" linkRadius={16} />
+          </>
+        )}
+
         <MemoryGlowFigure
           x={960}
-          y={790}
+          y={848}
           startFrame={plan.b4Start}
           endFrame={plan.b4End}
           glowColor="#FFCA6B"
         />
 
+        {inB3 && (
+          <SilhouetteActor
+            idPrefix="sc-enemy"
+            x={enemyWalk.worldX}
+            y={848}
+            scale={0.96}
+            facing={1}
+            pose="stride"
+            weapon="blade"
+            accentColor="#8C2318"
+            rimColor="#F4946C"
+            walkPose={enemyWalk.active ? enemyWalk : undefined}
+            clashPose={enemyClash}
+          />
+        )}
+
         <SilhouetteActor
-          x={actorX}
+          idPrefix="sc-hero"
+          x={heroX}
           y={848}
-          scale={1.04 - act5Weight * 0.14}
-          pose={actorPose}
-          accentColor={
-            frame >= plan.b3Start && frame <= plan.b3End
-              ? '#D44834'
-              : frame >= plan.b5Start
-                ? '#E8BA6B'
-                : SILHOUETTE_COLORS.tealLining
-          }
+          scale={1.0}
+          facing={-1}
+          pose={heroPose}
+          weapon="halberd"
+          accentColor={accentColor}
           rimColor={SILHOUETTE_COLORS.rimGold}
+          walkPose={activeWalk}
+          strikePose={activeStrike}
+          dramaPose={drama}
         />
 
+        {inB1 && <FootstepGroundVfx contacts={walkB1.footContacts} y={848} kind="dust" color="#D6A96E" />}
+        {inB5 && <FootstepGroundVfx contacts={walkB5.footContacts} y={848} kind="dust" color="#F0CA7A" />}
+
+        {inB2 && chainStrike.slashTrail.visible && (
+          <SlashArcVfx
+            cx={chainState.cutX + 160}
+            cy={chainState.cutY - 145}
+            radius={220}
+            startDeg={90 + chainStrike.slashTrail.startDeg}
+            endDeg={90 + chainStrike.slashTrail.endDeg}
+            width={chainStrike.slashTrail.width}
+            opacity={chainStrike.slashTrail.opacity}
+            color="#88C8FF"
+          />
+        )}
+        {inB2 && (
+          <ImpactBurstVfx
+            x={chainState.cutX}
+            y={chainState.cutY}
+            intensity={chainStrike.impactIntensity}
+            sparks={chainStrike.sparks}
+            shockwaveRadius={chainStrike.shockwaveRadius}
+            shockwaveOpacity={chainStrike.shockwaveOpacity}
+            color="#9FD8FF"
+          />
+        )}
+
+        {inB3 && duelStrike.slashTrail.visible && (
+          <SlashArcVfx
+            cx={plan.duelImpactPoint.x + 170}
+            cy={plan.duelImpactPoint.y - 30}
+            radius={195}
+            startDeg={90 + duelStrike.slashTrail.startDeg}
+            endDeg={90 + duelStrike.slashTrail.endDeg}
+            width={duelStrike.slashTrail.width}
+            opacity={duelStrike.slashTrail.opacity}
+            color="#FF8E4A"
+          />
+        )}
+        {inB3 && (
+          <ImpactBurstVfx
+            x={plan.duelImpactPoint.x}
+            y={plan.duelImpactPoint.y}
+            intensity={duelStrike.impactIntensity}
+            sparks={duelStrike.sparks}
+            shockwaveRadius={duelStrike.shockwaveRadius}
+            shockwaveOpacity={duelStrike.shockwaveOpacity}
+            color="#FFCC66"
+          />
+        )}
+
         <EmberField
-          count={frame >= plan.b3Start && frame <= plan.b3End ? 58 : 38}
+          count={inB3 ? 58 : 38}
           seed="sc-embers"
-          color={frame >= plan.b2Start && frame <= plan.b2End ? '#7CB4EC' : SILHOUETTE_COLORS.horizonGlow}
+          color={inB2 ? '#7CB4EC' : SILHOUETTE_COLORS.horizonGlow}
         />
       </SilhouetteStage>
 

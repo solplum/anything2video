@@ -2,6 +2,7 @@ export {SILHOUETTE_COLORS, SILHOUETTE_DEFAULT_MOODS} from './palette';
 export {SilhouetteStage, type SilhouetteStageProps} from './stage';
 export {
   SilhouetteActor,
+  evalSilhouetteWeaponWorld,
   EmberField,
   MemoryGlowFigure,
   ShutterWindowLight,

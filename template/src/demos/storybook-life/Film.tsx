@@ -1,12 +1,25 @@
 import React from 'react';
 import {
+  collectFootstepFrames,
   defineFilm,
+  evalDramaPose,
+  evalPageFlip,
+  evaluateShotTrack,
+  evalWalkCycle,
+  evalWritingMotion,
+  fbm1,
   FONT_SERIF,
+  FootstepGroundVfx,
   useFilm,
   type ActPaletteKey,
   type BuildManifestContext,
+  type DramaKey,
+  type PageFlipSpec,
   type ScriptJson,
+  type StoryShot,
   type Timeline,
+  type WalkSpec,
+  type WritingSpec,
 } from '../../core';
 import {
   getNarrativeZones,
@@ -29,9 +42,11 @@ import {
   STORYBOOK_COLORS,
   StorybookDateStamp,
   StorybookFigure,
+  StorybookNotebookProp,
   StorybookStage,
   StorybookSubtitles,
   WarmLampCone,
+  type StorybookSound,
 } from '../../styles/storybook-life';
 
 const DEFAULT_SCRIPT: ScriptJson = {
@@ -967,6 +982,15 @@ interface StorybookPlan {
   readonly b4Start: number;
   readonly b5Start: number;
   readonly endFrame: number;
+  readonly b2PhoneToFrame: number;
+  readonly shots: readonly StoryShot[];
+  readonly writingB1: WritingSpec;
+  readonly pageFlipB1: PageFlipSpec;
+  readonly writingB2: WritingSpec;
+  readonly rainWalkB3: WalkSpec;
+  readonly pageFlipB4: PageFlipSpec;
+  readonly writingB4: WritingSpec;
+  readonly dramaKeys: readonly DramaKey[];
   readonly stamps: readonly Extract<ChronicleStampSpec, {variant: 'date-countdown'}>[];
   readonly milestone: MilestoneCardSpec;
   readonly briefing: BriefingBarSpec;
@@ -984,6 +1008,220 @@ function buildPlan(time: BuildManifestContext['time']): StorybookPlan {
   const b3Start = Math.max(b2.to + 8, b3.from - 14);
   const b4Start = Math.max(b3.to + 8, b4.from - 16);
   const b5Start = Math.max(b4.to + 8, b5.from - 16);
+
+  const b1End = b2Start - 1;
+  const b2End = b3Start - 1;
+  const b3End = b4Start - 1;
+  const b4End = b5Start - 1;
+
+  const b1Span = b1End;
+  const b2Span = b2End - b2Start + 1;
+  const b3Span = b3End - b3Start + 1;
+  const b4Span = b4End - b4Start + 1;
+  const b5Span = endFrame - b5Start + 1;
+
+  const s1End = Math.min(b1End - 30, Math.max(24, Math.round(b1Span * 0.58)));
+  const s2Start = s1End + 1;
+  const pageFlipB1Start = Math.min(b1End - 28, Math.max(s2Start + 8, Math.round(b1Span * 0.67)));
+
+  const s3End = Math.min(b2End - 30, b2Start + Math.max(100, Math.round(b2Span * 0.68)));
+  const s4Start = s3End + 1;
+  const b2PhoneToFrame = Math.min(b3Start - 8, s3End);
+
+  const s5End = Math.min(b3End - 24, b3Start + Math.max(40, Math.round(b3Span * 0.6)));
+  const s6Start = s5End + 1;
+
+  const pageFlipB4Start = b4Start + 18;
+  const s7End = Math.min(b4End - 30, b4Start + Math.max(46, Math.round(b4Span * 0.27)));
+  const s8Start = s7End + 1;
+
+  const s9End = Math.min(b5EndFallback(b5Start, endFrame), b5Start + Math.max(30, Math.round(b5Span * 0.45)));
+  const s10Start = s9End + 1;
+
+  function b5EndFallback(start: number, total: number): number {
+    return Math.max(start + 12, total - 18);
+  }
+
+  const shots: StoryShot[] = [
+    {
+      id: 'sb-s1-library-wide',
+      fromFrame: 1,
+      toFrame: s1End,
+      scale: 'wide',
+      cx: 920,
+      cy: 540,
+      zoom: 1.0,
+      motion: {kind: 'push', toZoom: 1.16, toCx: 740, toCy: 555},
+    },
+    {
+      id: 'sb-s2-desk-flip-cu',
+      fromFrame: s2Start,
+      toFrame: b1End,
+      scale: 'close-up',
+      cx: 605,
+      cy: 625,
+      zoom: 1.56,
+      cutMode: 'cut',
+      motion: {kind: 'push', toZoom: 1.68, toCx: 580, toCy: 615},
+    },
+    {
+      id: 'sb-s3-med-certs-phone',
+      fromFrame: b2Start,
+      toFrame: s3End,
+      scale: 'medium',
+      cx: 960,
+      cy: 545,
+      zoom: 1.08,
+      cutMode: 'cut',
+      motion: {kind: 'track', toCx: 1120, toCy: 550, toZoom: 1.04},
+    },
+    {
+      id: 'sb-s4-cu-focus-study',
+      fromFrame: s4Start,
+      toFrame: b2End,
+      scale: 'close-up',
+      cx: 740,
+      cy: 575,
+      zoom: 1.38,
+      cutMode: 'cut',
+      motion: {kind: 'pull', toZoom: 1.22, toCx: 960, toCy: 555},
+    },
+    {
+      id: 'sb-s5-rain-walk-track',
+      fromFrame: b3Start,
+      toFrame: s5End,
+      scale: 'wide',
+      cx: 760,
+      cy: 565,
+      zoom: 1.12,
+      cutMode: 'cut',
+      motion: {kind: 'track', toCx: 1035, toCy: 575, toZoom: 1.2},
+    },
+    {
+      id: 'sb-s6-rain-headlift-cu',
+      fromFrame: s6Start,
+      toFrame: b3End,
+      scale: 'close-up',
+      cx: 1015,
+      cy: 525,
+      zoom: 1.44,
+      cutMode: 'cut',
+      motion: {kind: 'push', toZoom: 1.56, toCx: 1030, toCy: 505},
+    },
+    {
+      id: 'sb-s7-quiet-flip-cu',
+      fromFrame: b4Start,
+      toFrame: s7End,
+      scale: 'close-up',
+      cx: 660,
+      cy: 610,
+      zoom: 1.48,
+      cutMode: 'cut',
+      motion: {kind: 'pull', toZoom: 1.24, toCx: 860, toCy: 580},
+    },
+    {
+      id: 'sb-s8-med-resolve-phone',
+      fromFrame: s8Start,
+      toFrame: b4End,
+      scale: 'medium',
+      cx: 1020,
+      cy: 555,
+      zoom: 1.06,
+      cutMode: 'ease',
+      transitionFrames: Math.min(12, Math.max(1, b4End - s8Start)),
+      motion: {kind: 'track', toCx: 1090, toCy: 545, toZoom: 1.04},
+    },
+    {
+      id: 'sb-s9-dawn-smile-med',
+      fromFrame: b5Start,
+      toFrame: s9End,
+      scale: 'medium',
+      cx: 815,
+      cy: 555,
+      zoom: 1.32,
+      cutMode: 'cut',
+      motion: {kind: 'push', toZoom: 1.44, toCx: 790, toCy: 525},
+    },
+    {
+      id: 'sb-s10-dawn-pull-wide',
+      fromFrame: s10Start,
+      toFrame: endFrame,
+      scale: 'wide',
+      cx: 840,
+      cy: 540,
+      zoom: 1.24,
+      cutMode: 'ease',
+      transitionFrames: Math.min(16, Math.max(1, endFrame - s10Start)),
+      motion: {kind: 'pull', toZoom: 1.0, toCx: 960, toCy: 540},
+    },
+  ];
+
+  const writingB1: WritingSpec = {
+    fromFrame: 24,
+    toFrame: pageFlipB1Start - 10,
+    lines: 4,
+    lineWidth: 78,
+    lineHeight: 18,
+    pauseFrames: 5,
+  };
+
+  const pageFlipB1: PageFlipSpec = {
+    startFrame: pageFlipB1Start,
+    durationFrames: 26,
+    pageWidth: 112,
+    pageHeight: 120,
+  };
+
+  const writingB2: WritingSpec = {
+    fromFrame: b2Start + 74,
+    toFrame: b3Start - 12,
+    lines: 4,
+    lineWidth: 78,
+    lineHeight: 18,
+    pauseFrames: 5,
+  };
+
+  const rainWalkB3: WalkSpec = {
+    fromFrame: b3Start + 6,
+    toFrame: Math.min(b3End - 12, b3Start + 150),
+    fromX: 520,
+    toX: 980,
+    stepFrames: 18,
+    strideAmp: 30,
+    bounceAmp: 9,
+    leanDeg: 6,
+    facing: 1,
+    footReachPx: 72,
+    ease: 'decel',
+  };
+
+  const pageFlipB4: PageFlipSpec = {
+    startFrame: pageFlipB4Start,
+    durationFrames: 24,
+    pageWidth: 112,
+    pageHeight: 120,
+  };
+
+  const writingB4: WritingSpec = {
+    fromFrame: pageFlipB4Start + 30,
+    toFrame: b5Start - 16,
+    lines: 4,
+    lineWidth: 78,
+    lineHeight: 18,
+    pauseFrames: 4,
+  };
+
+  const dramaKeys: DramaKey[] = [
+    {frame: 1, expression: 'focused', headPitchDeg: 10, headTurnDeg: 0, shoulderDrop: 1},
+    {frame: pageFlipB1Start - 4, expression: 'focused', headPitchDeg: 4, headTurnDeg: -4, transitionFrames: 10},
+    {frame: b2Start + 16, expression: 'weary', headPitchDeg: 6, headTurnDeg: 16, shoulderDrop: 4, transitionFrames: 16},
+    {frame: b2Start + 108, expression: 'focused', headPitchDeg: 12, headTurnDeg: -2, shoulderDrop: 2, transitionFrames: 16},
+    {frame: b3Start, expression: 'troubled', headPitchDeg: 16, headTurnDeg: 0, shoulderDrop: 5, transitionFrames: 12},
+    {frame: Math.min(b3End - 8, b3Start + 152), expression: 'resolved', headPitchDeg: -6, headTurnDeg: 2, shoulderDrop: 0, transitionFrames: 18},
+    {frame: b4Start, expression: 'resolved', headPitchDeg: 8, headTurnDeg: 0, shoulderDrop: 0, transitionFrames: 14},
+    {frame: b4Start + 115, expression: 'resolved', headPitchDeg: -2, headTurnDeg: 14, shoulderDrop: 0, transitionFrames: 16},
+    {frame: b5Start + 24, expression: 'warm', headPitchDeg: -5, headTurnDeg: 0, shoulderDrop: -1, transitionFrames: 20},
+  ];
 
   const acts: ActPaletteKey[] = [
     {frame: 1, mood: 'midnight-slate'},
@@ -1044,7 +1282,26 @@ function buildPlan(time: BuildManifestContext['time']): StorybookPlan {
     accentColor: '#F2BE5C',
   };
 
-  return {acts, b2Start, b3Start, b4Start, b5Start, endFrame, stamps, milestone, briefing};
+  return {
+    acts,
+    b2Start,
+    b3Start,
+    b4Start,
+    b5Start,
+    endFrame,
+    b2PhoneToFrame,
+    shots,
+    writingB1,
+    pageFlipB1,
+    writingB2,
+    rainWalkB3,
+    pageFlipB4,
+    writingB4,
+    dramaKeys,
+    stamps,
+    milestone,
+    briefing,
+  };
 }
 
 function buildManifest({manifest, time, width, height}: BuildManifestContext): void {
@@ -1082,7 +1339,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     text: '天冷加衣 放心吧妈',
     fromFrame: plan.b2Start + 18,
     writeEndFrame: plan.b2Start + 72,
-    toFrame: plan.b3Start - 8,
+    toFrame: plan.b2PhoneToFrame,
     fontSize: 40,
     box: [1460, 355, 1845, 780],
     width,
@@ -1133,19 +1390,33 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     safeBottom: zones.stage[3],
   });
 
-  emitStorybookEvents(manifest, [
+  const events: Array<{type: StorybookSound; frame: number; gain?: number; pan?: number}> = [
     {type: 'lamp_click', frame: 27, gain: 0.62, pan: -0.2},
-    {type: 'page_flip', frame: plan.b2Start + 8, gain: 0.65, pan: 0.15},
+    {type: 'pen_stroke', frame: 55, gain: 0.42, pan: -0.1},
+    {type: 'page_flip', frame: plan.pageFlipB1.startFrame, gain: 0.68, pan: -0.05},
+    {type: 'page_flip', frame: plan.b2Start + 8, gain: 0.62, pan: 0.15},
     {type: 'phone_chime', frame: plan.b2Start + 90, gain: 0.6, pan: 0.25},
+    ...collectFootstepFrames(plan.rainWalkB3).map((s) => ({
+      type: 'puddle_step' as const,
+      frame: s.frame,
+      gain: 0.54,
+      pan: ((s.x - 960) / 960) * 0.4,
+    })),
     {type: 'lamp_click', frame: plan.b4Start, gain: 0.58, pan: -0.15},
+    {type: 'page_flip', frame: plan.pageFlipB4.startFrame, gain: 0.66, pan: -0.05},
+    {type: 'pen_stroke', frame: plan.writingB4.fromFrame + 20, gain: 0.45, pan: -0.1},
     {type: 'phone_chime', frame: plan.b4Start + 50, gain: 0.62, pan: 0.2},
     {type: 'page_flip', frame: plan.b5Start, gain: 0.64, pan: 0},
-  ]);
+  ];
+  events.sort((a, b) => a.frame - b.frame);
+  emitStorybookEvents(manifest, events);
 }
 
 const StorybookLifeScene: React.FC = () => {
   const {frame, width, height, time} = useFilm();
   const plan = React.useMemo(() => buildPlan(time), [time]);
+  const shot = evaluateShotTrack(frame, plan.shots);
+  const drama = evalDramaPose(frame, plan.dramaKeys, {seed: 'sb-student', blinkIntervalFrames: 96});
 
   const inB1 = frame < plan.b2Start;
   const inB2 = frame >= plan.b2Start && frame < plan.b3Start;
@@ -1154,17 +1425,36 @@ const StorybookLifeScene: React.FC = () => {
   const inB5 = frame >= plan.b5Start;
 
   const setting = inB3 ? 'rainy-street' : inB4 ? 'quiet-room' : inB5 ? 'campus-dawn' : 'library';
-  const cameraDrift = Math.sin(frame * 0.045) * 34;
-  const streetSway = Math.sin(frame * 0.05) * 42;
-  const dawnSweep = Math.sin(frame * 0.055) * 140;
+  const dawnSweep = fbm1('sb-dawn-sweep', frame / 28, 2) * 110;
+
+  const writingB1 = evalWritingMotion(frame, plan.writingB1);
+  const pageFlipB1 = evalPageFlip(frame, plan.pageFlipB1);
+  const writingB2 = evalWritingMotion(frame, plan.writingB2);
+  const rainWalk = evalWalkCycle(frame, plan.rainWalkB3);
+  const pageFlipB4 = evalPageFlip(frame, plan.pageFlipB4);
+  const writingB4 = evalWritingMotion(frame, plan.writingB4);
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
-      <StorybookStage acts={plan.acts} setting={setting}>
+      <StorybookStage acts={plan.acts} setting={setting} camera={shot.camera}>
         {(inB1 || inB2) && (
-          <g transform={`translate(${cameraDrift * 0.5}, 0)`}>
+          <g>
             <WarmLampCone x={215} y={768} />
-            <StorybookFigure x={595} y={415} pose="study" />
+            <StorybookNotebookProp
+              x={385}
+              y={660}
+              writingState={inB1 ? (pageFlipB1.phase === 'before' ? writingB1 : undefined) : writingB2}
+              pageFlipState={inB1 ? pageFlipB1 : undefined}
+            />
+            <StorybookFigure
+              x={595}
+              y={415}
+              pose="study"
+              dramaPose={drama}
+              writingState={inB1 ? (pageFlipB1.phase === 'before' ? writingB1 : undefined) : writingB2}
+              pageFlipState={inB1 ? pageFlipB1 : undefined}
+              notebookBounds={{x: 385, y: 660, width: 250, height: 132}}
+            />
             <FlipCalendarProp x={745} y={590} tag="12月" value="25天" />
           </g>
         )}
@@ -1192,7 +1482,7 @@ const StorybookLifeScene: React.FC = () => {
         )}
 
         {inB3 && (
-          <g transform={`translate(${streetSway}, 0)`}>
+          <g>
             <defs>
               <radialGradient id="sb-rain-glow" cx="0.5" cy="0.5" r="0.5">
                 <stop offset="0%" stopColor="#8EC2F0" stopOpacity="0.30" />
@@ -1200,20 +1490,26 @@ const StorybookLifeScene: React.FC = () => {
               </radialGradient>
             </defs>
             <ellipse
-              cx={960 + Math.cos(frame * 0.06) * 260}
-              cy={500}
-              rx={540}
-              ry={240}
+              cx={rainWalk.worldX + 110}
+              cy={530}
+              rx={520}
+              ry={250}
               fill="url(#sb-rain-glow)"
             />
-            <ellipse
-              cx={480 + ((frame * 9) % 980)}
-              cy={790}
-              rx={280}
-              ry={65}
-              fill="rgba(162, 206, 245, 0.22)"
+            <StorybookFigure
+              x={rainWalk.worldX}
+              y={395}
+              pose="walk"
+              umbrella
+              walkPose={rainWalk}
+              dramaPose={drama}
             />
-            <StorybookFigure x={845} y={445} pose="walk" />
+            <FootstepGroundVfx
+              contacts={rainWalk.footContacts.map((c) => ({...c, contactX: c.contactX + 112}))}
+              y={840}
+              kind="splash"
+              color="#9CD1FA"
+            />
             <SpeechBubbleCrowd
               bubbles={[
                 {text: '才这点分?', x: 380, y: 395, enterFrame: plan.b3Start + 6},
@@ -1226,18 +1522,64 @@ const StorybookLifeScene: React.FC = () => {
         )}
 
         {inB4 && (
-          <g transform={`translate(${cameraDrift * 0.5}, 0)`}>
+          <g>
             <WarmLampCone x={260} y={760} />
-            <StorybookFigure x={625} y={422} pose="resolve" />
+            <StorybookNotebookProp
+              x={415}
+              y={665}
+              writingState={writingB4}
+              pageFlipState={pageFlipB4}
+            />
+            <StorybookFigure
+              x={625}
+              y={422}
+              pose="resolve"
+              dramaPose={drama}
+              writingState={writingB4}
+              pageFlipState={pageFlipB4}
+              notebookBounds={{x: 415, y: 665, width: 250, height: 132}}
+            />
             <g transform="translate(1015, 600)">
               <rect x={0} y={0} width={340} height={170} rx={8} fill={STORYBOOK_COLORS.paperCream} stroke="#8B6E4E" strokeWidth={3} />
               <line x1={170} y1={6} x2={170} y2={164} stroke="#B89B78" strokeWidth={2} />
-              <text x={85} y={96} textAnchor="middle" fill="#463529" fontSize={40} fontWeight={700} fontFamily={FONT_SERIF}>
-                错题归档
-              </text>
-              <text x={255} y={96} textAnchor="middle" fill="#B93B32" fontSize={40} fontWeight={800} fontFamily={FONT_SERIF}>
-                逐题重算
-              </text>
+              <foreignObject x={0} y={0} width={170} height={170} overflow="visible">
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '100%',
+                    height: '100%',
+                    color: '#463529',
+                    fontSize: 40,
+                    fontWeight: 700,
+                    fontFamily: FONT_SERIF,
+                    lineHeight: 1,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  错题归档
+                </div>
+              </foreignObject>
+              <foreignObject x={170} y={0} width={170} height={170} overflow="visible">
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '100%',
+                    height: '100%',
+                    color: '#B93B32',
+                    fontSize: 40,
+                    fontWeight: 800,
+                    fontFamily: FONT_SERIF,
+                    lineHeight: 1,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  逐题重算
+                </div>
+              </foreignObject>
             </g>
             <PhoneChatProp
               x={1635}
@@ -1254,7 +1596,7 @@ const StorybookLifeScene: React.FC = () => {
         )}
 
         {inB5 && (
-          <g transform={`translate(${cameraDrift * 0.9}, 0)`}>
+          <g>
             <defs>
               <radialGradient id="sb-dawn-orb" cx="0.5" cy="0.5" r="0.5">
                 <stop offset="0%" stopColor="#FFEFA8" stopOpacity="0.48" />
@@ -1264,8 +1606,8 @@ const StorybookLifeScene: React.FC = () => {
             </defs>
             <circle
               cx={1420 + dawnSweep * 0.35}
-              cy={340 + Math.cos(frame * 0.04) * 32}
-              r={410 + Math.sin(frame * 0.08) * 48}
+              cy={340}
+              r={410}
               fill="url(#sb-dawn-orb)"
             />
             <polygon
@@ -1273,7 +1615,8 @@ const StorybookLifeScene: React.FC = () => {
               fill="rgba(255, 224, 146, 0.34)"
             />
             <WarmLampCone x={215} y={768} />
-            <StorybookFigure x={700} y={420} pose="resolve" />
+            <StorybookNotebookProp x={490} y={665} />
+            <StorybookFigure x={700} y={420} pose="resolve" dramaPose={drama} />
             <FlipCalendarProp x={1000} y={590} tag="12月" value="01天" />
           </g>
         )}
