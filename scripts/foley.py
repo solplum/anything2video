@@ -66,6 +66,7 @@ _STYLE_DURATIONS = {
     'lamp_click': 0.14, 'page_flip': 0.28, 'phone_chime': 0.48,
     'stat_tick': 0.09, 'stat_breakthrough': 0.64,
     'paper_pop': 0.22, 'sword_chime': 0.58, 'blade_ink_slash': 0.44,
+    'footstep_gravel': 0.14, 'puddle_step': 0.22, 'chain_snap': 0.48, 'blade_clash': 0.62,
 }
 
 
@@ -331,6 +332,29 @@ def _style_sound(kind, duration, pitch, rng):
         cut = (.32 * grain(1500, 6800) + .14 * tone(540 * np.exp(-3.2 * u) + 120)) * decay(16)
         ink = .18 * grain(220, 920) * np.exp(-((u - .42) / .18)**2)
         sig = cut + ink
+    elif kind == 'footstep_gravel':
+        heel = modes(((92, .34, 48), (185, .18, 65)), 0)
+        grit = .26 * grain(950, 4200) * decay(38) + .16 * grain(2800, 7400) * decay(54, .18 * d)
+        sig = heel + grit
+    elif kind == 'puddle_step':
+        splash = .28 * grain(720, 3200) * decay(18) + .22 * grain(2600, 8400) * decay(24, .12 * d)
+        droplets = .14 * tone(620 + 880 * u) * np.exp(-((u - .42) / .16)**2)
+        thud = modes(((118, .22, 42),), 0)
+        sig = splash + droplets + thud
+    elif kind == 'chain_snap':
+        twang = modes(((460, .24, 18), (1180, .18, 28), (2420, .11, 42)), 0)
+        fracture = .30 * grain(1800, 7800) * decay(46)
+        clatter = (
+            modes(((1540, .15, 36), (2980, .09, 52)), .28 * d)
+            + modes(((1390, .13, 38), (2710, .08, 56)), .52 * d)
+            + .16 * grain(1400, 6200) * decay(28, .26 * d)
+        )
+        sig = twang + fracture + clatter
+    elif kind == 'blade_clash':
+        ring = modes(((1640, .28, 8.2), (2410, .22, 9.8), (3890, .14, 14.5), (5420, .08, 22)), 0)
+        punch = .32 * tone(140 * np.exp(-16 * t) + 52) * decay(22)
+        scrape = .22 * grain(2200, 7600) * decay(26)
+        sig = ring + punch + scrape
     else:
         raise ValueError(f'Unsupported style sound {kind!r}')
     return _fade(sig, 0.0015, 0.018)
