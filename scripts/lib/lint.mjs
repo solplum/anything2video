@@ -1,0 +1,258 @@
+import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import path from 'node:path';
+import {loadCatalog, REPO_ROOT, resolveFilmContext, TEMPLATE_DIR} from './catalog.mjs';
+import {loadValidatedScript} from './check-script.mjs';
+import {checkReadability, validateEvents, validateHolds} from './check.mjs';
+import {argumentValue} from './init.mjs';
+import {scanSourceHygiene, validateBeatRanges} from './remotion-host.mjs';
+
+const templateRequire = createRequire(path.join(TEMPLATE_DIR, 'package.json'));
+
+function loadTemplateModule(entryRelToSrc) {
+  const {outputFiles} = templateRequire('esbuild').buildSync({
+    entryPoints: [path.join(TEMPLATE_DIR, 'src', entryRelToSrc)],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    packages: 'external',
+    platform: 'node',
+  });
+  const mod = {exports: {}};
+  new Function('module', 'exports', 'require', outputFiles[0].text)(mod, mod.exports, templateRequire);
+  return mod.exports;
+}
+
+export function extractFoleyTypesFromPy() {
+  const src = fs.readFileSync(path.join(REPO_ROOT, 'scripts/foley.py'), 'utf8');
+  const durBlock = src.split('_STYLE_DURATIONS')[1]?.split('}')[0] ?? '';
+  const styleDurs = [...durBlock.matchAll(/'([a-z0-9_]+)'\s*:\s*[\d.]+/g)].map((m) => m[1]);
+  const start = src.indexOf('def _synth_event');
+  const end = src.indexOf('def synthesize_foley');
+  const body = start >= 0 && end > start ? src.slice(start, end) : '';
+  const aliases = [...body.matchAll(/\{([^}]+)\}\.get/g)].flatMap((m) =>
+    [...m[1].matchAll(/'([a-z0-9_]+)'/g)].map((x) => x[1])
+  );
+  const eqs = [...body.matchAll(/etype\s*==\s*["']([a-z0-9_]+)["']/g)].map((m) => m[1]);
+  const ins = [...body.matchAll(/etype\s+in\s+\(([^)]+)\)/g)].flatMap((m) =>
+    [...m[1].matchAll(/["']([a-z0-9_]+)["']/g)].map((x) => x[1])
+  );
+  return [...new Set([...styleDurs, ...aliases, ...eqs, ...ins])].sort();
+}
+
+function runTypecheck() {
+  execFileSync(
+    process.execPath,
+    [templateRequire.resolve('typescript/bin/tsc'), '--noEmit', '-p', path.join(TEMPLATE_DIR, 'tsconfig.json')],
+    {cwd: REPO_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}
+  );
+}
+
+export function lintRepo() {
+  const violations = [];
+  for (const rel of ['template/src/styles', 'template/src/demos']) {
+    const dir = path.join(REPO_ROOT, rel);
+    for (const issue of scanSourceHygiene(dir)) {
+      violations.push(`${rel}/${issue}`);
+    }
+  }
+  const {VALID_FOLEY_TYPES} = loadTemplateModule('core/foleyTypes.ts');
+  const pyTypes = extractFoleyTypesFromPy();
+  const tsTypes = [...VALID_FOLEY_TYPES].sort();
+  if (JSON.stringify(pyTypes) !== JSON.stringify(tsTypes)) {
+    const pySet = new Set(pyTypes);
+    const tsSet = new Set(tsTypes);
+    const missingInTs = pyTypes.filter((t) => !tsSet.has(t));
+    const extraInTs = tsTypes.filter((t) => !pySet.has(t));
+    violations.push(`foleyTypes.ts drift vs foley.py: missing=[${missingInTs}] extra=[${extraInTs}]`);
+  }
+  const {VALID_STYLE_IDS} = loadTemplateModule('core/styleIds.ts');
+  const catalogIds = loadCatalog().styles.map((s) => s.id).sort();
+  const tsIds = [...VALID_STYLE_IDS].sort();
+  if (JSON.stringify(catalogIds) !== JSON.stringify(tsIds)) {
+    violations.push(`styleIds.ts drift vs styles/catalog.json`);
+  }
+  return {passed: violations.length === 0, violations};
+}
+
+export async function lintFilm(filmArg, {typecheck = true} = {}) {
+  const {film, runDir} = resolveFilmContext(filmArg);
+  const violations = [];
+
+  const filmDir = path.resolve(REPO_ROOT, film.filmDir ?? `template/src/films/${film.slug}__${film.style}`);
+  for (const issue of scanSourceHygiene(filmDir)) {
+    violations.push(`hygiene: ${issue}`);
+  }
+
+  let script;
+  try {
+    ({script} = loadValidatedScript(film, runDir));
+  } catch (err) {
+    violations.push(`script: ${err.message}`);
+  }
+
+  if (typecheck) {
+    try {
+      runTypecheck();
+    } catch (err) {
+      const msg = (err.stdout || err.stderr || err.message || '').trim();
+      violations.push(`typecheck: ${msg}`);
+    }
+  }
+
+  const timelinePath = path.join(runDir, 'timeline.json');
+  let timeline = null;
+  if (fs.existsSync(timelinePath)) {
+    try {
+      timeline = JSON.parse(fs.readFileSync(timelinePath, 'utf8'));
+      validateBeatRanges(timeline);
+    } catch (err) {
+      violations.push(`timeline: ${err.message}`);
+      timeline = null;
+    }
+  }
+
+  const filmFileRel = path.relative(
+    path.join(TEMPLATE_DIR, 'src'),
+    path.resolve(REPO_ROOT, film.filmFile ?? path.join(filmDir, 'Film.tsx'))
+  );
+  if (script && timeline && fs.existsSync(path.join(TEMPLATE_DIR, 'src', filmFileRel))) {
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      const filename = path.basename(decodeURIComponent(String(url)));
+      const data = templateRequire(`hanzi-writer-data/${filename}`);
+      return new Response(JSON.stringify(data), {
+        status: 200,
+        headers: {'content-type': 'application/json'},
+      });
+    };
+    try {
+      const mod = loadTemplateModule(filmFileRel);
+      const {defineFilm} = loadTemplateModule('core/film.tsx');
+      const {VALID_FOLEY_TYPE_SET} = loadTemplateModule('core/foleyTypes.ts');
+      const resolver =
+        typeof mod.resolveProps === 'function'
+          ? mod.resolveProps
+          : typeof mod.Scene === 'function' && typeof mod.buildManifest === 'function'
+            ? defineFilm({
+                style: film.style,
+                slug: film.slug,
+                defaultScript: script,
+                defaultTimeline: timeline,
+                buildManifest: mod.buildManifest,
+                collectHanziChars: mod.collectHanziChars,
+                Component: mod.Scene,
+              }).resolveProps
+            : null;
+      if (!resolver) {
+        violations.push(`film: ${filmFileRel} must export resolveProps (from defineFilm) or Scene + buildManifest`);
+      } else {
+        const resolved = await resolver({
+          style: film.style,
+          slug: film.slug,
+          script,
+          timeline,
+          aspect: film.aspect ?? '16:9',
+        });
+        const {manifest} = resolved;
+        const readRes = checkReadability(manifest.texts, 30, timeline.totalFrames, film.aspect ?? '16:9');
+        if (!readRes.passed) violations.push(...readRes.violations.map((v) => `readability: ${v}`));
+        try {
+          validateEvents(manifest.events, timeline.totalFrames);
+          if (manifest.events.length === 0) violations.push('events: manifest.events must not be empty');
+          for (const ev of manifest.events) {
+            if (!VALID_FOLEY_TYPE_SET.has(ev.type)) {
+              violations.push(`events: unsupported foley type "${ev.type}" at frame ${ev.frame}`);
+            }
+          }
+        } catch (err) {
+          violations.push(`events: ${err.message}`);
+        }
+        try {
+          validateHolds(manifest.holds ?? [], timeline.totalFrames);
+        } catch (err) {
+          violations.push(`holds: ${err.message}`);
+        }
+      }
+    } catch (err) {
+      violations.push(`manifest: ${err.message}`);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  }
+
+  return {passed: violations.length === 0, film: film.slug, style: film.style, violations};
+}
+
+export async function runLint(argv) {
+  let filmArg = null;
+  let repoMode = false;
+  let typecheck = true;
+  let json = false;
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i];
+    if (k === '--film') filmArg = argumentValue(argv, i++);
+    else if (k === '--repo') repoMode = true;
+    else if (k === '--no-typecheck') typecheck = false;
+    else if (k === '--json') json = true;
+    else throw new Error(`Unknown flag for lint: ${k}`);
+  }
+  if (!filmArg && !repoMode) {
+    throw new Error('lint requires either --film <runDir> or --repo');
+  }
+  const results = [];
+  if (repoMode) results.push({scope: 'repo', ...lintRepo()});
+  if (filmArg) results.push({scope: 'film', ...(await lintFilm(filmArg, {typecheck}))});
+
+  const violations = results.flatMap((r) => r.violations);
+  const passed = violations.length === 0;
+  if (json) {
+    console.log(JSON.stringify({passed, results, violations}, null, 2));
+  } else if (passed) {
+    console.log(`[lint] PASS (${results.map((r) => r.scope).join('+')})`);
+  } else {
+    console.error(`[lint] FAIL (${violations.length} violation(s)):\n- ${violations.join('\n- ')}`);
+  }
+  if (!passed) process.exit(1);
+  return {passed, results, violations};
+}
+
+export function runSchema(argv) {
+  const target = argv[0] ?? 'all';
+  const {VALID_FOLEY_TYPES} = loadTemplateModule('core/foleyTypes.ts');
+  const catalog = loadCatalog();
+  const schemas = {
+    script: {
+      version: 3,
+      requiredRootKeys: ['version', 'topic', 'title', 'mood', 'sources', 'beats'],
+      moods: ['tech', 'upbeat', 'knowledge', 'epic', 'calm'],
+      forbiddenFields: ['type', 'layout', 'scenes', 'style', 'card'],
+      forbiddenMetaWords: ['资料', '来源', '文献', '维基'],
+      forbiddenOpeningPrefixes: ['大家好', '今天我们来聊', '欢迎来到', '在这一期', '本期视频'],
+      anchorRegex: '^[a-z][a-z0-9_-]{0,39}$',
+      limits: {
+        zh: {standard: {minBeats: 3, maxLine: 28, minChars: 200, maxChars: 420}, long: {minBeats: 5, maxLine: 28, minChars: 550, maxChars: 2000}},
+        en: {standard: {minBeats: 3, maxLine: 72, minChars: 450, maxChars: 1200}, long: {minBeats: 5, maxLine: 72, minChars: 1200, maxChars: 4800}},
+      },
+      sourceRecord: {requiredStrings: ['id', 'title', 'url'], uniqueId: true, validUrl: 'URL.canParse'},
+      beatRecord: {requiredStrings: ['id', 'intent', 'visual'], requiredArrays: ['sourceIds', 'narration']},
+    },
+    foley: VALID_FOLEY_TYPES,
+    styles: catalog.styles.map((s) => ({id: s.id, name: s.name, family: s.family, requires3D: Boolean(s.requires3D), defaultMood: s.defaultMood, aliases: s.aliases})),
+    aspect: {
+      '16:9': {width: 1920, height: 1080, safeBottom: 910, subtitleHeight: 170},
+      '9:16': {width: 1080, height: 1920, safeBottom: 1600, subtitleHeight: 320},
+    },
+    readability: {fps: 30, minFontSize: 40, visibleSecFormula: 'cjk/4.5 + other/15 + 1.0', frameBase: '1-based'},
+  };
+  if (target === 'all') {
+    console.log(JSON.stringify(schemas, null, 2));
+    return schemas;
+  }
+  if (!Object.hasOwn(schemas, target)) {
+    throw new Error(`Unknown schema "${target}". Available: all, ${Object.keys(schemas).join(', ')}`);
+  }
+  console.log(JSON.stringify(schemas[target], null, 2));
+  return schemas[target];
+}

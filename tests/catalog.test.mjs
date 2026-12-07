@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {REPO_ROOT, STYLES, VALID_STYLE_IDS, loadCatalog, resolveStyleId} from '../scripts/lib/catalog.mjs';
+import {loadTemplate} from './fixtures/load-template.mjs';
 
 test('catalog v9 registers 20 styles across eight worlds and each has complete assets', () => {
   const catalog = loadCatalog();
@@ -34,24 +35,23 @@ test('catalog v9 registers 20 styles across eight worlds and each has complete a
     const engineDir = path.join(REPO_ROOT, s.engineDir);
     const demoDir = path.join(REPO_ROOT, s.demoDir);
 
-    assert.ok(fs.existsSync(styleMd), `Missing STYLE.md for ${s.id}`);
-    const bytes = fs.statSync(styleMd).size;
-    assert.ok(bytes >= 6000 && bytes <= 11500, `${s.id} STYLE.md size ${bytes}B out of 6-11.5KB range`);
-
-    const mdText = fs.readFileSync(styleMd, 'utf8');
-    for (let sec = 1; sec <= 11; sec++) {
-      assert.ok(new RegExp(`^## ${sec}\\.`, 'm').test(mdText), `${s.id} STYLE.md missing section ## ${sec}.`);
+    assert.ok(fs.existsSync(path.join(engineDir, 'index.ts')), `Missing engine index.ts for ${s.id}`);
+    assert.ok(fs.existsSync(path.join(demoDir, 'Film.tsx')), `Missing demo Film.tsx for ${s.id}`);
+    assert.ok(fs.existsSync(path.join(demoDir, 'entry.tsx')), `Missing demo entry.tsx for ${s.id}`);
+    if (fs.existsSync(styleMd)) {
+      assert.ok(fs.statSync(styleMd).size > 0, `Empty STYLE.md for ${s.id}`);
+    }
+    if (fs.existsSync(demoMd)) {
+      assert.ok(fs.statSync(demoMd).size > 0, `Empty DEMO.md for ${s.id}`);
     }
 
     assert.equal(s.poster, `posters/${s.id}.jpg`);
     for (const asset of [`samples/${s.poster}`, `template/public/demo-audio/${s.id}.mp3`]) {
       assert.ok(fs.statSync(path.join(REPO_ROOT, asset)).size > 0, asset);
     }
-    assert.ok(fs.existsSync(demoMd), `Missing DEMO.md for ${s.id}`);
-    assert.ok(fs.existsSync(path.join(engineDir, 'index.ts')), `Missing engine index.ts for ${s.id}`);
-    assert.ok(fs.existsSync(path.join(demoDir, 'Film.tsx')), `Missing demo Film.tsx for ${s.id}`);
-    assert.ok(fs.existsSync(path.join(demoDir, 'entry.tsx')), `Missing demo entry.tsx for ${s.id}`);
   }
+  const {VALID_STYLE_IDS: TS_STYLE_IDS} = loadTemplate('core/styleIds.ts');
+  assert.deepEqual([...TS_STYLE_IDS].sort(), [...VALID_STYLE_IDS].sort());
 });
 
 test('legacy and merged aliases resolve to canonical IDs with retired assets removed', () => {

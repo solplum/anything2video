@@ -11,30 +11,70 @@ import {stageAssetsToPublic} from './assets.mjs';
 const require = createRequire(import.meta.url);
 
 export const FORBIDDEN_SOURCE_PATTERNS = [
-  {name: 'A2V_SCAFFOLD_UNAUTHORED', re: /A2V_SCAFFOLD_UNAUTHORED/},
+  {name: 'A2V_SCAFFOLD_UNAUTHORED', re: /A2V_SCAFFOLD_UNAUTHORED/, raw: true},
   {name: 'Math.random', re: /\bMath\.random\s*\(/},
   {name: 'Date.now', re: /\bDate\.now\s*\(/},
   {name: 'CSS transition', re: /(?:^|[\s,{;])transition\s*:/m},
   {name: 'CSS animation', re: /(?:^|[\s,{;])animation\s*:/m},
   {name: 'R3F useFrame', re: /\buseFrame\s*\(/},
   {name: 'CSS @keyframes', re: /@keyframes\b/},
+  {name: 'CSS backdropFilter', re: /\bbackdropFilter\b|backdrop-filter/i},
+  {name: 'Remotion useCurrentFrame', re: /\buseCurrentFrame\s*\(/, allowCoreFilm: true},
+  {name: 'CSS-transformed <img>', re: /<img\b[^>]*transform\s*:/is},
 ];
+
+function stripSourceComments(src) {
+  return src.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
+}
+
+function hasTransformedGroupHazard(cleanSrc) {
+  const tagRe = /<\/?g(?:\s|>|\/)|<(?:text|feGaussianBlur)\b/g;
+  const stack = [];
+  let m;
+  while ((m = tagRe.exec(cleanSrc)) !== null) {
+    const tok = m[0];
+    if (tok.startsWith('</g')) {
+      stack.pop();
+    } else if (tok.startsWith('<g')) {
+      const rest = cleanSrc.slice(m.index);
+      const closeIdx = rest.search(/(?:^|[^=])>/);
+      const openTag = closeIdx >= 0 ? rest.slice(0, closeIdx + 1) : tok;
+      const selfClosing = /\/>\s*$/.test(openTag);
+      const hasTransform = /\btransform\s*=|\bsvgCameraTransform\b/.test(openTag);
+      if (!selfClosing) {
+        stack.push(hasTransform || (stack.at(-1) ?? false));
+      }
+    } else if (stack.at(-1)) {
+      return tok.slice(1);
+    }
+  }
+  return null;
+}
 
 export function scanSourceHygiene(dir) {
   const issues = [];
   if (!fs.existsSync(dir)) {
     return [`Missing source directory: ${dir}`];
   }
+  const coreFilmPath = path.resolve(TEMPLATE_DIR, 'src/core/film.tsx');
   const walk = (cur) => {
     for (const ent of fs.readdirSync(cur, {withFileTypes: true})) {
       const fp = path.join(cur, ent.name);
       if (ent.isDirectory()) walk(fp);
       else if (/\.(ts|tsx|css)$/.test(ent.name)) {
         const src = fs.readFileSync(fp, 'utf8');
+        const clean = stripSourceComments(src);
+        const rel = path.relative(dir, fp);
         for (const pat of FORBIDDEN_SOURCE_PATTERNS) {
-          if (pat.re.test(src)) {
-            issues.push(`${path.relative(dir, fp)}: contains forbidden ${pat.name}`);
+          if (pat.allowCoreFilm && path.resolve(fp) === coreFilmPath) continue;
+          const haystack = pat.raw ? src : clean;
+          if (pat.re.test(haystack)) {
+            issues.push(`${rel}: contains forbidden ${pat.name}`);
           }
+        }
+        const hazard = hasTransformedGroupHazard(clean);
+        if (hazard) {
+          issues.push(`${rel}: contains <${hazard}> inside transformed <g> (use <foreignObject><div> and avoid feGaussianBlur in scaled groups)`);
         }
       }
     }

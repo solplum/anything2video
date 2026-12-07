@@ -5,6 +5,7 @@ import {ManifestBuilder} from './manifest';
 import {collectHanziFromStrings, loadHanziChars} from './strokes';
 import {Fonts} from './text';
 import {createTimeHelper, type TimeHelper} from './time';
+import type {StyleId} from './styleIds';
 import type {FilmManifest, FilmProps, ResolvedFilmProps, HanziCharData, ScriptJson, Timeline} from './types';
 
 export interface FilmContextValue extends FilmProps {
@@ -41,7 +42,7 @@ export interface BuildManifestContext {
 }
 
 export interface DefineFilmOptions {
-  style: string;
+  style: StyleId;
   slug: string;
   defaultAudioSrc?: string;
   defaultAspect?: AspectRatio;

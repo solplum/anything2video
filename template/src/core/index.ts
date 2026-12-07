@@ -1,4 +1,6 @@
 export * from './types';
+export * from './foleyTypes';
+export * from './styleIds';
 export {aspectFromDimensions, getAspectSpec, type AspectSpec} from './aspect';
 export * from './rand';
 export * from './time';

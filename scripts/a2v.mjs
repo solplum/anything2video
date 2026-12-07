@@ -5,6 +5,7 @@ import {runCheckScript} from './lib/check-script.mjs';
 import {runDoctor} from './lib/doctor.mjs';
 import {buildRunsIndex} from './lib/index-html.mjs';
 import {runInit} from './lib/init.mjs';
+import {runLint, runSchema} from './lib/lint.mjs';
 import {runMusic} from './lib/music.mjs';
 import {runRender} from './lib/render.mjs';
 import {runResearch} from './lib/research.mjs';
@@ -31,10 +32,31 @@ const COMMANDS = {
   storyboard: async (args) => runStoryboard(args),
   render: async (args) => runRender(args),
   'patch-beat': async (args) => runPatchBeat(args),
+  lint: async (args) => runLint(args),
+  schema: async (args) => runSchema(args),
   check: async (args) => runCheck(args),
   stills: async (args) => runStills(args),
   index: async () => buildRunsIndex(),
   catalog: async () => generateDocsAndSamples(),
+};
+
+const SUBCOMMAND_HELP = {
+  cast: 'node scripts/a2v.mjs cast --topic "<topic>" [--content <input>] [--aspect 16:9|9:16] [--json]',
+  init: 'node scripts/a2v.mjs init --topic "<topic>" [--style <id|auto>] [--slug <slug>] [--out <dir>] [--aspect 16:9|9:16] [--duration standard|long] [--lang <tag>] [--tts auto|minimax|edge|openai|elevenlabs|audio|none] [--music auto|none|<file>] [--storyboard]',
+  research: 'node scripts/a2v.mjs research --film <runDir> [--terms "a,b"] [--force]',
+  ingest: 'node scripts/a2v.mjs ingest --film <runDir> --content <input> [--content <input2>] [--assets-dir <dir>]',
+  assets: 'node scripts/a2v.mjs assets --film <runDir> [--add <file> --id <id> --license <lic>] | list --film <runDir>',
+  'generate-asset': 'node scripts/a2v.mjs generate-asset --film <runDir> --id <id> --prompt <text> [--provider openai|gemini] [--aspect 16:9|9:16]',
+  'check-script': 'node scripts/a2v.mjs check-script --film <runDir>',
+  voice: 'node scripts/a2v.mjs voice --film <runDir> [--force] [--tts <engine>] [--voice-file <wav>] [--beat-align|--no-beat-align]',
+  music: 'node scripts/a2v.mjs music --film <runDir> [--events <path>]',
+  storyboard: 'node scripts/a2v.mjs storyboard --film <runDir> [--times <secList>] [--approve]',
+  render: 'node scripts/a2v.mjs render --film <runDir> [--no-subtitles] [--beats B01,B02] [--approved]',
+  'patch-beat': 'node scripts/a2v.mjs patch-beat --film <runDir> --beat <id> [--narration <txt>|--narration-file <path>] [--intent <txt>] [--visual <txt>] [--no-render]',
+  lint: 'node scripts/a2v.mjs lint [--repo] [--film <runDir>] [--no-typecheck] [--json]',
+  schema: 'node scripts/a2v.mjs schema [all|script|foley|styles|aspect|readability]',
+  check: 'node scripts/a2v.mjs check --film <runDir-or-film.json> [--richness-threshold <num>]',
+  stills: 'node scripts/a2v.mjs stills --film <runDir> [--times 2,12,24] [--outdir <dir>] [--prefix <name>]',
 };
 
 async function main(argv) {
@@ -48,6 +70,10 @@ async function main(argv) {
   }
   if (['doctor', 'index', 'catalog'].includes(cmd) && argv.length > 3) {
     throw new Error(`Unexpected argument for ${cmd}: ${argv[3]}`);
+  }
+  if ((argv[3] === '--help' || argv[3] === '-h') && Object.hasOwn(SUBCOMMAND_HELP, cmd)) {
+    console.log(`Usage: ${SUBCOMMAND_HELP[cmd]}`);
+    process.exit(0);
   }
   await COMMANDS[cmd](argv.slice(3));
 }

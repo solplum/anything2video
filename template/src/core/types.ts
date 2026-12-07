@@ -1,6 +1,8 @@
 import type {AspectRatio} from './aspect';
+import type {FoleyType} from './foleyTypes';
 
 export type {AspectRatio} from './aspect';
+export type {FoleyType} from './foleyTypes';
 
 export type Mood = 'tech' | 'upbeat' | 'knowledge' | 'epic' | 'calm';
 
@@ -72,7 +74,7 @@ export interface ScriptJson {
 export interface SoundEvent {
   /** Authored frame in 1..durationInFrames. */
   frame: number;
-  type: string;
+  type: FoleyType;
   gain?: number;
   pan?: number;
   duration?: number;

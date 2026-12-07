@@ -55,7 +55,9 @@ export const MacroTiltShiftLens: React.FC<PopUpFocusBandOptions> = ({
   const botPct = (clamp01(center + halfWidth) * 100).toFixed(1);
   const topFeather = (clamp01(center - halfWidth * 1.45) * 100).toFixed(1);
   const botFeather = (clamp01(center + halfWidth * 1.45) * 100).toFixed(1);
-  const maskGradient = `linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.65) ${topFeather}%, rgba(0,0,0,0) ${topPct}%, rgba(0,0,0,0) ${botPct}%, rgba(0,0,0,0.65) ${botFeather}%, rgba(0,0,0,1) 100%)`;
+  const softAlpha = Math.min(0.45, Math.max(0.08, blurPx * 0.085)).toFixed(2);
+  const softEdge = Math.min(0.28, Math.max(0.04, blurPx * 0.045)).toFixed(2);
+  const focusBandOverlay = `linear-gradient(to bottom, rgba(36,22,12,${softAlpha}) 0%, rgba(36,22,12,${softEdge}) ${topFeather}%, rgba(36,22,12,0) ${topPct}%, rgba(36,22,12,0) ${botPct}%, rgba(36,22,12,${softEdge}) ${botFeather}%, rgba(36,22,12,${softAlpha}) 100%)`;
 
   return (
     <div aria-hidden style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
@@ -64,10 +66,7 @@ export const MacroTiltShiftLens: React.FC<PopUpFocusBandOptions> = ({
           style={{
             position: 'absolute',
             inset: 0,
-            backdropFilter: `blur(${blurPx.toFixed(1)}px)`,
-            WebkitBackdropFilter: `blur(${blurPx.toFixed(1)}px)`,
-            maskImage: maskGradient,
-            WebkitMaskImage: maskGradient,
+            background: focusBandOverlay,
           }}
         />
       )}

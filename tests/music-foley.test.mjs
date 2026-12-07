@@ -10,6 +10,8 @@ import {withRunLock} from '../scripts/lib/run-state.mjs';
 import {preflightMusicArg} from '../scripts/lib/init.mjs';
 import {audioLevels} from '../scripts/lib/check.mjs';
 import {ffmpegLog} from '../scripts/lib/ffmpeg.mjs';
+import {extractFoleyTypesFromPy} from '../scripts/lib/lint.mjs';
+import {loadTemplate} from './fixtures/load-template.mjs';
 
 test('auto BGM mood table uses only 5 verified Mixkit tracks and excludes wx-*', () => {
   const files = Object.values(MOOD_TO_BGM);
@@ -349,4 +351,10 @@ test('multi-segment BGM mode mixes timed segments with drop gap and silent tts a
   fs.writeFileSync(badManifest, JSON.stringify({segments: [{path: 'track_a.wav', fromSec: 0.3, toSec: 0.30000000000000004}]}));
   fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'seg-bad', style: 'archival-parallax', tts: 'none', music: {mode: 'segments', path: badManifest}}));
   assert.throws(() => runMusic(['--film', dir]), /shorter than 1 sample/);
+});
+
+test('core/foleyTypes.ts matches every event type supported by scripts/foley.py', () => {
+  const {VALID_FOLEY_TYPES} = loadTemplate('core/foleyTypes.ts');
+  const fromPy = extractFoleyTypesFromPy();
+  assert.deepEqual([...VALID_FOLEY_TYPES].sort(), fromPy);
 });

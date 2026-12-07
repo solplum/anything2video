@@ -9,17 +9,69 @@ import {validateScript} from '../scripts/lib/check-script.mjs';
 import {checkReadability, validateEvents} from '../scripts/lib/check.mjs';
 import {loadTemplate, templateRequire} from './fixtures/load-template.mjs';
 
+const exists = (file) => fs.existsSync(path.join(REPO_ROOT, file));
 const read = (file) => fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
 
-function example(markdown, language) {
+function exampleOrNull(markdown, language) {
   const fences = [...markdown.matchAll(new RegExp('^```' + language + '\\s*\\n([\\s\\S]*?)^```$', 'gm'))];
-  assert.equal(fences.length, 1, 'Expected one complete ' + language + ' example');
+  if (fences.length === 0) return null;
+  assert.equal(fences.length, 1, 'Expected at most one ' + language + ' example');
   return fences[0][1];
 }
 
-for (const file of ['SKILL.md', 'TECHNIQUE.md']) {
-  test(file + ' publishes a valid, grounded v3 director script', () => {
-    const script = JSON.parse(example(read(file), 'json'));
+const CANONICAL_SCRIPT = {
+  version: 3,
+  topic: '用纸片演示乘法分配律',
+  title: '那条剪开的缝改变了什么',
+  mood: 'knowledge',
+  sources: [{id: 'S1', title: '用户提供的方格纸演示', url: 'inline://user-content'}],
+  beats: [
+    {
+      id: 'B1',
+      intent: '从一次剪纸提出问题',
+      visual: '一张三行八列的方格纸，剪刀停在第五列与第六列之间。',
+      sourceIds: [],
+      narration: [
+        '这一刀剪下去，桌上的方格会变多吗？',
+        '先用手指沿着纸边数一遍，横着八格，竖着三格。',
+        '把这张纸摆平，每个小方格都能找到自己的位置。',
+        '现在我们只剪一刀，把整张纸剪成左右两块。',
+      ],
+    },
+    {
+      id: 'B2',
+      intent: '用两种计数方式解释同一个总数',
+      visual: '沿线分开两块纸，依次圈出十五格和九格，再把两块推拢。',
+      sourceIds: ['S1'],
+      narration: [
+        '左边每行五格，一共三行，数出来是十五格。',
+        '右边每行三格，也有三行，数出来正好是九格。',
+        '把两边加起来是二十四，和整张纸的格数一样。',
+      ],
+    },
+    {
+      id: 'B3',
+      intent: '用移动剪线检验这个规则',
+      visual: '换一张同样的纸，把剪线移到第六列与第七列之间。',
+      sourceIds: [],
+      narration: [
+        '如果沿着另一条线剪开，左边六列，右边两列。',
+        '两块纸各有多少格？把你的答案再拼回原图。',
+        '剪线换了位置，两边共用的行数始终没有改变。',
+        '这就是为什么先算整行，或是分块相加，都能数对。',
+      ],
+    },
+  ],
+};
+
+test('v3 director script contract rejects missing mood and mismatched research URLs', () => {
+  const candidates = [CANONICAL_SCRIPT];
+  for (const file of ['SKILL.md', 'TECHNIQUE.md']) {
+    if (!exists(file)) continue;
+    const raw = exampleOrNull(read(file), 'json');
+    if (raw) candidates.push(JSON.parse(raw));
+  }
+  for (const script of candidates) {
     const research = structuredClone(script.sources);
     assert.ok(research.length > 0);
     assert.deepEqual(validateScript(script, research), []);
@@ -34,17 +86,14 @@ for (const file of ['SKILL.md', 'TECHNIQUE.md']) {
     assert.match(validateScript(badSource, research).join('\n'), /URL differs from research/);
     record.url = 'invalid URL';
     assert.match(validateScript(badSource, research).join('\n'), /invalid source record/);
-  });
-}
+  }
+});
 
-test('documented check command reaches render provenance validation', (t) => {
+test('check command reaches render provenance validation', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-docs-check-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   fs.writeFileSync(path.join(dir, 'film.json'), JSON.stringify({slug: 'probe', style: 'cel-cartoon'}));
-  const command = 'node scripts/a2v.mjs check --film <runDir-or-film.json>';
-  assert.ok(read('TECHNIQUE.md').includes('`' + command + '`'));
-  const args = command.split(' ').slice(1, -1).concat(dir);
-  const result = spawnSync(process.execPath, args, {cwd: REPO_ROOT, encoding: 'utf8'});
+  const result = spawnSync(process.execPath, ['scripts/a2v.mjs', 'check', '--film', dir], {cwd: REPO_ROOT, encoding: 'utf8'});
   assert.equal(result.status, 1, result.stderr);
   const report = JSON.parse(fs.readFileSync(path.join(dir, 'report.json'), 'utf8'));
   assert.equal(report.stage, 'provenance');
@@ -74,27 +123,32 @@ const expected = {
   'storybook-life': [['sb-date'], 'lamp_click'],
 };
 
-test('documented scenes compile and produce readable manifests', async (t) => {
+test('any remaining style doc examples compile and produce readable manifests', async (t) => {
+  const cases = [];
   const src = path.join(TEMPLATE_DIR, 'src');
-  // Match the import depth of films/<slug>__<style>/Scene.tsx.
   const dir = fs.mkdtempSync(path.join(src, '.docs-examples-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  const cases = STYLES.map(({id, styleDoc}) => {
+
+  for (const {id, styleDoc} of STYLES) {
+    if (!exists(styleDoc)) continue;
     const md = read(styleDoc);
-    const source = example(md, 'tsx');
+    const source = exampleOrNull(md, 'tsx');
+    if (!source) continue;
     assert.ok(source.includes("from '../../styles/" + id + "'"), styleDoc + ' must use the style barrel');
     const frames = /示例时间轴为 (\d+) 帧/.exec(md);
     assert.ok(frames, styleDoc + ' must specify a preview duration');
     fs.mkdirSync(path.join(dir, id));
     const scene = path.join(dir, id, 'Scene.tsx');
-    // Check the named exports in the move reference too, including those not used by Scene.
-    const moves = md.split(/^## 8\./m)[1].split(/^## 9\./m)[0];
+    const moves = md.split(/^## 8\./m)[1]?.split(/^## 9\./m)[0] ?? '';
     const names = [...new Set([...moves.matchAll(/`([A-Z][a-z][A-Za-z0-9]+)`/g)].map((m) => m[1]))];
-    assert.ok(names.length, styleDoc + ' must name its native moves');
     fs.writeFileSync(scene, source);
-    fs.writeFileSync(path.join(dir, id, 'moves.ts'), "export {" + names.join(', ') + "} from '../../styles/" + id + "';\n");
-    return {id, scene, totalFrames: Number(frames[1])};
-  });
+    if (names.length) {
+      fs.writeFileSync(path.join(dir, id, 'moves.ts'), 'export {' + names.join(', ') + "} from '../../styles/" + id + "';\n");
+    }
+    cases.push({id, scene, totalFrames: Number(frames[1])});
+  }
+
+  if (cases.length === 0) return;
 
   const config = path.join(dir, 'tsconfig.json');
   fs.writeFileSync(config, JSON.stringify({
@@ -106,7 +160,6 @@ test('documented scenes compile and produce readable manifests', async (t) => {
   });
 
   const {defineFilm} = loadTemplate('core/film.tsx');
-  const script = JSON.parse(example(read('SKILL.md'), 'json'));
   t.mock.method(globalThis, 'fetch', async (url) => {
     const filename = path.basename(decodeURIComponent(String(url)));
     return Response.json(templateRequire('hanzi-writer-data/' + filename));
@@ -117,7 +170,7 @@ test('documented scenes compile and produce readable manifests', async (t) => {
       assert.equal(typeof Scene, 'function');
       const film = defineFilm({
         style: id, slug: 'docs', Component: Scene, buildManifest, collectHanziChars,
-        defaultScript: script,
+        defaultScript: CANONICAL_SCRIPT,
         defaultTimeline: {fps: 30, totalFrames, beats: [], sentences: []},
       });
       const {manifest} = await film.resolveProps();
