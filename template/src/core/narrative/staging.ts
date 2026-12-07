@@ -290,3 +290,47 @@ export function parallaxOffset(cam: CameraState, depth: number, refCx = 960): nu
   assertFinite(refCx, 'refCx');
   return (cam.cx - refCx) * (1 - depth);
 }
+
+export interface ShotMotionCoverageResult {
+  readonly passed: boolean;
+  readonly issues: string[];
+}
+
+/** Flag long (>= 36 frame) StoryShots with omitted or zero-displacement motion and uncovered >= 36 frame timeline spans. */
+export function checkShotMotionCoverage(shots: readonly StoryShot[], totalFrames: number): ShotMotionCoverageResult {
+  if (!Number.isInteger(totalFrames) || totalFrames < 1) {
+    throw new Error(`totalFrames must be a positive integer, got ${totalFrames}`);
+  }
+  validateShots(shots);
+  const issues: string[] = [];
+  let cursor = 1;
+  for (const shot of shots) {
+    const gap = shot.fromFrame - cursor;
+    if (gap >= 36) {
+      issues.push(`Uncovered ${gap}-frame timeline gap [${cursor}..${shot.fromFrame - 1}] before shot "${shot.id}"`);
+    }
+    cursor = Math.max(cursor, shot.toFrame + 1);
+    const span = shot.toFrame - shot.fromFrame + 1;
+    if (span >= 36) {
+      const m = shot.motion;
+      let moves = false;
+      if (m) {
+        if (m.kind === 'push' || m.kind === 'pull') {
+          moves = m.toZoom !== shot.zoom || (m.toCx !== undefined && m.toCx !== shot.cx) || (m.toCy !== undefined && m.toCy !== shot.cy);
+        } else if (m.kind === 'track') {
+          moves = m.toCx !== shot.cx || (m.toCy !== undefined && m.toCy !== shot.cy) || (m.toZoom !== undefined && m.toZoom !== shot.zoom);
+        } else if (m.kind === 'hold-drift') {
+          moves = (m.amp ?? 6) > 0 || (m.rotDeg ?? 0.3) > 0;
+        }
+      }
+      if (!moves) {
+        issues.push(`StoryShot "${shot.id}" spans ${span} frames (>=36) without active camera motion`);
+      }
+    }
+  }
+  const tailGap = totalFrames - cursor + 1;
+  if (tailGap >= 36) {
+    issues.push(`Uncovered ${tailGap}-frame timeline tail [${cursor}..${totalFrames}] after last shot`);
+  }
+  return {passed: issues.length === 0, issues};
+}

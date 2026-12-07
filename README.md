@@ -4,7 +4,7 @@
 
 v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全套包含 8 个视觉世界共 20 种风格，覆盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影、历史兵推与故事剧场。内置共享叙事底座（时空编年章、成长/对抗数值 HUD、剧情简报条、分幕情绪调色板）、3 个纯代码故事漫剧风格、3 项既有风格叙事扩展、按选题自动选角（`a2v cast` 或省略 `--style`），以及物理动效内核与 9 项成品自动验收门禁。
 
-[风格展廊](samples/index.html) · [上手指南](docs/getting-started.md) · [创作技能](SKILL.md) · [导演法](DIRECTOR.md) · [技术契约](TECHNIQUE.md)
+[风格展廊](samples/index.html) · [Skill 入口](SKILL.md) · [风格元数据](styles/catalog.json) · [Agent 指令](AGENTS.md) · `node scripts/a2v.mjs schema`
 
 ## 你丢给它什么，它产出什么
 
@@ -12,7 +12,7 @@ v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全�
 
 - **双引擎创作题材。** 既支持原理拆解、源码导读、历史兵推与产品演示，也支持人物传记、硬科幻推演、现实成长叙事与系统流网文漫剧。省略 `--style` 时由 `a2v cast` 自动识别题材选角并匹配画风。
 - **输入内容。** 最简只需一个主题。需要依据现成资料创作时，可显式导入网页 URL、PDF、Markdown、GitHub 仓库、本地代码目录、真实截图、AI 分层立绘（`--allow-ai-images`）或自带配音干声。
-- **视频规格与音频模式。** 默认输出 1920×1080 的 16:9 横屏、45 到 60 秒中文成片，也可切换 1080×1920 的 9:16 竖屏、2 到 5 分钟长片及多语言。配音支持免费 Edge TTS、云端配音、`--voice-file` 自带干声及 `--tts none` 静默字幕成片；背景音乐支持整曲自动适配与 `bgmCues` 分段混音。
+- **视频规格与音频模式。** 默认输出 1920×1080 的 16:9 横屏、45 到 60 秒中文成片，也可切换 1080×1920 的 9:16 竖屏、2 到 5 分钟长片及多语言。配音支持免费 Edge TTS、云端配音、`--voice-file` 自带干声及 `--tts none` 静默字幕成片；背景音乐支持整曲自动适配与 `--music <segments.json>` 分段混音。
 - **交付内容。** 成片包含原生分辨率 30 fps MP4、外挂 `.srt` 字幕、脚本、封面海报和抽帧预览图。音频部分同时混合旁白、贴合动作的拟音（含故事转场、雷达、雨滴等拟音族），以及在说话时自动压低音量的背景音乐。
 
 ## 为什么比普通 AI 视频更靠谱
@@ -22,7 +22,7 @@ v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全�
 - **画面按脚本现写，字清图准。** 每部片都会单独编写 Remotion 场景代码，不为不同主题硬套同一套版式。板书、水墨按真实笔顺书写，历史地图按离线矢量投影绘制，图表、3D 模型与绘本角色按精确坐标运动，放大看也不糊不错字。
 - **科普与漫剧共用结构化叙事底座。** 内置时空编年章、实时成长/对抗数值 HUD、剧情简报条、里程碑卡与分幕情绪调色板；除 `silhouette-cinema`、`sci-fi-chronicle`、`storybook-life` 三个纯代码叙事风格外，`pixel-rpg` 新增人生模拟器/系统流模式，`popup-book` 独立呈现三维手工立体书剧场，`guofeng` 与 `archival-parallax` 支持水墨 2.5D 角色 PV 混合模式（仅在用户素材或 `--allow-ai-images` 授权下使用分层立绘）。
 - **每一帧都稳定一致。** 画面只由当前帧号和固定参数计算。无论从头顺序渲染，还是拖动时间轴跳到任意一帧，像素结果都完全一致，不会闪屏或跑偏。
-- **出片前自动过 9 项成品体检。** 渲染完成后运行 `node scripts/a2v.mjs check`，会自动核对实际导出的视频和音频，排查音画错位、音量爆音、黑屏静音、死帧停顿与空白闪帧，以及连续几秒一动不动的画面。它还会检查屏幕字号、停留可读时间、字幕区防遮挡、帧一致性、拟音落点和源码占位残留。具体阈值见 [技术契约](TECHNIQUE.md)。
+- **出片前自动过 9 项成品体检。** 渲染完成后运行 `node scripts/a2v.mjs check`，会自动核对实际导出的视频和音频，排查音画错位、音量爆音、黑屏静音、死帧停顿与空白闪帧，以及连续几秒一动不动的画面。它还会检查屏幕字号、停留可读时间、字幕区防遮挡、帧一致性、拟音落点和源码占位残留（阈值与口径见 `node scripts/a2v.mjs schema` 与 [scripts/lib/check.mjs](scripts/lib/check.mjs)）。
 - **能先审分镜，也能只改其中一段。** 开启分镜模式后，可在正式渲染前先看关键画面并确认。成片出来后若想改某一句旁白或某一段镜头，可以只修改并重渲改动段，不用整部片推倒重做。
 - **不用先买 API Key 就能上手。** 试看全部示范片只需 Node.js。制作自己的视频时，默认走联网免费的 Edge TTS 配音，并搭配随库附带的 5 首按情绪匹配的 Mixkit 可商用背景音乐。需要 MiniMax、OpenAI、ElevenLabs 配音，或 AI 配图、自带干声对齐、Blender 写实底片时，再按需配置。
 
@@ -48,7 +48,7 @@ uv sync --project template
 node scripts/a2v.mjs doctor
 ```
 
-核心检查通过后，在已加载 `SKILL.md` 的 AI Agent 中输入主题（可附带风格 ID，省略时自动选角）。
+核心检查通过后，在 AI Agent 中输入主题（可附带风格 ID，省略时自动选角），或使用 CLI `node scripts/a2v.mjs --help` 驱动制作流程。
 
 ```text
 /anything2video 为什么天空是蓝色的 [chalkboard]
@@ -56,87 +56,80 @@ node scripts/a2v.mjs doctor
 
 只提供主题和风格时，工具会按默认设置直接完成成片。未配置 `MINIMAX_API_KEY` 时，配音默认使用联网免费的 Edge TTS。配置了 `MINIMAX_API_KEY` 时，配音会自动切换到 MiniMax。
 
-若需要用命令行分步制作、输出 9:16 竖屏或长片、导入 PDF 与 GitHub 仓库、接入云端配音，或按需安装 `pypdf`、`whisperx`、`librosa` 和 Blender，请阅读 [上手指南](docs/getting-started.md)。
+若需要命令行分步制作、输出 9:16 竖屏或长片、导入 PDF 与 GitHub 仓库或接入可选扩展，可运行 `node scripts/a2v.mjs doctor` 与 `node scripts/a2v.mjs <cmd> --help` 查看完整选项。
 
 <!-- style-catalog:start -->
 ## 8 个视觉世界 · 20 种风格
 
 ### 手造物理介质（3 个）
 
-| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+| 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
-| <img src="samples/posters/chalkboard.jpg" width="260" alt="板书讲解 预览"> | **板书讲解** | 教室深绿哑光黑板与真实粉笔笔顺书写，粉笔尘爆、擦除重写与推拉板推进课堂推演 | `chalkboard` | [STYLE.md](styles/chalkboard/STYLE.md) |
-| <img src="samples/posters/paper-collage.jpg" width="260" alt="纸艺拼贴 预览"> | **纸艺拼贴** | 多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头（内置版画套印皮肤） | `paper-collage` | [STYLE.md](styles/paper-collage/STYLE.md) |
-| <img src="samples/posters/popup-book.jpg" width="260" alt="手工立体书 预览"> | **手工立体书** | Remotion + Three.js 实拍级折叠立体书舞台，哑光纤维卡纸、物理折痕弹起、十字插接树、折纸亭台与暖色柔影移轴微距 | `popup-book` | [STYLE.md](styles/popup-book/STYLE.md) |
+| <img src="samples/posters/chalkboard.jpg" width="260" alt="板书讲解 预览"> | **板书讲解** | 教室深绿哑光黑板与真实粉笔笔顺书写，粉笔尘爆、擦除重写与推拉板推进课堂推演 | `chalkboard` | [index.ts](template/src/styles/chalkboard/index.ts) |
+| <img src="samples/posters/paper-collage.jpg" width="260" alt="纸艺拼贴 预览"> | **纸艺拼贴** | 多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头（内置版画套印皮肤） | `paper-collage` | [index.ts](template/src/styles/paper-collage/index.ts) |
+| <img src="samples/posters/popup-book.jpg" width="260" alt="手工立体书 预览"> | **手工立体书** | Remotion + Three.js 实拍级折叠立体书舞台，哑光纤维卡纸、物理折痕弹起、十字插接树、折纸亭台与暖色柔影移轴微距 | `popup-book` | [index.ts](template/src/styles/popup-book/index.ts) |
 
 ### 东方美学与戏影（2 个）
 
-| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+| 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
-| <img src="samples/posters/guofeng.jpg" width="260" alt="水墨国风 预览"> | **水墨国风** | 宣纸留白长卷横移，毛笔按笔顺含湿边晕染、水墨云团与朱砂印章定论 | `guofeng` | [STYLE.md](styles/guofeng/STYLE.md) |
-| <img src="samples/posters/shadow-puppet.jpg" width="260" alt="皮影戏台 预览"> | **皮影戏台** | 暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音 | `shadow-puppet` | [STYLE.md](styles/shadow-puppet/STYLE.md) |
+| <img src="samples/posters/guofeng.jpg" width="260" alt="水墨国风 预览"> | **水墨国风** | 宣纸留白长卷横移，毛笔按笔顺含湿边晕染、水墨云团与朱砂印章定论 | `guofeng` | [index.ts](template/src/styles/guofeng/index.ts) |
+| <img src="samples/posters/shadow-puppet.jpg" width="260" alt="皮影戏台 预览"> | **皮影戏台** | 暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音 | `shadow-puppet` | [index.ts](template/src/styles/shadow-puppet/index.ts) |
 
 ### 漫画、动画与游戏世界（3 个）
 
-| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+| 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
-| <img src="samples/posters/jojo.jpg" width="260" alt="硬派漫画 预览"> | **硬派漫画** | 倾斜分镜撕裂、高对比撞色、粗黑速度线网点、立体拟声词砸屏与瞬间反色冻结特写 | `jojo` | [STYLE.md](styles/jojo/STYLE.md) |
-| <img src="samples/posters/pixel-rpg.jpg" width="260" alt="像素游戏 预览"> | **像素游戏** | 16-bit 整数近邻缩放点阵、RPG 对话框、血条装备栏、战术走格寻路与 Chiptune 音效 | `pixel-rpg` | [STYLE.md](styles/pixel-rpg/STYLE.md) |
-| <img src="samples/posters/cel-cartoon.jpg" width="260" alt="赛璐璐科普 预览"> | **赛璐璐科普** | 手绘描边赛璐璐动画、十二法则挤压拉伸预备过冲、12fps 沸腾抖线与宏观微观缩放 | `cel-cartoon` | [STYLE.md](styles/cel-cartoon/STYLE.md) |
+| <img src="samples/posters/jojo.jpg" width="260" alt="硬派漫画 预览"> | **硬派漫画** | 倾斜分镜撕裂、高对比撞色、粗黑速度线网点、立体拟声词砸屏与瞬间反色冻结特写 | `jojo` | [index.ts](template/src/styles/jojo/index.ts) |
+| <img src="samples/posters/pixel-rpg.jpg" width="260" alt="像素游戏 预览"> | **像素游戏** | 16-bit 整数近邻缩放点阵、RPG 对话框、血条装备栏、战术走格寻路与 Chiptune 音效 | `pixel-rpg` | [index.ts](template/src/styles/pixel-rpg/index.ts) |
+| <img src="samples/posters/cel-cartoon.jpg" width="260" alt="赛璐璐科普 预览"> | **赛璐璐科普** | 手绘描边赛璐璐动画、十二法则挤压拉伸预备过冲、12fps 沸腾抖线与宏观微观缩放 | `cel-cartoon` | [index.ts](template/src/styles/cel-cartoon/index.ts) |
 
 ### 平面排版与精密制图（2 个）
 
-| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+| 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
-| <img src="samples/posters/kinetic-type.jpg" width="260" alt="重音大字 预览"> | **重音大字** | 字就是演员：米白黑朱红三色硬切推页，静态节拍卡点砸入、穿字母内孔与色带推屏 | `kinetic-type` | [STYLE.md](styles/kinetic-type/STYLE.md) |
-| <img src="samples/posters/sketch-plotter.jpg" width="260" alt="精密线稿 预览"> | **精密线稿** | 方格制图纸单线生长、机械绘图仪步进轨迹、荧光笔透明批注与精密引线尺寸标注 | `sketch-plotter` | [STYLE.md](styles/sketch-plotter/STYLE.md) |
+| <img src="samples/posters/kinetic-type.jpg" width="260" alt="重音大字 预览"> | **重音大字** | 字就是演员：米白黑朱红三色硬切推页，静态节拍卡点砸入、穿字母内孔与色带推屏 | `kinetic-type` | [index.ts](template/src/styles/kinetic-type/index.ts) |
+| <img src="samples/posters/sketch-plotter.jpg" width="260" alt="精密线稿 预览"> | **精密线稿** | 方格制图纸单线生长、机械绘图仪步进轨迹、荧光笔透明批注与精密引线尺寸标注 | `sketch-plotter` | [index.ts](template/src/styles/sketch-plotter/index.ts) |
 
 ### 精密工程、理科与 3D 实体（3 个）
 
-| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+| 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
-| <img src="samples/posters/anatomy.jpg" width="260" alt="精密结构拆解 预览"> | **精密结构拆解** | Remotion + Three.js 精密 3D 剖视与轴向爆炸分解，游标卡尺读数、局部透视高光与工程引线 | `anatomy` | [STYLE.md](styles/anatomy/STYLE.md) |
-| <img src="samples/posters/math-field.jpg" width="260" alt="深空数理 预览"> | **深空数理** | 极净深空画布上的坐标网格形变、公式项平滑迁移与向量场、波形和概率分布实时演化 | `math-field` | [STYLE.md](styles/math-field/STYLE.md) |
-| <img src="samples/posters/diorama.jpg" width="260" alt="微缩沙盘 预览"> | **微缩沙盘** | Remotion + Three.js 移轴景深微缩模型世界，磨砂粘土与柔和顶光，可选 Blender 写实底片 | `diorama` | [STYLE.md](styles/diorama/STYLE.md) |
+| <img src="samples/posters/anatomy.jpg" width="260" alt="精密结构拆解 预览"> | **精密结构拆解** | Remotion + Three.js 精密 3D 剖视与轴向爆炸分解，游标卡尺读数、局部透视高光与工程引线 | `anatomy` | [index.ts](template/src/styles/anatomy/index.ts) |
+| <img src="samples/posters/math-field.jpg" width="260" alt="深空数理 预览"> | **深空数理** | 极净深空画布上的坐标网格形变、公式项平滑迁移与向量场、波形和概率分布实时演化 | `math-field` | [index.ts](template/src/styles/math-field/index.ts) |
+| <img src="samples/posters/diorama.jpg" width="260" alt="微缩沙盘 预览"> | **微缩沙盘** | Remotion + Three.js 移轴景深微缩模型世界，磨砂粘土与柔和顶光，可选 Blender 写实底片 | `diorama` | [index.ts](template/src/styles/diorama/index.ts) |
 
 ### 真实媒介与电影叙事（2 个）
 
-| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+| 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
-| <img src="samples/posters/glass-product.jpg" width="260" alt="产品实演 预览"> | **产品实演** | 光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤 | `glass-product` | [STYLE.md](styles/glass-product/STYLE.md) |
-| <img src="samples/posters/noir-cinema.jpg" width="260" alt="胶片电影 预览"> | **胶片电影** | 高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑 | `noir-cinema` | [STYLE.md](styles/noir-cinema/STYLE.md) |
+| <img src="samples/posters/glass-product.jpg" width="260" alt="产品实演 预览"> | **产品实演** | 光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤 | `glass-product` | [index.ts](template/src/styles/glass-product/index.ts) |
+| <img src="samples/posters/noir-cinema.jpg" width="260" alt="胶片电影 预览"> | **胶片电影** | 高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑 | `noir-cinema` | [index.ts](template/src/styles/noir-cinema/index.ts) |
 
 ### 历史与地缘叙事（2 个）
 
-| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+| 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
-| <img src="samples/posters/war-chronicle.jpg" width="260" alt="史图兵推 预览"> | **史图兵推** | 离线矢量分层晕渲历史地图、对数抛物线飞掠镜头、Minard 兵力流向箭、战线推移与兵棋碰撞推演 | `war-chronicle` | [STYLE.md](styles/war-chronicle/STYLE.md) |
-| <img src="samples/posters/archival-parallax.jpg" width="260" alt="史画视差 预览"> | **史画视差** | 2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景 | `archival-parallax` | [STYLE.md](styles/archival-parallax/STYLE.md) |
+| <img src="samples/posters/war-chronicle.jpg" width="260" alt="史图兵推 预览"> | **史图兵推** | 离线矢量分层晕渲历史地图、对数抛物线飞掠镜头、Minard 兵力流向箭、战线推移与兵棋碰撞推演 | `war-chronicle` | [index.ts](template/src/styles/war-chronicle/index.ts) |
+| <img src="samples/posters/archival-parallax.jpg" width="260" alt="史画视差 预览"> | **史画视差** | 2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景 | `archival-parallax` | [index.ts](template/src/styles/archival-parallax/index.ts) |
 
 ### 故事剧场与漫剧叙事（3 个）
 
-| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |
+| 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
-| <img src="samples/posters/silhouette-cinema.jpg" width="260" alt="光影剪影剧场 预览"> | **光影剪影剧场** | 暮色低多边形山脊与高反差背光人物剪影，暖金轮廓逆光边、景深火星光斑、分幕调色与诗意衬线时地戳 | `silhouette-cinema` | [STYLE.md](styles/silhouette-cinema/STYLE.md) |
-| <img src="samples/posters/sci-fi-chronicle.jpg" width="260" alt="星海文明推演 预览"> | **星海文明推演** | 深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD | `sci-fi-chronicle` | [STYLE.md](styles/sci-fi-chronicle/STYLE.md) |
-| <img src="samples/posters/storybook-life.jpg" width="260" alt="现实绘本故事 预览"> | **现实绘本故事** | 冷夜柔焦背景对比暖钨丝台灯光池，无线条二阶赛璐璐人物、倾斜证书手机实物拼贴与金色高亮字幕 | `storybook-life` | [STYLE.md](styles/storybook-life/STYLE.md) |
+| <img src="samples/posters/silhouette-cinema.jpg" width="260" alt="光影剪影剧场 预览"> | **光影剪影剧场** | 暮色低多边形山脊与高反差背光人物剪影，暖金轮廓逆光边、景深火星光斑、分幕调色与诗意衬线时地戳 | `silhouette-cinema` | [index.ts](template/src/styles/silhouette-cinema/index.ts) |
+| <img src="samples/posters/sci-fi-chronicle.jpg" width="260" alt="星海文明推演 预览"> | **星海文明推演** | 深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD | `sci-fi-chronicle` | [index.ts](template/src/styles/sci-fi-chronicle/index.ts) |
+| <img src="samples/posters/storybook-life.jpg" width="260" alt="现实绘本故事 预览"> | **现实绘本故事** | 冷夜柔焦背景对比暖钨丝台灯光池，无线条二阶赛璐璐人物、倾斜证书手机实物拼贴与金色高亮字幕 | `storybook-life` | [index.ts](template/src/styles/storybook-life/index.ts) |
 
 <!-- style-catalog:end -->
 
 旧版或合并后的风格 ID `print`、`woodcut-print`、`archive-dossier`、`retro-crt`、`flat`、`sketch`、`dark-tech` 仍可作为调用别名使用；`sand`（沙画）已在 v9 下架。
 
-## 输出文件与进阶文档
+## 输出文件与机器规范
 
 默认输出目录为 `runs/<slug>/<style>/`，内含 `<slug>-<style>.mp4`、同名 `.srt` 字幕、`treatment.md`、`script.md`、`poster.jpg`、`contact.jpg`、`richness_strip.jpg` 和 `report.json`。
 
-下表列出各份进阶文档的用途。
-
-| 文档 | 内容 |
-|---|---|
-| [上手指南](docs/getting-started.md) | 完整安装步骤、命令行分步流程、API Key 配置与可选扩展 |
-| [创作技能](SKILL.md) | AI Agent 调用方式、默认参数与导演稿 `script.json` 规范 |
-| [导演法](DIRECTOR.md) | 叙事结构、镜头语言、画面规范与屏幕读字时间要求 |
-| [技术契约](TECHNIQUE.md) | 帧时间轴、音频混音参数、9 项验收阈值、增量重渲与 Three.js 和 Blender 说明 |
+可通过 `node scripts/a2v.mjs schema`、`node scripts/a2v.mjs lint --film <runDir>` 与 `node scripts/a2v.mjs --help` 直接获取最新机器可读规范与预检。
 
 ## 许可
 

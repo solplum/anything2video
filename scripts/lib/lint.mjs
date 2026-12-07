@@ -1,12 +1,13 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import {loadCatalog, REPO_ROOT, resolveFilmContext, TEMPLATE_DIR} from './catalog.mjs';
 import {loadValidatedScript} from './check-script.mjs';
-import {checkReadability, validateEvents, validateHolds} from './check.mjs';
+import {checkReadability, measureMotion, MOTION_ACTIVE_RATIO, MOTION_BLANK_STD, MOTION_BLOCK_EPS, MOTION_DEAD_RUN_FRAMES, MOTION_LAG_FRAMES, MOTION_MAX_HOLD_FRAMES, MOTION_MAX_HOLDS, validateEvents, validateHolds} from './check.mjs';
 import {argumentValue} from './init.mjs';
-import {scanSourceHygiene, validateBeatRanges} from './remotion-host.mjs';
+import {bundleAndSelect, createTempPublicDir, remotionOptions, scanSourceHygiene, validateBeatRanges} from './remotion-host.mjs';
 
 const templateRequire = createRequire(path.join(TEMPLATE_DIR, 'package.json'));
 
@@ -76,7 +77,7 @@ export function lintRepo() {
   return {passed: violations.length === 0, violations};
 }
 
-export async function lintFilm(filmArg, {typecheck = true} = {}) {
+export async function lintFilm(filmArg, {typecheck = true, motion = false} = {}) {
   const {film, runDir} = resolveFilmContext(filmArg);
   const violations = [];
 
@@ -174,6 +175,47 @@ export async function lintFilm(filmArg, {typecheck = true} = {}) {
         } catch (err) {
           violations.push(`holds: ${err.message}`);
         }
+        if (motion) {
+          const renderedMp4 = path.join(runDir, `${film.slug}-${film.style}.mp4`);
+          if (fs.existsSync(renderedMp4)) {
+            const mRes = measureMotion(renderedMp4, manifest.holds ?? [], film.aspect ?? '16:9');
+            if (!mRes.passed) violations.push(...mRes.violations.map((v) => `motion: ${v}`));
+          } else {
+            const entryPath = path.resolve(REPO_ROOT, film.entryFile ?? path.join(filmDir, 'entry.tsx'));
+            const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-lint-motion-'));
+            const pubDir = createTempPublicDir(runDir, 'lint', Math.ceil(timeline.totalFrames / 30));
+            let bundled;
+            try {
+              const inputProps = {
+                style: film.style,
+                slug: film.slug,
+                script,
+                timeline,
+                aspect: film.aspect ?? '16:9',
+                audioSrc: 'audio.wav',
+              };
+              bundled = await bundleAndSelect({entryPath, pubDir, inputProps, ...remotionOptions(film.style)});
+              const tmpMp4 = path.join(tmpOut, 'preview.mp4');
+              await bundled.renderer.renderMedia({
+                composition: bundled.composition,
+                serveUrl: bundled.serveUrl,
+                codec: 'h264',
+                scale: 0.25,
+                outputLocation: tmpMp4,
+                inputProps,
+                browserExecutable: bundled.browserExecutable,
+                chromiumOptions: bundled.chromiumOptions,
+                logLevel: 'error',
+              });
+              const mRes = measureMotion(tmpMp4, manifest.holds ?? [], film.aspect ?? '16:9');
+              if (!mRes.passed) violations.push(...mRes.violations.map((v) => `motion: ${v}`));
+            } finally {
+              if (bundled?.serveUrl) fs.rmSync(bundled.serveUrl, {recursive: true, force: true});
+              fs.rmSync(pubDir, {recursive: true, force: true});
+              fs.rmSync(tmpOut, {recursive: true, force: true});
+            }
+          }
+        }
       }
     } catch (err) {
       violations.push(`manifest: ${err.message}`);
@@ -189,12 +231,14 @@ export async function runLint(argv) {
   let filmArg = null;
   let repoMode = false;
   let typecheck = true;
+  let motion = false;
   let json = false;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--film') filmArg = argumentValue(argv, i++);
     else if (k === '--repo') repoMode = true;
     else if (k === '--no-typecheck') typecheck = false;
+    else if (k === '--motion') motion = true;
     else if (k === '--json') json = true;
     else throw new Error(`Unknown flag for lint: ${k}`);
   }
@@ -203,7 +247,7 @@ export async function runLint(argv) {
   }
   const results = [];
   if (repoMode) results.push({scope: 'repo', ...lintRepo()});
-  if (filmArg) results.push({scope: 'film', ...(await lintFilm(filmArg, {typecheck}))});
+  if (filmArg) results.push({scope: 'film', ...(await lintFilm(filmArg, {typecheck, motion}))});
 
   const violations = results.flatMap((r) => r.violations);
   const passed = violations.length === 0;
@@ -245,6 +289,16 @@ export function runSchema(argv) {
       '9:16': {width: 1080, height: 1920, safeBottom: 1600, subtitleHeight: 320},
     },
     readability: {fps: 30, minFontSize: 40, visibleSecFormula: 'cjk/4.5 + other/15 + 1.0', frameBase: '1-based'},
+    motion: {
+      lagFrames: MOTION_LAG_FRAMES,
+      blockSize: 12,
+      blockEps: MOTION_BLOCK_EPS,
+      minActiveRatio: MOTION_ACTIVE_RATIO,
+      maxDeadRunFrames: MOTION_DEAD_RUN_FRAMES,
+      blankStd: MOTION_BLANK_STD,
+      maxHolds: MOTION_MAX_HOLDS,
+      maxHoldFrames: MOTION_MAX_HOLD_FRAMES,
+    },
   };
   if (target === 'all') {
     console.log(JSON.stringify(schemas, null, 2));

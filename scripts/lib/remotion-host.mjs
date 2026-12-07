@@ -21,6 +21,7 @@ export const FORBIDDEN_SOURCE_PATTERNS = [
   {name: 'CSS backdropFilter', re: /\bbackdropFilter\b|backdrop-filter/i},
   {name: 'Remotion useCurrentFrame', re: /\buseCurrentFrame\s*\(/, allowCoreFilm: true},
   {name: 'CSS-transformed <img>', re: /<img\b[^>]*transform\s*:/is},
+  {name: 'Inverse stage scale hack', re: /(?:scale|matrix)\(\s*1\.777\d*/},
 ];
 
 function stripSourceComments(src) {

@@ -172,7 +172,7 @@ test('catalog gallery publishes eight filterable worlds, Studio instructions and
   assert.equal($('.card img').length, 20);
   assert.equal($('.card a').length, 20);
   assert.match($('.card').has('code:contains("paper-collage")').find('.aliases').text(), /\bprint\b/);
-  const diorama = $('.card').has('a[href="../styles/diorama/STYLE.md"]');
+  const diorama = $('.card').has('a[href="../template/src/styles/diorama/index.ts"]');
   assert.match(diorama.find('.badges').text(), /3D.*Blender/);
 
   const data = (elements, attribute) => elements.toArray().map((el) => ({

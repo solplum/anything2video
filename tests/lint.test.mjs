@@ -7,6 +7,7 @@ import test from 'node:test';
 import {REPO_ROOT} from '../scripts/lib/catalog.mjs';
 import {lintRepo} from '../scripts/lib/lint.mjs';
 import {scanSourceHygiene} from '../scripts/lib/remotion-host.mjs';
+import {loadTemplate, templateRequire} from './fixtures/load-template.mjs';
 
 test('lintRepo passes on all styles, demos, foley types, and catalog IDs', () => {
   const res = lintRepo();
@@ -179,4 +180,42 @@ export const {Root, resolveProps} = defineFilm({
   });
   assert.equal(badRes.status, 1);
   assert.match(badRes.stderr, /safe area/);
+});
+
+test('R4: scanSourceHygiene rejects inverse 1.777x scale hacks, a2v schema motion exposes Gate 9 bounds, and SilhouetteStage supports nativeCoords', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-inv-scale-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'Film.tsx'), 'export const X = () => <svg><g transform="scale(1.77777778)" /></svg>;');
+    const issues = scanSourceHygiene(dir);
+    assert.ok(issues.some((m) => m.includes('Inverse stage scale hack')), JSON.stringify(issues));
+  } finally {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+
+  const r = spawnSync(process.execPath, ['scripts/a2v.mjs', 'schema', 'motion'], {cwd: REPO_ROOT, encoding: 'utf8'});
+  assert.equal(r.status, 0, r.stderr);
+  const motion = JSON.parse(r.stdout);
+  assert.equal(motion.lagFrames, 15);
+  assert.equal(motion.maxDeadRunFrames, 36);
+  assert.equal(motion.minActiveRatio, 0.15);
+
+  const React = templateRequire('react');
+  const {renderToStaticMarkup} = templateRequire('react-dom/server');
+  const stubCtx = {
+    frame: 10,
+    fps: 30,
+    width: 1080,
+    height: 1920,
+    safeBottom: 1600,
+    time: {totalFrames: 120, cueAt: () => null, beat: () => ({from: 1, to: 120}), sentence: () => ({from: 1, to: 120}), mark: () => 1},
+    script: {version: 3, topic: 't', title: 't', mood: 'epic', sources: [], beats: []},
+    hanziData: {},
+    noSubtitles: true,
+  };
+  const {SilhouetteStage} = loadTemplate('styles/silhouette-cinema/stage.tsx', {react: {...React, useContext: () => stubCtx}});
+  const slotHtml = renderToStaticMarkup(React.createElement(SilhouetteStage, {showArmy: false}));
+  assert.ok(slotHtml.includes('data-stage-fit="portrait-fit"'));
+  const nativeHtml = renderToStaticMarkup(React.createElement(SilhouetteStage, {showArmy: false, nativeCoords: true}));
+  assert.ok(nativeHtml.includes('data-stage-fit="portrait-native"'));
+  assert.ok(!nativeHtml.includes('scale(0.5625)'));
 });

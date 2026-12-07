@@ -122,14 +122,14 @@ function buildReadmeSection({styles, worlds}) {
   for (const world of worlds) {
     const items = styles.filter((s) => s.family === world.id);
     lines.push(`### ${world.name}（${items.length} 个）`, '');
-    lines.push('| 预览 | 风格 | 一句话质感 | 调用 ID | 风格文档 |');
+    lines.push('| 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |');
     lines.push('|---|---|---|---|---|');
     for (const s of items) {
       const posterRel = `samples/${s.poster}`;
       const hasPoster = fs.existsSync(path.join(REPO_ROOT, posterRel));
       const previewCell = hasPoster ? `<img src="${posterRel}" width="260" alt="${s.name} 预览">` : '待生成';
-      const styleLink = `[STYLE.md](${s.styleDoc})`;
-      lines.push(`| ${previewCell} | **${s.name}** | ${s.summary} | \`${s.id}\` | ${styleLink} |`);
+      const sourceLink = `[index.ts](${s.engineDir}/index.ts)`;
+      lines.push(`| ${previewCell} | **${s.name}** | ${s.summary} | \`${s.id}\` | ${sourceLink} |`);
     }
     lines.push('');
   }
@@ -160,7 +160,7 @@ export function generateDocsAndSamples() {
       requires3D: Boolean(s.requires3D),
       supportsBlender: Boolean(s.supportsBlender),
       summary: s.summary,
-      styleDoc: s.styleDoc,
+      engineDir: s.engineDir,
       poster: s.poster,
       posterExists: fs.existsSync(path.join(REPO_ROOT, 'samples', s.poster)),
       implemented: Boolean(s.implemented),
@@ -186,7 +186,7 @@ export function generateDocsAndSamples() {
       <div class="badges">${badges}</div>
       <p>${escapeHtml(s.summary)}</p>
       <p class="aliases">别名 ${s.aliases.map(escapeHtml).join('、')}</p>
-      <a href="../${escapeHtml(s.styleDoc)}">STYLE.md</a>
+      <a href="../${escapeHtml(s.engineDir)}/index.ts">引擎源码</a>
     </article>`;
   }).join('\n');
 

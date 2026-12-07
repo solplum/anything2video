@@ -58,7 +58,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "教室深绿哑光黑板与真实粉笔笔顺书写，粉笔尘爆、擦除重写与推拉板推进课堂推演",
-      "styleDoc": "styles/chalkboard/STYLE.md",
+      "engineDir": "template/src/styles/chalkboard",
       "poster": "posters/chalkboard.jpg",
       "posterExists": true,
       "implemented": true
@@ -89,7 +89,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头（内置版画套印皮肤）",
-      "styleDoc": "styles/paper-collage/STYLE.md",
+      "engineDir": "template/src/styles/paper-collage",
       "poster": "posters/paper-collage.jpg",
       "posterExists": true,
       "implemented": true
@@ -112,7 +112,7 @@
       "requires3D": true,
       "supportsBlender": false,
       "summary": "Remotion + Three.js 实拍级折叠立体书舞台，哑光纤维卡纸、物理折痕弹起、十字插接树、折纸亭台与暖色柔影移轴微距",
-      "styleDoc": "styles/popup-book/STYLE.md",
+      "engineDir": "template/src/styles/popup-book",
       "poster": "posters/popup-book.jpg",
       "posterExists": true,
       "implemented": true
@@ -130,7 +130,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "宣纸留白长卷横移，毛笔按笔顺含湿边晕染、水墨云团与朱砂印章定论",
-      "styleDoc": "styles/guofeng/STYLE.md",
+      "engineDir": "template/src/styles/guofeng",
       "poster": "posters/guofeng.jpg",
       "posterExists": true,
       "implemented": true
@@ -148,7 +148,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音",
-      "styleDoc": "styles/shadow-puppet/STYLE.md",
+      "engineDir": "template/src/styles/shadow-puppet",
       "poster": "posters/shadow-puppet.jpg",
       "posterExists": true,
       "implemented": true
@@ -168,7 +168,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "倾斜分镜撕裂、高对比撞色、粗黑速度线网点、立体拟声词砸屏与瞬间反色冻结特写",
-      "styleDoc": "styles/jojo/STYLE.md",
+      "engineDir": "template/src/styles/jojo",
       "poster": "posters/jojo.jpg",
       "posterExists": true,
       "implemented": true
@@ -189,7 +189,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "16-bit 整数近邻缩放点阵、RPG 对话框、血条装备栏、战术走格寻路与 Chiptune 音效",
-      "styleDoc": "styles/pixel-rpg/STYLE.md",
+      "engineDir": "template/src/styles/pixel-rpg",
       "poster": "posters/pixel-rpg.jpg",
       "posterExists": true,
       "implemented": true
@@ -213,7 +213,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "手绘描边赛璐璐动画、十二法则挤压拉伸预备过冲、12fps 沸腾抖线与宏观微观缩放",
-      "styleDoc": "styles/cel-cartoon/STYLE.md",
+      "engineDir": "template/src/styles/cel-cartoon",
       "poster": "posters/cel-cartoon.jpg",
       "posterExists": true,
       "implemented": true
@@ -232,7 +232,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "字就是演员：米白黑朱红三色硬切推页，静态节拍卡点砸入、穿字母内孔与色带推屏",
-      "styleDoc": "styles/kinetic-type/STYLE.md",
+      "engineDir": "template/src/styles/kinetic-type",
       "poster": "posters/kinetic-type.jpg",
       "posterExists": true,
       "implemented": true
@@ -256,7 +256,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "方格制图纸单线生长、机械绘图仪步进轨迹、荧光笔透明批注与精密引线尺寸标注",
-      "styleDoc": "styles/sketch-plotter/STYLE.md",
+      "engineDir": "template/src/styles/sketch-plotter",
       "poster": "posters/sketch-plotter.jpg",
       "posterExists": true,
       "implemented": true
@@ -279,7 +279,7 @@
       "requires3D": true,
       "supportsBlender": false,
       "summary": "Remotion + Three.js 精密 3D 剖视与轴向爆炸分解，游标卡尺读数、局部透视高光与工程引线",
-      "styleDoc": "styles/anatomy/STYLE.md",
+      "engineDir": "template/src/styles/anatomy",
       "poster": "posters/anatomy.jpg",
       "posterExists": true,
       "implemented": true
@@ -303,7 +303,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "极净深空画布上的坐标网格形变、公式项平滑迁移与向量场、波形和概率分布实时演化",
-      "styleDoc": "styles/math-field/STYLE.md",
+      "engineDir": "template/src/styles/math-field",
       "poster": "posters/math-field.jpg",
       "posterExists": true,
       "implemented": true
@@ -324,7 +324,7 @@
       "requires3D": true,
       "supportsBlender": true,
       "summary": "Remotion + Three.js 移轴景深微缩模型世界，磨砂粘土与柔和顶光，可选 Blender 写实底片",
-      "styleDoc": "styles/diorama/STYLE.md",
+      "engineDir": "template/src/styles/diorama",
       "poster": "posters/diorama.jpg",
       "posterExists": true,
       "implemented": true
@@ -355,7 +355,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤",
-      "styleDoc": "styles/glass-product/STYLE.md",
+      "engineDir": "template/src/styles/glass-product",
       "poster": "posters/glass-product.jpg",
       "posterExists": true,
       "implemented": true
@@ -377,7 +377,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑",
-      "styleDoc": "styles/noir-cinema/STYLE.md",
+      "engineDir": "template/src/styles/noir-cinema",
       "poster": "posters/noir-cinema.jpg",
       "posterExists": true,
       "implemented": true
@@ -401,7 +401,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "离线矢量分层晕渲历史地图、对数抛物线飞掠镜头、Minard 兵力流向箭、战线推移与兵棋碰撞推演",
-      "styleDoc": "styles/war-chronicle/STYLE.md",
+      "engineDir": "template/src/styles/war-chronicle",
       "poster": "posters/war-chronicle.jpg",
       "posterExists": true,
       "implemented": true
@@ -433,7 +433,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景",
-      "styleDoc": "styles/archival-parallax/STYLE.md",
+      "engineDir": "template/src/styles/archival-parallax",
       "poster": "posters/archival-parallax.jpg",
       "posterExists": true,
       "implemented": true
@@ -453,7 +453,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "暮色低多边形山脊与高反差背光人物剪影，暖金轮廓逆光边、景深火星光斑、分幕调色与诗意衬线时地戳",
-      "styleDoc": "styles/silhouette-cinema/STYLE.md",
+      "engineDir": "template/src/styles/silhouette-cinema",
       "poster": "posters/silhouette-cinema.jpg",
       "posterExists": true,
       "implemented": true
@@ -474,7 +474,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD",
-      "styleDoc": "styles/sci-fi-chronicle/STYLE.md",
+      "engineDir": "template/src/styles/sci-fi-chronicle",
       "poster": "posters/sci-fi-chronicle.jpg",
       "posterExists": true,
       "implemented": true
@@ -494,7 +494,7 @@
       "requires3D": false,
       "supportsBlender": false,
       "summary": "冷夜柔焦背景对比暖钨丝台灯光池，无线条二阶赛璐璐人物、倾斜证书手机实物拼贴与金色高亮字幕",
-      "styleDoc": "styles/storybook-life/STYLE.md",
+      "engineDir": "template/src/styles/storybook-life",
       "poster": "posters/storybook-life.jpg",
       "posterExists": true,
       "implemented": true

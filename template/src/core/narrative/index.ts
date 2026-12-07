@@ -38,6 +38,7 @@ export {
 } from './inkPv';
 export {
   evaluateShotTrack,
+  checkShotMotionCoverage,
   svgCameraTransform,
   parallaxOffset,
   type ShotScale,
@@ -45,6 +46,7 @@ export {
   type StoryShot,
   type CameraShakeSpec,
   type EvaluatedShot,
+  type ShotMotionCoverageResult,
 } from './staging';
 export {
   collectFootstepFrames,

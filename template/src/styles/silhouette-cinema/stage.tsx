@@ -17,6 +17,7 @@ export interface SilhouetteStageProps {
   readonly panX?: number;
   readonly camera?: CameraState;
   readonly showArmy?: boolean;
+  readonly nativeCoords?: boolean;
   readonly children?: React.ReactNode;
 }
 
@@ -36,10 +37,14 @@ export const SilhouetteStage: React.FC<SilhouetteStageProps> = ({
   panX = 0,
   camera,
   showArmy = true,
+  nativeCoords = false,
   children,
 }) => {
   const {frame, width, height} = useFilm();
   const portrait = height > width;
+  const usePortraitSlot = portrait && !nativeCoords;
+  const camW = portrait && nativeCoords ? 1080 : 1920;
+  const camH = portrait && nativeCoords ? 1920 : 1080;
   const mood = resolveActMood(frame, acts);
   const mistDrift = fbm1('sc-stage-mist', frame / 150, 2) * 34;
   const sunLift = fbm1('sc-stage-sun', frame / 180, 2) * 12;
@@ -92,10 +97,10 @@ export const SilhouetteStage: React.FC<SilhouetteStageProps> = ({
         <rect width={vbWidth} height={vbHeight} fill="url(#sc-stage-aura)" transform={`translate(0, ${sunLift})`} />
 
         <g
-          data-stage-fit={portrait ? 'portrait-fit' : 'landscape'}
-          transform={portrait ? 'translate(0, 520) scale(0.5625)' : undefined}
+          data-stage-fit={usePortraitSlot ? 'portrait-fit' : portrait ? 'portrait-native' : 'landscape'}
+          transform={usePortraitSlot ? 'translate(0, 520) scale(0.5625)' : undefined}
         >
-          <g transform={camera ? svgCameraTransform(camera, 1920, 1080) : undefined}>
+          <g transform={camera ? svgCameraTransform(camera, camW, camH) : undefined}>
             <g transform={`translate(${camShiftFar}, 0)`}>
               <path
                 d="M-360 640 L180 560 L340 605 L530 535 L710 610 L920 550 L1140 602 L1340 530 L1560 588 L1750 515 L2280 568 L2280 960 L-360 960 Z"

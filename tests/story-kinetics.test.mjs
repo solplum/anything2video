@@ -736,3 +736,26 @@ test('Phase 2 sci-fi-chronicle: CosmicStage portrait/camera fit, kinetic beam/sh
   );
   assert.ok(!settledBeam.includes('<line'), 'settled OrbitalBeamStrike must not emit residual permanent beam lines');
 });
+
+test('R4: checkShotMotionCoverage catches static >=36-frame shots and timeline gaps while passing moving shots', () => {
+  const ok = staging.checkShotMotionCoverage(
+    [
+      {id: 's1', fromFrame: 1, toFrame: 60, scale: 'wide', cx: 540, cy: 960, zoom: 1, motion: {kind: 'push', toZoom: 1.15}},
+      {id: 's2', fromFrame: 61, toFrame: 120, scale: 'medium', cx: 540, cy: 960, zoom: 1.15, motion: {kind: 'hold-drift', amp: 6}},
+    ],
+    120
+  );
+  assert.equal(ok.passed, true, ok.issues.join('\n'));
+
+  const badStatic = staging.checkShotMotionCoverage(
+    [
+      {id: 'static-1', fromFrame: 1, toFrame: 60, scale: 'wide', cx: 540, cy: 960, zoom: 1},
+      {id: 'zero-push', fromFrame: 61, toFrame: 120, scale: 'wide', cx: 540, cy: 960, zoom: 1, motion: {kind: 'push', toZoom: 1}},
+    ],
+    180
+  );
+  assert.equal(badStatic.passed, false);
+  assert.ok(badStatic.issues.some((m) => m.includes('static-1')));
+  assert.ok(badStatic.issues.some((m) => m.includes('zero-push')));
+  assert.ok(badStatic.issues.some((m) => m.includes('timeline tail')));
+});
