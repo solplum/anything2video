@@ -74,7 +74,67 @@ export function parseMusicSegments(manifestPath) {
   return {duckByNarration: raw.duckByNarration, segments, abs};
 }
 
-export function resolveMusicTrack(musicSpec, script, bgmDir = BGM_DIR) {
+export function resolveBeatScoreEntries(script, timeline, bgmDir = BGM_DIR, runDir = REPO_ROOT) {
+  const tlBeats = Array.isArray(timeline?.beats) ? timeline.beats : [];
+  const scBeats = Array.isArray(script?.beats) ? script.beats : [];
+  if (!tlBeats.length || tlBeats.length !== scBeats.length) {
+    throw new Error('beat-segments requires matching script.beats and timeline.beats');
+  }
+  const fps = timeline.fps || 30;
+  let fallbackTrack = `bgm:${script?.mood || 'knowledge'}`;
+  return scBeats.map((scBeat, idx) => {
+    const tlBeat = tlBeats[idx];
+    const cue = scBeat.score ?? {track: fallbackTrack};
+    fallbackTrack = cue.track;
+    const rawTrack = String(cue.track).trim();
+    const fromSec = (tlBeat.from - 1) / fps;
+    const toSec = tlBeat.to / fps;
+    const crossfadeSec = cue.crossfadeSec ?? 0.6;
+    const sourceStartSec = cue.sourceStartSec ?? 0;
+    const gainDb = cue.gainDb;
+    if (rawTrack.startsWith('synth:')) {
+      const era = rawTrack.slice(6).trim();
+      if (!era) throw new Error(`Beat ${scBeat.id}: synth: track requires an era preset`);
+      return {
+        beatId: scBeat.id,
+        kind: 'synth',
+        track: rawTrack,
+        era,
+        fromSec,
+        toSec,
+        crossfadeSec,
+        sourceStartSec,
+        ...(gainDb !== undefined && {gainDb}),
+      };
+    }
+    let resolvedPath;
+    if (rawTrack.startsWith('bgm:')) {
+      const ref = rawTrack.slice(4).trim();
+      const mapped = Object.hasOwn(MOOD_TO_BGM, ref) ? MOOD_TO_BGM[ref] : ref;
+      if (mapped.startsWith('wx-')) throw new Error(`Unlicensed wx-* track blocked: ${mapped}`);
+      resolvedPath = path.join(bgmDir, mapped);
+    } else {
+      const fromRun = path.resolve(runDir, rawTrack);
+      resolvedPath = fs.existsSync(fromRun) ? fromRun : path.resolve(REPO_ROOT, rawTrack);
+    }
+    if (!fs.existsSync(resolvedPath)) {
+      throw new Error(`Beat ${scBeat.id} music track not found: ${resolvedPath}`);
+    }
+    return {
+      beatId: scBeat.id,
+      kind: 'file',
+      track: rawTrack,
+      path: resolvedPath,
+      fromSec,
+      toSec,
+      crossfadeSec,
+      sourceStartSec,
+      ...(gainDb !== undefined && {gainDb}),
+    };
+  });
+}
+
+export function resolveMusicTrack(musicSpec, script, bgmDir = BGM_DIR, timeline = null, runDir = REPO_ROOT) {
   if (!musicSpec || musicSpec.mode === 'none') {
     return {mode: 'none', path: null, key: 'none'};
   }
@@ -100,6 +160,16 @@ export function resolveMusicTrack(musicSpec, script, bgmDir = BGM_DIR) {
       duckByNarration,
       segments,
       key: `segments-${sha256(abs).slice(0, 8)}`,
+    };
+  }
+  if (musicSpec.mode === 'beat-segments') {
+    if (!timeline) return {mode: 'beat-segments', path: null, segments: [], key: 'beat-segments'};
+    const segments = resolveBeatScoreEntries(script, timeline, bgmDir, runDir);
+    return {
+      mode: 'beat-segments',
+      path: null,
+      segments,
+      key: `beat-segments-${sha256(JSON.stringify(segments)).slice(0, 8)}`,
     };
   }
   throw new Error(`Invalid music mode: ${musicSpec.mode}`);
@@ -190,7 +260,7 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
   );
   const foleyMeta = JSON.parse(fs.readFileSync(foleyMetaPath, 'utf8'));
 
-  const musicSpec = resolveMusicTrack(film.music, script);
+  const musicSpec = resolveMusicTrack(film.music, script, BGM_DIR, timeline, runDir);
   let effectiveTts = film.tts;
   const voiceMetaPath = path.join(runDir, 'voice.meta.json');
   if (fs.existsSync(voiceMetaPath)) {
@@ -212,7 +282,120 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
   let bgm = musicSpec.path;
   let bgmSha256 = null;
   let segExecPaths = null;
-  if (musicSpec.mode === 'segments') {
+  let scoreSegmentsMeta = null;
+  if (musicSpec.mode === 'beat-segments') {
+    const archive = workDir === inputDir ? path.join(workDir, 'source', 'mix-input') : null;
+    if (archive) fs.mkdirSync(archive, {recursive: true});
+    const allSynth = musicSpec.segments.every((s) => s.kind === 'synth');
+    const scoreSynthPy = path.join(REPO_ROOT, 'scripts/score_synth.py');
+    if (allSynth) {
+      const specData = {
+        segments: musicSpec.segments.map((s) => ({
+          beatId: s.beatId,
+          track: s.track,
+          fromSec: s.fromSec,
+          toSec: s.toSec,
+          crossfadeSec: s.crossfadeSec,
+          gainDb: s.gainDb ?? (hasNarration ? -19 : 0),
+        })),
+      };
+      const specPath = path.join(workDir, 'score_spec.json');
+      const synthWav = path.join(workDir, 'score_bgm.wav');
+      const synthMetaPath = path.join(workDir, 'score.meta.json');
+      fs.writeFileSync(specPath, JSON.stringify(specData, null, 2) + '\n');
+      if (archive) {
+        fs.copyFileSync(specPath, path.join(archive, 'score_spec.json'));
+      }
+      execFileSync(
+        pyBin,
+        [
+          scoreSynthPy,
+          '--spec',
+          specPath,
+          '--frames',
+          String(timeline.totalFrames),
+          '--fps',
+          String(timeline.fps),
+          '--out',
+          synthWav,
+          '--meta',
+          synthMetaPath,
+        ],
+        {stdio: 'inherit'}
+      );
+      const synthMeta = JSON.parse(fs.readFileSync(synthMetaPath, 'utf8'));
+      scoreSegmentsMeta = synthMeta.segments;
+      bgm = synthWav;
+      bgmSha256 = sha256(JSON.stringify([specData, fileDigest(scoreSynthPy), synthMeta.sha256]));
+    } else {
+      const resolvedSegs = musicSpec.segments.map((seg, idx) => {
+        if (seg.kind === 'synth') {
+          const singleSpec = path.join(workDir, `score_seg_${idx}.json`);
+          const segWav = path.join(workDir, `score_seg_${idx}.wav`);
+          fs.writeFileSync(
+            singleSpec,
+            JSON.stringify({
+              segments: [{beatId: seg.beatId, track: seg.track, fromSec: 0, toSec: durNum, crossfadeSec: 0, gainDb: 0}],
+            })
+          );
+          execFileSync(
+            pyBin,
+            [scoreSynthPy, '--spec', singleSpec, '--frames', String(timeline.totalFrames), '--fps', String(timeline.fps), '--out', segWav],
+            {stdio: 'pipe'}
+          );
+          return {...seg, execPath: segWav, digest: fileDigest(segWav)};
+        }
+        let execPath = seg.path;
+        if (archive) {
+          execPath = path.join(archive, `${idx}-${path.basename(seg.path)}`);
+          fs.copyFileSync(seg.path, execPath, fs.constants.COPYFILE_FICLONE);
+        }
+        return {...seg, execPath, digest: fileDigest(execPath)};
+      });
+      const overlaps = resolvedSegs.map((seg, idx) => {
+        const half = seg.crossfadeSec * 0.5;
+        const start = idx > 0 ? Math.max(0, seg.fromSec - half) : seg.fromSec;
+        const end = idx + 1 < resolvedSegs.length ? Math.min(durNum, seg.toSec + half) : seg.toSec;
+        return {
+          ...seg,
+          mixFromSec: start,
+          mixToSec: end,
+          fadeInSec: idx > 0 ? Math.min(seg.crossfadeSec, end - start) : 0.25,
+          fadeOutSec: idx + 1 < resolvedSegs.length ? Math.min(seg.crossfadeSec, end - start) : 1.0,
+        };
+      });
+      segExecPaths = overlaps.map((s) => s.execPath);
+      musicSpec.segments = overlaps.map((s) => ({
+        path: s.execPath,
+        fromSec: s.mixFromSec,
+        toSec: s.mixToSec,
+        sourceStartSec: s.sourceStartSec,
+        fadeInSec: s.fadeInSec,
+        fadeOutSec: s.fadeOutSec,
+        ...(s.gainDb !== undefined && {gainDb: s.gainDb}),
+      }));
+      scoreSegmentsMeta = overlaps.map((s) => ({
+        beatId: s.beatId,
+        track: s.track,
+        fromSec: Number(s.fromSec.toFixed(3)),
+        toSec: Number(s.toSec.toFixed(3)),
+      }));
+      bgmSha256 = sha256(
+        JSON.stringify(
+          overlaps.map((s) => ({
+            beatId: s.beatId,
+            track: s.track,
+            digest: s.digest,
+            fromSec: s.fromSec,
+            toSec: s.toSec,
+            crossfadeSec: s.crossfadeSec,
+            sourceStartSec: s.sourceStartSec,
+            gainDb: s.gainDb ?? null,
+          }))
+        )
+      );
+    }
+  } else if (musicSpec.mode === 'segments') {
     const archive = workDir === inputDir ? path.join(workDir, 'source', 'mix-input') : null;
     const manifestName = path.basename(bgm);
     const copiedByOrig = new Map();
@@ -301,7 +484,7 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
       ],
       {stdio: 'pipe'}
     );
-  } else if (musicSpec.mode === 'segments') {
+  } else if (musicSpec.mode === 'segments' || (musicSpec.mode === 'beat-segments' && segExecPaths)) {
     for (const [idx, seg] of musicSpec.segments.entries()) {
       if (seg.fromSec >= durNum) {
         throw new Error(`Music segment #${idx} starts at ${seg.fromSec}s >= film duration ${durNum.toFixed(3)}s`);
@@ -367,17 +550,24 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
     );
   } else {
     const fadeOutStart = Math.max(0.5, durNum - 2.5).toFixed(3);
+    const usePreFaded = musicSpec.mode === 'beat-segments' && !segExecPaths;
+    const bgmIn = usePreFaded
+      ? `[2:a]aresample=48000,atrim=0:${dur},asetpts=PTS-STARTPTS[bgm_base]`
+      : `[2:a]aresample=48000,atrim=0:${dur},asetpts=PTS-STARTPTS,afade=t=in:st=0:d=1.5,afade=t=out:st=${fadeOutStart}:d=2.5[bgm_base]`;
+    const bgmInDucked = usePreFaded
+      ? `[2:a]aresample=48000,atrim=0:${dur},asetpts=PTS-STARTPTS[bgm_base]`
+      : `[2:a]aresample=48000,atrim=0:${dur},asetpts=PTS-STARTPTS,volume=-19dB,afade=t=in:st=0:d=1.5,afade=t=out:st=${fadeOutStart}:d=2.5[bgm_base]`;
     const filter = !hasNarration
       ? [
           `[1:a]aresample=48000,volume=0.85[fol]`,
-          `[2:a]aresample=48000,atrim=0:${dur},asetpts=PTS-STARTPTS,afade=t=in:st=0:d=1.5,afade=t=out:st=${fadeOutStart}:d=2.5[bgm_base]`,
+          bgmIn,
           `[fol][bgm_base]amix=inputs=2:duration=first:normalize=0[out]`,
         ].join(';')
       : [
           `[0:a]aresample=48000,pan=stereo|c0=c0|c1=c1[nar_raw]`,
           `[nar_raw]asplit=2[nar][nar_sc]`,
           `[1:a]aresample=48000,volume=0.85[fol]`,
-          `[2:a]aresample=48000,atrim=0:${dur},asetpts=PTS-STARTPTS,volume=-19dB,afade=t=in:st=0:d=1.5,afade=t=out:st=${fadeOutStart}:d=2.5[bgm_base]`,
+          bgmInDucked,
           `[bgm_base][nar_sc]sidechaincompress=threshold=0.015:ratio=3:attack=50:release=1400[bgm_duck]`,
           `[nar][fol][bgm_duck]amix=inputs=3:duration=first:normalize=0[out]`,
         ].join(';');
@@ -415,6 +605,7 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
   const mixMeta = {
     musicSpec,
     bgmSha256,
+    ...(scoreSegmentsMeta && {scoreSegments: scoreSegmentsMeta}),
     manifestEventCount: events.length,
     foleyEventCount: foleyMeta.renderedEvents,
     foleySha256: foleyMeta.sha256,

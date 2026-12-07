@@ -2,7 +2,7 @@
 
 给一个主题、小说桥段、网页、PDF 或代码仓库，可指定或由系统自动匹配一种物理视觉风格。AI Agent 会先查阅资料或梳理故事分幕，撰写脚本，再用 Remotion 为这部片单独编写画面代码，导出带旁白、拟音、配乐和字幕的 30 fps MP4 视频。
 
-v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全套包含 8 个视觉世界共 20 种风格，覆盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影、历史兵推与故事剧场。内置共享叙事底座（时空编年章、成长/对抗数值 HUD、剧情简报条、分幕情绪调色板）、3 个纯代码故事漫剧风格、3 项既有风格叙事扩展、按选题自动选角（`a2v cast` 或省略 `--style`），以及物理动效内核与 9 项成品自动验收门禁。
+v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全套包含 8 个视觉世界共 21 种风格，覆盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影、历史兵推、策展展廊（`epoch-gallery`）与故事剧场。内置声明式 `StyleContract`（按风格原生媒介契约决定 `subtitleMode: 'band'|'none'` 全屏无字幕带、`narrationMode` 无旁白视觉节奏与 `scoreMode`）、共享叙事底座（时空编年章、成长/对抗数值 HUD、剧情简报条、分幕情绪调色板）、3 个纯代码故事漫剧风格、3 项既有风格叙事扩展、按选题自动选角（`a2v cast` 或省略 `--style`），以及物理动效内核与 9 项成品自动验收门禁。
 
 [风格展廊](samples/index.html) · [Skill 入口](SKILL.md) · [风格元数据](styles/catalog.json) · [Agent 指令](AGENTS.md) · `node scripts/a2v.mjs schema`
 
@@ -12,7 +12,7 @@ v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全�
 
 - **双引擎创作题材。** 既支持原理拆解、源码导读、历史兵推与产品演示，也支持人物传记、硬科幻推演、现实成长叙事与系统流网文漫剧。省略 `--style` 时由 `a2v cast` 自动识别题材选角并匹配画风。
 - **输入内容。** 最简只需一个主题。需要依据现成资料创作时，可显式导入网页 URL、PDF、Markdown、GitHub 仓库、本地代码目录、真实截图、AI 分层立绘（`--allow-ai-images`）或自带配音干声。
-- **视频规格与音频模式。** 默认输出 1920×1080 的 16:9 横屏、45 到 60 秒中文成片，也可切换 1080×1920 的 9:16 竖屏、2 到 5 分钟长片及多语言。配音支持免费 Edge TTS、云端配音、`--voice-file` 自带干声及 `--tts none` 静默字幕成片；背景音乐支持整曲自动适配与 `--music <segments.json>` 分段混音。
+- **视频规格与音频模式。** 默认输出 1920×1080 的 16:9 横屏、45 到 60 秒中文成片，也可切换 1080×1920 的 9:16 竖屏、2 到 5 分钟长片及多语言。配音支持免费 Edge TTS、云端配音、`--voice-file` 自带干声及 `--tts none`（静默字幕或按风格契约自动适配的无旁白全屏视觉叙事）；背景音乐支持整曲自动适配、`--music <segments.json>` 显式分段以及按节拍 `beat-segments`（`script.beats[*].score`，支持 `synth:<era>` 同动机分时代配乐、`bgm:<mood>` 与外部音轨）交叉淡化混音。
 - **交付内容。** 成片包含原生分辨率 30 fps MP4、外挂 `.srt` 字幕、脚本、封面海报和抽帧预览图。音频部分同时混合旁白、贴合动作的拟音（含故事转场、雷达、雨滴等拟音族），以及在说话时自动压低音量的背景音乐。
 
 ## 为什么比普通 AI 视频更靠谱
@@ -28,9 +28,9 @@ v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全�
 
 ## 开始体验
 
-### 1. 免 API Key，在 Remotion Studio 试看 20 套示范片
+### 1. 免 API Key，在 Remotion Studio 试看 21 套示范片
 
-此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 20 部自带音频的示范片。
+此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 21 部自带音频的示范片。
 
 ```bash
 npm ci --prefix template
@@ -59,7 +59,7 @@ node scripts/a2v.mjs doctor
 若需要命令行分步制作、输出 9:16 竖屏或长片、导入 PDF 与 GitHub 仓库或接入可选扩展，可运行 `node scripts/a2v.mjs doctor` 与 `node scripts/a2v.mjs <cmd> --help` 查看完整选项。
 
 <!-- style-catalog:start -->
-## 8 个视觉世界 · 20 种风格
+## 8 个视觉世界 · 21 种风格
 
 ### 手造物理介质（3 个）
 
@@ -106,12 +106,13 @@ node scripts/a2v.mjs doctor
 | <img src="samples/posters/glass-product.jpg" width="260" alt="产品实演 预览"> | **产品实演** | 光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤 | `glass-product` | [index.ts](template/src/styles/glass-product/index.ts) |
 | <img src="samples/posters/noir-cinema.jpg" width="260" alt="胶片电影 预览"> | **胶片电影** | 高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑 | `noir-cinema` | [index.ts](template/src/styles/noir-cinema/index.ts) |
 
-### 历史与地缘叙事（2 个）
+### 历史与地缘叙事（3 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
 | <img src="samples/posters/war-chronicle.jpg" width="260" alt="史图兵推 预览"> | **史图兵推** | 离线矢量分层晕渲历史地图、对数抛物线飞掠镜头、Minard 兵力流向箭、战线推移与兵棋碰撞推演 | `war-chronicle` | [index.ts](template/src/styles/war-chronicle/index.ts) |
 | <img src="samples/posters/archival-parallax.jpg" width="260" alt="史画视差 预览"> | **史画视差** | 2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景 | `archival-parallax` | [index.ts](template/src/styles/archival-parallax/index.ts) |
+| <img src="samples/posters/epoch-gallery.jpg" width="260" alt="策展展廊 预览"> | **策展展廊** | 博物馆连续展墙与跨时代门户长卷，主角过框实时变换媒介画风，位置触发环境互动与分时代配器变奏，终章总览墙拉远反转 | `epoch-gallery` | [index.ts](template/src/styles/epoch-gallery/index.ts) |
 
 ### 故事剧场与漫剧叙事（3 个）
 

@@ -5,6 +5,7 @@ import {castStyle} from './cast.mjs';
 import {spawnCommand} from './ffmpeg.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
+import {NARRATION_MODES, SUBTITLE_MODES, resolveFilmContract} from './contract.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
 import {parseMusicSegments} from './music.mjs';
 
@@ -18,30 +19,41 @@ export function argumentValue(argv, i) {
 }
 
 export function parseInitArgs(argv) {
-  const args = {music: 'auto', aspect: '16:9', duration: 'standard', lang: 'auto', tts: 'auto',
+  const args = {music: null, aspect: '16:9', duration: 'standard', lang: 'auto', tts: null,
+    subtitleMode: null, narrationMode: null, noSubtitles: false,
     voiceFile: null, allowRealAssets: false, assetsDir: null, allowAiImages: false,
     imageProvider: null, storyboard: false, engine: 'remotion'};
   const values = {
     '--topic': 'topic', '--style': 'style', '--content': 'content', '--music': 'music', '--out': 'out',
     '--slug': 'slug', '--aspect': 'aspect', '--duration': 'duration', '--lang': 'lang', '--tts': 'tts',
+    '--subtitle-mode': 'subtitleMode', '--narration-mode': 'narrationMode',
     '--voice-file': 'voiceFile', '--assets-dir': 'assetsDir', '--image-provider': 'imageProvider', '--engine': 'engine',
   };
-  const switches = {'--allow-real-assets': 'allowRealAssets', '--allow-ai-images': 'allowAiImages', '--storyboard': 'storyboard'};
-  let explicitTts = false;
+  const switches = {
+    '--allow-real-assets': 'allowRealAssets',
+    '--allow-ai-images': 'allowAiImages',
+    '--storyboard': 'storyboard',
+    '--no-subtitles': 'noSubtitles',
+  };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (Object.hasOwn(switches, flag)) {
       args[switches[flag]] = true;
     } else if (Object.hasOwn(values, flag)) {
       args[values[flag]] = argumentValue(argv, i++);
-      if (flag === '--tts') explicitTts = true;
     } else throw new Error(`Unknown flag for init: ${flag}`);
   }
   if (!args.topic || !args.topic.trim()) throw new Error('--topic is required');
   args.topic = args.topic.trim();
   getAspectSpec(args.aspect);
-  for (const [key, allowed] of [['duration', ['standard', 'long']], ['tts', TTS_ENGINES],
-    ['imageProvider', [null, ...IMAGE_PROVIDERS]], ['engine', ['remotion', 'blender']]]) {
+  for (const [key, allowed] of [
+    ['duration', ['standard', 'long']],
+    ['tts', [null, ...TTS_ENGINES]],
+    ['subtitleMode', [null, ...SUBTITLE_MODES]],
+    ['narrationMode', [null, ...NARRATION_MODES]],
+    ['imageProvider', [null, ...IMAGE_PROVIDERS]],
+    ['engine', ['remotion', 'blender']],
+  ]) {
     if (!allowed.includes(args[key])) throw new Error(`Invalid ${key} "${args[key]}"; expected ${allowed.filter(Boolean).join('|')}`);
   }
   if (args.lang !== 'auto') {
@@ -53,7 +65,7 @@ export function parseInitArgs(argv) {
     args.voiceFile = checkedPath(args.voiceFile);
     if (!fs.statSync(args.voiceFile, {throwIfNoEntry: false})?.isFile())
       throw new Error(`Voice file not found: ${args.voiceFile}`);
-    if (!explicitTts) args.tts = 'audio';
+    if (args.tts === null) args.tts = 'audio';
   }
   if (args.assetsDir !== null) {
     args.assetsDir = checkedPath(args.assetsDir);
@@ -80,6 +92,17 @@ export function parseInitArgs(argv) {
   if (!meta.implemented) {
     throw new Error(`Style "${args.style}" is not yet implemented (implemented styles only)`);
   }
+  const resolvedContract = resolveFilmContract(meta, {
+    subtitleMode: args.subtitleMode,
+    narrationMode: args.narrationMode,
+    noSubtitles: args.noSubtitles,
+    tts: args.tts,
+    voiceFile: args.voiceFile,
+    music: args.music,
+  });
+  args.tts = resolvedContract.tts;
+  args.music = resolvedContract.musicArg;
+  args.contract = resolvedContract.contract;
   args.slug = component(args.slug ?? topicSlug(args.topic), 'slug');
   return args;
 }
@@ -90,7 +113,9 @@ function ensureBlender() {
 }
 
 export function preflightMusicArg(musicArg) {
-  if (musicArg === 'auto' || musicArg === 'none') return {mode: musicArg, path: null};
+  if (musicArg === 'auto' || musicArg === 'none' || musicArg === 'beat-segments') {
+    return {mode: musicArg, path: null};
+  }
   const abs = path.resolve(musicArg);
   if (!fs.existsSync(abs)) {
     throw new Error(`Music file not found: ${abs}`);
@@ -144,6 +169,7 @@ export function runInit(argv) {
         }
       : {}),
     content: args.content ?? null,
+    contract: args.contract,
     music,
     aspect: args.aspect,
     duration: args.duration,

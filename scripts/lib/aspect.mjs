@@ -12,3 +12,18 @@ export function getAspectSpec(aspect = '16:9') {
   if (!Object.hasOwn(ASPECT_SPECS, aspect)) throw new Error(`Invalid aspect "${aspect}"; expected 16:9 or 9:16`);
   return ASPECT_SPECS[aspect];
 }
+
+export function getLayoutSpec(aspect = '16:9', subtitleMode = 'band') {
+  const base = getAspectSpec(aspect);
+  if (subtitleMode === 'band') return base;
+  if (subtitleMode === 'none' || subtitleMode === 'overlay') {
+    return Object.freeze({
+      ...base,
+      subtitleMode,
+      subtitleTop: base.height,
+      subtitleHeight: 0,
+      safeBottom: base.height,
+    });
+  }
+  throw new Error(`Invalid subtitleMode "${subtitleMode}"; expected band|overlay|none`);
+}

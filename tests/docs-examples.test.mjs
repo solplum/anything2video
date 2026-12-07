@@ -118,6 +118,7 @@ const expected = {
   'noir-cinema': [['intertitle'], 'noir_sting'],
   'war-chronicle': [['west-pass', 'east-ford'], 'horn_call'],
   'archival-parallax': [['gate-title', 'gate-detail'], 'parchment_turn'],
+  'epoch-gallery': [['gallery-card'], 'page_turn'],
   'silhouette-cinema': [['sc-stamp', 'sc-quote'], 'ember_whoosh'],
   'sci-fi-chronicle': [['sf-chap', 'sf-brief'], 'radar_ping'],
   'storybook-life': [['sb-date'], 'lamp_click'],

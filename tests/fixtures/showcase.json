@@ -186,6 +186,15 @@
     "audioSha256": "cea51ccba8243475ad642ac0428e77018b5a8d897dfb98e3342376c9cc7714fa",
     "eventsSha256": "8dc2d5d4b47c6f066d985cba8682c59edfbc7dc72bdaeee205331161ff3f86f8"
   },
+  "epoch-gallery": {
+    "title": "鹈鹕骑行艺术通史",
+    "frames": 1860,
+    "texts": 3,
+    "events": 12,
+    "inputsSha256": "f50095e78d803a850ac9c25f2037eaf38b23cc84c6e78c3aa0358a58ef8d4e23",
+    "audioSha256": "9ea8413ffd71e91b5f543e777ab07a1c4805d8c20f3739f8e7ee527d7e324555",
+    "eventsSha256": "64c4cdc217fce95f281c99f773f5d38d8c6acf4deff25d678bf826cb03f7f995"
+  },
   "silhouette-cinema": {
     "title": "关山尽处的微光",
     "frames": 1136,

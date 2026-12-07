@@ -1,3 +1,5 @@
+import type {SubtitleMode} from './contract';
+
 export type AspectRatio = '16:9' | '9:16';
 
 export interface AspectSpec {
@@ -52,4 +54,15 @@ export function aspectFromDimensions(width: number, height: number): AspectSpec 
   if (width === landscape.width && height === landscape.height) return landscape;
   if (width === portrait.width && height === portrait.height) return portrait;
   throw new Error(`Unsupported composition dimensions: ${width}×${height}`);
+}
+
+export function getLayoutSpec(aspect: AspectRatio = '16:9', subtitleMode: SubtitleMode = 'band'): AspectSpec {
+  const base = getAspectSpec(aspect);
+  if (subtitleMode === 'band') return base;
+  return Object.freeze({
+    ...base,
+    subtitleTop: base.height,
+    subtitleHeight: 0,
+    safeBottom: base.height,
+  });
 }

@@ -219,8 +219,8 @@ function Caption({text, theme, spec}: {text: string; theme: SubtitleTheme; spec:
 }
 
 export const Subtitles: React.FC<{theme: SubtitleTheme}> = ({theme}) => {
-  const {frame, time, noSubtitles, width, height} = useFilm();
-  if (noSubtitles) return null;
+  const {frame, time, noSubtitles, subtitleMode, width, height} = useFilm();
+  if (noSubtitles || subtitleMode === 'none') return null;
   const spec = aspectFromDimensions(width, height);
   const cue = time.cueAt(frame);
   return (

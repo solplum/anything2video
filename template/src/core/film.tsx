@@ -1,6 +1,8 @@
 import React, {createContext, useContext, useMemo} from 'react';
 import {Audio, Composition, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {aspectFromDimensions, getAspectSpec, type AspectRatio} from './aspect';
+import {aspectFromDimensions, getLayoutSpec, type AspectRatio} from './aspect';
+import {CLASSIC_STYLE_CONTRACT, resolveEffectiveSubtitleMode, type SubtitleMode} from './contract';
+import {STYLE_CONTRACTS} from './styleContracts';
 import {ManifestBuilder} from './manifest';
 import {collectHanziFromStrings, loadHanziChars} from './strokes';
 import {Fonts} from './text';
@@ -15,6 +17,7 @@ export interface FilmContextValue extends FilmProps {
   width: number;
   height: number;
   aspect: AspectRatio;
+  subtitleMode: SubtitleMode;
   safeBottom: number;
   time: TimeHelper;
   manifest: FilmManifest;
@@ -38,6 +41,8 @@ export interface BuildManifestContext {
   fps: number;
   width: number;
   height: number;
+  subtitleMode: SubtitleMode;
+  safeBottom: number;
   manifest: ManifestBuilder;
 }
 
@@ -65,7 +70,9 @@ export function defineFilm(options: DefineFilmOptions): {
   defaultProps: FilmProps;
 } {
   const {style, slug, defaultAspect, defaultScript, defaultTimeline, collectHanziChars, buildManifest, Component} = options;
-  const defaultSpec = getAspectSpec(defaultAspect);
+  const styleContract = STYLE_CONTRACTS[style] ?? CLASSIC_STYLE_CONTRACT;
+  const defaultSubtitleMode = options.defaultAspect ? styleContract.subtitleMode : styleContract.subtitleMode;
+  const defaultSpec = getLayoutSpec(defaultAspect, defaultSubtitleMode);
 
   const defaultProps = {
     style,
@@ -82,16 +89,21 @@ export function defineFilm(options: DefineFilmOptions): {
     const script = props.script === undefined ? defaultScript : props.script;
     const timeline = props.timeline === undefined ? defaultTimeline : props.timeline;
     const aspect = props.aspect ?? defaultAspect ?? '16:9';
-    const {width, height} = getAspectSpec(aspect);
+    const subtitleMode = resolveEffectiveSubtitleMode({
+      subtitleMode: props.subtitleMode,
+      contract: props.contract ?? styleContract,
+      noSubtitles: props.noSubtitles,
+    });
+    const {width, height, safeBottom} = getLayoutSpec(aspect, subtitleMode);
     const time = createTimeHelper(timeline);
     const builder = new ManifestBuilder();
-    buildManifest({script, timeline, time, fps: time.fps, width, height, manifest: builder});
+    buildManifest({script, timeline, time, fps: time.fps, width, height, subtitleMode, safeBottom, manifest: builder});
     const meta = {style, slug: resolvedSlug, durationInFrames: time.totalFrames, width, height};
     const additional = collectHanziChars?.({script, timeline, time, manifest: builder.declaredManifest(meta)}) ?? [];
     const hanziData = await loadHanziChars(collectHanziFromStrings([...builder.handwritingTexts, ...additional]));
     const manifest = builder.build(meta, hanziData);
     return {
-      ...props, style, slug: resolvedSlug, script, timeline, aspect, manifest, hanziData,
+      ...props, style, slug: resolvedSlug, script, timeline, aspect, subtitleMode, manifest, hanziData,
       audioSrc: props.audioSrc ?? defaultProps.audioSrc,
     };
   }
@@ -100,7 +112,13 @@ export function defineFilm(options: DefineFilmOptions): {
     const remotionFrame = useCurrentFrame();
     const frame = remotionFrame + 1;
     const {fps, width, height} = useVideoConfig();
-    const {aspect, safeBottom} = aspectFromDimensions(width, height);
+    const {aspect} = aspectFromDimensions(width, height);
+    const subtitleMode = resolveEffectiveSubtitleMode({
+      subtitleMode: props.subtitleMode,
+      contract: props.contract ?? styleContract,
+      noSubtitles: props.noSubtitles,
+    });
+    const {safeBottom} = getLayoutSpec(aspect, subtitleMode);
     const time = useMemo(() => createTimeHelper(props.timeline), [props.timeline]);
     const {manifest, hanziData} = props;
     if (!manifest || !hanziData) throw new Error('FilmView requires props from resolveProps() or calculateMetadata');
@@ -114,12 +132,13 @@ export function defineFilm(options: DefineFilmOptions): {
         width,
         height,
         aspect,
+        subtitleMode,
         safeBottom,
         time,
         manifest,
         hanziData,
       }),
-      [props, remotionFrame, frame, fps, width, height, aspect, safeBottom, time, manifest, hanziData]
+      [props, remotionFrame, frame, fps, width, height, aspect, subtitleMode, safeBottom, time, manifest, hanziData]
     );
 
     return (

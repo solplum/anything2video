@@ -17,6 +17,7 @@ export const VALID_STYLE_IDS = [
   'noir-cinema',
   'war-chronicle',
   'archival-parallax',
+  'epoch-gallery',
   'silhouette-cinema',
   'sci-fi-chronicle',
   'storybook-life',

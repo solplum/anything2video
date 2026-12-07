@@ -24,14 +24,14 @@ function studioAssets(t) {
   return requests;
 }
 
-test('all 20 catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
+test('all 21 catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
   studioAssets(t);
   const {Root} = loadTemplate('Root.tsx');
   const demos = Root({}).props.children.map((element) => element.type(element.props).props);
   const ids = loadCatalog()
     .styles.filter((s) => s.implemented)
     .map((s) => s.id);
-  assert.equal(new Set(demos.map((d) => d.id)).size, 20);
+  assert.equal(new Set(demos.map((d) => d.id)).size, 21);
   assert.deepEqual(
     demos.map((d) => d.id),
     ids
@@ -45,7 +45,9 @@ test('all 20 catalog roots resolve empty Studio props and standalone Film overri
     assert.equal(props.script.title, fixture.title);
     assert.equal(durationInFrames, fixture.frames);
     assert.equal(durationInFrames, props.timeline.totalFrames);
-    assert.equal(createTimeHelper(props.timeline).mark(fixture.mark), fixture.markFrame);
+    if (fixture.mark) {
+      assert.equal(createTimeHelper(props.timeline).mark(fixture.mark), fixture.markFrame);
+    }
     assert.equal(digest(JSON.stringify([props.script, props.timeline])), fixture.inputsSha256, id);
     assert.equal(props.audioSrc, `demo-audio/${id}.mp3`);
     assert.equal(demo.defaultProps.audioSrc, props.audioSrc);
@@ -57,18 +59,18 @@ test('all 20 catalog roots resolve empty Studio props and standalone Film overri
     const samples = pcm.length / 2;
     assert.ok(Math.abs(samples / 8000 - durationInFrames / 30) <= 1 / 30, id + ' audio duration');
     const speech = props.timeline.sentences[0];
-    const start = Math.floor(((speech.from - 1) / 30) * 8000);
-    const end = Math.floor((speech.to / 30) * 8000);
+    const start = speech ? Math.floor(((speech.from - 1) / 30) * 8000) : Math.floor(0.5 * 8000);
+    const end = speech ? Math.floor((speech.to / 30) * 8000) : Math.floor((durationInFrames / 30 - 0.5) * 8000);
     let energy = 0;
     for (let i = start; i < end; i++) energy += (pcm.readInt16LE(i * 2) / 32768) ** 2;
-    assert.ok(Math.sqrt(energy / (end - start)) > 0.01, id + ' first sentence is silent');
+    assert.ok(Math.sqrt(energy / (end - start)) > 0.01, id + ' audio track is silent');
     assert.equal(props.manifest.slug, props.slug);
     assert.equal(props.manifest.style, id);
     assert.equal(props.manifest.durationInFrames, durationInFrames);
     validateEvents(props.manifest.events, durationInFrames);
     assert.equal(props.manifest.events.length, fixture.events, id);
     assert.equal(digest(JSON.stringify(props.manifest.events)), fixture.eventsSha256, id + ' mix event list');
-    const read = checkReadability(props.manifest.texts, 30, durationInFrames);
+    const read = checkReadability(props.manifest.texts, 30, durationInFrames, '16:9', {subtitleMode: props.subtitleMode});
     assert.deepEqual(read.violations, [], id);
     assert.equal(read.count, fixture.texts, id);
 
@@ -211,7 +213,7 @@ test('chalk keeps settled lettering on the visible board for the entire reading 
   }
 });
 
-test('Chromium registers and selects all 20 aggregate compositions with the Studio public directory', async (t) => {
+test('Chromium registers and selects all 21 aggregate compositions with the Studio public directory', async (t) => {
   const {resolveBrowserExecutable} = await import('../scripts/lib/remotion-host.mjs');
   const browserExecutable = await resolveBrowserExecutable();
   const renderer = templateRequire('@remotion/renderer');
@@ -228,7 +230,7 @@ test('Chromium registers and selects all 20 aggregate compositions with the Stud
   });
   t.after(() => fs.rmSync(serveUrl, {recursive: true, force: true}));
   const all = await renderer.getCompositions(serveUrl, {inputProps: {}, puppeteerInstance: browser, browserExecutable, chromiumOptions});
-  assert.equal(new Set(all.map(({id}) => id)).size, 20);
+  assert.equal(new Set(all.map(({id}) => id)).size, 21);
   for (const composition of all) {
     const {id, props, durationInFrames} = composition;
     assert.equal(id, props.style);

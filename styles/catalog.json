@@ -311,6 +311,29 @@
       "demoDir": "template/src/demos/archival-parallax"
     },
     {
+      "id": "epoch-gallery",
+      "name": "策展展廊",
+      "family": "history-geo",
+      "implemented": true,
+      "requires3D": false,
+      "summary": "博物馆连续展墙与跨时代门户长卷，主角过框实时变换媒介画风，位置触发环境互动与分时代配器变奏，终章总览墙拉远反转",
+      "aliases": ["策展展廊", "跨代长卷", "演变史长廊", "美术馆展廊", "艺术通史", "gallery", "epoch-gallery"],
+      "defaultMood": "epic",
+      "contract": {
+        "subtitleMode": "none",
+        "narrationMode": "visual-only",
+        "defaultTts": "none",
+        "defaultMusicMode": "beat-segments",
+        "supportedSubtitleModes": ["none", "band"],
+        "supportedNarrationModes": ["visual-only", "silent-cards", "spoken"]
+      },
+      "poster": "posters/epoch-gallery.jpg",
+      "styleDoc": "styles/epoch-gallery/STYLE.md",
+      "demoDoc": "styles/epoch-gallery/DEMO.md",
+      "engineDir": "template/src/styles/epoch-gallery",
+      "demoDir": "template/src/demos/epoch-gallery"
+    },
+    {
       "id": "silhouette-cinema",
       "name": "光影剪影剧场",
       "family": "story-drama",

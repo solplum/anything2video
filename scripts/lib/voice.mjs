@@ -1,7 +1,8 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, sha256} from './catalog.mjs';
+import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, getStyleMeta, sha256} from './catalog.mjs';
+import {filmContractFromConfig} from './contract.mjs';
 import {loadValidatedScript, spokenChunks} from './check-script.mjs';
 import {checkedPath, copyDirRecursive, fileDigest, readJson, writeJson} from './files.mjs';
 import {assertOwner, withRunStage} from './run-state.mjs';
@@ -56,7 +57,16 @@ export function voiceIdentity(beats, env = process.env, options = {}) {
   if (settings.TTS_ENGINE === 'audio' && fs.existsSync(aligner))
     revision.push(fileDigest(aligner));
   const sig = sha256(
-    JSON.stringify({beats: beats.map(({id, intent, narration}) => ({id, intent, narration})), settings, revision})
+    JSON.stringify({
+      beats: beats.map(({id, intent, narration, durationSec}) => ({
+        id,
+        intent,
+        narration,
+        ...(durationSec !== undefined && {durationSec}),
+      })),
+      settings,
+      revision,
+    })
   );
   return {sig, settings};
 }
@@ -163,7 +173,9 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
     ...(args.voiceFile !== undefined && {voiceFile}),
     ...(args.beatAlign !== undefined && {beatAlign: args.beatAlign}),
   };
-  const tts = resolveTts(args.tts ?? film.tts, voiceFile);
+  const contract = filmContractFromConfig(film, getStyleMeta(film.style));
+  const configuredTts = args.tts ?? film.tts ?? (contract.narrationMode === 'spoken' ? 'auto' : 'none');
+  const tts = resolveTts(configuredTts, voiceFile);
   if (tts === 'audio' && (!voiceFile || !fs.statSync(voiceFile, {throwIfNoEntry: false})?.isFile()))
     throw new Error('Audio TTS requires an existing --voice-file <path>');
   const musicMode = film.music?.mode ?? 'none';
@@ -323,14 +335,64 @@ function synthesizeSilentVoice({script, vp, settings}) {
   const beatGapFrames = 45;
   const tailFrames = 60;
   const sep = settings.lang === 'en' ? ' ' : '';
+  const hasExplicitDurations = script.beats.some((b) => Number.isFinite(b.durationSec));
   const sentences = [];
   const beatRanges = [];
-  let cursor = 1 + leadFrames;
+  let cursor = hasExplicitDurations ? 1 : 1 + leadFrames;
   let sentenceCounter = 0;
 
   for (const [bIdx, beat] of script.beats.entries()) {
-    if (bIdx > 0) cursor += beatGapFrames;
     const sentenceStartIdx = sentences.length;
+    if (Number.isFinite(beat.durationSec)) {
+      const beatFrames = Math.max(45, Math.round(beat.durationSec * fps));
+      const beatFrom = cursor;
+      const beatTo = beatFrom + beatFrames - 1;
+      const lines = Array.isArray(beat.narration) ? beat.narration : [];
+      if (lines.length > 0) {
+        const pad = Math.min(8, Math.floor(beatFrames * 0.1));
+        const usable = Math.max(1, beatFrames - pad * 2);
+        const slot = Math.max(1, Math.floor(usable / lines.length));
+        for (const [lIdx, line] of lines.entries()) {
+          const lineFrom = beatFrom + pad + lIdx * slot;
+          const lineTo = lIdx + 1 === lines.length ? beatTo - pad : Math.min(beatTo - pad, lineFrom + slot - 2);
+          const chunks = spokenChunks(line);
+          const subs = [];
+          const chunkSpan = Math.max(1, Math.floor((lineTo - lineFrom + 1) / Math.max(1, chunks.length)));
+          for (const [cIdx, chunk] of chunks.entries()) {
+            const subFrom = lineFrom + cIdx * chunkSpan;
+            const subTo = cIdx + 1 === chunks.length ? lineTo : Math.min(lineTo, subFrom + chunkSpan - 1);
+            const points = Array.from(chunk);
+            const durFrames = Math.max(1, subTo - subFrom + 1);
+            const chars = points.map((_, idx) =>
+              subFrom + Math.floor((idx * durFrames) / Math.max(1, points.length))
+            );
+            subs.push({from: subFrom, to: subTo, text: chunk, chars});
+          }
+          sentences.push({
+            id: `s${++sentenceCounter}`,
+            beatId: beat.id,
+            from: lineFrom,
+            to: lineTo,
+            text: chunks.join(sep),
+            subs,
+          });
+        }
+      }
+      beatRanges.push({
+        id: beat.id,
+        intent: beat.intent,
+        sentenceStartIdx,
+        sentenceCount: lines.length,
+        explicitFrom: beatFrom,
+        explicitTo: beatTo,
+        firstFrom: beatFrom,
+        lastTo: beatTo,
+      });
+      cursor = beatTo + 1;
+      continue;
+    }
+
+    if (bIdx > 0) cursor += beatGapFrames;
     const beatFirstLineFrom = cursor;
     for (const [lIdx, line] of beat.narration.entries()) {
       if (lIdx > 0) cursor += lineGapFrames;
@@ -377,12 +439,12 @@ function synthesizeSilentVoice({script, vp, settings}) {
     });
   }
 
-  const totalFrames = cursor + tailFrames - 1;
+  const totalFrames = hasExplicitDurations ? cursor - 1 : cursor + tailFrames - 1;
   const beats = beatRanges.map((entry, idx) => {
-    const from = idx === 0 ? 1 : Math.floor((beatRanges[idx - 1].lastTo + entry.firstFrom) / 2) + 1;
-    const to = idx + 1 === beatRanges.length
+    const from = entry.explicitFrom ?? (idx === 0 ? 1 : Math.floor((beatRanges[idx - 1].lastTo + entry.firstFrom) / 2) + 1);
+    const to = entry.explicitTo ?? (idx + 1 === beatRanges.length
       ? totalFrames
-      : Math.floor((entry.lastTo + beatRanges[idx + 1].firstFrom) / 2);
+      : Math.floor((entry.lastTo + beatRanges[idx + 1].firstFrom) / 2));
     return {
       id: entry.id,
       intent: entry.intent,

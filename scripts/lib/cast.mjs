@@ -207,6 +207,18 @@ export const CAST_PROFILES = {
     motionSignature: 'C1 连续多平面 Hermite 视差穿行 + 手持展灯微浮 + 物理木轴展卷与 SPRING.stamp 朱印',
     rationale: '用真实展柜视差与画内定格拆解承载名画考据、文物档案复原、历史现场细节与纪录片叙事。',
   },
+  'epoch-gallery': {
+    archetype: '博物馆跨代长卷展廊：统一展墙串联多个时代画框、过缝门户实时变装与分时代配器变奏',
+    baseScore: 41,
+    strongSignals: ['演变史', '发展史', '进化史', '通史', '百年变迁', '跨时代', '策展展廊', '美术馆', '展廊', '鹈鹕骑车', '艺术史', '媒介演变', 'epoch-gallery', 'gallery'],
+    mediumSignals: ['演变', '演化', '历程', '变迁', '时代对比', '代际', '从古至今', '编年'],
+    supportSignals: ['历史', '对比', '风格', '传统与现代', '巡展'],
+    antiSignals: ['api', 'cli', '除数', '微积分', '梯度下降', '涡扇'],
+    aspectBonus: {'16:9': 4, '9:16': 1},
+    moodAffinity: ['epic', 'calm'],
+    motionSignature: '跨画框 PortalWindow 实时形态转译 + 位置触发式环境微互动 + 4x2 全景总览墙拉远反转',
+    rationale: '最适合承载技术、文化、艺术或概念在数千年跨度下的连续演变史与跨时代并置对比。',
+  },
   'silhouette-cinema': {
     archetype: '光影剪影剧场：低多边形暮色山脊、背光热金轮廓边、景深余烬光斑与分幕情绪调色',
     baseScore: 40,

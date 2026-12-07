@@ -42,7 +42,7 @@ const COMMANDS = {
 
 const SUBCOMMAND_HELP = {
   cast: 'node scripts/a2v.mjs cast --topic "<topic>" [--content <input>] [--aspect 16:9|9:16] [--json]',
-  init: 'node scripts/a2v.mjs init --topic "<topic>" [--style <id|auto>] [--slug <slug>] [--out <dir>] [--aspect 16:9|9:16] [--duration standard|long] [--lang <tag>] [--tts auto|minimax|edge|openai|elevenlabs|audio|none] [--music auto|none|<file>] [--storyboard]',
+  init: 'node scripts/a2v.mjs init --topic "<topic>" [--style <id|auto>] [--slug <slug>] [--out <dir>] [--aspect 16:9|9:16] [--duration standard|long] [--lang <tag>] [--tts auto|minimax|edge|openai|elevenlabs|audio|none] [--subtitle-mode band|overlay|none] [--narration-mode spoken|silent-cards|visual-only] [--music auto|beat-segments|none|<file>] [--storyboard]',
   research: 'node scripts/a2v.mjs research --film <runDir> [--terms "a,b"] [--force]',
   ingest: 'node scripts/a2v.mjs ingest --film <runDir> --content <input> [--content <input2>] [--assets-dir <dir>]',
   assets: 'node scripts/a2v.mjs assets --film <runDir> [--add <file> --id <id> --license <lic>] | list --film <runDir>',
@@ -53,8 +53,8 @@ const SUBCOMMAND_HELP = {
   storyboard: 'node scripts/a2v.mjs storyboard --film <runDir> [--times <secList>] [--approve]',
   render: 'node scripts/a2v.mjs render --film <runDir> [--no-subtitles] [--beats B01,B02] [--approved]',
   'patch-beat': 'node scripts/a2v.mjs patch-beat --film <runDir> --beat <id> [--narration <txt>|--narration-file <path>] [--intent <txt>] [--visual <txt>] [--no-render]',
-  lint: 'node scripts/a2v.mjs lint [--repo] [--film <runDir>] [--no-typecheck] [--json]',
-  schema: 'node scripts/a2v.mjs schema [all|script|foley|styles|aspect|readability]',
+  lint: 'node scripts/a2v.mjs lint [--repo] [--film <runDir>] [--motion] [--no-typecheck] [--json]',
+  schema: 'node scripts/a2v.mjs schema [all|script|contracts|foley|styles|aspect|readability|motion]',
   check: 'node scripts/a2v.mjs check --film <runDir-or-film.json> [--richness-threshold <num>]',
   stills: 'node scripts/a2v.mjs stills --film <runDir> [--times 2,12,24] [--outdir <dir>] [--prefix <name>]',
 };

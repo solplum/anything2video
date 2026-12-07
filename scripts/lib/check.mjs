@@ -1,10 +1,11 @@
-import {getAspectSpec} from './aspect.mjs';
+import {getAspectSpec, getLayoutSpec} from './aspect.mjs';
 import {execFileSync} from 'node:child_process';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import {REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON} from './catalog.mjs';
+import {REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, getStyleMeta} from './catalog.mjs';
+import {filmContractFromConfig} from './contract.mjs';
 import {bundleAndSelect, scanSourceHygiene, selectBundle, verifySelection, remotionOptions} from './remotion-host.mjs';
 
 import {checkedPath, fileDigest, writeJson} from './files.mjs';
@@ -32,8 +33,9 @@ export function countTextChars(text) {
   return {cjk, other};
 }
 
-export function checkReadability(texts, fps = 30, durationInFrames = null, aspect = '16:9') {
-  const {width, safeBottom} = getAspectSpec(aspect);
+export function checkReadability(texts, fps = 30, durationInFrames = null, aspect = '16:9', opts = {}) {
+  const subtitleMode = opts?.subtitleMode ?? 'band';
+  const {width, safeBottom} = getLayoutSpec(aspect, subtitleMode);
   const violations = [];
   if (!Array.isArray(texts) || texts.length === 0) {
     return {passed: false, count: 0, violations: ['texts.json is empty (at least 1 non-subtitle text block required)']};
@@ -136,8 +138,9 @@ export function validateEvents(events, totalFrames) {
   }
 }
 
-export function measureRichness(mp4Path, threshold = RICHNESS_THRESHOLD, stripOutPath = null, aspect = '16:9') {
-  const spec = getAspectSpec(aspect);
+export function measureRichness(mp4Path, threshold = RICHNESS_THRESHOLD, stripOutPath = null, aspect = '16:9', opts = {}) {
+  const subtitleMode = opts?.subtitleMode ?? 'band';
+  const spec = getLayoutSpec(aspect, subtitleMode);
   const pyBin = VENV_PYTHON;
   const script = `
 import json, subprocess, sys
@@ -230,7 +233,8 @@ export function measureMotion(mp4Path, holds = [], aspect = '16:9', opts = {}) {
   const minActiveRatio = opts.minActiveRatio ?? MOTION_ACTIVE_RATIO;
   const maxDeadRunFrames = opts.maxDeadRunFrames ?? MOTION_DEAD_RUN_FRAMES;
   const blankStd = opts.blankStd ?? MOTION_BLANK_STD;
-  const spec = getAspectSpec(aspect);
+  const subtitleMode = opts.subtitleMode ?? 'band';
+  const spec = getLayoutSpec(aspect, subtitleMode);
   const portrait = spec.height > spec.width;
   const w = portrait ? 108 : 192;
   const h = portrait ? 192 : 108;
@@ -514,8 +518,10 @@ export async function runCheck(argv) {
 
 async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   const spec = getAspectSpec(film.aspect);
+  const contract = filmContractFromConfig(film, getStyleMeta(film.style));
   setPhase('provenance');
   const {meta: renderMeta, archive} = verifyProvenance(runDir, film);
+  const subtitleMode = renderMeta.renderProps?.subtitleMode ?? (renderMeta.renderProps?.noSubtitles ? 'none' : contract.subtitleMode);
   const timeline = JSON.parse(fs.readFileSync(path.join(runDir, 'timeline.json'), 'utf8'));
   const outBase = `${film.slug}-${film.style}`;
   const mp4Path = path.join(runDir, outBase + '.mp4');
@@ -583,20 +589,26 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
       `Delivered AAC outside loudness limits: ${levels.integrated} LUFS, linear peak ${levels.truePeakLinear}`
     );
   const fps = timeline.fps;
-  const narStart = (timeline.sentences[0].from - 1) / fps,
-    narEnd = timeline.sentences.at(-1).to / fps;
+  const hasSpokenInterval =
+    contract.narrationMode === 'spoken' && Array.isArray(timeline.sentences) && timeline.sentences.length > 0;
+  const narStart = hasSpokenInterval
+    ? (timeline.sentences[0].from - 1) / fps
+    : Math.min(0.5, expectedDur * 0.1);
+  const narEnd = hasSpokenInterval
+    ? timeline.sentences.at(-1).to / fps
+    : Math.max(narStart, expectedDur - 0.5);
   const {silBad, blkBad} = detectIntervals(mp4Path, narStart, narEnd, Number(aStream.sample_rate));
-  if (silBad.length) violations.push(`silence >2.5s inside narration: ${JSON.stringify(silBad)}`);
+  if (silBad.length) violations.push(`silence >2.5s inside audio track: ${JSON.stringify(silBad)}`);
   if (blkBad.length) violations.push(`black >0.5s detected: ${JSON.stringify(blkBad)}`);
 
   setPhase('readability');
   const texts = JSON.parse(fs.readFileSync(textsPath, 'utf8'));
-  const readRes = checkReadability(texts, fps, renderMeta.selection.durationInFrames, spec.aspect);
+  const readRes = checkReadability(texts, fps, renderMeta.selection.durationInFrames, spec.aspect, {subtitleMode});
   if (!readRes.passed) violations.push(...readRes.violations);
 
   setPhase('richness');
   const richnessStripPath = path.join(workDir, 'richness_strip.jpg');
-  const richRes = measureRichness(mp4Path, threshold, richnessStripPath, spec.aspect);
+  const richRes = measureRichness(mp4Path, threshold, richnessStripPath, spec.aspect, {subtitleMode});
   if (!richRes.passed) violations.push(...richRes.violations);
 
   setPhase('determinism');
@@ -632,7 +644,7 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   const holdsPath = path.join(runDir, 'holds.json');
   const holds = fs.existsSync(holdsPath) ? JSON.parse(fs.readFileSync(holdsPath, 'utf8')) : [];
   validateHolds(holds, timeline.totalFrames);
-  const motionRes = measureMotion(mp4Path, holds, spec.aspect);
+  const motionRes = measureMotion(mp4Path, holds, spec.aspect, {subtitleMode});
   if (!motionRes.passed) violations.push(...motionRes.violations);
 
   setPhase('contact');
@@ -670,6 +682,7 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
     slug: film.slug,
     style: film.style,
     topic: film.topic,
+    contract: {...contract, subtitleMode},
     video: {
       codec: vStream?.codec_name,
       width: vStream?.width,

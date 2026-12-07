@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {resolveFilmContext} from './catalog.mjs';
+import {getStyleMeta, resolveFilmContext} from './catalog.mjs';
+import {filmContractFromConfig} from './contract.mjs';
 import {readJson} from './files.mjs';
 
 const FORBIDDEN_META_RE = /(资料|来源|文献|维基)/;
@@ -59,6 +60,8 @@ export function validateScript(script, researchSources = [], options = {}) {
 
   const lang = narrationLanguage(script.beats, options.lang);
   const long = options.duration === 'long';
+  const narrationMode = options.contract?.narrationMode ?? 'spoken';
+  const isSpoken = narrationMode === 'spoken';
   const minBeats = long ? 5 : 3;
   const maxLine = lang === 'zh' ? 28 : 72;
   const [minChars, maxChars] = lang === 'zh' ? (long ? [550, 2000] : [200, 420]) : (long ? [1200, 4800] : [450, 1200]);
@@ -68,6 +71,7 @@ export function validateScript(script, researchSources = [], options = {}) {
   }
 
   let totalNarrationChars = 0;
+  let totalVisualSec = 0;
   const seenIds = new Set();
 
   script.beats.forEach((b, idx) => {
@@ -103,7 +107,9 @@ export function validateScript(script, researchSources = [], options = {}) {
       }
     }
 
-    if (!Array.isArray(b.narration) || b.narration.length === 0) {
+    if (!Array.isArray(b.narration)) {
+      errors.push(`${pfx}: narration must be an array of lines`);
+    } else if (isSpoken && b.narration.length === 0) {
       errors.push(`${pfx}: narration must be a non-empty array of lines`);
     } else {
       b.narration.forEach((line, li) => {
@@ -134,20 +140,72 @@ export function validateScript(script, researchSources = [], options = {}) {
       });
     }
 
+    if (b.durationSec !== undefined) {
+      if (typeof b.durationSec !== 'number' || !Number.isFinite(b.durationSec) || b.durationSec < 1.5 || b.durationSec > 45) {
+        errors.push(`${pfx}.durationSec: must be a finite number in 1.5..45`);
+      } else {
+        totalVisualSec += b.durationSec;
+      }
+    } else if (!isSpoken) {
+      if (!Array.isArray(b.narration) || b.narration.length === 0) {
+        errors.push(`${pfx}: non-spoken beat with empty narration requires durationSec`);
+      } else {
+        totalVisualSec += Math.max(2.5, b.narration.length * 2.2);
+      }
+    }
+
+    if (b.score !== undefined) {
+      if (!b.score || typeof b.score !== 'object' || Array.isArray(b.score)) {
+        errors.push(`${pfx}.score: must be an object`);
+      } else {
+        if (typeof b.score.track !== 'string' || !b.score.track.trim()) {
+          errors.push(`${pfx}.score.track: must be a non-empty string`);
+        }
+        if (b.score.gainDb !== undefined && (typeof b.score.gainDb !== 'number' || !Number.isFinite(b.score.gainDb))) {
+          errors.push(`${pfx}.score.gainDb: must be finite`);
+        }
+        if (
+          b.score.sourceStartSec !== undefined &&
+          (typeof b.score.sourceStartSec !== 'number' || !Number.isFinite(b.score.sourceStartSec) || b.score.sourceStartSec < 0)
+        ) {
+          errors.push(`${pfx}.score.sourceStartSec: must be >= 0`);
+        }
+        if (
+          b.score.crossfadeSec !== undefined &&
+          (typeof b.score.crossfadeSec !== 'number' || !Number.isFinite(b.score.crossfadeSec) || b.score.crossfadeSec < 0 || b.score.crossfadeSec > 5)
+        ) {
+          errors.push(`${pfx}.score.crossfadeSec: must be in 0..5`);
+        }
+      }
+    }
+
+    if (b.era !== undefined) {
+      if (!b.era || typeof b.era !== 'object' || Array.isArray(b.era) || typeof b.era.label !== 'string' || !b.era.label.trim()) {
+        errors.push(`${pfx}.era: must be an object with non-empty label`);
+      }
+    }
+
     const visMeta = typeof b.visual === 'string' ? b.visual.match(FORBIDDEN_META_RE) : null;
     if (visMeta) errors.push(`${pfx}.visual: forbidden meta word "${visMeta[0]}"`);
   });
 
-  if (totalNarrationChars < minChars || totalNarrationChars > maxChars) {
-    errors.push(`total narration length ${totalNarrationChars} chars must be within ${minChars}..${maxChars}`);
-  }
+  if (isSpoken) {
+    if (totalNarrationChars < minChars || totalNarrationChars > maxChars) {
+      errors.push(`total narration length ${totalNarrationChars} chars must be within ${minChars}..${maxChars}`);
+    }
 
-  const firstBeat = script.beats[0];
-  const firstLine = typeof firstBeat?.narration?.[0] === 'string' ? firstBeat.narration[0].trim() : '';
-  if (!firstLine) {
-    errors.push('beats[0] must have a non-empty opening hook line');
-  } else if (GENERIC_HOOK_RE.test(firstLine)) {
-    errors.push(`beats[0].narration[0] is a generic greeting instead of a hook: "${firstLine}"`);
+    const firstBeat = script.beats[0];
+    const firstLine = typeof firstBeat?.narration?.[0] === 'string' ? firstBeat.narration[0].trim() : '';
+    if (!firstLine) {
+      errors.push('beats[0] must have a non-empty opening hook line');
+    } else if (GENERIC_HOOK_RE.test(firstLine)) {
+      errors.push(`beats[0].narration[0] is a generic greeting instead of a hook: "${firstLine}"`);
+    }
+  } else {
+    const [minSec, maxSec] = long ? [60, 360] : [20, 120];
+    if (totalVisualSec < minSec || totalVisualSec > maxSec) {
+      errors.push(`total visual duration ${totalVisualSec.toFixed(1)}s must be within ${minSec}..${maxSec}s`);
+    }
   }
 
   return errors;
@@ -169,6 +227,9 @@ export function renderScriptMarkdown(script, research) {
   lines.push('## Beats', '');
   for (const b of script.beats) {
     lines.push(`### ${b.id} — ${b.intent}`);
+    if (b.durationSec !== undefined) lines.push(`- Duration: ${b.durationSec}s`);
+    if (b.era?.label) lines.push(`- Era: ${b.era.label}${b.era.year ? ` (${b.era.year})` : ''}`);
+    if (b.score?.track) lines.push(`- Score: ${b.score.track}`);
     if (b.sourceIds?.length) lines.push(`- Sources: ${b.sourceIds.join(', ')}`);
     lines.push(`- Visual: ${b.visual}`);
     for (const line of b.narration) lines.push(`- ${line}`);
@@ -208,7 +269,8 @@ export function loadValidatedScript(film, runDir, scriptOverride) {
       ? JSON.parse(fs.readFileSync(researchPath, 'utf8'))
       : {grounded: false, sources: []};
 
-  const errors = validateScript(script, research.sources ?? null, {lang: film?.lang, duration: film?.duration});
+  const contract = filmContractFromConfig(film, getStyleMeta(film.style));
+  const errors = validateScript(script, research.sources ?? null, {lang: film?.lang, duration: film?.duration, contract});
   if (errors.length > 0) {
     throw new Error(`Invalid script.json (${errors.length} error(s)):\n- ${errors.join('\n- ')}`);
   }

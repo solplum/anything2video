@@ -100,8 +100,10 @@ test('init persists v8 defaults and explicit unlocks, and validates every constr
   const base = ['--topic', 'Portrait fixture', '--style', 'cel-cartoon'];
   const options = parseInitArgs(base);
   assert.deepEqual(Object.fromEntries(Object.keys(options).filter((k) => !['topic', 'slug', 'style'].includes(k)).map((k) => [k, options[k]])), {
-    aspect: '16:9', duration: 'standard', lang: 'auto', tts: 'auto', allowRealAssets: false,
-    assetsDir: null, allowAiImages: false, imageProvider: null, storyboard: false, engine: 'remotion', voiceFile: null, music: 'auto',
+    aspect: '16:9', duration: 'standard', lang: 'auto', tts: 'auto', subtitleMode: null, narrationMode: null,
+    noSubtitles: false, contract: {subtitleMode: 'band', narrationMode: 'spoken', scoreMode: 'single'},
+    allowRealAssets: false, assetsDir: null, allowAiImages: false, imageProvider: null, storyboard: false,
+    engine: 'remotion', voiceFile: null, music: 'auto',
   });
   const slug = `v8-init-${randomUUID()}`;
   t.after(() => fs.rmSync(path.join(TEMPLATE_DIR, 'src/films', slug + '__cel-cartoon'), {recursive: true, force: true}));
@@ -161,16 +163,16 @@ test('catalog gallery publishes eight filterable worlds, Studio instructions and
   assert.deepEqual(buttons.filter((el) => el.attribs['aria-pressed'] === 'true'), [buttons[0]]);
   const expectedCounts = {
     handcraft: 3, eastern: 2, 'toon-game': 3, 'typo-retro': 2,
-    'engineering-3d': 3, 'real-cinema': 2, 'history-geo': 2, 'story-drama': 3,
+    'engineering-3d': 3, 'real-cinema': 2, 'history-geo': 3, 'story-drama': 3,
   };
   for (const world of worldFilters.slice(1)) {
     assert.equal($(`.card[data-world="${world}"]`).length, expectedCounts[world], world);
   }
   assert.match($('.studio').text(), /零密钥.*Studio/);
   assert.equal($('.studio code').text(), 'npm --prefix template run studio');
-  assert.equal($('.card').length, 20);
-  assert.equal($('.card img').length, 20);
-  assert.equal($('.card a').length, 20);
+  assert.equal($('.card').length, 21);
+  assert.equal($('.card img').length, 21);
+  assert.equal($('.card a').length, 21);
   assert.match($('.card').has('code:contains("paper-collage")').find('.aliases').text(), /\bprint\b/);
   const diorama = $('.card').has('a[href="../template/src/styles/diorama/index.ts"]');
   assert.match(diorama.find('.badges').text(), /3D.*Blender/);
@@ -195,7 +197,7 @@ test('catalog gallery publishes eight filterable worlds, Studio instructions and
     const {worldFilter} = selected.dataset;
     click({target: {closest: () => selected}});
     const visible = cards.filter((card) => !card.hidden);
-    const expectedCount = worldFilter === 'all' ? 20 : $(`.card[data-world="${worldFilter}"]`).length;
+    const expectedCount = worldFilter === 'all' ? 21 : $(`.card[data-world="${worldFilter}"]`).length;
     assert.equal(visible.length, expectedCount, worldFilter);
     assert.ok(visible.every((card) => worldFilter === 'all' || card.dataset.world === worldFilter));
     assert.deepEqual(filterButtons.filter((button) => button['aria-pressed'] === 'true'), [selected]);

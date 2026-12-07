@@ -93,8 +93,8 @@ export const NarrativeSubtitles: React.FC<NarrativeSubtitlesProps> = ({
   face = 'sans',
   fontSize,
 }) => {
-  const {frame, time, noSubtitles, width, height} = useFilm();
-  if (noSubtitles) return null;
+  const {frame, time, noSubtitles, subtitleMode, width, height} = useFilm();
+  if (noSubtitles || subtitleMode === 'none') return null;
   const spec = aspectFromDimensions(width, height);
   const cue = time.cueAt(frame);
   if (!cue) return null;

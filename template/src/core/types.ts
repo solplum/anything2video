@@ -1,4 +1,5 @@
 import type {AspectRatio} from './aspect';
+import type {BeatEra, BeatScoreCue, FilmContract, SubtitleMode} from './contract';
 import type {FoleyType} from './foleyTypes';
 
 export type {AspectRatio} from './aspect';
@@ -54,6 +55,9 @@ export interface ScriptBeat {
   narration: string[];
   sourceIds: string[];
   visual: string;
+  durationSec?: number;
+  score?: BeatScoreCue;
+  era?: BeatEra;
 }
 
 export interface ScriptSource {
@@ -147,6 +151,8 @@ export interface FilmProps extends Record<string, unknown> {
   timeline: Timeline;
   audioSrc?: string;
   noSubtitles?: boolean;
+  subtitleMode?: SubtitleMode;
+  contract?: FilmContract;
   manifest?: FilmManifest;
   hanziData?: Record<string, HanziCharData>;
   aspect?: AspectRatio;

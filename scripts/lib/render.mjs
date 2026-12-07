@@ -7,7 +7,8 @@ import {getAspectSpec} from './aspect.mjs';
 import {argumentValue} from './init.mjs';
 import {assertStoryboardApproved} from './storyboard.mjs';
 import {ffmpegLog} from './ffmpeg.mjs';
-import {TEMPLATE_DIR} from './catalog.mjs';
+import {TEMPLATE_DIR, getStyleMeta} from './catalog.mjs';
+import {filmContractFromConfig} from './contract.mjs';
 import {checkedPath, copyDirRecursive, disjoint, fileDigest, readJson, treeDigest, writeJson} from './files.mjs';
 import {generationDir, renderDigests} from './provenance.mjs';
 import {assertOwner, withRunStage} from './run-state.mjs';
@@ -166,11 +167,14 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
   if (film.engine === 'blender') throw new Error('This render command requires a Blender render implementation for --engine blender');
   const {aspect, width, height} = getAspectSpec(film.aspect);
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
+  const contract = filmContractFromConfig(film, getStyleMeta(film.style));
   const base = `${film.slug}-${film.style}`;
   const plan = args.beats ? incrementalPlan(runDir, base, timeline, args.beats) : null;
-  const noSubtitles = args.noSubtitles ?? plan?.baseProps?.noSubtitles ?? false;
+  const subtitleMode = args.noSubtitles ? 'none' : (plan?.baseProps?.subtitleMode ?? contract.subtitleMode);
+  const noSubtitles = subtitleMode === 'none';
+  const baseSubtitleMode = plan?.baseProps?.subtitleMode ?? (plan?.baseProps?.noSubtitles ? 'none' : 'band');
   if (plan?.segments.some(({reuse}) => reuse) &&
-      ((plan.baseProps?.aspect ?? '16:9') !== aspect || Boolean(plan.baseProps?.noSubtitles) !== noSubtitles))
+      ((plan.baseProps?.aspect ?? '16:9') !== aspect || baseSubtitleMode !== subtitleMode))
     throw new Error('Cannot reuse beat video after changing aspect or subtitles; render all beats');
   const browserOptions = remotionOptions(film.style);
 
@@ -197,8 +201,18 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     }
     const publicFiles = createTempPublicDir(runDir, 'render', timeline.totalFrames / timeline.fps + 1, {withAssets: true});
     pubDir = publicFiles.pubDir;
-    const renderProps = {style: film.style, slug: film.slug, script, timeline, audioSrc: 'audio.wav',
-      noSubtitles, aspect, assetsManifest: publicFiles.assetsManifest};
+    const renderProps = {
+      style: film.style,
+      slug: film.slug,
+      script,
+      timeline,
+      audioSrc: 'audio.wav',
+      noSubtitles,
+      subtitleMode,
+      contract: {...contract, subtitleMode},
+      aspect,
+      assetsManifest: publicFiles.assetsManifest,
+    };
     const options = {entryPath, inputProps: renderProps, pubDir, chromiumOptions: browserOptions.chromiumOptions};
     const first = await bundleAndSelect(options);
     firstBundle = first.serveUrl;

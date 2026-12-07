@@ -3,7 +3,14 @@ import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import {loadCatalog, REPO_ROOT, resolveFilmContext, TEMPLATE_DIR} from './catalog.mjs';
+import {getStyleMeta, loadCatalog, REPO_ROOT, resolveFilmContext, TEMPLATE_DIR} from './catalog.mjs';
+import {
+  NARRATION_MODES,
+  SCORE_MODES,
+  SUBTITLE_MODES,
+  filmContractFromConfig,
+  normalizeStyleContract,
+} from './contract.mjs';
 import {loadValidatedScript} from './check-script.mjs';
 import {checkReadability, measureMotion, MOTION_ACTIVE_RATIO, MOTION_BLANK_STD, MOTION_BLOCK_EPS, MOTION_DEAD_RUN_FRAMES, MOTION_LAG_FRAMES, MOTION_MAX_HOLD_FRAMES, MOTION_MAX_HOLDS, validateEvents, validateHolds} from './check.mjs';
 import {argumentValue} from './init.mjs';
@@ -69,10 +76,25 @@ export function lintRepo() {
     violations.push(`foleyTypes.ts drift vs foley.py: missing=[${missingInTs}] extra=[${extraInTs}]`);
   }
   const {VALID_STYLE_IDS} = loadTemplateModule('core/styleIds.ts');
-  const catalogIds = loadCatalog().styles.map((s) => s.id).sort();
+  const catalogStyles = loadCatalog().styles;
+  const catalogIds = catalogStyles.map((s) => s.id).sort();
   const tsIds = [...VALID_STYLE_IDS].sort();
   if (JSON.stringify(catalogIds) !== JSON.stringify(tsIds)) {
     violations.push(`styleIds.ts drift vs styles/catalog.json`);
+  }
+  const {STYLE_CONTRACTS} = loadTemplateModule('core/styleContracts.ts');
+  for (const s of catalogStyles) {
+    try {
+      const normalized = normalizeStyleContract(s);
+      const tsContract = STYLE_CONTRACTS[s.id];
+      if (!tsContract) {
+        violations.push(`styleContracts.ts missing entry for "${s.id}"`);
+      } else if (JSON.stringify(normalized) !== JSON.stringify(tsContract)) {
+        violations.push(`styleContracts.ts drift vs styles/catalog.json for "${s.id}"`);
+      }
+    } catch (err) {
+      violations.push(`catalog contract error (${s.id}): ${err.message}`);
+    }
   }
   return {passed: violations.length === 0, violations};
 }
@@ -149,15 +171,20 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false} = {})
       if (!resolver) {
         violations.push(`film: ${filmFileRel} must export resolveProps (from defineFilm) or Scene + buildManifest`);
       } else {
+        const contract = filmContractFromConfig(film, getStyleMeta(film.style));
         const resolved = await resolver({
           style: film.style,
           slug: film.slug,
           script,
           timeline,
+          subtitleMode: contract.subtitleMode,
+          contract,
           aspect: film.aspect ?? '16:9',
         });
         const {manifest} = resolved;
-        const readRes = checkReadability(manifest.texts, 30, timeline.totalFrames, film.aspect ?? '16:9');
+        const readRes = checkReadability(manifest.texts, 30, timeline.totalFrames, film.aspect ?? '16:9', {
+          subtitleMode: contract.subtitleMode,
+        });
         if (!readRes.passed) violations.push(...readRes.violations.map((v) => `readability: ${v}`));
         try {
           validateEvents(manifest.events, timeline.totalFrames);
@@ -192,6 +219,8 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false} = {})
                 script,
                 timeline,
                 aspect: film.aspect ?? '16:9',
+                subtitleMode: contract.subtitleMode,
+                contract,
                 audioSrc: 'audio.wav',
               };
               bundled = await bundleAndSelect({entryPath, pubDir, inputProps, ...remotionOptions(film.style)});
@@ -280,13 +309,30 @@ export function runSchema(argv) {
         en: {standard: {minBeats: 3, maxLine: 72, minChars: 450, maxChars: 1200}, long: {minBeats: 5, maxLine: 72, minChars: 1200, maxChars: 4800}},
       },
       sourceRecord: {requiredStrings: ['id', 'title', 'url'], uniqueId: true, validUrl: 'URL.canParse'},
-      beatRecord: {requiredStrings: ['id', 'intent', 'visual'], requiredArrays: ['sourceIds', 'narration']},
+      beatRecord: {
+        requiredStrings: ['id', 'intent', 'visual'],
+        requiredArrays: ['sourceIds', 'narration'],
+        optionalFields: ['durationSec', 'score', 'era'],
+      },
+    },
+    contracts: {
+      subtitleModes: SUBTITLE_MODES,
+      narrationModes: NARRATION_MODES,
+      scoreModes: SCORE_MODES,
     },
     foley: VALID_FOLEY_TYPES,
-    styles: catalog.styles.map((s) => ({id: s.id, name: s.name, family: s.family, requires3D: Boolean(s.requires3D), defaultMood: s.defaultMood, aliases: s.aliases})),
+    styles: catalog.styles.map((s) => ({
+      id: s.id,
+      name: s.name,
+      family: s.family,
+      requires3D: Boolean(s.requires3D),
+      defaultMood: s.defaultMood,
+      aliases: s.aliases,
+      contract: normalizeStyleContract(s),
+    })),
     aspect: {
-      '16:9': {width: 1920, height: 1080, safeBottom: 910, subtitleHeight: 170},
-      '9:16': {width: 1080, height: 1920, safeBottom: 1600, subtitleHeight: 320},
+      '16:9': {width: 1920, height: 1080, safeBottom: 910, subtitleHeight: 170, fullBleedSafeBottom: 1080},
+      '9:16': {width: 1080, height: 1920, safeBottom: 1600, subtitleHeight: 320, fullBleedSafeBottom: 1920},
     },
     readability: {fps: 30, minFontSize: 40, visibleSecFormula: 'cjk/4.5 + other/15 + 1.0', frameBase: '1-based'},
     motion: {
