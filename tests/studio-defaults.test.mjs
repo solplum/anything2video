@@ -214,10 +214,10 @@ test('chalk keeps settled lettering on the visible board for the entire reading 
 });
 
 test('Chromium registers and selects all 21 aggregate compositions with the Studio public directory', async (t) => {
-  const {resolveBrowserExecutable} = await import('../scripts/lib/remotion-host.mjs');
+  const {defaultGlRenderer, resolveBrowserExecutable} = await import('../scripts/lib/remotion-host.mjs');
   const browserExecutable = await resolveBrowserExecutable();
   const renderer = templateRequire('@remotion/renderer');
-  const chromiumOptions = {gl: 'angle'};
+  const chromiumOptions = {gl: defaultGlRenderer()};
   const browser = await renderer.openBrowser('chrome', {browserExecutable, chromiumOptions});
   t.after(() => browser.close({silent: true}));
   const {bundle} = templateRequire('@remotion/bundler');

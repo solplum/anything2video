@@ -6,7 +6,7 @@ import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, loadCatalog} from '../scripts/lib/catalog.mjs';
 import showcase from './fixtures/showcase.json' with {type: 'json'};
 import {checkDeterminism, compareFrames} from '../scripts/lib/check.mjs';
-import {createTempPublicDir, selectionIdentity, verifySelection} from '../scripts/lib/remotion-host.mjs';
+import {createTempPublicDir, defaultGlRenderer, selectionIdentity, verifySelection} from '../scripts/lib/remotion-host.mjs';
 
 test('every implemented demo film renders deterministically across cold stills and a sequential warm page', async () => {
   const catalog = loadCatalog();
@@ -19,7 +19,7 @@ test('every implemented demo film renders deterministically across cold stills a
       entryPath,
       pubDir: path.join(TEMPLATE_DIR, 'public'),
       inputProps: {},
-      chromiumOptions: s.requires3D ? {gl: 'angle'} : undefined,
+      chromiumOptions: s.requires3D ? {gl: defaultGlRenderer()} : undefined,
       totalFrames: showcase[s.id].frames,
     });
     assert.equal(det.passed, true, `Determinism failed for ${s.id}: ${JSON.stringify(det.mismatches)}`);

@@ -84,8 +84,12 @@ export function scanSourceHygiene(dir) {
   return issues;
 }
 
+export function defaultGlRenderer() {
+  return process.env.A2V_GL || (process.platform === 'linux' ? 'swangle' : 'angle');
+}
+
 export function remotionOptions(style) {
-  return getStyleMeta(style).requires3D ? {chromiumOptions: {gl: 'angle'}, concurrency: 2} : {};
+  return getStyleMeta(style).requires3D ? {chromiumOptions: {gl: defaultGlRenderer()}, concurrency: 2} : {};
 }
 
 export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = false} = {}) {
