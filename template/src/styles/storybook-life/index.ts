@@ -20,3 +20,11 @@ export {
 } from './moves';
 export {StorybookDateStamp} from './typography';
 export {StorybookSubtitles} from './StorybookSubtitles';
+export {
+  StorybookImpactFrame,
+  StorybookEcuDeskInsert,
+  StorybookMatchCutPageIris,
+  StorybookDiegeticNote,
+  type StorybookImpactFrameProps,
+  type StorybookEcuDeskInsertProps,
+} from './tension';

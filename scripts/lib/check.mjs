@@ -35,9 +35,18 @@ export function countTextChars(text) {
 
 export function checkReadability(texts, fps = 30, durationInFrames = null, aspect = '16:9', opts = {}) {
   const subtitleMode = opts?.subtitleMode ?? 'band';
+  const narrationMode = opts?.narrationMode ?? 'spoken';
+  const allowEmptyText = narrationMode === 'visual-only';
   const {width, safeBottom} = getLayoutSpec(aspect, subtitleMode);
   const violations = [];
-  if (!Array.isArray(texts) || texts.length === 0) {
+  if (!Array.isArray(texts)) {
+    return {passed: false, count: 0, violations: ['texts.json must be an array']};
+  }
+  if (texts.length === 0) {
+    if (allowEmptyText) {
+      if (fps !== 30) violations.push('Readability requires 30 fps');
+      return {passed: violations.length === 0, count: 0, violations};
+    }
     return {passed: false, count: 0, violations: ['texts.json is empty (at least 1 non-subtitle text block required)']};
   }
   if (fps !== 30) violations.push('Readability requires 30 fps');
@@ -86,7 +95,7 @@ export function checkReadability(texts, fps = 30, durationInFrames = null, aspec
       );
     }
   }
-  if (!eligible) violations.push('At least one non-exempt text block required');
+  if (!eligible && !allowEmptyText) violations.push('At least one non-exempt text block required');
   return {passed: violations.length === 0, count: texts.length, violations};
 }
 
@@ -491,6 +500,15 @@ export function detectIntervals(mp4Path, narStart, narEnd, sampleRate = 48000) {
   return {silBad, blkBad};
 }
 
+export function measureTensionDiagnostic(mp4Path, {textsPath, eventsPath, holdsPath} = {}) {
+  const args = [path.join(REPO_ROOT, 'scripts/telemetry_tension.py'), '--mp4', mp4Path, '--summary-only'];
+  if (textsPath && fs.existsSync(textsPath)) args.push('--texts', textsPath);
+  if (eventsPath && fs.existsSync(eventsPath)) args.push('--events', eventsPath);
+  if (holdsPath && fs.existsSync(holdsPath)) args.push('--holds', holdsPath);
+  const rawJson = execFileSync(VENV_PYTHON, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim();
+  return JSON.parse(rawJson);
+}
+
 export async function runCheck(argv) {
   let filmArg;
   let threshold = RICHNESS_THRESHOLD;
@@ -603,7 +621,10 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
 
   setPhase('readability');
   const texts = JSON.parse(fs.readFileSync(textsPath, 'utf8'));
-  const readRes = checkReadability(texts, fps, renderMeta.selection.durationInFrames, spec.aspect, {subtitleMode});
+  const readRes = checkReadability(texts, fps, renderMeta.selection.durationInFrames, spec.aspect, {
+    subtitleMode,
+    narrationMode: contract.narrationMode,
+  });
   if (!readRes.passed) violations.push(...readRes.violations);
 
   setPhase('richness');
@@ -646,6 +667,14 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   validateHolds(holds, timeline.totalFrames);
   const motionRes = measureMotion(mp4Path, holds, spec.aspect, {subtitleMode});
   if (!motionRes.passed) violations.push(...motionRes.violations);
+
+  setPhase('tension');
+  let tensionRes = null;
+  try {
+    tensionRes = measureTensionDiagnostic(mp4Path, {textsPath, eventsPath, holdsPath});
+  } catch (err) {
+    tensionRes = {error: err?.message ?? String(err)};
+  }
 
   setPhase('contact');
   const contactPath = path.join(workDir, 'contact.jpg');
@@ -703,6 +732,7 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
     readability: readRes,
     richness: richRes,
     motion: motionRes,
+    ...(tensionRes && {tension: tensionRes}),
     determinism: detRes,
     events: {
       manifest: events.length,

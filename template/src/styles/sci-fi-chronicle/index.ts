@@ -22,3 +22,11 @@ export {
 } from './moves';
 export {SciFiChapterHeader, SciFiVersusHUD, SciFiBriefing} from './typography';
 export {SciFiSubtitles} from './SciFiSubtitles';
+export {
+  SciFiImpactFrame,
+  SciFiEcuVisorInsert,
+  SciFiMatchCutAperture,
+  SciFiDiegeticCallout,
+  type SciFiImpactFrameProps,
+  type SciFiEcuVisorInsertProps,
+} from './tension';

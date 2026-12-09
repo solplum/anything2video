@@ -15,3 +15,13 @@ export {
 } from './moves';
 export {SilhouetteStamp, SilhouetteQuote} from './typography';
 export {SilhouetteSubtitles} from './SilhouetteSubtitles';
+export {
+  SilhouetteImpactFrame,
+  SilhouetteEcuHatGlint,
+  SilhouetteEcuGripChain,
+  SilhouetteMatchCutIris,
+  SilhouetteDiegeticSeal,
+  type SilhouetteImpactFrameProps,
+  type SilhouetteEcuHatGlintProps,
+  type SilhouetteEcuGripChainProps,
+} from './tension';

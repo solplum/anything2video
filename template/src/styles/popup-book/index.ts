@@ -6,3 +6,4 @@ export * from './moves';
 export * from './stage';
 export * from './typography';
 export * from './PopUpBookSubtitles';
+export * from './tension';

@@ -89,3 +89,29 @@ export {
   type FootstepGroundVfxProps,
   type SeverableChainPropProps,
 } from './effects';
+export {
+  MAX_NATIVE_MA_FRAMES,
+  MAX_BURST_SLASH_FRAMES,
+  validateMaWindow,
+  evalMaWindow,
+  buildMaLockedShot,
+  buildMaMusicVacuum,
+  type MaWindowSpec,
+  type MaPhase,
+  type MaBeatState,
+  type MaMusicVacuum,
+} from './ma';
+export {
+  ImpactNotanFrame,
+  ForegroundOcclusionLayer,
+  EcuInsertFrame,
+  MatchCutIris,
+  DiegeticCalligraphyOverlay,
+  type ImpactVariant,
+  type ImpactNotanFrameProps,
+  type OcclusionPreset,
+  type ForegroundOcclusionLayerProps,
+  type EcuInsertFrameProps,
+  type MatchCutIrisProps,
+  type DiegeticCalligraphyOverlayProps,
+} from './cinemaTension';

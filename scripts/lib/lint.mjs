@@ -184,6 +184,7 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false} = {})
         const {manifest} = resolved;
         const readRes = checkReadability(manifest.texts, 30, timeline.totalFrames, film.aspect ?? '16:9', {
           subtitleMode: contract.subtitleMode,
+          narrationMode: contract.narrationMode,
         });
         if (!readRes.passed) violations.push(...readRes.violations.map((v) => `readability: ${v}`));
         try {
@@ -334,7 +335,13 @@ export function runSchema(argv) {
       '16:9': {width: 1920, height: 1080, safeBottom: 910, subtitleHeight: 170, fullBleedSafeBottom: 1080},
       '9:16': {width: 1080, height: 1920, safeBottom: 1600, subtitleHeight: 320, fullBleedSafeBottom: 1920},
     },
-    readability: {fps: 30, minFontSize: 40, visibleSecFormula: 'cjk/4.5 + other/15 + 1.0', frameBase: '1-based'},
+    readability: {
+      fps: 30,
+      minFontSize: 40,
+      visibleSecFormula: 'cjk/4.5 + other/15 + 1.0',
+      frameBase: '1-based',
+      allowEmptyInNarrationModes: ['visual-only'],
+    },
     motion: {
       lagFrames: MOTION_LAG_FRAMES,
       blockSize: 12,
