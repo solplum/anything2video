@@ -2,6 +2,14 @@
 
 Remotion 30 fps 16:9 / 9:16 explainer & story engine (`template/src/core/`, `template/src/styles/<id>/`, `scripts/a2v.mjs`).
 
+## Priority Hierarchy (Effect > Performance > Safety/Gates)
+
+Applies to all new style expansions and existing style optimizations:
+
+1. **Final Rendered Visual/Audio Quality First**: Visual craft, lighting/materials, composition, pacing, physics, and soundscape are the primary goal. Never compromise visual richness to satisfy a heuristic threshold, and never treat a green gate as proof of visual quality—verify rendered stills/MP4 (`contact.jpg`, `poster.jpg`, `stills`) with eyes.
+2. **Performance Second**: Optimize render speed, SVG/Three.js cost, and incremental reuse only after final output quality meets the bar, without degrading visual fidelity. `a2v render` emits a non-blocking `speedWarning` in `render.meta.json` when exceeding `400 ms/frame` rather than discarding a rendered film.
+3. **Safety, Contracts & Gates Third**: Default `a2v check` and `a2v lint --film` hard-block only the delivery integrity floor (corrupt streams, A/V sync, SRT sync, provenance, determinism, contract/type safety, safe-area overflow, broken/silent audio). Heuristic metrics (richness, Gate 9 motion/holds, silence/black intervals, stylistic readability thresholds, empty events) are recorded as non-blocking `advisories` / `warnings` by default; pass `--strict` to enforce them as hard blockers.
+
 ## Commands
 
 ```bash

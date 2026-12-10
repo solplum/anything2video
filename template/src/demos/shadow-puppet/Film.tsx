@@ -446,22 +446,54 @@ function lampForFrame(frame: number, cues: ReturnType<typeof computeCues>): Pupp
   return lerpLamp({x: 0.44, y: 0.40, intensity: 1.04}, {x: 0.50, y: 0.46, intensity: 0.84}, seg(frame, m.gongStop, b5.to));
 }
 
-const OpenworkMountainRidge: React.FC<{shiftX: number; opacity?: number}> = ({shiftX, opacity = 0.28}) => (
+const OpenworkMountainRidge: React.FC<{shiftX: number; opacity?: number}> = ({shiftX, opacity = 0.34}) => (
   <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+    {/* Distant layered karst-style ink mountain silhouette */}
+    <g transform={`translate(${(shiftX * 0.45).toFixed(1)} 0)`} opacity={opacity * 0.65}>
+      <path
+        d="M-240 870 Q-80 650 80 620 Q230 590 360 690 Q520 500 690 540 Q840 570 980 675 Q1160 470 1330 520 Q1520 575 1680 650 Q1860 515 2160 660 V870 Z"
+        fill="#663714"
+      />
+    </g>
+
+    {/* Midground carved shadow-puppet mountain ridge with cliff pine & ancient pass watchtower ("关楼") */}
     <g transform={`translate(${shiftX.toFixed(1)} 0)`} opacity={opacity}>
       <path
-        d="M-240 870 L80 650 L290 730 L560 545 L830 700 L1140 520 L1410 680 L1720 560 L2160 870 Z
-           M552 605 L560 585 L574 605 L560 622 Z M1132 585 L1142 560 L1158 585 L1142 604 Z"
+        d="M-240 875 L-40 705 L140 740 L330 595 L480 670 L660 548 L860 695 L1080 565 L1270 675 L1510 535 L1760 660 L2160 875 Z
+           M320 645 L332 622 L344 645 L332 664 Z
+           M646 602 L660 574 L676 602 L660 622 Z
+           M1066 620 L1080 594 L1094 620 L1080 638 Z"
         fill={SHADOW_COLORS.wood}
         fillRule="evenodd"
       />
+      {/* Carved cliff pine silhouettes */}
+      {[
+        {px: 380, py: 618, s: 1},
+        {px: 1125, py: 580, s: 0.92},
+      ].map((p, idx) => (
+        <g key={idx} transform={`translate(${p.px} ${p.py}) scale(${p.s})`}>
+          <path d="M0 40 Q-6 18 4 -12 Q10 -28 24 -34" fill="none" stroke={SHADOW_COLORS.wood} strokeWidth={5} strokeLinecap="round" />
+          <ellipse cx={26} cy={-36} rx={30} ry={11} fill={SHADOW_COLORS.wood} />
+          <ellipse cx={-6} cy={-16} rx={22} ry={9} fill={SHADOW_COLORS.wood} />
+        </g>
+      ))}
+      {/* Ancient silhouetted pass watchtower ("关楼") on right peak with warm amber window cutouts */}
+      <g transform="translate(1510 535)">
+        <path
+          d="M-54 12 H54 L46 -26 H-46 Z M-66 -26 L0 -56 L66 -26 L50 -20 H-50 Z M-46 -46 L0 -76 L46 -46 Z"
+          fill={SHADOW_COLORS.wood}
+        />
+        <rect x={-18} y={-16} width={10} height={14} rx={2} fill={SHADOW_COLORS.lampCore} opacity={0.85} />
+        <rect x={8} y={-16} width={10} height={14} rx={2} fill={SHADOW_COLORS.lampCore} opacity={0.85} />
+      </g>
+      {/* Carved auspicious cloud scroll line */}
       <path
-        d="M120 790 Q360 720 620 770 T1180 760 T1780 785"
+        d="M120 795 Q360 725 620 775 T1180 765 T1780 790"
         fill="none"
-        stroke={SHADOW_COLORS.gold}
-        strokeWidth={2.5}
+        stroke={SHADOW_COLORS.brass}
+        strokeWidth={2.4}
         strokeDasharray="16 12"
-        opacity={0.45}
+        opacity={0.55}
       />
     </g>
   </svg>
@@ -472,13 +504,13 @@ const WarBannersLayer: React.FC<{
 }> = ({frame, shiftX, opacity, goldFlagDrop = 0}) => {
   if (opacity <= 0.01) return null;
   const flags = [
-    {x: 340, y: 170, h: 460, color: SHADOW_COLORS.crimson, phase: 0},
-    {x: 780, y: 140, h: 490, color: SHADOW_COLORS.turquoise, phase: 1.4},
-    {x: 1240, y: 165, h: 470, color: SHADOW_COLORS.crimson, phase: 2.8},
-    {x: 1580, y: 155 + goldFlagDrop, h: 460 - goldFlagDrop, color: SHADOW_COLORS.gold, phase: 4.1},
+    {x: 340, y: 165, h: 465, color: SHADOW_COLORS.crimson, phase: 0},
+    {x: 780, y: 138, h: 492, color: SHADOW_COLORS.turquoise, phase: 1.4},
+    {x: 1240, y: 162, h: 472, color: SHADOW_COLORS.crimson, phase: 2.8},
+    {x: 1580, y: 152 + goldFlagDrop, h: 462 - goldFlagDrop, color: SHADOW_COLORS.gold, phase: 4.1},
   ];
   return (
-    <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none', opacity}}>
+    <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
       <g transform={`translate(${shiftX.toFixed(1)} 0)`}>
         {flags.map((f, idx) => {
           const gust = fbm1(`banner-${idx}`, frame / 11, 3);
@@ -486,18 +518,31 @@ const WarBannersLayer: React.FC<{
           const sway = fbm1(`flag-sway-${idx}`, frame / 20, 2) * 7;
           return (
             <g key={idx} transform={`translate(${f.x} ${f.y}) rotate(${sway.toFixed(2)} 0 ${f.h})`}>
-              <line x1={0} y1={-36} x2={0} y2={f.h} stroke={SHADOW_COLORS.ink} strokeWidth={5} />
-              <path d="M-6 -32 L0 -68 L6 -32 L0 -18 Z" fill={SHADOW_COLORS.ink} />
+              <line x1={0} y1={-38} x2={0} y2={f.h} stroke={SHADOW_COLORS.ink} strokeWidth={5.5} strokeOpacity={opacity} />
+              {/* Spearhead finial & filled crimson horsehair tassel ("红缨") */}
+              <path d="M-7 -34 L0 -74 L7 -34 L0 -18 Z" fill={SHADOW_COLORS.ink} fillOpacity={opacity} />
+              <path d="M-4 -22 L-13 6 L-6 12 L0 -6 L6 12 L13 6 L4 -22 Z" fill={SHADOW_COLORS.crimson} fillOpacity={opacity * 0.92} />
+              <circle cx={0} cy={-21} r={4} fill={SHADOW_COLORS.brass} fillOpacity={opacity} />
+              {/* Serrated swallowtail opera pennant ("牙旗") with carved openwork medallion */}
               <path
-                d={`M3 8 Q${65} ${-6 + flutter * 0.5} ${128} ${14 + flutter}
-                    L${102} ${62 + flutter * 0.6} L${132} ${112 + flutter}
-                    Q${65} ${128 + flutter * 0.4} 3 114 Z
-                    M32 42 L56 32 L78 54 L52 74 Z`}
+                d={`M3 6 Q${72} ${-10 + flutter * 0.5} ${148} ${10 + flutter}
+                    L${116} ${44 + flutter * 0.65} L${146} ${76 + flutter * 0.85}
+                    L${114} ${104 + flutter * 0.6} L${140} ${132 + flutter}
+                    Q${72} ${142 + flutter * 0.4} 3 122 Z
+                    M38 42 L62 30 L88 56 L62 84 Z`}
                 fill={f.color}
-                fillOpacity={0.74}
+                fillOpacity={opacity * 0.82}
                 fillRule="evenodd"
                 stroke={SHADOW_COLORS.ink}
-                strokeWidth={2.2}
+                strokeWidth={2.4}
+                strokeOpacity={opacity}
+              />
+              <path
+                d={`M12 18 Q${66} ${6 + flutter * 0.45} ${118} ${20 + flutter * 0.8}`}
+                fill="none"
+                stroke={SHADOW_COLORS.brassHighlight}
+                strokeWidth={2}
+                strokeOpacity={opacity * 0.75}
               />
             </g>
           );
@@ -518,29 +563,37 @@ const ThreeRodsHandOverlay: React.FC<{
   return (
     <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
       <g transform={`translate(${cx} ${baseY.toFixed(1)}) rotate(${rockDeg.toFixed(2)} 0 180)`}>
-        {/* Three fanned bamboo rods */}
+        {/* Three fanned knotted bamboo rods with brass eyelets */}
         {[-1, 0, 1].map((slot) => {
           const angle = slot * 22;
           const lift = slot === 1 ? -rodLift : slot === -1 ? rodLift * 0.6 : 0;
           return (
             <g key={slot} transform={`translate(${slot * 26} ${lift.toFixed(1)}) rotate(${angle} 0 130)`}>
-              <rect x={-5} y={-240} width={10} height={410} rx={4} fill={SHADOW_COLORS.bamboo} stroke={SHADOW_COLORS.ink} strokeWidth={2.2} />
-              {[-160, -65, 30, 125].map((ny) => (
-                <path key={ny} d={`M-7 ${ny} H7`} stroke="#f0c06d" strokeWidth={2.8} />
+              <rect x={-5.5} y={-244} width={11} height={415} rx={4} fill={SHADOW_COLORS.bamboo} stroke={SHADOW_COLORS.ink} strokeWidth={2.4} />
+              {[-165, -70, 25, 120].map((ny) => (
+                <path key={ny} d={`M-7.5 ${ny} H7.5`} stroke={SHADOW_COLORS.brassHighlight} strokeWidth={3} />
               ))}
-              <circle cx={0} cy={-244} r={10} fill={SHADOW_COLORS.gold} stroke={SHADOW_COLORS.ink} strokeWidth={2.2} />
+              <circle cx={0} cy={-248} r={11} fill={SHADOW_COLORS.brass} stroke={SHADOW_COLORS.ink} strokeWidth={2.4} />
+              <circle cx={0} cy={-248} r={4} fill={SHADOW_COLORS.lampCore} />
             </g>
           );
         })}
-        {/* Stylized shadow-puppet hand silhouette gripping the 3 rods */}
+        {/* Sculpted puppeteer hand silhouette with articulated fingers gripping the 3 rods */}
         <path
-          d="M-64 150 Q-84 95 -52 62 Q-26 48 -6 66 L14 48 Q42 46 58 68 Q82 88 70 144 L56 260 H-48 Z
-             M-24 96 L0 84 L24 98 L0 122 Z"
+          d="M-66 154 Q-88 102 -64 68 Q-46 50 -28 66 L-18 46 Q-2 36 10 54 L22 44 Q44 42 54 64 L66 60 Q86 72 74 146 L58 265 H-50 Z
+             M-26 98 L0 84 L26 100 L0 126 Z"
           fill={SHADOW_COLORS.ink}
-          fillOpacity={0.92}
+          fillOpacity={0.94}
           fillRule="evenodd"
-          stroke={SHADOW_COLORS.gold}
-          strokeWidth={2.4}
+          stroke={SHADOW_COLORS.brass}
+          strokeWidth={2.6}
+        />
+        <path
+          d="M-36 122 Q0 108 38 122"
+          fill="none"
+          stroke={SHADOW_COLORS.brassHighlight}
+          strokeWidth={2}
+          opacity={0.65}
         />
       </g>
     </svg>
@@ -576,10 +629,10 @@ const JointCalloutOverlay: React.FC<{
       {torsoGlow > 0.01 && (
         <g opacity={torsoGlow}>
           <line x1={torsoPin[0]} y1={torsoPin[1]} x2={torsoPin[0] - 27 * scale} y2={rodBaseY}
-            stroke="#ffdd7a" strokeWidth={8} strokeLinecap="round" opacity={0.55} />
+            stroke={SHADOW_COLORS.brassHighlight} strokeWidth={9} strokeLinecap="round" opacity={0.58} />
           <line x1={torsoPin[0]} y1={torsoPin[1]} x2={torsoPin[0] - 27 * scale} y2={rodBaseY}
             stroke={SHADOW_COLORS.crimson} strokeWidth={3} strokeDasharray="12 8" />
-          <circle cx={torsoPin[0]} cy={torsoPin[1]} r={24 * pulse} fill="none" stroke="#ffdd7a" strokeWidth={4} />
+          <circle cx={torsoPin[0]} cy={torsoPin[1]} r={25 * pulse} fill="none" stroke={SHADOW_COLORS.brassHighlight} strokeWidth={4} />
         </g>
       )}
       {/* Twin hand rods highlight */}
@@ -597,13 +650,13 @@ const JointCalloutOverlay: React.FC<{
             const ringR = (22 + i * 3) * (1 + 0.1 * Math.sin(frame * 0.28 + i * 1.3));
             return (
               <g key={i}>
-                <circle cx={px} cy={py} r={ringR} fill="none" stroke="#fff0b8" strokeWidth={3.5} strokeDasharray="8 6" />
-                <circle cx={px} cy={py} r={10} fill={SHADOW_COLORS.gold} stroke={SHADOW_COLORS.ink} strokeWidth={2.5} />
+                <circle cx={px} cy={py} r={ringR} fill="none" stroke={SHADOW_COLORS.lampCore} strokeWidth={3.5} strokeDasharray="8 6" />
+                <circle cx={px} cy={py} r={10} fill={SHADOW_COLORS.brass} stroke={SHADOW_COLORS.ink} strokeWidth={2.5} />
               </g>
             );
           })}
           <path d={`M${shoulder[0]} ${shoulder[1]} L${elbow[0]} ${elbow[1]} L${wrist[0]} ${wrist[1]}`}
-            fill="none" stroke="#fff0b8" strokeWidth={3} strokeDasharray="10 8" opacity={0.85} />
+            fill="none" stroke={SHADOW_COLORS.lampCore} strokeWidth={3} strokeDasharray="10 8" opacity={0.85} />
         </g>
       )}
       {/* Push-up force chevron along right rod */}
@@ -615,7 +668,7 @@ const JointCalloutOverlay: React.FC<{
             const ax = wrist[0] + 45;
             return (
               <path key={k} d={`M${ax - 16} ${ay + 14} L${ax} ${ay - 4} L${ax + 16} ${ay + 14}`}
-                fill="none" stroke="#ffdf73" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" />
+                fill="none" stroke={SHADOW_COLORS.brassHighlight} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" />
             );
           })}
         </g>
@@ -637,16 +690,18 @@ const LeverArcDiagram: React.FC<{
   const tx = ox + r * Math.cos(rad);
   const ty = oy + r * Math.sin(rad);
   return (
-    <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none', opacity: reveal}}>
-      {/* Openwork bronze protractor */}
-      <circle cx={ox} cy={oy} r={r + 22} fill="none" stroke={SHADOW_COLORS.wood} strokeWidth={3} strokeDasharray="12 10" opacity={0.5} />
+    <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+      <g opacity={reveal}>
+        {/* Openwork bronze theatrical protractor */}
+      <circle cx={ox} cy={oy} r={r + 24} fill="none" stroke={SHADOW_COLORS.wood} strokeWidth={3} strokeDasharray="12 10" opacity={0.55} />
+      <circle cx={ox} cy={oy} r={r - 22} fill="none" stroke={SHADOW_COLORS.brass} strokeWidth={1.6} opacity={0.45} />
       <path
         d={`M${ox - r} ${oy} A${r} ${r} 0 1 1 ${ox + r} ${oy}`}
         fill="none"
         stroke={SHADOW_COLORS.crimson}
         strokeWidth={12}
         strokeLinecap="round"
-        opacity={0.78}
+        opacity={0.82}
       />
       {[-150, -120, -90, -60, -30, 0].map((deg) => {
         const a = (deg * Math.PI) / 180;
@@ -664,13 +719,14 @@ const LeverArcDiagram: React.FC<{
       })}
       {/* Sweeping leather arm bar & bamboo driver */}
       <line x1={ox} y1={oy} x2={tx} y2={ty} stroke={SHADOW_COLORS.ink} strokeWidth={14} strokeLinecap="round" />
-      <line x1={ox} y1={oy} x2={tx} y2={ty} stroke={SHADOW_COLORS.gold} strokeWidth={6} strokeLinecap="round" />
+      <line x1={ox} y1={oy} x2={tx} y2={ty} stroke={SHADOW_COLORS.brassHighlight} strokeWidth={6} strokeLinecap="round" />
       <line x1={tx} y1={ty} x2={tx + 46} y2={oy + 225} stroke={SHADOW_COLORS.bamboo} strokeWidth={5} />
       {/* Center fulcrum pin */}
-      <circle cx={ox} cy={oy} r={18} fill={SHADOW_COLORS.gold} stroke={SHADOW_COLORS.ink} strokeWidth={4} />
+      <circle cx={ox} cy={oy} r={19} fill={SHADOW_COLORS.brass} stroke={SHADOW_COLORS.ink} strokeWidth={4} />
       <circle cx={ox} cy={oy} r={6} fill={SHADOW_COLORS.ink} />
       {/* Endpoint driver ring */}
       <circle cx={tx} cy={ty} r={12} fill={spreadMode > 0.5 ? SHADOW_COLORS.crimson : SHADOW_COLORS.turquoise} stroke={SHADOW_COLORS.ink} strokeWidth={3} />
+      </g>
     </svg>
   );
 };
@@ -691,36 +747,37 @@ const OpticalBenchDiagram: React.FC<{
 
   return (
     <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
-      {/* Backlit paper diagram panel */}
-      <rect x={210} y={248} width={540} height={396} rx={8} fill="#f7dca3aa" stroke={SHADOW_COLORS.wood} strokeWidth={3} />
+      {/* Backlit parchment theatrical diagram frame */}
+      <rect x={210} y={248} width={540} height={396} rx={6} fill="#fae2a8c8" stroke={SHADOW_COLORS.wood} strokeWidth={3.5} />
+      <rect x={218} y={256} width={524} height={380} rx={3} fill="none" stroke={SHADOW_COLORS.crimson} strokeWidth={1.4} opacity={0.6} />
       <line x1={245} y1={608} x2={725} y2={608} stroke={SHADOW_COLORS.wood} strokeWidth={3} strokeDasharray="10 8" opacity={0.6} />
 
       {/* Diverging light cone from lamp through puppet to screen */}
       <polygon
         points={`${lampX},${lampY} ${screenX},${lampY - shadowHalfH} ${screenX},${lampY + shadowHalfH}`}
         fill="#ffdc7a"
-        opacity={0.34}
+        opacity={0.4}
       />
       <line x1={lampX} y1={lampY} x2={screenX} y2={lampY - shadowHalfH} stroke={SHADOW_COLORS.crimson} strokeWidth={2.5} strokeDasharray="9 7" />
       <line x1={lampX} y1={lampY} x2={screenX} y2={lampY + shadowHalfH} stroke={SHADOW_COLORS.crimson} strokeWidth={2.5} strokeDasharray="9 7" />
 
-      {/* Oil lamp icon */}
+      {/* Bronze oil lamp icon */}
       <ellipse cx={lampX} cy={lampY + 38} rx={28} ry={10} fill={SHADOW_COLORS.ink} />
       <path d={`M${lampX - 18} ${lampY + 36} Q${lampX} ${lampY + 12} ${lampX + 18} ${lampY + 36} Z`} fill={SHADOW_COLORS.amber} stroke={SHADOW_COLORS.ink} strokeWidth={2} />
       <path d={`M${lampX} ${lampY + 14} Q${lampX - 14} ${lampY - flameH * 0.4} ${lampX} ${lampY - flameH} Q${lampX + 14} ${lampY - flameH * 0.4} ${lampX} ${lampY + 14} Z`}
         fill="#ff9f1c" stroke={SHADOW_COLORS.crimson} strokeWidth={2} />
-      <circle cx={lampX} cy={lampY - 2} r={16} fill="#fff3b0" opacity={0.45} />
+      <circle cx={lampX} cy={lampY - 2} r={22} fill={SHADOW_COLORS.lampCore} opacity={0.42} />
 
       {/* Puppet slice sliding on rail */}
       <rect x={puppetX - 7} y={lampY - puppetHalfH} width={14} height={puppetHalfH * 2} rx={5}
         fill={SHADOW_COLORS.crimson} stroke={SHADOW_COLORS.ink} strokeWidth={2.5} />
       <line x1={puppetX} y1={lampY + puppetHalfH} x2={puppetX} y2={608} stroke={SHADOW_COLORS.bamboo} strokeWidth={4} />
-      <circle cx={puppetX} cy={608} r={7} fill={SHADOW_COLORS.gold} stroke={SHADOW_COLORS.ink} strokeWidth={2} />
+      <circle cx={puppetX} cy={608} r={7} fill={SHADOW_COLORS.brass} stroke={SHADOW_COLORS.ink} strokeWidth={2} />
 
       {/* Oiled screen wall & magnified shadow bar */}
       <rect x={screenX} y={262} width={12} height={352} fill={SHADOW_COLORS.wood} />
       <rect x={screenX - 10} y={lampY - shadowHalfH} width={10} height={shadowHalfH * 2} rx={3}
-        fill={SHADOW_COLORS.ink} opacity={0.85} />
+        fill={SHADOW_COLORS.ink} opacity={0.86} />
     </svg>
   );
 };
@@ -889,6 +946,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
             facing="right"
             distance={18}
             lacquer="crimson"
+            flags
             pose={{
               head: -4 * pushP + 3 * Math.sin(frame * 0.1),
               leftArm: b2LeftArm,
@@ -947,6 +1005,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
             facing="right"
             distance={24 + splitP * 38}
             lacquer="crimson"
+            flags
             pose={{
               head: b3Head,
               leftArm: b3LeftArm,
@@ -998,6 +1057,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
             facing="left"
             distance={b4Distance}
             lacquer="crimson"
+            flags
             pose={{
               head: -6 * distNorm + 3 * Math.sin(frame * 0.14),
               leftArm: 28 + distNorm * 44,

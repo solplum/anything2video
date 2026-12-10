@@ -12,7 +12,7 @@ import {
   normalizeStyleContract,
 } from './contract.mjs';
 import {loadValidatedScript} from './check-script.mjs';
-import {checkReadability, measureMotion, MOTION_ACTIVE_RATIO, MOTION_BLANK_STD, MOTION_BLOCK_EPS, MOTION_DEAD_RUN_FRAMES, MOTION_LAG_FRAMES, MOTION_MAX_HOLD_FRAMES, MOTION_MAX_HOLDS, validateEvents, validateHolds} from './check.mjs';
+import {checkReadability, isStylisticReadabilityViolation, measureMotion, MOTION_ACTIVE_RATIO, MOTION_BLANK_STD, MOTION_BLOCK_EPS, MOTION_DEAD_RUN_FRAMES, MOTION_LAG_FRAMES, MOTION_MAX_HOLD_FRAMES, MOTION_MAX_HOLDS, validateEvents, validateHolds} from './check.mjs';
 import {argumentValue} from './init.mjs';
 import {bundleAndSelect, createTempPublicDir, remotionOptions, scanSourceHygiene, validateBeatRanges} from './remotion-host.mjs';
 
@@ -99,9 +99,14 @@ export function lintRepo() {
   return {passed: violations.length === 0, violations};
 }
 
-export async function lintFilm(filmArg, {typecheck = true, motion = false} = {}) {
+export async function lintFilm(filmArg, {typecheck = true, motion = false, strict = false} = {}) {
   const {film, runDir} = resolveFilmContext(filmArg);
   const violations = [];
+  const warnings = [];
+  const addHeuristic = (msg) => {
+    if (strict) violations.push(msg);
+    else warnings.push(msg);
+  };
 
   const filmDir = path.resolve(REPO_ROOT, film.filmDir ?? `template/src/films/${film.slug}__${film.style}`);
   for (const issue of scanSourceHygiene(filmDir)) {
@@ -186,10 +191,15 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false} = {})
           subtitleMode: contract.subtitleMode,
           narrationMode: contract.narrationMode,
         });
-        if (!readRes.passed) violations.push(...readRes.violations.map((v) => `readability: ${v}`));
+        if (!readRes.passed) {
+          for (const v of readRes.violations) {
+            if (isStylisticReadabilityViolation(v)) addHeuristic(`readability: ${v}`);
+            else violations.push(`readability: ${v}`);
+          }
+        }
         try {
           validateEvents(manifest.events, timeline.totalFrames);
-          if (manifest.events.length === 0) violations.push('events: manifest.events must not be empty');
+          if (manifest.events.length === 0) addHeuristic('events: manifest.events must not be empty');
           for (const ev of manifest.events) {
             if (!VALID_FOLEY_TYPE_SET.has(ev.type)) {
               violations.push(`events: unsupported foley type "${ev.type}" at frame ${ev.frame}`);
@@ -199,7 +209,9 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false} = {})
           violations.push(`events: ${err.message}`);
         }
         try {
-          validateHolds(manifest.holds ?? [], timeline.totalFrames);
+          for (const w of validateHolds(manifest.holds ?? [], timeline.totalFrames, {strictLimits: strict})) {
+            addHeuristic(`holds: ${w}`);
+          }
         } catch (err) {
           violations.push(`holds: ${err.message}`);
         }
@@ -207,7 +219,9 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false} = {})
           const renderedMp4 = path.join(runDir, `${film.slug}-${film.style}.mp4`);
           if (fs.existsSync(renderedMp4)) {
             const mRes = measureMotion(renderedMp4, manifest.holds ?? [], film.aspect ?? '16:9');
-            if (!mRes.passed) violations.push(...mRes.violations.map((v) => `motion: ${v}`));
+            if (!mRes.passed) {
+              for (const v of mRes.violations) addHeuristic(`motion: ${v}`);
+            }
           } else {
             const entryPath = path.resolve(REPO_ROOT, film.entryFile ?? path.join(filmDir, 'entry.tsx'));
             const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-lint-motion-'));
@@ -238,7 +252,9 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false} = {})
                 logLevel: 'error',
               });
               const mRes = measureMotion(tmpMp4, manifest.holds ?? [], film.aspect ?? '16:9');
-              if (!mRes.passed) violations.push(...mRes.violations.map((v) => `motion: ${v}`));
+              if (!mRes.passed) {
+                for (const v of mRes.violations) addHeuristic(`motion: ${v}`);
+              }
             } finally {
               if (bundled?.serveUrl) fs.rmSync(bundled.serveUrl, {recursive: true, force: true});
               fs.rmSync(pubDir, {recursive: true, force: true});
@@ -254,7 +270,7 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false} = {})
     }
   }
 
-  return {passed: violations.length === 0, film: film.slug, style: film.style, violations};
+  return {passed: violations.length === 0, film: film.slug, style: film.style, violations, warnings};
 }
 
 export async function runLint(argv) {
@@ -262,6 +278,7 @@ export async function runLint(argv) {
   let repoMode = false;
   let typecheck = true;
   let motion = false;
+  let strict = false;
   let json = false;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
@@ -269,6 +286,7 @@ export async function runLint(argv) {
     else if (k === '--repo') repoMode = true;
     else if (k === '--no-typecheck') typecheck = false;
     else if (k === '--motion') motion = true;
+    else if (k === '--strict') strict = true;
     else if (k === '--json') json = true;
     else throw new Error(`Unknown flag for lint: ${k}`);
   }
@@ -277,19 +295,26 @@ export async function runLint(argv) {
   }
   const results = [];
   if (repoMode) results.push({scope: 'repo', ...lintRepo()});
-  if (filmArg) results.push({scope: 'film', ...(await lintFilm(filmArg, {typecheck, motion}))});
+  if (filmArg) results.push({scope: 'film', ...(await lintFilm(filmArg, {typecheck, motion, strict}))});
 
   const violations = results.flatMap((r) => r.violations);
+  const warnings = results.flatMap((r) => r.warnings ?? []);
   const passed = violations.length === 0;
   if (json) {
-    console.log(JSON.stringify({passed, results, violations}, null, 2));
+    console.log(JSON.stringify({passed, results, violations, warnings}, null, 2));
   } else if (passed) {
+    if (warnings.length > 0) {
+      console.warn(`[lint WARN] (${warnings.length} advisory):\n- ${warnings.join('\n- ')}`);
+    }
     console.log(`[lint] PASS (${results.map((r) => r.scope).join('+')})`);
   } else {
+    if (warnings.length > 0) {
+      console.warn(`[lint WARN] (${warnings.length} advisory):\n- ${warnings.join('\n- ')}`);
+    }
     console.error(`[lint] FAIL (${violations.length} violation(s)):\n- ${violations.join('\n- ')}`);
   }
   if (!passed) process.exit(1);
-  return {passed, results, violations};
+  return {passed, results, violations, warnings};
 }
 
 export function runSchema(argv) {

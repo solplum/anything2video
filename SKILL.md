@@ -11,10 +11,16 @@ metadata:
 
 入口：`/anything2video <主题> [风格] [内容] [音乐: auto|beat-segments|none|<文件>]`
 
+## 最高优先级原则（新风格拓展 & 老风格优化通用）
+
+1. **最终成片效果第一**：视觉质感、光影材质、构图、镜头节奏、动效物理与听觉观感是唯一首要目标。禁止为了迎合阈值/门禁而阉割画面表现力，禁止用“门禁全绿”替代肉眼成片验收；若某条规则压制创意表现，优先调整规则或降级为非阻塞参考，绝不向低级指标妥协。
+2. **性能优化第二**：仅在最终成片效果达标的前提下，再优化渲染速度、绘制开销与增量复用；性能优化不得降低成片质感，耗时超预算仅记录告警（`speedWarning`）、不丢弃已渲染成片。
+3. **安全、契约与门禁第三**：门禁只守住“不坏片、不崩盘、音画同步、确定性不闪烁、契约可解析”的底线；丰富度、动效活跃度、静音/黑场、渲染耗时等启发式指标默认作为非阻塞参考（`advisories` / `warnings`），仅在显式加 `--strict` 时作为硬拦截。
+
 ## 权威来源（按需读取）
 
 - 仓库不变量与校验命令：[AGENTS.md](AGENTS.md)
-- 机器可读契约、脚本 v3、拟音、风格契约与 Gate 9 阈值：`node scripts/a2v.mjs schema [script|contracts|foley|styles|aspect|readability|motion]`
+- 机器可读契约、脚本 v3、拟音、风格契约与启发式参考阈值：`node scripts/a2v.mjs schema [script|contracts|foley|styles|aspect|readability|motion]`
 - 风格目录与默认参数：[styles/catalog.json](styles/catalog.json)
 - 各风格视觉原语与示范片源码：`template/src/styles/<id>/index.ts`、`template/src/demos/<id>/Film.tsx`
 
@@ -23,4 +29,4 @@ metadata:
 1. 选角与初始化（省略 `--style` 或传 `auto` 自动选角）：
    `node scripts/a2v.mjs cast --topic "<主题>"` → `node scripts/a2v.mjs init --topic "<主题>" [--style <id>] [--aspect 16:9|9:16] [--tts auto|none|...] [--subtitle-mode band|none] [--music auto|beat-segments|none|<文件>]`
 2. 收集素材（`ingest` / `research`），撰写 `treatment.md` 与 `script.json`，执行 `node scripts/a2v.mjs check-script --film <runDir>`。
-3. 生成时间轴与音频（`voice`），按 `a2v schema` 与目标风格原语编写 `Film.tsx`，执行 `node scripts/a2v.mjs lint --film <runDir> [--motion]` 预检，再运行 `render`（需先审分镜时先走 `storyboard`）并用 `node scripts/a2v.mjs check --film <runDir>` 验收。
+3. 生成时间轴与音频（`voice`），按 `a2v schema` 与目标风格原语编写 `Film.tsx`，执行 `node scripts/a2v.mjs lint --film <runDir> [--motion] [--strict]` 预检，再运行 `render`（需先审分镜时先走 `storyboard`），并用 `node scripts/a2v.mjs check --film <runDir> [--strict]` 完成底线校验后，**必须通过 `stills` / `contact.jpg` / `poster.jpg` 或实片播放做肉眼效果验收**（以最终成片观感为准）。

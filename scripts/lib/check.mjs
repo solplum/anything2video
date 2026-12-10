@@ -33,6 +33,15 @@ export function countTextChars(text) {
   return {cjk, other};
 }
 
+export function isStylisticReadabilityViolation(msg) {
+  return (
+    msg.startsWith('texts.json is empty') ||
+    msg === 'At least one non-exempt text block required' ||
+    /: fontSize .* < 40px$/.test(msg) ||
+    /: visible .* < required /.test(msg)
+  );
+}
+
 export function checkReadability(texts, fps = 30, durationInFrames = null, aspect = '16:9', opts = {}) {
   const subtitleMode = opts?.subtitleMode ?? 'band';
   const narrationMode = opts?.narrationMode ?? 'spoken';
@@ -213,11 +222,14 @@ export function assessRichness(data, threshold) {
   return {...data, threshold, passed: violations.length === 0, violations};
 }
 
-export function validateHolds(holds, totalFrames) {
+export function validateHolds(holds, totalFrames, {strictLimits = true} = {}) {
   if (!Number.isInteger(totalFrames) || totalFrames < 1) throw new Error('Invalid holds durationInFrames');
   if (!Array.isArray(holds)) throw new Error('Expected an array of holds');
+  const limitWarnings = [];
   if (holds.length > MOTION_MAX_HOLDS) {
-    throw new Error(`Too many declared holds: ${holds.length} > ${MOTION_MAX_HOLDS}`);
+    const msg = `Too many declared holds: ${holds.length} > ${MOTION_MAX_HOLDS}`;
+    if (strictLimits) throw new Error(msg);
+    limitWarnings.push(msg);
   }
   for (const [index, h] of holds.entries()) {
     if (!h || typeof h !== 'object' || Array.isArray(h)) throw new Error(`Invalid hold #${index}`);
@@ -225,7 +237,9 @@ export function validateHolds(holds, totalFrames) {
       throw new Error(`Invalid hold #${index} bounds [${h.fromFrame},${h.toFrame}] within [1,${totalFrames}]`);
     }
     if (h.toFrame - h.fromFrame + 1 > MOTION_MAX_HOLD_FRAMES) {
-      throw new Error(`Hold #${index} [${h.fromFrame},${h.toFrame}] exceeds ${MOTION_MAX_HOLD_FRAMES} frames`);
+      const msg = `Hold #${index} [${h.fromFrame},${h.toFrame}] exceeds ${MOTION_MAX_HOLD_FRAMES} frames`;
+      if (strictLimits) throw new Error(msg);
+      limitWarnings.push(msg);
     }
     if (typeof h.reason !== 'string' || !h.reason.trim()) {
       throw new Error(`Hold #${index} requires a non-empty reason`);
@@ -234,6 +248,7 @@ export function validateHolds(holds, totalFrames) {
       throw new Error(`Invalid hold #${index} kind: ${h.kind}`);
     }
   }
+  return limitWarnings;
 }
 
 export function measureMotion(mp4Path, holds = [], aspect = '16:9', opts = {}) {
@@ -512,8 +527,10 @@ export function measureTensionDiagnostic(mp4Path, {textsPath, eventsPath, holdsP
 export async function runCheck(argv) {
   let filmArg;
   let threshold = RICHNESS_THRESHOLD;
+  let strict = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--film') filmArg = argv[++i];
+    else if (argv[i] === '--strict') strict = true;
     else if (argv[i] === '--richness-threshold') {
       const value = argv[i + 1];
       threshold = NaN;
@@ -527,14 +544,14 @@ export async function runCheck(argv) {
     if (!Number.isFinite(threshold) || threshold < 0) throw new Error('Invalid --richness-threshold');
     const workDir = fs.mkdtempSync(path.join(runDir, '.check-'));
     try {
-      return await checkDelivery({film, runDir, workDir, threshold, setPhase});
+      return await checkDelivery({film, runDir, workDir, threshold, strict, setPhase});
     } finally {
       fs.rmSync(workDir, {recursive: true, force: true});
     }
   });
 }
 
-async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
+async function checkDelivery({film, runDir, workDir, threshold, strict = false, setPhase}) {
   const spec = getAspectSpec(film.aspect);
   const contract = filmContractFromConfig(film, getStyleMeta(film.style));
   setPhase('provenance');
@@ -548,6 +565,11 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   const mixMetaPath = path.join(runDir, 'mix.meta.json'),
     filmSrcDir = path.join(runDir, 'film-src');
   const violations = [];
+  const advisories = [];
+  const addHeuristic = (msg) => {
+    if (strict) violations.push(msg);
+    else advisories.push(msg);
+  };
 
   setPhase('subtitles');
   checkSrt(fs.readFileSync(path.join(runDir, outBase + '.srt'), 'utf8'), timeline);
@@ -598,14 +620,18 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   if (!aStream || !vStream || !coversVideo(aStream, vStream, audioFrames))
     violations.push('AAC presentation does not cover video interval');
   if (violations.length) throw new Error(violations.join('; '));
-  if (threshold < RICHNESS_THRESHOLD) violations.push('Diagnostic richness threshold cannot certify a production PASS');
+  if (threshold < RICHNESS_THRESHOLD) addHeuristic('Diagnostic richness threshold cannot certify a production PASS');
   setPhase('audio');
   const levels = measureAudio(mp4Path, workDir);
   const {lufs, truePeak} = levels;
-  if (!levels.passed)
-    violations.push(
-      `Delivered AAC outside loudness limits: ${levels.integrated} LUFS, linear peak ${levels.truePeakLinear}`
-    );
+  if (!levels.passed) {
+    const audioMsg = `Delivered AAC outside loudness limits: ${levels.integrated} LUFS, linear peak ${levels.truePeakLinear}`;
+    if (levels.integrated < -50 || levels.truePeakLinear > 10 ** (-0.2 / 20)) {
+      violations.push(audioMsg);
+    } else {
+      addHeuristic(audioMsg);
+    }
+  }
   const fps = timeline.fps;
   const hasSpokenInterval =
     contract.narrationMode === 'spoken' && Array.isArray(timeline.sentences) && timeline.sentences.length > 0;
@@ -616,8 +642,8 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
     ? timeline.sentences.at(-1).to / fps
     : Math.max(narStart, expectedDur - 0.5);
   const {silBad, blkBad} = detectIntervals(mp4Path, narStart, narEnd, Number(aStream.sample_rate));
-  if (silBad.length) violations.push(`silence >2.5s inside audio track: ${JSON.stringify(silBad)}`);
-  if (blkBad.length) violations.push(`black >0.5s detected: ${JSON.stringify(blkBad)}`);
+  if (silBad.length) addHeuristic(`silence >2.5s inside audio track: ${JSON.stringify(silBad)}`);
+  if (blkBad.length) addHeuristic(`black >0.5s detected: ${JSON.stringify(blkBad)}`);
 
   setPhase('readability');
   const texts = JSON.parse(fs.readFileSync(textsPath, 'utf8'));
@@ -625,12 +651,19 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
     subtitleMode,
     narrationMode: contract.narrationMode,
   });
-  if (!readRes.passed) violations.push(...readRes.violations);
+  if (!readRes.passed) {
+    for (const v of readRes.violations) {
+      if (isStylisticReadabilityViolation(v)) addHeuristic(v);
+      else violations.push(v);
+    }
+  }
 
   setPhase('richness');
   const richnessStripPath = path.join(workDir, 'richness_strip.jpg');
   const richRes = measureRichness(mp4Path, threshold, richnessStripPath, spec.aspect, {subtitleMode});
-  if (!richRes.passed) violations.push(...richRes.violations);
+  if (!richRes.passed) {
+    for (const v of richRes.violations) addHeuristic(v);
+  }
 
   setPhase('determinism');
   if (fileDigest(path.join(TEMPLATE_DIR, 'package-lock.json')) !== renderMeta.digests.dependencyLock) {
@@ -651,7 +684,7 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   const events = JSON.parse(fs.readFileSync(eventsPath, 'utf8'));
   validateEvents(events, timeline.totalFrames);
   const mixMeta = JSON.parse(fs.readFileSync(mixMetaPath, 'utf8'));
-  if (events.length === 0) violations.push('events.json has 0 foley events');
+  if (events.length === 0) addHeuristic('events.json has 0 foley events');
   if (events.length !== mixMeta.foleyEventCount) {
     violations.push(`event parity mismatch: manifest=${events.length} vs mix=${mixMeta.foleyEventCount}`);
   }
@@ -664,9 +697,11 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
   setPhase('motion');
   const holdsPath = path.join(runDir, 'holds.json');
   const holds = fs.existsSync(holdsPath) ? JSON.parse(fs.readFileSync(holdsPath, 'utf8')) : [];
-  validateHolds(holds, timeline.totalFrames);
+  for (const w of validateHolds(holds, timeline.totalFrames, {strictLimits: strict})) addHeuristic(w);
   const motionRes = measureMotion(mp4Path, holds, spec.aspect, {subtitleMode});
-  if (!motionRes.passed) violations.push(...motionRes.violations);
+  if (!motionRes.passed) {
+    for (const v of motionRes.violations) addHeuristic(v);
+  }
 
   setPhase('tension');
   let tensionRes = null;
@@ -708,6 +743,8 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
     images,
     renderDigest: fileDigest(path.join(runDir, 'render.meta.json')),
     passed: violations.length === 0,
+    strict: Boolean(strict),
+    advisories,
     slug: film.slug,
     style: film.style,
     topic: film.topic,
@@ -754,8 +791,11 @@ async function checkDelivery({film, runDir, workDir, threshold, setPhase}) {
     fs.copyFileSync(path.join(runDir, name), checkedPath(path.join(archive, name)), fs.constants.COPYFILE_FICLONE);
   writeJson(path.join(archive, 'report.json'), report);
   publishReport(runDir, report);
+  if (advisories.length > 0) {
+    console.warn(`[check WARN] ${advisories.length} advisory item(s) for ${outBase}:\n- ${advisories.join('\n- ')}`);
+  }
   console.log(
-    `[check] PASS ${outBase} | dur=${actualDur.toFixed(2)}s | LUFS=${lufs} TP=${truePeak} | rich=${richRes.meanDiff.toFixed(3)} | events=${events.length} | det=OK`
+    `[check] PASS ${outBase} | dur=${actualDur.toFixed(2)}s | LUFS=${lufs} TP=${truePeak} | rich=${richRes.meanDiff.toFixed(3)} | events=${events.length} | det=OK | advisories=${advisories.length}`
   );
   return report;
 }

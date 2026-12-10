@@ -49,9 +49,13 @@ export function writeSrt(timeline, outPath) {
 
 function checkRenderSpeed(elapsedMs, frames) {
   const msPerFrame = elapsedMs / frames;
-  if (!Number.isFinite(msPerFrame) || msPerFrame > 400)
-    throw new Error(`Render speed ${msPerFrame} ms/frame exceeded 400 ms/frame limit`);
-  return msPerFrame;
+  if (!Number.isFinite(msPerFrame) || frames <= 0)
+    throw new Error(`Invalid render speed measurement (${msPerFrame} ms/frame)`);
+  const speedWarning =
+    msPerFrame > 400
+      ? `Render speed ${msPerFrame.toFixed(1)} ms/frame exceeded 400 ms/frame advisory budget`
+      : null;
+  return {msPerFrame, speedWarning};
 }
 
 export async function runRender(argv) {
@@ -256,7 +260,8 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     else await selected.renderer.renderMedia(mediaOptions);
     const elapsed = performance.now() - start;
     setPhase('render-speed');
-    const msPerFrame = checkRenderSpeed(elapsed, timeline.totalFrames);
+    const {msPerFrame, speedWarning} = checkRenderSpeed(elapsed, timeline.totalFrames);
+    if (speedWarning) console.warn(`[render WARN] ${speedWarning}`);
     setPhase('render-publication');
     writeSrt(timeline, path.join(stage, srt));
     fs.renameSync(finalBundle, path.join(stage, 'bundle'));
@@ -267,6 +272,7 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     const meta = {
       generation,
       ...(incremental && {incremental}),
+      ...(speedWarning && {speedWarning}),
       slug: film.slug,
       style: film.style,
       renderProps,
@@ -306,7 +312,9 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     }
     copyDirRecursive(path.join(archive, 'film-src'), snapshot);
     writeJson(path.join(runDir, 'render.meta.json'), meta);
-    console.log(`[render] ${meta.mp4Path} generation=${generation} (${msPerFrame.toFixed(1)} ms/frame)`);
+    console.log(
+      `[render] ${meta.mp4Path} generation=${generation} (${msPerFrame.toFixed(1)} ms/frame)${speedWarning ? ' [SLOW WARN]' : ''}`
+    );
     return meta;
   } finally {
     for (const dir of [pubDir, firstBundle, finalBundle, stage])
