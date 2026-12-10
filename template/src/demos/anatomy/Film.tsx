@@ -21,10 +21,14 @@ import {
   AnatomyLeaderCallout,
   AnatomySubtitles,
   AnatomyThreeStage,
+  BreguetHairspring,
+  ContactAoDisc,
   CutawayHousing,
   ExplodedAssembly,
+  HorologicalMainplate,
   MACHINED,
   MachinedGear,
+  RubyJewelChaton,
   VernierCaliperBar,
   XrayHighlightPart,
   emitAnatomyTextEvents,
@@ -250,7 +254,6 @@ const DEFAULT_TIMELINE: Timeline = {
   },
 };
 
-// Custom 15-tooth angled Swiss club-tooth escape wheel (<= 32 curveSegments)
 function ClubToothEscapeWheel({
   angle,
   emissive = '#000000',
@@ -263,7 +266,7 @@ function ClubToothEscapeWheel({
   const teeth = 15;
   const shape = useMemo(() => {
     const s = new Shape();
-    const rInner = 0.50;
+    const rInner = 0.5;
     const rOuter = 0.74;
     for (let i = 0; i < teeth; i++) {
       const a0 = (i * Math.PI * 2) / teeth;
@@ -284,7 +287,6 @@ function ClubToothEscapeWheel({
       });
     }
     s.closePath();
-    // 3 weight-saving spokes cutouts
     for (let k = 0; k < 3; k++) {
       const start = (k * Math.PI * 2) / 3 + 0.22;
       const end = ((k + 1) * Math.PI * 2) / 3 - 0.22;
@@ -298,29 +300,84 @@ function ClubToothEscapeWheel({
   }, []);
 
   const extrudeOpts = useMemo(
-    () => ({depth: 0.1, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1, curveSegments: 16}),
-    []
+    () => ({
+      depth: 0.095,
+      bevelEnabled: true,
+      bevelSize: 0.015,
+      bevelThickness: 0.015,
+      bevelSegments: 2,
+      curveSegments: 24,
+    }),
+    [],
   );
 
   return (
     <group rotation={[0, angle, 0]}>
-      <mesh position={[0, -0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, -0.048, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <extrudeGeometry args={[shape, extrudeOpts]} />
         <meshStandardMaterial {...MACHINED.brass} emissive={emissive} emissiveIntensity={emissiveIntensity} />
       </mesh>
-      <mesh position={[0, 0.06, 0]}>
-        <cylinderGeometry args={[0.14, 0.14, 0.09, 20]} />
+      <mesh position={[0, 0.056, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.455, 0.012, 8, 48]} />
+        <meshStandardMaterial {...MACHINED.goldChaton} />
+      </mesh>
+      <mesh position={[0, 0.055, 0]}>
+        <cylinderGeometry args={[0.145, 0.155, 0.09, 24]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      <mesh position={[0, 0.11, 0]}>
-        <cylinderGeometry args={[0.07, 0.07, 0.04, 16]} />
-        <meshStandardMaterial color="#e11d48" emissive="#fb7185" emissiveIntensity={0.45} metalness={0.2} roughness={0.2} />
+      <RubyJewelChaton radius={0.068} position={[0, 0.105, 0]} glow={0.2 + emissiveIntensity} />
+    </group>
+  );
+}
+
+function FacetedRubyPallet({
+  position,
+  rotation,
+  glow,
+}: {
+  position: Vector3Tuple;
+  rotation: Vector3Tuple;
+  glow: number;
+}) {
+  const stoneShape = useMemo(() => {
+    const s = new Shape();
+    s.moveTo(-0.082, -0.032);
+    s.lineTo(0.082, -0.032);
+    s.lineTo(0.092, -0.014);
+    s.lineTo(0.068, 0.032);
+    s.lineTo(-0.082, 0.032);
+    s.closePath();
+    return s;
+  }, []);
+  const stoneOpts = useMemo(
+    () => ({
+      depth: 0.12,
+      bevelEnabled: true,
+      bevelSize: 0.012,
+      bevelThickness: 0.014,
+      bevelSegments: 2,
+    }),
+    [],
+  );
+
+  return (
+    <group position={position} rotation={rotation}>
+      <mesh position={[0.015, 0.005, 0]}>
+        <boxGeometry args={[0.132, 0.092, 0.096]} />
+        <meshStandardMaterial {...MACHINED.goldChaton} />
+      </mesh>
+      <mesh position={[0, -0.056, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <extrudeGeometry args={[stoneShape, stoneOpts]} />
+        <meshPhysicalMaterial
+          {...MACHINED.ruby}
+          emissive={glow > 0 ? ANATOMY.rubyGlow : '#54061a'}
+          emissiveIntensity={0.08 + glow * 0.28}
+        />
       </mesh>
     </group>
   );
 }
 
-// Rocking steel pallet fork with twin ruby locking/impulse jewels
 function PalletForkAssembly({
   rockAngle,
   entryGlow = 0,
@@ -332,65 +389,37 @@ function PalletForkAssembly({
 }) {
   return (
     <group rotation={[0, rockAngle, 0]}>
-      {/* Central arbor & ruby pivot */}
       <mesh position={[0, 0, 0]}>
-        <cylinderGeometry args={[0.11, 0.11, 0.22, 18]} />
+        <cylinderGeometry args={[0.115, 0.125, 0.21, 24]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      <mesh position={[0, 0.12, 0]}>
-        <cylinderGeometry args={[0.055, 0.055, 0.04, 16]} />
-        <meshStandardMaterial color="#e11d48" emissive="#fb7185" emissiveIntensity={0.5} roughness={0.2} />
-      </mesh>
-      {/* Anchor yoke arms */}
+      <RubyJewelChaton radius={0.056} position={[0, 0.115, 0]} glow={0.2 + Math.max(entryGlow, exitGlow) * 0.25} />
       <mesh position={[-0.24, 0, -0.26]} rotation={[0, 0.52, 0]}>
-        <boxGeometry args={[0.54, 0.09, 0.08]} />
+        <boxGeometry args={[0.54, 0.088, 0.084]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
       <mesh position={[-0.24, 0, 0.26]} rotation={[0, -0.52, 0]}>
-        <boxGeometry args={[0.54, 0.09, 0.08]} />
+        <boxGeometry args={[0.54, 0.088, 0.084]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      {/* Lever stem pointing toward balance roller */}
       <mesh position={[0.38, 0, -0.22]} rotation={[0, 0.52, 0]}>
-        <boxGeometry args={[0.72, 0.08, 0.09]} />
+        <boxGeometry args={[0.72, 0.075, 0.086]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      {/* Fork horn tips */}
       <mesh position={[0.7, 0, -0.46]} rotation={[0, 0.85, 0]}>
-        <boxGeometry args={[0.16, 0.09, 0.05]} />
+        <boxGeometry args={[0.16, 0.088, 0.048]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
       <mesh position={[0.64, 0, -0.32]} rotation={[0, 0.2, 0]}>
-        <boxGeometry args={[0.16, 0.09, 0.05]} />
+        <boxGeometry args={[0.16, 0.088, 0.048]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      {/* Entry Ruby Pallet Jewel */}
-      <mesh position={[-0.48, 0.02, -0.36]} rotation={[0, 0.32, 0]}>
-        <boxGeometry args={[0.19, 0.14, 0.075]} />
-        <meshStandardMaterial
-          color="#f43f5e"
-          emissive={entryGlow > 0 ? '#ff6b8b' : '#9f1239'}
-          emissiveIntensity={0.35 + entryGlow * 1.4}
-          metalness={0.18}
-          roughness={0.18}
-        />
-      </mesh>
-      {/* Exit Ruby Pallet Jewel */}
-      <mesh position={[-0.48, 0.02, 0.36]} rotation={[0, -0.32, 0]}>
-        <boxGeometry args={[0.19, 0.14, 0.075]} />
-        <meshStandardMaterial
-          color="#f43f5e"
-          emissive={exitGlow > 0 ? '#ff6b8b' : '#9f1239'}
-          emissiveIntensity={0.35 + exitGlow * 1.4}
-          metalness={0.18}
-          roughness={0.18}
-        />
-      </mesh>
+      <FacetedRubyPallet position={[-0.48, 0.02, -0.36]} rotation={[0, 0.32, 0]} glow={entryGlow} />
+      <FacetedRubyPallet position={[-0.48, 0.02, 0.36]} rotation={[0, -0.32, 0]} glow={exitGlow} />
     </group>
   );
 }
 
-// Oscillating gold balance wheel with radial breathing blued-steel hairspring
 function BalanceWheelAssembly({
   angle,
   springScale,
@@ -400,85 +429,48 @@ function BalanceWheelAssembly({
   springScale: number;
   springGlow?: number;
 }) {
-  const springSegments = useMemo(() => {
-    const segs: Array<{pos: Vector3Tuple; rotY: number; len: number}> = [];
-    const total = 36;
-    for (let i = 0; i < total; i++) {
-      const t0 = i / total;
-      const t1 = (i + 1) / total;
-      const a0 = t0 * Math.PI * 2 * 2.6;
-      const a1 = t1 * Math.PI * 2 * 2.6;
-      const r0 = 0.14 + t0 * 0.42;
-      const r1 = 0.14 + t1 * 0.42;
-      const x0 = r0 * Math.cos(a0);
-      const z0 = r0 * Math.sin(a0);
-      const x1 = r1 * Math.cos(a1);
-      const z1 = r1 * Math.sin(a1);
-      segs.push({
-        pos: [(x0 + x1) / 2, 0.14, (z0 + z1) / 2],
-        rotY: -Math.atan2(z1 - z0, x1 - x0),
-        len: Math.hypot(x1 - x0, z1 - z0) + 0.015,
-      });
-    }
-    return segs;
-  }, []);
-
   return (
     <group>
-      {/* Oscillating rim, spokes, impulse roller & timing screws (clear of escape wheel) */}
       <group rotation={[0, angle, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.84, 0.068, 10, 32]} />
+          <torusGeometry args={[0.84, 0.068, 16, 64]} />
           <meshStandardMaterial {...MACHINED.brass} />
+        </mesh>
+        <mesh position={[0, 0.046, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.84, 0.02, 10, 64]} />
+          <meshStandardMaterial {...MACHINED.goldChaton} />
         </mesh>
         {[0, 1, 2].map((i) => (
           <mesh key={i} rotation={[0, (i * Math.PI * 2) / 3, 0]}>
-            <boxGeometry args={[1.66, 0.052, 0.072]} />
+            <boxGeometry args={[1.64, 0.046, 0.068]} />
             <meshStandardMaterial {...MACHINED.brass} />
           </mesh>
         ))}
-        {Array.from({length: 8}, (_, i) => {
-          const a = (i * Math.PI * 2) / 8;
+        {Array.from({length: 12}, (_, i) => {
+          const a = (i * Math.PI * 2) / 12;
           return (
-            <mesh key={i} position={[0.92 * Math.cos(a), 0, 0.92 * Math.sin(a)]} rotation={[0, -a, Math.PI / 2]}>
-              <cylinderGeometry args={[0.034, 0.034, 0.085, 10]} />
-              <meshStandardMaterial {...MACHINED.steel} />
+            <mesh key={i} position={[0.925 * Math.cos(a), 0, 0.925 * Math.sin(a)]} rotation={[0, -a, Math.PI / 2]}>
+              <cylinderGeometry args={[0.032, 0.032, 0.088, 12]} />
+              <meshStandardMaterial {...MACHINED.goldChaton} />
             </mesh>
           );
         })}
-        {/* Impulse jewel roller under balance staff */}
         <mesh position={[0, -0.14, 0]}>
-          <cylinderGeometry args={[0.22, 0.22, 0.06, 20]} />
+          <cylinderGeometry args={[0.22, 0.22, 0.06, 24]} />
           <meshStandardMaterial {...MACHINED.steel} />
         </mesh>
         <mesh position={[-0.18, -0.17, 0]}>
-          <cylinderGeometry args={[0.04, 0.04, 0.09, 10]} />
-          <meshStandardMaterial color="#f43f5e" emissive="#fb7185" emissiveIntensity={0.9} />
+          <cylinderGeometry args={[0.042, 0.042, 0.09, 14]} />
+          <meshPhysicalMaterial {...MACHINED.ruby} emissiveIntensity={0.22} />
         </mesh>
       </group>
-      {/* Central staff & shock ruby */}
       <mesh position={[0, 0.04, 0]}>
-        <cylinderGeometry args={[0.12, 0.12, 0.34, 18]} />
+        <cylinderGeometry args={[0.12, 0.125, 0.34, 24]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      <mesh position={[0, 0.22, 0]}>
-        <cylinderGeometry args={[0.065, 0.065, 0.04, 16]} />
-        <meshStandardMaterial color="#e11d48" emissive="#fb7185" emissiveIntensity={0.65} />
-      </mesh>
-      {/* Blued-steel breathing hairspring */}
+      <RubyJewelChaton radius={0.066} position={[0, 0.22, 0]} glow={0.25 + springGlow * 0.25} />
       <group scale={[springScale, 1, springScale]}>
-        {springSegments.map((s, idx) => (
-          <mesh key={idx} position={s.pos} rotation={[0, s.rotY, 0]}>
-            <boxGeometry args={[s.len, 0.032, 0.022]} />
-            <meshStandardMaterial
-              color="#38bdf8"
-              emissive="#38bdf8"
-              emissiveIntensity={0.28 + springGlow * 0.9}
-              metalness={0.65}
-              roughness={0.25}
-            />
-          </mesh>
-        ))}
+        <BreguetHairspring innerRadius={0.15} outerRadius={0.58} turns={3.2} tubeRadius={0.0125} y={0.14} glow={springGlow} />
       </group>
     </group>
   );
@@ -490,55 +482,56 @@ function MainspringBarrel({angle, glow = 0}: {angle: number; glow?: number}) {
     <group rotation={[0, angle, 0]}>
       <MachinedGear radius={0.95} bore={0.68} teeth={18} depth={0.22} material="brass" />
       <mesh position={[0, -0.04, 0]}>
-        <cylinderGeometry args={[0.72, 0.72, 0.14, 28]} />
+        <cylinderGeometry args={[0.72, 0.72, 0.14, 36]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
       {[0.24, 0.38, 0.52, 0.64].map((r, i) => (
-        <mesh key={i} position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[r, 0.024, 8, 28]} />
-          <meshStandardMaterial
-            color="#38bdf8"
-            emissive="#38bdf8"
-            emissiveIntensity={0.22 + glow * 0.85}
-            metalness={0.7}
-            roughness={0.25}
-          />
+        <mesh key={i} position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[r, 0.022, 10, 48]} />
+          <meshStandardMaterial {...MACHINED.bluedSteel} emissiveIntensity={0.22 + glow * 0.8} />
         </mesh>
       ))}
       <mesh position={[0, 0.08, 0]}>
-        <cylinderGeometry args={[0.16, 0.16, 0.24, 18]} />
+        <cylinderGeometry args={[0.16, 0.16, 0.24, 24]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
+      <RubyJewelChaton radius={0.072} position={[0, 0.205, 0]} glow={0.2 + glow * 0.25} />
     </group>
   );
 }
 
-// Skeletonized cutaway watch dial ring + stepping seconds hand
 function SkeletonDialRing({secondsAngle}: {secondsAngle: number}) {
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[2.12, 0.12, 10, 32]} />
-        <meshStandardMaterial {...MACHINED.ceramic} />
+        <torusGeometry args={[2.56, 0.042, 14, 64]} />
+        <meshStandardMaterial {...MACHINED.steel} />
+      </mesh>
+      <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[2.47, 0.022, 10, 64]} />
+        <meshStandardMaterial {...MACHINED.goldChaton} />
       </mesh>
       {Array.from({length: 12}, (_, i) => {
         const a = (i * Math.PI * 2) / 12;
         return (
-          <mesh key={i} position={[1.92 * Math.cos(a), 0.06, 1.92 * Math.sin(a)]} rotation={[0, -a, 0]}>
-            <boxGeometry args={[0.24, 0.05, i % 3 === 0 ? 0.09 : 0.05]} />
+          <mesh key={i} position={[2.46 * Math.cos(a), 0.015, 2.46 * Math.sin(a)]} rotation={[0, -a, 0]}>
+            <boxGeometry args={[0.22, 0.036, i % 3 === 0 ? 0.068 : 0.04]} />
             <meshStandardMaterial {...MACHINED.brass} />
           </mesh>
         );
       })}
-      {/* Stepping blued-steel seconds hand */}
-      <group rotation={[0, -secondsAngle, 0]} position={[0, 0.1, 0]}>
-        <mesh position={[0.62, 0, 0]}>
-          <boxGeometry args={[1.65, 0.03, 0.05]} />
-          <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={0.45} metalness={0.6} roughness={0.2} />
+      <group rotation={[0, -secondsAngle, 0]} position={[0, 0.06, 0]}>
+        <mesh position={[0.68, 0, 0]}>
+          <boxGeometry args={[1.76, 0.024, 0.042]} />
+          <meshStandardMaterial {...MACHINED.bluedSteel} emissiveIntensity={0.38} />
         </mesh>
         <mesh position={[0, 0.02, 0]}>
-          <cylinderGeometry args={[0.11, 0.11, 0.08, 16]} />
-          <meshStandardMaterial {...MACHINED.brass} />
+          <cylinderGeometry args={[0.095, 0.095, 0.07, 20]} />
+          <meshStandardMaterial {...MACHINED.goldChaton} />
+        </mesh>
+        <mesh position={[0, -0.32, 0]}>
+          <cylinderGeometry args={[0.04, 0.04, 0.64, 16]} />
+          <meshStandardMaterial {...MACHINED.steel} />
         </mesh>
       </group>
     </group>
@@ -671,16 +664,30 @@ function buildSchedule(time: TimeHelper): AnatomySchedule {
   };
 }
 
-function buildManifest({time, manifest}: BuildManifestContext) {
+function layoutAnatomyLabel(label: LeaderLabel, width: number, safeBottom: number, portrait: boolean): LeaderLabel {
+  if (!portrait) return label;
+  const maxW = Math.min(label.width, 460);
+  const rx = Math.round(Math.min(width - maxW - 36, Math.max(36, (label.x / 1920) * width)));
+  const ry = label.y > 500 ? safeBottom - 172 : label.id === 'b3-unlock' ? 168 : 112;
+  return {...label, x: rx, y: ry, width: maxW, size: 40};
+}
+
+function layoutAnatomyCaliper(cal: CaliperLabel, safeBottom: number, portrait: boolean): CaliperLabel {
+  if (!portrait) return cal;
+  return {...cal, x: 42, y: safeBottom - 210, width: 410, size: 40};
+}
+
+function buildManifest({time, manifest, width, height, safeBottom}: BuildManifestContext) {
   const s = buildSchedule(time);
+  const portrait = height > width;
   emitAssemblyEvents(manifest, s.explodeB2);
   emitAssemblyEvents(manifest, s.reassembleB5);
   emitXrayEvents(manifest, s.xrays.b1Lock);
   emitXrayEvents(manifest, s.xrays.b2Torque);
   emitXrayEvents(manifest, s.xrays.b3Impulse);
   emitXrayEvents(manifest, s.xrays.b4Spring);
-  for (const label of s.labels) emitAnatomyTextEvents(manifest, label);
-  for (const cal of s.calipers) emitAnatomyTextEvents(manifest, cal);
+  for (const label of s.labels) emitAnatomyTextEvents(manifest, layoutAnatomyLabel(label, width, safeBottom, portrait));
+  for (const cal of s.calipers) emitAnatomyTextEvents(manifest, layoutAnatomyCaliper(cal, safeBottom, portrait));
 
   // Rhythmic precision mechanical escapement ticks on key dramatic beats
   const tickFrames = [
@@ -695,7 +702,7 @@ function buildManifest({time, manifest}: BuildManifestContext) {
   }
 }
 
-function continuousAnatomyPose(frame: number, s: AnatomySchedule): AnatomyCameraPose {
+function continuousAnatomyPose(frame: number, s: AnatomySchedule, portrait = false): AnatomyCameraPose {
   const keys: Array<{frame: number; target: Vector3Tuple; radius: number; azimuth: number; elevation: number}> = [
     {frame: s.b1.from, target: [0.78, 0.24, 0.24], radius: 7.7, azimuth: 0.42, elevation: 0.58},
     {frame: s.b1.to - 12, target: [0.88, 0.26, 0.26], radius: 6.1, azimuth: 0.84, elevation: 0.54},
@@ -721,9 +728,12 @@ function continuousAnatomyPose(frame: number, s: AnatomySchedule): AnatomyCamera
   const target: Vector3Tuple = [lerp(a.target[0], b.target[0]), lerp(a.target[1], b.target[1]), lerp(a.target[2], b.target[2])];
   const azDrift = fbm1(23, frame * 0.026) * 0.016;
   const elDrift = fbm1(79, frame * 0.026) * 0.009;
+  const radiusScale = portrait ? 1.72 : 1;
+  const tx = portrait ? lerp(a.target[0], b.target[0]) + 0.16 : lerp(a.target[0], b.target[0]);
+  const portraitTarget: Vector3Tuple = [tx, target[1], target[2]];
   return {
-    target,
-    position: orbitPosition(lerp(a.radius, b.radius), lerp(a.azimuth, b.azimuth) + azDrift, lerp(a.elevation, b.elevation) + elDrift, target),
+    target: portraitTarget,
+    position: orbitPosition(lerp(a.radius, b.radius) * radiusScale, lerp(a.azimuth, b.azimuth) + azDrift, lerp(a.elevation, b.elevation) + elDrift, portraitTarget),
   };
 }
 
@@ -857,8 +867,9 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
 }
 
 const AnatomyDemoScene: React.FC = () => {
-  const {frame, width, height, time} = useFilm();
+  const {frame, width, height, safeBottom, time} = useFilm();
   const s = buildSchedule(time);
+  const portrait = height > width;
 
   const beatId: 'B01' | 'B02' | 'B03' | 'B04' | 'B05' =
     frame <= s.b1.to
@@ -872,10 +883,9 @@ const AnatomyDemoScene: React.FC = () => {
             : 'B05';
 
   const activeCamera = s.cameras[beatId];
-  const camPose = continuousAnatomyPose(frame, s);
+  const camPose = continuousAnatomyPose(frame, s, portrait);
   const kin = computeKinematics(frame, s);
 
-  // Exploded state: flat in B01, explodes in B02, stays accessible in B03/B04, reassembles in B05
   const inExplode = beatId === 'B02';
   const inReassemble = beatId === 'B05';
   const explodedOpen = beatId === 'B03' || beatId === 'B04';
@@ -884,114 +894,166 @@ const AnatomyDemoScene: React.FC = () => {
   const explodeEnd = inExplode ? s.explodeB2.endFrame : inReassemble ? s.reassembleB5.endFrame : 1;
   const explodeReverse = inReassemble;
 
-  // B04 8-beat oscilloscope telemetry strip (1..8 active ticks per second)
-  const b4HalfTick = Math.floor(((frame - s.b4.from) % 30) / 3.75); // 0..7 within each 1-second window
+  const b4HalfTick = Math.floor(((frame - s.b4.from) % 30) / 3.75);
+
+  const dialRetracted = explodedOpen || (inExplode && frame > s.explodeB2.startFrame + 36);
+  const assemblyParts = [
+    {
+      id: 'mainspring-barrel',
+      base: [-1.52, 0.08, -0.44] as Vector3Tuple,
+      axis: [0, 1, 0] as Vector3Tuple,
+      travel: inExplode || inReassemble ? 0.55 : 0,
+      children: <MainspringBarrel angle={kin.barrelAngle} glow={kin.barrelGlow} />,
+    },
+    {
+      id: 'center-wheel',
+      base: [-0.36, 0.16, -0.6] as Vector3Tuple,
+      axis: [0, 1, 0] as Vector3Tuple,
+      travel: inExplode || inReassemble ? 0.88 : 0,
+      children: <MachinedGear radius={0.72} bore={0.22} teeth={16} depth={0.12} material="brass" angle={kin.thirdAngle * 0.6} />,
+    },
+    {
+      id: 'third-wheel',
+      base: [0.34, 0.2, -0.88] as Vector3Tuple,
+      axis: [0, 1, 0] as Vector3Tuple,
+      travel: inExplode || inReassemble ? 1.05 : 0,
+      children: <MachinedGear radius={0.56} bore={0.18} teeth={12} depth={0.11} material="steel" angle={kin.thirdAngle} />,
+    },
+    {
+      id: 'escape-wheel',
+      base: [0.46, 0.22, 0.26] as Vector3Tuple,
+      axis: [0, 1, 0] as Vector3Tuple,
+      travel: inExplode || inReassemble ? 0.46 : 0,
+      children: (
+        <ClubToothEscapeWheel
+          angle={kin.escapeAngle}
+          emissive={beatId === 'B03' ? ANATOMY.amber : '#000000'}
+          emissiveIntensity={beatId === 'B03' ? seg(frame, s.b3.impulseMark - 10, s.b3.relockMark) * 0.45 : 0}
+        />
+      ),
+    },
+    {
+      id: 'pallet-fork',
+      base: [1.3, 0.24, 0.56] as Vector3Tuple,
+      axis: [0, 1, 0] as Vector3Tuple,
+      travel: inExplode || inReassemble ? 0.52 : 0,
+      children: <PalletForkAssembly rockAngle={kin.palletAngle} entryGlow={kin.entryGlow} exitGlow={kin.exitGlow} />,
+    },
+    {
+      id: 'balance-wheel',
+      base: [2.1, 0.44, -0.14] as Vector3Tuple,
+      axis: [0, 1, 0] as Vector3Tuple,
+      travel: inExplode || inReassemble ? 0.92 : 0,
+      children: <BalanceWheelAssembly angle={kin.balanceAngle} springScale={kin.springScale} springGlow={kin.springGlow} />,
+    },
+    ...(!dialRetracted
+      ? [
+          {
+            id: 'dial-ring',
+            base: [0, 0.88, 0] as Vector3Tuple,
+            axis: [0, 1, 0] as Vector3Tuple,
+            travel: inExplode || inReassemble ? 1.65 : 0,
+            children: <SkeletonDialRing secondsAngle={kin.secondsAngle} />,
+          },
+        ]
+      : []),
+  ];
+
+  const fitBox = (label: LeaderLabel): LeaderLabel => {
+    const baseAnchor: Vector3Tuple =
+      label.id === 'b3-unlock'
+        ? [1.3, 0.28, 0.56]
+        : label.id === 'b5-summary'
+          ? [2.1, 0.48, -0.14]
+          : 'worldAnchor' in label
+            ? label.worldAnchor
+            : [0, 0, 0];
+    const anchor = projectAnatomyPosePoint(baseAnchor, camPose, width, height);
+    return {...layoutAnatomyLabel(label, width, safeBottom, portrait), anchor};
+  };
+
+  const fitCaliper = (cal: CaliperLabel): CaliperLabel => layoutAnatomyCaliper(cal, safeBottom, portrait);
 
   return (
     <>
-      <AnatomyThreeStage camera={activeCamera} cameraPose={camPose}>
-        {/* Illuminated machined studio inspection plate (prevents dark-frame clipping and grounds scale) */}
+      <AnatomyThreeStage camera={activeCamera} cameraPose={camPose} hudSpec="CAL. 28800 VPH · 4 HZ · SWISS LEVER">
         <mesh position={[0, -0.56, 0]}>
-          <cylinderGeometry args={[5.4, 5.6, 0.14, 32]} />
-          <meshStandardMaterial color="#3c4f66" metalness={0.28} roughness={0.55} />
+          <cylinderGeometry args={[5.4, 5.6, 0.14, 48]} />
+          <meshStandardMaterial color="#1d2c3d" metalness={0.42} roughness={0.48} />
         </mesh>
         <mesh position={[0, -0.48, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[3.45, 0.025, 8, 32]} />
-          <meshStandardMaterial color={ANATOMY.cyan} emissive={ANATOMY.cyan} emissiveIntensity={0.45} />
+          <torusGeometry args={[3.45, 0.02, 10, 64]} />
+          <meshStandardMaterial color={ANATOMY.cyan} emissive={ANATOMY.cyan} emissiveIntensity={0.35} />
         </mesh>
 
-        {/* Brushed rhodium-steel calibre mainplate */}
-        <mesh position={[0, -0.34, 0]}>
-          <cylinderGeometry args={[2.72, 2.82, 0.24, 32]} />
-          <meshStandardMaterial color="#9eb0c2" metalness={0.58} roughness={0.34} />
-        </mesh>
+        <HorologicalMainplate radius={2.74} height={0.24} />
 
-        {/* Cutaway brass/aluminum watch housing with wide front observation window */}
         <CutawayHousing position={[0, 0.08, 0]} radius={2.66} height={0.62} wall={0.18} startAngle={0.95} sweep={4.35} material="aluminum" />
 
-        {/* Perimeter watchcase fastening bolts */}
         {Array.from({length: 8}, (_, i) => {
           const a = (i * Math.PI * 2) / 8 + 0.2;
           return (
-            <mesh key={i} position={[2.38 * Math.cos(a), -0.18, 2.38 * Math.sin(a)]}>
-              <cylinderGeometry args={[0.085, 0.085, 0.09, 6]} />
-              <meshStandardMaterial {...MACHINED.steel} />
-            </mesh>
+            <group key={i} position={[2.38 * Math.cos(a), -0.18, 2.38 * Math.sin(a)]}>
+              <mesh>
+                <cylinderGeometry args={[0.088, 0.088, 0.09, 12]} />
+                <meshStandardMaterial {...MACHINED.steel} />
+              </mesh>
+              <mesh position={[0, 0.048, 0]} rotation={[0, a, 0]}>
+                <boxGeometry args={[0.13, 0.012, 0.022]} />
+                <meshStandardMaterial {...MACHINED.bluedSteel} />
+              </mesh>
+            </group>
           );
         })}
+        {[
+          [-1.52, -0.44, 0.14, 0.78],
+          [-0.36, -0.6, 0.09, 1.15],
+          [0.34, -0.88, 0.08, 1.32],
+          [0.46, 0.26, 0.075, 0.76],
+          [1.3, 0.56, 0.065, 0.84],
+          [2.1, -0.14, 0.08, 1.36],
+        ].map(([ax, az, ar, expH], idx) => {
+          const arborH = inExplode || explodedOpen || inReassemble ? expH : 0.28;
+          return (
+            <group key={`arbor-${idx}`} position={[ax, -0.22, az]}>
+              <ContactAoDisc radius={ar * 4.5} y={0.005} />
+              <mesh position={[0, arborH / 2, 0]}>
+                <cylinderGeometry args={[ar * 0.62, ar * 0.68, arborH, 16]} />
+                <meshStandardMaterial {...MACHINED.steel} />
+              </mesh>
+            </group>
+          );
+        })}
+        {[
+          [0.98, 0.86],
+          [0.98, 0.22],
+        ].map(([bx, bz], idx) => (
+          <group key={idx} position={[bx, -0.22, bz]}>
+            <mesh position={[0, 0.02, 0]}>
+              <cylinderGeometry args={[0.064, 0.07, 0.04, 16]} />
+              <meshStandardMaterial {...MACHINED.goldChaton} />
+            </mesh>
+            <mesh position={[0, 0.12, 0]}>
+              <cylinderGeometry args={[0.036, 0.036, 0.24, 14]} />
+              <meshStandardMaterial {...MACHINED.bluedSteel} />
+            </mesh>
+          </group>
+        ))}
 
         {/* Diagnostic X-ray rings locked to active mechanical contact zones */}
         {beatId === 'B01' && <XrayHighlightPart {...s.xrays.b1Lock} position={[1.12, 0.32, 0.48]} radius={0.66} tone="amber" />}
         {beatId === 'B02' && <XrayHighlightPart {...s.xrays.b2Torque} position={[0.68, 0.62, 0.34]} radius={0.82} tone="cyan" />}
-        {beatId === 'B03' && <XrayHighlightPart {...s.xrays.b3Impulse} position={[0.90, 0.32, 0.42]} radius={0.74} tone="amber" />}
+        {beatId === 'B03' && <XrayHighlightPart {...s.xrays.b3Impulse} position={[0.9, 0.32, 0.42]} radius={0.74} tone="amber" />}
         {beatId === 'B04' && <XrayHighlightPart {...s.xrays.b4Spring} position={[2.08, 0.52, -0.14]} radius={0.94} tone="cyan" />}
 
-        {/* Exploded / Reassembled Calibre Layers (zero interpenetration clearances) */}
         <ExplodedAssembly
           startFrame={explodedOpen ? 1 : explodeStart}
           endFrame={explodedOpen ? 2 : explodeEnd}
           reverse={explodedOpen ? false : explodeReverse}
-          parts={[
-            {
-              id: 'mainspring-barrel',
-              base: [-1.52, 0.08, -0.44],
-              axis: [0, 1, 0],
-              travel: inExplode || inReassemble ? 0.55 : 0,
-              children: <MainspringBarrel angle={kin.barrelAngle} glow={kin.barrelGlow} />,
-            },
-            {
-              id: 'center-wheel',
-              base: [-0.36, 0.16, -0.60],
-              axis: [0, 1, 0],
-              travel: inExplode || inReassemble ? 0.88 : 0,
-              children: <MachinedGear radius={0.72} bore={0.22} teeth={16} depth={0.12} material="brass" angle={kin.thirdAngle * 0.6} />,
-            },
-            {
-              id: 'third-wheel',
-              base: [0.34, 0.20, -0.88],
-              axis: [0, 1, 0],
-              travel: inExplode || inReassemble ? 1.05 : 0,
-              children: <MachinedGear radius={0.56} bore={0.18} teeth={12} depth={0.11} material="steel" angle={kin.thirdAngle} />,
-            },
-            {
-              id: 'escape-wheel',
-              base: [0.46, 0.22, 0.26],
-              axis: [0, 1, 0],
-              travel: inExplode || inReassemble ? 0.46 : 0,
-              children: (
-                <ClubToothEscapeWheel
-                  angle={kin.escapeAngle}
-                  emissive={beatId === 'B03' ? ANATOMY.amber : '#000000'}
-                  emissiveIntensity={beatId === 'B03' ? seg(frame, s.b3.impulseMark - 10, s.b3.relockMark) * 0.55 : 0}
-                />
-              ),
-            },
-            {
-              id: 'pallet-fork',
-              base: [1.30, 0.24, 0.56],
-              axis: [0, 1, 0],
-              travel: inExplode || inReassemble ? 0.52 : 0,
-              children: <PalletForkAssembly rockAngle={kin.palletAngle} entryGlow={kin.entryGlow} exitGlow={kin.exitGlow} />,
-            },
-            {
-              id: 'balance-wheel',
-              base: [2.10, 0.44, -0.14],
-              axis: [0, 1, 0],
-              travel: inExplode || inReassemble ? 0.92 : 0,
-              children: <BalanceWheelAssembly angle={kin.balanceAngle} springScale={kin.springScale} springGlow={kin.springGlow} />,
-            },
-            {
-              id: 'dial-ring',
-              base: [0, 0.62, 0],
-              axis: [0, 1, 0],
-              travel: inExplode || inReassemble || explodedOpen ? 1.85 : 0,
-              children: <SkeletonDialRing secondsAngle={kin.secondsAngle} />,
-            },
-          ]}
+          parts={assemblyParts}
         />
       </AnatomyThreeStage>
 
-      {/* B03 Slow-motion phase telemetry badge with spring entrance */}
       {beatId === 'B03' && (() => {
         const pop = springTo(frame, s.b3.from, 0, 1, SPRING.snappy);
         return (
@@ -999,32 +1061,34 @@ const AnatomyDemoScene: React.FC = () => {
             aria-hidden
             style={{
               position: 'absolute',
-              left: 580,
-              top: 40,
-              width: 700,
-              padding: '12px 20px',
+              left: portrait ? 48 : 590,
+              top: portrait ? 54 : 34,
+              width: portrait ? width - 96 : 740,
+              padding: '12px 22px',
               boxSizing: 'border-box',
               opacity: clamp01(seg(frame, s.b3.from, s.b3.from + 5)),
               transform: `translateY(${((1 - pop) * 10).toFixed(1)}px) scale(${(0.95 + 0.05 * pop).toFixed(4)})`,
               background: ANATOMY.label,
               border: `1px solid ${ANATOMY.gridAxis}`,
               borderTop: `3px solid ${ANATOMY.amber}`,
+              boxShadow: '0 10px 28px rgba(4, 8, 16, 0.55)',
               display: 'flex',
               justifyContent: 'space-between',
               fontFamily: FONT_MONO,
               fontWeight: 700,
-              fontSize: 28,
+              fontSize: portrait ? 24 : 26,
               color: ANATOMY.ink,
             }}
           >
             <span style={{color: frame < s.b3.impulseMark ? ANATOMY.cyan : ANATOMY.edge}}>01 解锁</span>
-            <span style={{color: frame >= s.b3.impulseMark && frame < s.b3.relockMark ? ANATOMY.amber : ANATOMY.edge}}>02 冲量补劲</span>
+            <span style={{color: frame >= s.b3.impulseMark && frame < s.b3.relockMark ? ANATOMY.amber : ANATOMY.edge}}>
+              02 冲量补劲
+            </span>
             <span style={{color: frame >= s.b3.relockMark ? ANATOMY.amber : ANATOMY.edge}}>03 再次锁止</span>
           </div>
         );
       })()}
 
-      {/* B04 Real-time 8 half-beats / 4 full cycles oscilloscope panel with spring entrance */}
       {beatId === 'B04' && (() => {
         const pop = springTo(frame, s.b4.from, 0, 1, SPRING.snappy);
         return (
@@ -1032,9 +1096,9 @@ const AnatomyDemoScene: React.FC = () => {
             aria-hidden
             style={{
               position: 'absolute',
-              left: 64,
-              top: 112,
-              width: 480,
+              left: portrait ? 42 : 64,
+              top: portrait ? 88 : 112,
+              width: portrait ? 470 : 480,
               padding: '18px 22px',
               boxSizing: 'border-box',
               opacity: clamp01(seg(frame, s.b4.from, s.b4.from + 5)),
@@ -1042,65 +1106,64 @@ const AnatomyDemoScene: React.FC = () => {
               background: ANATOMY.label,
               border: `1px solid ${ANATOMY.gridAxis}`,
               borderLeft: `3px solid ${ANATOMY.cyan}`,
+              boxShadow: '0 10px 28px rgba(4, 8, 16, 0.55)',
               fontFamily: FONT_MONO,
               fontWeight: 700,
               color: ANATOMY.ink,
             }}
           >
-          <div style={{fontSize: 26, color: ANATOMY.cyan, marginBottom: 14}}>1 秒节拍分解 · 8 声 = 4 趟往返</div>
-          <div style={{display: 'flex', gap: 8, marginBottom: 12}}>
-            {Array.from({length: 8}, (_, i) => {
-              const active = i <= b4HalfTick;
-              const isGo = i % 2 === 0;
-              return (
+            <div style={{fontSize: 26, color: ANATOMY.cyan, marginBottom: 14}}>1 秒节拍分解 · 8 声 = 4 趟往返</div>
+            <div style={{display: 'flex', gap: 8, marginBottom: 12}}>
+              {Array.from({length: 8}, (_, i) => {
+                const active = i <= b4HalfTick;
+                const isGo = i % 2 === 0;
+                return (
+                  <div
+                    key={i}
+                    style={{
+                      flex: 1,
+                      height: 46,
+                      background: active ? (isGo ? ANATOMY.cyan : ANATOMY.amber) : ANATOMY.bench,
+                      border: `1px solid ${ANATOMY.gridAxis}`,
+                      color: active ? ANATOMY.night : ANATOMY.edge,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 24,
+                    }}
+                  >
+                    {isGo ? '去' : '回'}
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{display: 'flex', gap: 8}}>
+              {[1, 2, 3, 4].map((cycle) => (
                 <div
-                  key={i}
+                  key={cycle}
                   style={{
                     flex: 1,
-                    height: 46,
-                    background: active ? (isGo ? ANATOMY.cyan : ANATOMY.amber) : ANATOMY.bench,
-                    border: `1px solid ${ANATOMY.gridAxis}`,
-                    color: active ? ANATOMY.night : ANATOMY.edge,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 24,
+                    textAlign: 'center',
+                    borderTop: `2px solid ${b4HalfTick >= cycle * 2 - 1 ? ANATOMY.ink : ANATOMY.grid}`,
+                    paddingTop: 6,
+                    fontSize: 22,
+                    color: b4HalfTick >= cycle * 2 - 1 ? ANATOMY.ink : ANATOMY.edge,
                   }}
                 >
-                  {isGo ? '去' : '回'}
+                  往返 {cycle}
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
-          <div style={{display: 'flex', gap: 8}}>
-            {[1, 2, 3, 4].map((cycle) => (
-              <div
-                key={cycle}
-                style={{
-                  flex: 1,
-                  textAlign: 'center',
-                  borderTop: `2px solid ${b4HalfTick >= cycle * 2 - 1 ? ANATOMY.ink : ANATOMY.grid}`,
-                  paddingTop: 6,
-                  fontSize: 22,
-                  color: b4HalfTick >= cycle * 2 - 1 ? ANATOMY.ink : ANATOMY.edge,
-                }}
-              >
-                往返 {cycle}
-              </div>
-            ))}
-          </div>
-        </div>
         );
       })()}
 
       {/* Registered HTML Leader Callouts locked directly onto continuous 3D camera pose */}
-      {s.labels.map((label) => {
-        const worldPt = 'worldAnchor' in label ? label.worldAnchor : null;
-        const anchor = worldPt ? projectAnatomyPosePoint(worldPt, camPose, width, height) : undefined;
-        return <AnatomyLeaderCallout key={label.id} {...label} anchor={anchor ?? [0, 0]} />;
-      })}
+      {s.labels.map((label) => (
+        <AnatomyLeaderCallout key={label.id} {...fitBox(label)} />
+      ))}
       {s.calipers.map((cal) => (
-        <VernierCaliperBar key={cal.id} {...cal} />
+        <VernierCaliperBar key={cal.id} {...fitCaliper(cal)} />
       ))}
       <AnatomySubtitles emphasis={['一秒被拦八次', '叉瓦', '锁面', '补一点劲', '每秒八声', '滴答']} />
     </>

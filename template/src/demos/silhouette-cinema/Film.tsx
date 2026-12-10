@@ -47,6 +47,7 @@ import {
   SilhouetteStage,
   SilhouetteStamp,
   SilhouetteSubtitles,
+  TatteredWarBanner,
 } from '../../styles/silhouette-cinema';
 
 const DEFAULT_SCRIPT: ScriptJson = {
@@ -1232,22 +1233,22 @@ function buildBeatPlan(time: BuildManifestContext['time']): SilhouetteBeatPlan {
       fromFrame: b2Start,
       toFrame: s3End,
       scale: 'medium',
-      cx: 980,
+      cx: 1030,
       cy: 575,
-      zoom: 1.22,
+      zoom: 1.14,
       cutMode: 'cut',
-      motion: {kind: 'push', toZoom: 1.35, toCx: 900, toCy: 590},
+      motion: {kind: 'push', toZoom: 1.24, toCx: 990, toCy: 585},
     },
     {
       id: 'sc-s4-cu-chain-cut',
       fromFrame: s4Start,
       toFrame: s4End,
       scale: 'close-up',
-      cx: 865,
+      cx: 960,
       cy: 585,
-      zoom: 1.54,
+      zoom: 1.28,
       cutMode: 'cut',
-      motion: {kind: 'push', toZoom: 1.68, toCx: 835, toCy: 610},
+      motion: {kind: 'push', toZoom: 1.42, toCx: 940, toCy: 600},
     },
     {
       id: 'sc-s5-wide-chain-fall',
@@ -1607,7 +1608,6 @@ const SilhouetteCinemaScene: React.FC = () => {
       ? clamp01(Math.min((frame - plan.b3Start) / 14, (plan.b3End - frame) / 14))
       : 0;
 
-  const bannerWave = fbm1('sc-banner', frame / 10, 2) * 28;
   const beamSwing = fbm1('sc-beam', frame / 24, 2) * 7;
 
   const walkB1 = evalWalkCycle(frame, plan.walkB1);
@@ -1665,28 +1665,38 @@ const SilhouetteCinemaScene: React.FC = () => {
           </g>
         )}
 
-        {act3Weight > 0.01 && (
-          <g opacity={act3Weight * 0.65}>
-            <ellipse
-              cx={960 + fbm1('sc-crimson-orb', frame / 20, 2) * 90}
-              cy={580}
-              rx={540}
-              ry={185}
-              fill={SILHOUETTE_COLORS.duskCrimson}
-              opacity={0.34}
-            />
-          </g>
-        )}
+        {act3Weight > 0.01 && (() => {
+          const sway = fbm1('sc-fire-sway', frame / 11, 2) * 22;
+          const lick = fbm1('sc-fire-lick', frame / 7, 2) * 15;
+          return (
+            <g opacity={act3Weight * 0.82}>
+              <path
+                d={`M 735 828 Q ${758 + sway * 0.35} 715 ${786 + sway * 0.7} 640 Q ${812 - sway * 0.25} 710 834 768 Q ${864 + lick * 0.8} 650 892 595 Q ${914 - lick * 0.4} 688 932 745 L 948 828 Z`}
+                fill="#A82414"
+                opacity={0.68}
+              />
+              <path
+                d={`M 756 828 Q ${780 + lick * 0.7} 735 ${806 + sway * 0.5} 682 Q ${828 - sway * 0.3} 748 854 780 Q ${878 + sway * 0.4} 678 902 638 Q ${922 + lick * 0.4} 732 940 828 Z`}
+                fill="#E85A1E"
+                opacity={0.76}
+              />
+              <path
+                d={`M 778 828 Q ${804 + sway * 0.4} 775 826 742 Q ${848 + lick * 0.4} 780 870 798 Q ${894 - sway * 0.3} 728 916 708 Q ${928 + lick * 0.5} 772 936 828 Z`}
+                fill="#FFB64A"
+                opacity={0.62}
+              />
+            </g>
+          );
+        })()}
 
-        <g transform={`translate(${1260 + bannerWave * 0.12}, 820)`} opacity={0.88}>
-          <line x1={0} y1={0} x2={0} y2={-360} stroke="#1B191E" strokeWidth={7} />
-          <path
-            d={`M0 -345 Q${105 + bannerWave} -320 ${210 + bannerWave * 1.4} -336 L${185 + bannerWave} -240 Q${95 + bannerWave * 0.5} -228 0 -248 Z`}
-            fill={inB3 ? '#942820' : '#244A54'}
-            stroke={SILHOUETTE_COLORS.rimGold}
-            strokeWidth={2}
-          />
-        </g>
+        <TatteredWarBanner
+          x={inB5 || inB4 ? 975 : 1248}
+          y={inB5 || inB4 ? 842 : 824}
+          height={370}
+          tiltDeg={6}
+          bannerColor={inB3 ? '#1B0D14' : '#142630'}
+          rimColor={inB3 ? '#FF824A' : SILHOUETTE_COLORS.rimGold}
+        />
 
         {inB2 && (
           <>

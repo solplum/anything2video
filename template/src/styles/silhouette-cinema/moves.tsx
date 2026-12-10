@@ -14,6 +14,10 @@ import {
 } from '../../core';
 import {SILHOUETTE_COLORS} from './palette';
 
+function safeId(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
 export type SilhouetteSound =
   | 'ember_whoosh'
   | 'blade_unsheathe'
@@ -26,7 +30,7 @@ export type SilhouetteSound =
 
 export function emitSilhouetteEvents(
   manifest: ManifestBuilder,
-  events: ReadonlyArray<{type: SilhouetteSound; frame: number; gain?: number; pan?: number; duration?: number}>
+  events: ReadonlyArray<{type: SilhouetteSound; frame: number; gain?: number; pan?: number; duration?: number}>,
 ): void {
   for (const ev of events) {
     manifest.event({
@@ -61,14 +65,7 @@ function limbEnd(sx: number, sy: number, len: number, degFromDown: number): [num
   return [sx + Math.sin(rad) * len, sy + Math.cos(rad) * len];
 }
 
-function taperedLimb(
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  w1: number,
-  w2: number
-): string {
+function taperedLimb(x1: number, y1: number, x2: number, y2: number, w1: number, w2: number): string {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const len = Math.max(1, Math.hypot(dx, dy));
@@ -81,7 +78,7 @@ function resolveActorKinematics(
   props: Pick<
     SilhouetteActorProps,
     'x' | 'y' | 'scale' | 'facing' | 'pose' | 'weapon' | 'walkPose' | 'strikePose' | 'dramaPose' | 'clashPose'
-  >
+  >,
 ) {
   const x = props.x ?? 1442;
   const y = props.y ?? 848;
@@ -103,12 +100,11 @@ function resolveActorKinematics(
   else if (pose === 'stride') torsoLean = 9;
   else if (pose === 'salute') torsoLean = -3;
 
-  const frontThighDeg = strikePose?.frontThighDeg ?? walkPose?.frontThighDeg ?? (pose === 'stride' ? 18 : 10);
-  const frontKneeDeg = strikePose?.frontKneeDeg ?? walkPose?.frontKneeDeg ?? (pose === 'stride' ? 20 : 6);
-  const backThighDeg = strikePose?.backThighDeg ?? walkPose?.backThighDeg ?? (pose === 'stride' ? -20 : -11);
+  const frontThighDeg = strikePose?.frontThighDeg ?? walkPose?.frontThighDeg ?? (pose === 'stride' ? 18 : 11);
+  const frontKneeDeg = strikePose?.frontKneeDeg ?? walkPose?.frontKneeDeg ?? (pose === 'stride' ? 20 : 8);
+  const backThighDeg = strikePose?.backThighDeg ?? walkPose?.backThighDeg ?? (pose === 'stride' ? -20 : -12);
   const backKneeDeg = strikePose?.backKneeDeg ?? walkPose?.backKneeDeg ?? (pose === 'stride' ? 14 : 6);
 
-  // When parrying in clashPose, guardArmDeg > 0 points forward (+x) toward the incoming strike.
   const frontShoulderDeg =
     strikePose?.weaponArmDeg ??
     (clashPose?.active ? clashPose.guardArmDeg : undefined) ??
@@ -188,7 +184,7 @@ export function evalSilhouetteWeaponWorld(
   props: Pick<
     SilhouetteActorProps,
     'x' | 'y' | 'scale' | 'facing' | 'pose' | 'weapon' | 'walkPose' | 'strikePose' | 'dramaPose' | 'clashPose'
-  >
+  >,
 ): {
   readonly handX: number;
   readonly handY: number;
@@ -250,77 +246,144 @@ export const SilhouetteActor: React.FC<SilhouetteActorProps> = ({
     (walkPose?.moving ? -36 : 0) +
     (strikePose?.phase === 'slash' || strikePose?.phase === 'impact' ? -54 : 0) +
     gust * 24;
+
   const cloakD = `
-    M ${(k.shoulderX - 24).toFixed(1)} ${(k.shoulderY - 10).toFixed(1)}
-    Q ${(k.shoulderX - 72 + dragX * 0.4).toFixed(1)} ${(k.shoulderY + 95).toFixed(1)} ${(k.hipX - 128 + dragX).toFixed(1)} ${(k.hipY + 112 + gust2 * 14).toFixed(1)}
-    Q ${(k.hipX - 42 + dragX * 0.45).toFixed(1)} ${(k.hipY + 132 + gust * 10).toFixed(1)} ${(k.hipX + 26).toFixed(1)} ${(k.hipY + 62).toFixed(1)}
+    M ${(k.shoulderX - 28).toFixed(1)} ${(k.shoulderY - 8).toFixed(1)}
+    C ${(k.shoulderX - 84 + dragX * 0.4).toFixed(1)} ${(k.shoulderY + 56).toFixed(1)}
+      ${(k.hipX - 146 + dragX * 0.9).toFixed(1)} ${(k.hipY + 42).toFixed(1)}
+      ${(k.hipX - 164 + dragX * 1.15).toFixed(1)} ${(k.hipY + 128 + gust2 * 14).toFixed(1)}
+    L ${(k.hipX - 118 + dragX * 0.85).toFixed(1)} ${(k.hipY + 112 + gust * 10).toFixed(1)}
+    L ${(k.hipX - 96 + dragX * 0.7).toFixed(1)} ${(k.hipY + 152 + gust2 * 12).toFixed(1)}
+    Q ${(k.hipX - 36 + dragX * 0.4).toFixed(1)} ${(k.hipY + 136 + gust * 8).toFixed(1)}
+      ${(k.hipX + 26).toFixed(1)} ${(k.hipY + 72).toFixed(1)}
     L ${(k.shoulderX + 30).toFixed(1)} ${(k.shoulderY + 8).toFixed(1)}
     Z
   `;
-  const innerLiningD = `
-    M ${(k.shoulderX - 18).toFixed(1)} ${(k.shoulderY + 2).toFixed(1)}
-    Q ${(k.shoulderX - 58 + dragX * 0.35).toFixed(1)} ${(k.shoulderY + 98).toFixed(1)} ${(k.hipX - 108 + dragX * 0.85).toFixed(1)} ${(k.hipY + 104 + gust2 * 10).toFixed(1)}
-    Q ${(k.hipX - 46 + dragX * 0.4).toFixed(1)} ${(k.hipY + 114).toFixed(1)} ${(k.hipX - 4).toFixed(1)} ${(k.hipY + 46).toFixed(1)}
+  const cloakFoldD = `
+    M ${(k.shoulderX - 20).toFixed(1)} ${(k.shoulderY + 8).toFixed(1)}
+    Q ${(k.shoulderX - 72 + dragX * 0.4).toFixed(1)} ${(k.shoulderY + 84).toFixed(1)}
+      ${(k.hipX - 120 + dragX * 0.88).toFixed(1)} ${(k.hipY + 110 + gust2 * 10).toFixed(1)}
+  `;
+  const tasselD = `
+    M 2 -142
+    Q ${(18 + gust * 18).toFixed(1)} -122 ${(10 + gust2 * 26).toFixed(1)} -92
+    Q ${(4 + gust * 14).toFixed(1)} -112 -4 -138
     Z
   `;
 
-  const haloId = `${idPrefix}-halo`;
+  const bodyFill = '#080C14';
 
-  const renderSkeleton = (fill: string, strokeCol: string | null) => (
+  const renderSkeleton = (fill: string, drawDetail: boolean) => (
     <g>
       <path d={cloakD} fill={fill} />
-      <path d={taperedLimb(k.hipX - 10, k.hipY + 8, k.bKneeX, k.bKneeY, 22, 15)} fill={fill} />
-      <circle cx={k.bKneeX} cy={k.bKneeY} r={15} fill={fill} />
-      <path d={taperedLimb(k.bKneeX, k.bKneeY, k.bFootX, k.bFootY, 15, 10)} fill={fill} />
-      <ellipse cx={k.bFootX + 8} cy={k.bFootY + 2} rx={16} ry={7} fill={fill} />
-      <path d={taperedLimb(k.shoulderX - 14, k.shoulderY + 12, k.bElbowX, k.bElbowY, 16, 12)} fill={fill} />
-      <circle cx={k.bElbowX} cy={k.bElbowY} r={12} fill={fill} />
-      <path d={taperedLimb(k.bElbowX, k.bElbowY, k.bHandX, k.bHandY, 12, 8)} fill={fill} />
 
+      <path d={taperedLimb(k.hipX - 10, k.hipY + 8, k.bKneeX, k.bKneeY, 24, 17)} fill={fill} />
+      <circle cx={k.bKneeX} cy={k.bKneeY} r={17} fill={fill} />
+      <path d={taperedLimb(k.bKneeX, k.bKneeY, k.bFootX, k.bFootY, 17, 12)} fill={fill} />
       <path
-        d={`M ${(k.shoulderX - 36).toFixed(1)} ${(k.shoulderY - 12).toFixed(1)} L ${(k.shoulderX + 38).toFixed(1)} ${(k.shoulderY - 8).toFixed(1)} L ${(k.hipX + 28).toFixed(1)} ${(k.hipY + 16).toFixed(1)} L ${(k.hipX - 30).toFixed(1)} ${(k.hipY + 16).toFixed(1)} Z`}
+        d={`M ${(k.bFootX - 12).toFixed(1)} ${(k.bFootY - 12).toFixed(1)} L ${(k.bFootX + 24).toFixed(1)} ${(k.bFootY - 2).toFixed(1)} L ${(k.bFootX + 28).toFixed(1)} ${(k.bFootY + 8).toFixed(1)} L ${(k.bFootX - 14).toFixed(1)} ${(k.bFootY + 8).toFixed(1)} Z`}
         fill={fill}
       />
-      <circle cx={k.hipX} cy={k.hipY + 8} r={24} fill={fill} />
-      <circle cx={k.shoulderX} cy={k.shoulderY + 8} r={22} fill={fill} />
 
-      <path d={taperedLimb(k.hipX + 10, k.hipY + 8, k.fKneeX, k.fKneeY, 23, 16)} fill={fill} />
-      <circle cx={k.fKneeX} cy={k.fKneeY} r={16} fill={fill} />
-      <path d={taperedLimb(k.fKneeX, k.fKneeY, k.fFootX, k.fFootY, 16, 10)} fill={fill} />
-      <ellipse cx={k.fFootX + 8} cy={k.fFootY + 2} rx={17} ry={7} fill={fill} />
+      <path d={taperedLimb(k.shoulderX - 14, k.shoulderY + 12, k.bElbowX, k.bElbowY, 18, 13)} fill={fill} />
+      <circle cx={k.bElbowX} cy={k.bElbowY} r={13} fill={fill} />
+      <path d={taperedLimb(k.bElbowX, k.bElbowY, k.bHandX, k.bHandY, 13, 9)} fill={fill} />
+
+      <path
+        d={`M ${(k.shoulderX - 40).toFixed(1)} ${(k.shoulderY - 14).toFixed(1)}
+            L ${(k.shoulderX + 42).toFixed(1)} ${(k.shoulderY - 8).toFixed(1)}
+            L ${(k.hipX + 30).toFixed(1)} ${(k.hipY + 12).toFixed(1)}
+            L ${(k.hipX + 44).toFixed(1)} ${(k.hipY + 76).toFixed(1)}
+            L ${(k.hipX + 8).toFixed(1)} ${(k.hipY + 68).toFixed(1)}
+            L ${(k.hipX - 14).toFixed(1)} ${(k.hipY + 82).toFixed(1)}
+            L ${(k.hipX - 42).toFixed(1)} ${(k.hipY + 64).toFixed(1)}
+            L ${(k.hipX - 32).toFixed(1)} ${(k.hipY + 12).toFixed(1)} Z`}
+        fill={fill}
+      />
+      <path
+        d={`M ${(k.shoulderX - 48).toFixed(1)} ${(k.shoulderY - 2).toFixed(1)} Q ${(k.shoulderX - 24).toFixed(1)} ${(k.shoulderY - 28).toFixed(1)} ${(k.shoulderX + 6).toFixed(1)} ${(k.shoulderY - 12).toFixed(1)} L ${(k.shoulderX - 16).toFixed(1)} ${(k.shoulderY + 22).toFixed(1)} Z`}
+        fill={fill}
+      />
+      <path
+        d={`M ${(k.shoulderX - 4).toFixed(1)} ${(k.shoulderY - 12).toFixed(1)} Q ${(k.shoulderX + 28).toFixed(1)} ${(k.shoulderY - 26).toFixed(1)} ${(k.shoulderX + 54).toFixed(1)} ${(k.shoulderY + 4).toFixed(1)} L ${(k.shoulderX + 22).toFixed(1)} ${(k.shoulderY + 22).toFixed(1)} Z`}
+        fill={fill}
+      />
+
+      <path d={taperedLimb(k.hipX + 10, k.hipY + 8, k.fKneeX, k.fKneeY, 25, 18)} fill={fill} />
+      <circle cx={k.fKneeX} cy={k.fKneeY} r={18} fill={fill} />
+      <path d={taperedLimb(k.fKneeX, k.fKneeY, k.fFootX, k.fFootY, 18, 12)} fill={fill} />
+      <path
+        d={`M ${(k.fFootX - 12).toFixed(1)} ${(k.fFootY - 12).toFixed(1)} L ${(k.fFootX + 26).toFixed(1)} ${(k.fFootY - 2).toFixed(1)} L ${(k.fFootX + 30).toFixed(1)} ${(k.fFootY + 8).toFixed(1)} L ${(k.fFootX - 14).toFixed(1)} ${(k.fFootY + 8).toFixed(1)} Z`}
+        fill={fill}
+      />
 
       <g transform={`translate(${k.neckX.toFixed(1)}, ${k.neckY.toFixed(1)}) rotate(${k.headPitch.toFixed(2)})`}>
-        <rect x={-11} y={-20} width={22} height={28} rx={8} fill={fill} />
-        <ellipse cx={4} cy={-44} rx={27} ry={31} fill={fill} />
-        <path d="M -8 -72 L 6 -92 L 16 -70 Z" fill={fill} />
+        <path d="M -28 36 L -15 -22 L 15 -22 L 28 36 Z" fill={fill} />
+        <path d="M-24 -44 C-24 -76 28 -78 32 -44 C34 -22 20 -10 2 -10 C-16 -10 -24 -24 -24 -44 Z" fill={fill} />
+        <path d="M-10 -72 C-2 -88 10 -86 14 -70 Z" fill={fill} />
+        <path d="M18 -56 L36 -48 L22 -40 Z" fill={fill} />
         <path
-          d={`M -20 -52 Q ${(-78 + gust * 18).toFixed(1)} ${(-68 + gust2 * 10).toFixed(1)} ${(-148 + dragX * 0.7 + gust * 24).toFixed(1)} ${(-38 + gust2 * 14).toFixed(1)} Q ${(-84 + gust * 10).toFixed(1)} ${(-44 + gust2 * 6).toFixed(1)} -18 -36 Z`}
+          d={`M -20 -54 Q ${(-74 + gust * 18).toFixed(1)} ${(-68 + gust2 * 10).toFixed(1)} ${(-136 + dragX * 0.65 + gust * 22).toFixed(1)} ${(-44 + gust2 * 12).toFixed(1)} Q ${(-78 + gust * 10).toFixed(1)} ${(-48 + gust2 * 6).toFixed(1)} -18 -40 Z`}
+          fill={fill}
+        />
+        <path
+          d={`M -18 -44 Q ${(-62 + gust2 * 14).toFixed(1)} ${(-42 + gust * 8).toFixed(1)} ${(-108 + dragX * 0.55).toFixed(1)} ${(-20 + gust * 10).toFixed(1)} Q ${(-62 + gust2 * 8).toFixed(1)} ${(-32).toFixed(1)} -16 -34 Z`}
           fill={fill}
         />
       </g>
 
-      <path d={taperedLimb(k.shoulderX + 12, k.shoulderY + 12, k.fElbowX, k.fElbowY, 17, 12)} fill={fill} />
-      <circle cx={k.fElbowX} cy={k.fElbowY} r={12} fill={fill} />
-      <path d={taperedLimb(k.fElbowX, k.fElbowY, k.fHandX, k.fHandY, 12, 9)} fill={fill} />
-      <circle cx={k.fHandX} cy={k.fHandY} r={10} fill={fill} />
+      <path d={taperedLimb(k.shoulderX + 12, k.shoulderY + 12, k.fElbowX, k.fElbowY, 19, 13)} fill={fill} />
+      <circle cx={k.fElbowX} cy={k.fElbowY} r={13} fill={fill} />
+      <path d={taperedLimb(k.fElbowX, k.fElbowY, k.fHandX, k.fHandY, 13, 9)} fill={fill} />
+      <circle cx={k.fHandX} cy={k.fHandY} r={9} fill={fill} />
 
       {weapon !== 'none' && (
         <g transform={`translate(${k.fHandX.toFixed(1)}, ${k.fHandY.toFixed(1)}) rotate(${k.weaponAngleDeg.toFixed(2)})`}>
           {weapon === 'halberd' ? (
             <>
-              <line x1={0} y1={-155} x2={0} y2={225} stroke={fill} strokeWidth={11} strokeLinecap="round" />
-              <path d="M 0 -248 L 16 -170 L 0 -150 L -14 -172 Z" fill={fill} />
-              <path d="M 3 -202 Q 48 -174 28 -118 Q 14 -146 2 -156 Z" fill={fill} />
-              {strokeCol && (
-                <path d="M 3 -242 L 15 -170 Q 44 -156 28 -118" fill="none" stroke={strokeCol} strokeWidth={2.6} strokeLinecap="round" />
+              <line x1={0} y1={-165} x2={0} y2={192} stroke={fill} strokeWidth={10} strokeLinecap="round" />
+              <rect x={-9} y={-152} width={18} height={14} rx={3} fill={fill} />
+              <polygon points="-7,188 7,188 0,206" fill={fill} />
+              <path d="M 0 -254 L 13 -194 L 8 -150 L -8 -150 L -13 -194 Z" fill={fill} />
+              <path
+                d="M 4 -198 Q 64 -188 54 -116 Q 38 -142 18 -144 Q 32 -166 4 -172 Z"
+                fill={fill}
+              />
+              <path d="M -4 -178 L -24 -168 L -4 -158 Z" fill={fill} />
+              {drawDetail && (
+                <>
+                  <path d={tasselD} fill={accentColor} opacity={0.92} />
+                  <path
+                    d="M 1 -252 L 12 -194 Q 56 -178 52 -118"
+                    fill="none"
+                    stroke={SILHOUETTE_COLORS.steelGlint}
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    opacity={0.9}
+                  />
+                  <path
+                    d="M 4 -198 Q 62 -186 54 -116"
+                    fill="none"
+                    stroke={rimColor}
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                  />
+                </>
               )}
             </>
           ) : (
             <>
-              <line x1={0} y1={-28} x2={0} y2={38} stroke={fill} strokeWidth={10} strokeLinecap="round" />
-              <path d="M -5 -28 Q 20 -132 10 -226 Q -4 -170 -10 -28 Z" fill={fill} />
-              {strokeCol && (
-                <path d="M 10 -226 Q 19 -130 -4 -28" fill="none" stroke={strokeCol} strokeWidth={2.6} strokeLinecap="round" />
+              <line x1={0} y1={-28} x2={0} y2={40} stroke={fill} strokeWidth={10} strokeLinecap="round" />
+              <rect x={-14} y={-32} width={28} height={8} rx={3} fill={fill} />
+              <path d="M -5 -30 Q 22 -134 10 -228 Q -5 -172 -11 -30 Z" fill={fill} />
+              {drawDetail && (
+                <path
+                  d="M 10 -228 Q 21 -132 -4 -30"
+                  fill="none"
+                  stroke={rimColor}
+                  strokeWidth={2.6}
+                  strokeLinecap="round"
+                />
               )}
             </>
           )}
@@ -334,19 +397,11 @@ export const SilhouetteActor: React.FC<SilhouetteActorProps> = ({
       transform={`translate(${k.posX.toFixed(1)}, ${(k.y + (1 - settle) * 28).toFixed(1)}) scale(${(k.resolvedFacing * k.scale).toFixed(4)}, ${k.scale.toFixed(4)})`}
       opacity={settle}
     >
-      <defs>
-        <radialGradient id={haloId} cx="0.5" cy="0.45" r="0.5">
-          <stop offset="0%" stopColor={accentColor} stopOpacity="0.34" />
-          <stop offset="55%" stopColor="#E86B1A" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#E86B1A" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <ellipse cx={-6} cy={-340} rx={240} ry={285} fill={`url(#${haloId})`} />
-      <g transform="translate(-4, -3)" opacity={0.94}>
-        {renderSkeleton(rimColor, null)}
+      <g transform="translate(3.5, -2)" opacity={0.9}>
+        {renderSkeleton(rimColor, false)}
       </g>
-      {renderSkeleton('#0B121B', rimColor)}
-      <path d={innerLiningD} fill={accentColor} opacity={0.9} />
+      {renderSkeleton(bodyFill, true)}
+      <path d={cloakFoldD} fill="none" stroke={accentColor} strokeWidth={2.8} opacity={0.78} strokeLinecap="round" />
       {clashPose?.active &&
         clashPose.heelDust.map((d, idx) => (
           <circle
@@ -358,6 +413,68 @@ export const SilhouetteActor: React.FC<SilhouetteActorProps> = ({
             opacity={d.opacity}
           />
         ))}
+    </g>
+  );
+};
+
+export interface TatteredWarBannerProps {
+  readonly x?: number;
+  readonly y?: number;
+  readonly height?: number;
+  readonly tiltDeg?: number;
+  readonly bannerColor?: string;
+  readonly rimColor?: string;
+}
+
+export const TatteredWarBanner: React.FC<TatteredWarBannerProps> = ({
+  x = 1248,
+  y = 824,
+  height = 370,
+  tiltDeg = 6,
+  bannerColor = '#121822',
+  rimColor = SILHOUETTE_COLORS.rimGold,
+}) => {
+  const {frame} = useFilm();
+  const w1 = fbm1('sc-banner-1', frame / 10, 2) * 32;
+  const w2 = fbm1('sc-banner-2', frame / 8 + 3.1, 2) * 24;
+  const w3 = fbm1('sc-banner-3', frame / 11 + 8.7, 2) * 28;
+  const topY = -height;
+
+  const flagD = `
+    M -8 ${topY + 34}
+    Q ${-92 + w1 * 0.45} ${topY + 46 + w2 * 0.2} ${-198 + w1} ${topY + 26 + w3 * 0.35}
+    L ${-154 + w2 * 0.7} ${topY + 86 + w1 * 0.25}
+    L ${-226 + w3} ${topY + 124 + w2 * 0.4}
+    L ${-148 + w1 * 0.6} ${topY + 158}
+    L ${-196 + w2} ${topY + 212 + w3 * 0.3}
+    Q ${-88 + w3 * 0.4} ${topY + 188} -8 ${topY + 178}
+    Z
+  `;
+
+  return (
+    <g transform={`translate(${x}, ${y}) rotate(${tiltDeg})`}>
+      <line x1={0} y1={0} x2={0} y2={topY} stroke="#0B1018" strokeWidth={8} strokeLinecap="round" />
+      <line x1={-2.5} y1={0} x2={-2.5} y2={topY + 8} stroke={rimColor} strokeWidth={1.8} opacity={0.72} />
+      <polygon points={`0,${topY - 34} 10,${topY + 2} -10,${topY + 2}`} fill="#0B1018" />
+      <polyline points={`-9,${topY} 0,${topY - 34} 9,${topY}`} fill="none" stroke={rimColor} strokeWidth={1.6} />
+      <line x1={-46} y1={topY + 28} x2={24} y2={topY + 28} stroke="#0B1018" strokeWidth={7} strokeLinecap="round" />
+      <path d={flagD} fill={bannerColor} />
+      <path
+        d={`M -8 ${topY + 34} Q ${-92 + w1 * 0.45} ${topY + 46 + w2 * 0.2} ${-198 + w1} ${topY + 26 + w3 * 0.35}`}
+        fill="none"
+        stroke={rimColor}
+        strokeWidth={2.5}
+        opacity={0.82}
+        strokeLinecap="round"
+      />
+      <path
+        d={`M ${-196 + w2} ${topY + 212 + w3 * 0.3} Q ${-88 + w3 * 0.4} ${topY + 188} -8 ${topY + 178}`}
+        fill="none"
+        stroke={rimColor}
+        strokeWidth={1.8}
+        opacity={0.55}
+        strokeLinecap="round"
+      />
     </g>
   );
 };
@@ -379,12 +496,13 @@ export const EmberField: React.FC<EmberFieldProps> = ({
     return Array.from({length: count}, (_, i) => ({
       x: rng() * 1920,
       y: 90 + rng() * 760,
-      r: i < Math.floor(count * 0.28) ? 14 + rng() * 28 : 2.2 + rng() * 4.2,
-      bokeh: i < Math.floor(count * 0.28),
-      vx: 0.7 + rng() * 1.5,
-      vy: -0.6 - rng() * 1.5,
+      r: i < Math.floor(count * 0.22) ? 10 + rng() * 18 : 1.8 + rng() * 3.4,
+      bokeh: i < Math.floor(count * 0.22),
+      streak: i >= Math.floor(count * 0.22) && i < Math.floor(count * 0.65),
+      vx: 1.1 + rng() * 2.2,
+      vy: -0.9 - rng() * 1.9,
       phase: rng() * Math.PI * 2,
-      alpha: i < Math.floor(count * 0.28) ? 0.12 + rng() * 0.16 : 0.45 + rng() * 0.45,
+      alpha: i < Math.floor(count * 0.22) ? 0.1 + rng() * 0.12 : 0.55 + rng() * 0.4,
     }));
   }, [count, seed]);
 
@@ -392,8 +510,25 @@ export const EmberField: React.FC<EmberFieldProps> = ({
     <g>
       {particles.map((e, i) => {
         const ex = (((e.x + frame * e.vx) % 1980) + 1980) % 1980 - 30;
-        const ey = (((e.y + frame * e.vy) % 880) + 880) % 880;
+        const ey = (((e.y + frame * e.vy + Math.sin(frame * 0.08 + e.phase) * 10) % 880) + 880) % 880;
         const pulse = 0.72 + 0.28 * Math.sin(frame * 0.1 + e.phase);
+        if (e.streak) {
+          const tailX = ex - e.vx * 8.5;
+          const tailY = ey - e.vy * 8.5;
+          return (
+            <line
+              key={i}
+              x1={tailX.toFixed(1)}
+              y1={tailY.toFixed(1)}
+              x2={ex.toFixed(1)}
+              y2={ey.toFixed(1)}
+              stroke={color}
+              strokeWidth={e.r}
+              strokeLinecap="round"
+              opacity={e.alpha * pulse}
+            />
+          );
+        }
         return (
           <circle
             key={i}
@@ -425,6 +560,9 @@ export const MemoryGlowFigure: React.FC<MemoryGlowFigureProps> = ({
   glowColor = '#FFCA6B',
 }) => {
   const {frame} = useFilm();
+  const uid = safeId(React.useId());
+  const auraId = `sc-mem-aura-${uid}`;
+  const figId = `sc-mem-fig-${uid}`;
   if (frame < startFrame || frame > endFrame) return null;
   const fadeIn = springTo(frame, startFrame, 0, 1, SPRING.gentle);
   const shimmer = 0.8 + 0.2 * fbm1('sc-mem-shimmer', frame / 20, 2);
@@ -432,18 +570,23 @@ export const MemoryGlowFigure: React.FC<MemoryGlowFigureProps> = ({
   return (
     <g transform={`translate(${x + strideOffset}, ${y})`} opacity={fadeIn * shimmer}>
       <defs>
-        <radialGradient id="sc-mem-aura" cx="0.5" cy="0.45" r="0.55">
+        <radialGradient id={auraId} cx="0.5" cy="0.45" r="0.55">
           <stop offset="0%" stopColor={glowColor} stopOpacity="0.88" />
           <stop offset="55%" stopColor="#E88628" stopOpacity="0.34" />
           <stop offset="100%" stopColor="#E88628" stopOpacity="0" />
         </radialGradient>
+        <linearGradient id={figId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#FFF7DF" stopOpacity="0.95" />
+          <stop offset="68%" stopColor="#FFE19C" stopOpacity="0.78" />
+          <stop offset="100%" stopColor="#E88628" stopOpacity="0" />
+        </linearGradient>
       </defs>
-      <ellipse cx={0} cy={-180} rx={170} ry={230} fill="url(#sc-mem-aura)" />
+      <ellipse cx={0} cy={-180} rx={170} ry={230} fill={`url(#${auraId})`} />
       <path
-        d="M0 -318 C-24 -318 -34 -296 -26 -270 L-56 -225 L-76 -110 L-44 -110 L-36 -10 L36 -10 L44 -110 L76 -110 L56 -225 L26 -270 C34 -296 24 -318 0 -318 Z"
-        fill="#FFF3D2"
-        opacity={0.82}
+        d="M0 -322 C-20 -322 -30 -300 -22 -276 L-12 -262 L-56 -242 Q-74 -180 -82 -74 L-50 -86 L-44 0 L44 0 L50 -86 L82 -74 Q74 -180 56 -242 L12 -262 L22 -276 C30 -300 20 -322 0 -322 Z"
+        fill={`url(#${figId})`}
       />
+      <path d="M-14 -308 Q-44 -322 -72 -306 Q-46 -298 -16 -296 Z" fill="#FFF7DF" opacity={0.75} />
     </g>
   );
 };
@@ -462,22 +605,39 @@ export const ShutterWindowLight: React.FC<ShutterWindowLightProps> = ({
   beamAngle = 0,
 }) => {
   const {frame} = useFilm();
+  const uid = safeId(React.useId());
+  const beamId = `sc-win-beam-${uid}`;
   const breath = 1 + 0.03 * fbm1('sc-win-breath', frame / 28, 2);
+  const r = radius * breath;
   return (
     <g transform={`rotate(${beamAngle}, ${cx}, ${cy})`}>
       <defs>
-        <linearGradient id="sc-win-beam" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#DCE8F8" stopOpacity="0.42" />
+        <linearGradient id={beamId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#DCE8F8" stopOpacity="0.38" />
           <stop offset="100%" stopColor="#1B2A42" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <circle cx={cx} cy={cy} r={radius * breath} fill="#C6DCF4" opacity={0.22} />
-      <polygon
-        points={`${cx - radius * 0.72},${cy} ${cx + radius * 0.72},${cy} ${cx + radius * 1.9},${cy + 580} ${cx - radius * 1.9},${cy + 580}`}
-        fill="url(#sc-win-beam)"
+      <path
+        d={`M${cx - r * 0.55} ${cy + r * 0.65} L${cx - r * 0.55} ${cy - r * 0.25} Q${cx} ${cy - r * 0.95} ${cx + r * 0.55} ${cy - r * 0.25} L${cx + r * 0.55} ${cy + r * 0.65} Z`}
+        fill="#C6DCF4"
+        opacity={0.18}
       />
-      <line x1={cx - radius} y1={cy} x2={cx + radius} y2={cy} stroke="#0B1320" strokeWidth={8} />
-      <line x1={cx} y1={cy - radius} x2={cx} y2={cy + radius} stroke="#0B1320" strokeWidth={8} />
+      <polygon
+        points={`${cx - r * 0.54},${cy + r * 0.65} ${cx + r * 0.54},${cy + r * 0.65} ${cx + r * 1.55},${cy + 560} ${cx - r * 1.55},${cy + 560}`}
+        fill={`url(#${beamId})`}
+      />
+      {[-0.28, 0, 0.28].map((off, idx) => (
+        <line
+          key={idx}
+          x1={cx + r * off}
+          y1={cy - r * 0.56}
+          x2={cx + r * off}
+          y2={cy + r * 0.65}
+          stroke="#0B1320"
+          strokeWidth={4}
+          opacity={0.38}
+        />
+      ))}
     </g>
   );
 };

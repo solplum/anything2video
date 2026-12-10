@@ -53,10 +53,10 @@ export const DiagonalPanelTear: React.FC<{
 const rays = (() => {
   const rand = mulberry32(9145);
   return Array.from({length: 148}, (_, i) => ({
-    angle: (i + 0.76 * rand()) * 2 * Math.PI / 148,
-    depth: 0.23 + 0.37 * rand(),
-    base: 1.3 + 8 * rand() ** 1.7,
-    light: rand() > 0.63,
+    angle: ((i + 0.76 * rand()) * 2 * Math.PI) / 148,
+    depth: 0.34 + 0.34 * rand(),
+    base: 1.2 + 6.5 * rand() ** 1.7,
+    light: rand() > 0.65,
   }));
 })();
 

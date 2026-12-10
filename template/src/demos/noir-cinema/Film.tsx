@@ -15,12 +15,14 @@ import {
   type Timeline,
 } from '../../core';
 import {
+  CinemaViewfinderMarks,
   LetterboxStage,
   MontageCutTransition,
   NOIR_COLORS as C,
   NoirSilhouette,
   NoirStillFrame,
   NoirSubtitles,
+  OpticalLensScale,
   SilentIntertitleCard,
   VenetianBlindLight,
   VertigoLensRig,
@@ -469,10 +471,49 @@ function getMarks(time: TimeHelper): NoirMarks {
   };
 }
 
-function buildManifest({manifest, time, width, height}: BuildManifestContext) {
-  const m = getMarks(time);
+interface NoirTextSlot {
+  readonly x: number;
+  readonly relY: number;
+  readonly size: number;
+  readonly box: [number, number, number, number];
+}
+
+function getNoirTextLayouts(width: number, height: number) {
   const ap = noirAperture(width, height);
   const top = Math.round(ap.top);
+  const portrait = height > width;
+  if (!portrait) {
+    return {
+      b1Shoulder: {x: 82, relY: 40, size: 48, box: [82, top + 46, 360, top + 122]} as NoirTextSlot,
+      b1Intertitle: {x: 390, relY: 140, size: 78, box: [390, top + 140, 1530, top + 660]} as NoirTextSlot,
+      b2Fixed: {x: 60, relY: 34, size: 46, box: [60, top + 34, 540, top + 108]} as NoirTextSlot,
+      b2Ratio: {x: 1270, relY: 662, size: 46, box: [1270, top + 662, 1840, top + 742]} as NoirTextSlot,
+      b3Cancel: {x: 710, relY: 26, size: 46, box: [650, top + 34, 1270, top + 110]} as NoirTextSlot,
+      b3Rings: {x: 610, relY: 34, size: 46, box: [610, top + 34, 1310, top + 112]} as NoirTextSlot,
+      b4Shrink: {x: 64, relY: 32, size: 46, box: [64, top + 36, 560, top + 112]} as NoirTextSlot,
+      b4Reverse: {x: 64, relY: 32, size: 46, box: [64, top + 36, 560, top + 112]} as NoirTextSlot,
+      b5Compare: {x: 640, relY: 28, size: 46, box: [640, top + 32, 1280, top + 108]} as NoirTextSlot,
+      b5Finale: {x: 380, relY: 126, size: 70, box: [380, top + 126, 1540, top + 676]} as NoirTextSlot,
+    };
+  }
+  const apH = Math.round(ap.height);
+  return {
+    b1Shoulder: {x: 42, relY: 28, size: 42, box: [42, top + 28, 322, top + 102]} as NoirTextSlot,
+    b1Intertitle: {x: 60, relY: 160, size: 68, box: [60, top + 160, width - 60, top + 700]} as NoirTextSlot,
+    b2Fixed: {x: 34, relY: 26, size: 40, box: [34, top + 26, 480, top + 98]} as NoirTextSlot,
+    b2Ratio: {x: 696, relY: apH - 102, size: 40, box: [696, top + apH - 102, width - 24, top + apH - 24]} as NoirTextSlot,
+    b3Cancel: {x: 240, relY: 24, size: 42, box: [240, top + 24, 840, top + 98]} as NoirTextSlot,
+    b3Rings: {x: 215, relY: 28, size: 40, box: [215, top + 28, 865, top + 102]} as NoirTextSlot,
+    b4Shrink: {x: 42, relY: 26, size: 40, box: [42, top + 26, 510, top + 98]} as NoirTextSlot,
+    b4Reverse: {x: 42, relY: 26, size: 40, box: [42, top + 26, 510, top + 98]} as NoirTextSlot,
+    b5Compare: {x: 220, relY: 24, size: 40, box: [220, top + 24, 860, top + 96]} as NoirTextSlot,
+    b5Finale: {x: 60, relY: 160, size: 58, box: [60, top + 160, width - 60, top + 700]} as NoirTextSlot,
+  };
+}
+
+function buildManifest({manifest, time, width, height}: BuildManifestContext) {
+  const m = getMarks(time);
+  const lay = getNoirTextLayouts(width, height);
 
   emitNoirMoveEvents(manifest, [
     {frame: 2, type: 'rain_ambience', pan: 0},
@@ -494,117 +535,112 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext) {
     {frame: 1588, type: 'noir_sting', pan: 0},
   ]);
 
-  // B01: Shoulder lock tag & Hitchcock intertitle
   emitNoirTextEvents(manifest, {
     id: 'b1-shoulder',
     text: '肩宽恒定',
-    fontSize: 48,
+    fontSize: lay.b1Shoulder.size,
     fromFrame: m.mShoulders,
     writeEndFrame: m.mShoulders + 12,
     toFrame: 224,
-    box: [82, top + 46, 360, top + 122],
+    box: lay.b1Shoulder.box,
     sound: 'none',
   });
   emitNoirTextEvents(manifest, {
     id: 'b1-intertitle',
     text: '希区柯克变焦',
-    fontSize: 78,
+    fontSize: lay.b1Intertitle.size,
     fromFrame: 228,
     writeEndFrame: 242,
     toFrame: m.b1.to,
-    box: [390, top + 140, 1530, top + 660],
+    box: lay.b1Intertitle.box,
     sound: 'projector_reel',
   });
 
-  // B02: Fixed focal push-in & near-ratio callout
   emitNoirTextEvents(manifest, {
     id: 'b2-fixed',
     text: '焦距固定·推车靠近',
-    fontSize: 46,
+    fontSize: lay.b2Fixed.size,
     fromFrame: m.b2.from + 14,
     writeEndFrame: m.b2.from + 28,
     toFrame: m.b2.to - 4,
-    box: [60, top + 34, 540, top + 108],
+    box: lay.b2Fixed.box,
     sound: 'projector_reel',
     pan: -0.25,
   });
   emitNoirTextEvents(manifest, {
     id: 'b2-ratio',
     text: '近处放大更快',
-    fontSize: 46,
+    fontSize: lay.b2Ratio.size,
     fromFrame: m.mOneMeter - 10,
     writeEndFrame: m.mOneMeter + 4,
     toFrame: m.b2.to - 2,
-    box: [1270, top + 662, 1840, top + 742],
+    box: lay.b2Ratio.box,
     sound: 'none',
     pan: 0.3,
   });
 
-  // B03: Dual cancel-out & Lens Rings distinction
   emitNoirTextEvents(manifest, {
     id: 'b3-cancel',
     text: '推车放大=广角缩小',
-    fontSize: 46,
+    fontSize: lay.b3Cancel.size,
     fromFrame: m.mPushCart - 12,
     writeEndFrame: m.mPushCart + 4,
     toFrame: 962,
-    box: [650, top + 34, 1270, top + 110],
+    box: lay.b3Cancel.box,
     sound: 'projector_reel',
   });
   emitNoirTextEvents(manifest, {
     id: 'b3-rings',
     text: '焦距管范围·对焦管清晰',
-    fontSize: 46,
+    fontSize: lay.b3Rings.size,
     fromFrame: 968,
     writeEndFrame: 980,
     toFrame: m.b3.to - 2,
-    box: [610, top + 34, 1310, top + 112],
+    box: lay.b3Rings.box,
     sound: 'projector_reel',
   });
 
-  // B04: Background shrinks & Reverse dolly-zoom
   emitNoirTextEvents(manifest, {
     id: 'b4-shrink',
     text: '肩宽钉住·后门缩小',
-    fontSize: 46,
+    fontSize: lay.b4Shrink.size,
     fromFrame: m.mDoorFar,
     writeEndFrame: m.mDoorFar + 14,
     toFrame: 1274,
-    box: [64, top + 36, 560, top + 112],
+    box: lay.b4Shrink.box,
     sound: 'projector_reel',
     pan: -0.25,
   });
   emitNoirTextEvents(manifest, {
     id: 'b4-reverse',
     text: '后撤拉焦·背景挤近',
-    fontSize: 46,
+    fontSize: lay.b4Reverse.size,
     fromFrame: 1280,
     writeEndFrame: 1292,
     toFrame: m.b4.to - 2,
-    box: [64, top + 36, 560, top + 112],
+    box: lay.b4Reverse.box,
     sound: 'projector_reel',
     pan: -0.25,
   });
 
-  // B05: Side-by-side contrast & Closing Intertitle
   emitNoirTextEvents(manifest, {
     id: 'b5-compare',
     text: '常态变大 vs 眩晕钉住',
-    fontSize: 46,
+    fontSize: lay.b5Compare.size,
     fromFrame: m.b5.from + 13,
     writeEndFrame: m.b5.from + 27,
     toFrame: 1586,
-    box: [640, top + 32, 1280, top + 108],
+    box: lay.b5Compare.box,
     sound: 'none',
   });
   emitNoirTextEvents(manifest, {
     id: 'b5-finale',
     text: '先找不动的主体\n再看远处',
-    fontSize: 70,
+    fontSize: lay.b5Finale.size,
     fromFrame: 1590,
     writeEndFrame: 1606,
     toFrame: m.b5.to,
-    box: [380, top + 126, 1540, top + 676],
+    box: lay.b5Finale.box,
     sound: 'projector_reel',
   });
 }
@@ -632,7 +668,8 @@ const ViewfinderBadge: React.FC<{
   startFrame?: number;
   opacity: number;
   accent?: boolean;
-}> = ({text, x, y, startFrame, opacity, accent = false}) => {
+  size?: number;
+}> = ({text, x, y, startFrame, opacity, accent = false, size = 44}) => {
   const {frame} = useFilm();
   const sp = startFrame !== undefined ? springStep(Math.max(0, frame - startFrame) / 30, SPRING.snappy) : 1;
   const dy = (1 - sp) * 14;
@@ -642,18 +679,22 @@ const ViewfinderBadge: React.FC<{
         position: 'absolute',
         left: x,
         top: y,
-        padding: '10px 22px',
-        background: accent ? 'rgba(241, 239, 233, 0.94)' : 'rgba(18, 18, 22, 0.86)',
-        color: accent ? C.black : C.silver,
-        border: `2px solid ${C.silver}`,
+        padding: size <= 40 ? '8px 18px' : '9px 24px',
+        background: accent
+          ? 'linear-gradient(180deg, rgba(244, 240, 231, 0.96) 0%, rgba(226, 221, 211, 0.94) 100%)'
+          : 'linear-gradient(180deg, rgba(16, 16, 21, 0.84) 0%, rgba(8, 8, 11, 0.92) 100%)',
+        color: accent ? C.black : C.ivory,
+        borderTop: `2px solid ${accent ? C.black : C.ivory}`,
+        borderBottom: `2px solid ${accent ? C.black : 'rgba(244, 240, 231, 0.45)'}`,
+        borderLeft: `4px solid ${accent ? C.black : C.ivory}`,
         fontFamily: FONT_SERIF,
-        fontSize: 46,
+        fontSize: size,
         fontWeight: 700,
         lineHeight: 1.2,
         whiteSpace: 'nowrap',
         opacity,
         transform: `translateY(${dy.toFixed(1)}px) scale(${(0.95 + 0.05 * sp).toFixed(4)})`,
-        boxShadow: '0 6px 22px rgba(0,0,0,0.45)',
+        boxShadow: '0 8px 26px rgba(0, 0, 0, 0.62)',
       }}
     >
       {text}
@@ -665,131 +706,148 @@ const FixedFocalDollyScene: React.FC<{
   frame: number;
   width: number;
   height: number;
+  portrait: boolean;
+  lay: ReturnType<typeof getNoirTextLayouts>;
   m: NoirMarks;
-}> = ({frame, width, height, m}) => {
+}> = ({frame, width, height, portrait, lay, m}) => {
+  const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const lampId = `noir-fixed-lamp-${uid}`;
+  const floorId = `noir-fixed-floor-${uid}`;
   const pushP = easeInOutCubic(seg(frame, m.mFixedFocal, m.mFarDoor + 48));
   const meterP = easeOutCubic(seg(frame, m.mOneMeter - 8, m.mRatioBigger + 26));
   const leftW = Math.round(width * 0.63);
   const rightW = width - leftW;
 
-  // Fixed focal length: near subject scales 0.78 -> 1.56 (+100%), far doorway scales 1.00 -> 1.18 (+18%)
-  const subjScale = 0.78 + 0.78 * pushP;
+  const subjScale = 0.62 * (1 + pushP);
   const doorScale = 1.0 + 0.18 * pushP;
-  const shoulderHalfPx = 152 * subjScale;
+  const shoulderHalfPx = 148 * subjScale;
   const doorHalfPx = 68 * doorScale;
 
   return (
-    <div style={{position: 'absolute', inset: 0, display: 'flex', background: '#1c1c21'}}>
-      {/* Left 63%: Pure Dolly-In Corridor */}
-      <div style={{position: 'relative', width: leftW, height, overflow: 'hidden', borderRight: `2px solid ${C.mid}`}}>
+    <div style={{position: 'absolute', inset: 0, display: 'flex', background: '#111116'}}>
+      <div style={{position: 'relative', width: leftW, height, overflow: 'hidden', borderRight: `2px solid ${C.warmMid}`}}>
         <svg aria-hidden="true" viewBox="0 0 1000 660" preserveAspectRatio="none" width="100%" height="100%">
           <defs>
-            <radialGradient id="fixedLamp" cx="50%" cy="38%" r="60%">
-              <stop offset="0%" stopColor="#d4d1c9" />
-              <stop offset="52%" stopColor="#727278" />
-              <stop offset="100%" stopColor="#222228" />
+            <radialGradient id={lampId} cx="50%" cy="38%" r="58%">
+              <stop offset="0%" stopColor="#efeae0" stopOpacity="0.92" />
+              <stop offset="42%" stopColor="#727177" stopOpacity="0.58" />
+              <stop offset="100%" stopColor="#0d0d12" />
             </radialGradient>
+            <linearGradient id={floorId} x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stopColor="#dcd8ce" stopOpacity="0.46" />
+              <stop offset="50%" stopColor="#4c4c54" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#0b0b0f" stopOpacity="0.95" />
+            </linearGradient>
           </defs>
-          <rect width={1000} height={660} fill="url(#fixedLamp)" />
-          {/* Corridor floor & ceiling vanishing lines */}
-          <polygon points="0,660 390,410 610,410 1000,660" fill="#2c2c33" />
-          <line x1={0} y1={0} x2={410} y2={230} stroke="#c8c6c0" strokeWidth={2.5} opacity={0.6} />
-          <line x1={1000} y1={0} x2={590} y2={230} stroke="#c8c6c0" strokeWidth={2.5} opacity={0.6} />
-          <line x1={0} y1={660} x2={410} y2={410} stroke="#c8c6c0" strokeWidth={2.5} opacity={0.6} />
-          <line x1={1000} y1={660} x2={590} y2={410} stroke="#c8c6c0" strokeWidth={2.5} opacity={0.6} />
-          {/* Rear doorway scaling slowly */}
+          <rect width={1000} height={660} fill={`url(#${lampId})`} />
+          <polygon points="0,0 400,220 400,420 0,660" fill="#131318" opacity={0.86} />
+          <polygon points="1000,0 600,220 600,420 1000,660" fill="#191920" opacity={0.82} />
+          <polygon points="0,660 400,420 600,420 1000,660" fill="#121217" />
+          <polygon points="432,420 568,420 790,660 210,660" fill={`url(#${floorId})`} />
+          {[0.18, 0.38, 0.62, 0.82].map((t, idx) => {
+            const xL = 400 * t;
+            const xR = 1000 - 400 * t;
+            const yT = 220 * t;
+            const yB = 660 - 240 * t;
+            return (
+              <g key={idx} opacity={0.45 + idx * 0.1}>
+                <line x1={xL} y1={yT} x2={xL} y2={yB} stroke="#cfccc4" strokeWidth={2} />
+                <line x1={xR} y1={yT} x2={xR} y2={yB} stroke="#cfccc4" strokeWidth={2} />
+                <line x1={xL} y1={yT} x2={xR} y2={yT} stroke="#8f8e94" strokeWidth={1.5} />
+              </g>
+            );
+          })}
           <rect
             x={500 - doorHalfPx}
-            y={310 - 94 * doorScale}
+            y={316 - 94 * doorScale}
             width={doorHalfPx * 2}
             height={188 * doorScale}
-            fill="#dedcd5"
-            stroke={C.silver}
+            fill="#ebe6dc"
+            stroke="#16161c"
             strokeWidth={4}
           />
-          {/* Expanding shoulder caliper guide lines */}
-          <line x1={500 - shoulderHalfPx} y1={130} x2={500 - shoulderHalfPx} y2={580} stroke={C.silver} strokeWidth={3} strokeDasharray="10 8" />
-          <line x1={500 + shoulderHalfPx} y1={130} x2={500 + shoulderHalfPx} y2={580} stroke={C.silver} strokeWidth={3} strokeDasharray="10 8" />
+          <line x1={500 - shoulderHalfPx} y1={130} x2={500 - shoulderHalfPx} y2={580} stroke={C.ivory} strokeWidth={2.6} strokeDasharray="10 8" opacity={0.85} />
+          <line x1={500 + shoulderHalfPx} y1={130} x2={500 + shoulderHalfPx} y2={580} stroke={C.ivory} strokeWidth={2.6} strokeDasharray="10 8" opacity={0.85} />
         </svg>
 
-        {/* Venetians confined purely to wall/corridor backdrop behind silhouette */}
-        <VenetianBlindLight startFrame={m.b2.from} endFrame={m.b2.to} angle={-18} strength={0.3} />
+        <VenetianBlindLight startFrame={m.b2.from} endFrame={m.b2.to} angle={-18} strength={0.38} />
+        <CinemaViewfinderMarks label="50MM FIXED · DOLLY PUSH" />
 
-        {/* Scaling silhouette */}
         <div
           style={{
             position: 'absolute',
             left: '50%',
-            bottom: '-4%',
-            width: `${(31 * subjScale).toFixed(1)}%`,
-            height: `${(74 * subjScale).toFixed(1)}%`,
+            bottom: '-8%',
+            width: `${(30 * subjScale).toFixed(1)}%`,
+            height: `${(71 * subjScale).toFixed(1)}%`,
             transform: 'translateX(-50%)',
+            filter: 'drop-shadow(-10px 8px 18px rgba(0,0,0,0.85))',
           }}
         >
-          <NoirSilhouette tone="#0e0e12" rim="#e6e4de" />
+          <NoirSilhouette tone="#060608" rim="#ece8df" />
         </div>
-        <ViewfinderBadge text="焦距固定·推车靠近" x={60} y={34} startFrame={m.b2.from + 14} opacity={easeOutCubic(seg(frame, m.b2.from + 14, m.b2.from + 28))} />
+        <ViewfinderBadge
+          text="焦距固定·推车靠近"
+          x={lay.b2Fixed.x}
+          y={lay.b2Fixed.relY}
+          size={portrait ? lay.b2Fixed.size : 44}
+          startFrame={m.b2.from + 14}
+          opacity={easeOutCubic(seg(frame, m.b2.from + 14, m.b2.from + 28))}
+        />
       </div>
 
-      {/* Right 37%: Top-Down Track Schematic + Distance Ratio Bars */}
       <div
         style={{
           position: 'relative',
           width: rightW,
           height,
-          background: 'linear-gradient(180deg, #2b2b32 0%, #19191e 100%)',
-          padding: '34px 36px',
+          background: 'linear-gradient(180deg, #1b1b22 0%, #0d0d11 100%)',
+          padding: portrait ? '26px 24px' : '34px 36px',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
           gap: 24,
-          color: C.silver,
+          color: C.ivory,
         }}
       >
-        <div style={{fontFamily: FONT_MONO, fontSize: 28, color: C.mid, letterSpacing: 2}}>
-          TOP-DOWN DOLLY RAIL · 50MM LOCKED
+        <div style={{fontFamily: FONT_MONO, fontSize: 25, color: C.warmMid, letterSpacing: '0.14em', borderBottom: '1px solid rgba(244,240,231,0.22)', paddingBottom: 10}}>
+          OPTICAL RAIL LOG · 50MM LOCKED
         </div>
 
-        {/* Top-down camera rolling along tracks */}
-        <div style={{height: 230, border: `1.5px solid ${C.mid}`, background: '#232329', position: 'relative'}}>
+        <div style={{height: 230, border: `1px solid rgba(244,240,231,0.35)`, background: '#121217', position: 'relative'}}>
           <svg aria-hidden="true" viewBox="0 0 600 220" width="100%" height="100%">
-            {/* Track rails */}
             <line x1={40} y1={90} x2={340} y2={90} stroke="#8f9198" strokeWidth={4} />
             <line x1={40} y1={130} x2={340} y2={130} stroke="#8f9198" strokeWidth={4} />
             {[60, 105, 150, 195, 240, 285, 330].map((tx) => (
-              <line key={tx} x1={tx} y1={84} x2={tx} y2={136} stroke="#63656c" strokeWidth={3} />
+              <line key={tx} x1={tx} y1={84} x2={tx} y2={136} stroke="#5c5e66" strokeWidth={3} />
             ))}
-            {/* Moving camera dolly */}
             <g transform={`translate(${(72 + pushP * 165).toFixed(1)} 110)`}>
-              <rect x={-26} y={-22} width={52} height={44} rx={4} fill={C.silver} stroke={C.black} strokeWidth={3} />
-              <polygon points="26,-12 46,-20 46,20 26,12" fill={C.mid} />
-              {/* Fixed FOV cone */}
-              <polygon points="46,-14 380,-96 380,96 46,14" fill={C.silver} opacity={0.14} />
+              <rect x={-26} y={-22} width={52} height={44} rx={4} fill={C.ivory} stroke={C.black} strokeWidth={3} />
+              <polygon points="26,-12 46,-20 46,20 26,12" fill={C.warmMid} />
+              <polygon points="46,-14 380,-96 380,96 46,14" fill={C.ivory} opacity={0.14} />
             </g>
-            {/* Near person dot (at x=380) and Far door bar (at x=552) */}
-            <circle cx={380} cy={110} r={18} fill={C.silver} stroke={C.black} strokeWidth={3} />
+            <circle cx={380} cy={110} r={18} fill={C.ivory} stroke={C.black} strokeWidth={3} />
             <rect x={546} y={56} width={16} height={108} fill="#d7d5ce" />
           </svg>
         </div>
 
-        {/* Ratio comparison bars (+1m step) */}
-        <div style={{display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT_MONO, fontSize: 26}}>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT_MONO, fontSize: 25}}>
           <div>
             <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: 8}}>
               <span>近处主体 (2m → 1m)</span>
-              <span style={{color: C.silver, fontWeight: 700}}>+{Math.round(100 * pushP)}%</span>
+              <span style={{color: C.ivory, fontWeight: 700}}>+{Math.round(100 * pushP)}%</span>
             </div>
-            <div style={{height: 28, background: '#35353d', border: `1px solid ${C.mid}`}}>
-              <div style={{height: '100%', width: `${(18 + 82 * pushP).toFixed(1)}%`, background: C.silver}} />
+            <div style={{height: 24, background: '#191920', border: `1px solid rgba(244,240,231,0.38)`}}>
+              <div style={{height: '100%', width: `${(18 + 82 * pushP).toFixed(1)}%`, background: C.ivory}} />
             </div>
           </div>
           <div>
             <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: 8}}>
               <span>远处后门 (10m → 9m)</span>
-              <span style={{color: C.mid, fontWeight: 700}}>+{Math.round(18 * pushP)}%</span>
+              <span style={{color: C.warmMid, fontWeight: 700}}>+{Math.round(18 * pushP)}%</span>
             </div>
-            <div style={{height: 28, background: '#35353d', border: `1px solid ${C.mid}`}}>
-              <div style={{height: '100%', width: `${(18 + 20 * pushP).toFixed(1)}%`, background: C.mid}} />
+            <div style={{height: 24, background: '#191920', border: `1px solid rgba(244,240,231,0.24)`}}>
+              <div style={{height: '100%', width: `${(18 + 20 * pushP).toFixed(1)}%`, background: C.warmMid}} />
             </div>
           </div>
         </div>
@@ -797,11 +855,11 @@ const FixedFocalDollyScene: React.FC<{
         <div
           style={{
             marginTop: 'auto',
-            padding: '14px 20px',
-            background: 'rgba(241,239,233,0.94)',
+            padding: portrait ? '10px 14px' : '12px 20px',
+            background: 'rgba(244, 240, 231, 0.94)',
             color: C.black,
             fontFamily: FONT_SERIF,
-            fontSize: 46,
+            fontSize: portrait ? lay.b2Ratio.size : 44,
             fontWeight: 700,
             textAlign: 'center',
             opacity: meterP,
@@ -814,10 +872,19 @@ const FixedFocalDollyScene: React.FC<{
   );
 };
 
-const LensRingsDiagramScene: React.FC<{frame: number; width: number; height: number; m: NoirMarks}> = ({
+const LensRingsDiagramScene: React.FC<{
+  frame: number;
+  width: number;
+  height: number;
+  portrait: boolean;
+  lay: ReturnType<typeof getNoirTextLayouts>;
+  m: NoirMarks;
+}> = ({
   frame,
   width,
   height,
+  portrait,
+  lay,
   m,
 }) => {
   const fovP = 0.5 + 0.5 * Math.sin((frame - 965) * 0.11);
@@ -832,9 +899,8 @@ const LensRingsDiagramScene: React.FC<{frame: number; width: number; height: num
 
   return (
     <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 48%, #7a7a7f 0%, #3a3a41 56%, #17171c 100%)'}}>
-      {/* Venetian streaks confined strictly to backdrop layer behind optical schematic */}
       <VenetianBlindLight startFrame={965} endFrame={m.b3.to} angle={-16} strength={0.28} />
-      <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" style={{position: 'relative'}}>
+      <svg aria-hidden="true" viewBox={portrait ? '0 0 1920 803' : `0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style={{position: 'relative'}}>
         {/* Cinema lens barrel cutaway on left */}
         <rect x={140} y={248} width={480} height={310} rx={18} fill="#18181e" stroke={C.silver} strokeWidth={4} />
         {/* Optical sensor & rear baffle */}
@@ -901,17 +967,25 @@ const LensRingsDiagramScene: React.FC<{frame: number; width: number; height: num
       </svg>
 
       {/* Two clean HTML role callouts (no SVG text!) */}
-      <ViewfinderBadge text="焦距管范围·对焦管清晰" x={610} y={34} startFrame={968} opacity={easeOutCubic(seg(frame, 968, 980))} accent />
+      <ViewfinderBadge
+        text="焦距管范围·对焦管清晰"
+        x={lay.b3Rings.x}
+        y={lay.b3Rings.relY}
+        size={portrait ? lay.b3Rings.size : 44}
+        startFrame={968}
+        opacity={easeOutCubic(seg(frame, 968, 980))}
+        accent
+      />
       <div
         style={{
           position: 'absolute',
-          left: 165,
-          bottom: 58,
-          width: 440,
+          left: portrait ? 80 : 165,
+          bottom: portrait ? 48 : 58,
+          width: portrait ? 380 : 440,
           display: 'flex',
           justifyContent: 'space-between',
           fontFamily: FONT_MONO,
-          fontSize: 30,
+          fontSize: portrait ? 24 : 30,
           fontWeight: 700,
           color: C.silver,
         }}
@@ -927,22 +1001,32 @@ const NoirCinemaFilm: React.FC = () => {
   const {frame, width, height, time} = useFilm();
   const m = getMarks(time);
   const ap = noirAperture(width, height);
+  const lay = getNoirTextLayouts(width, height);
+  const portrait = height > width;
+  const stageW = portrait ? ap.width : 1920;
+  const stageH = portrait ? ap.height : 1920 / 2.39;
 
-  // Beat 01: Live Dolly-Zoom -> Iris into Hitchcock Intertitle (blinds strictly behind HUD)
   const b1Corridor = (
     <div style={{position: 'absolute', inset: 0}}>
-      <VenetianBlindLight startFrame={1} endFrame={224} angle={-22} strength={0.46} />
-      <VertigoLensRig x={0} y={0} width={ap.width} height={ap.height} startFrame={16} endFrame={210} direction="push" />
-      {/* Shoulder Lock Reticle Brackets */}
-      <svg aria-hidden="true" viewBox={`0 0 ${ap.width} ${ap.height}`} width="100%" height="100%" style={{position: 'absolute', inset: 0}}>
-        <g stroke={C.silver} strokeWidth={3.5} opacity={easeOutCubic(seg(frame, m.mShoulders - 6, m.mShoulders + 12))}>
+      <VertigoLensRig x={0} y={0} width={stageW} height={stageH} startFrame={16} endFrame={210} direction="push" subjectX="50%" />
+      <VenetianBlindLight startFrame={1} endFrame={224} angle={-22} strength={0.34} />
+      <CinemaViewfinderMarks label="VERTIGO DOLLY-ZOOM · REEL 01" />
+      <svg aria-hidden="true" viewBox="0 0 1920 803" preserveAspectRatio={portrait ? 'xMidYMid slice' : 'none'} width="100%" height="100%" style={{position: 'absolute', inset: 0}}>
+        <g stroke={C.ivory} strokeWidth={3} opacity={easeOutCubic(seg(frame, m.mShoulders - 6, m.mShoulders + 12))}>
           <path d="M685 385 H635 V560 H685" fill="none" />
           <path d="M1235 385 H1285 V560 H1235" fill="none" />
           <line x1={635} y1={472} x2={590} y2={472} />
           <line x1={1285} y1={472} x2={1330} y2={472} />
         </g>
       </svg>
-      <ViewfinderBadge text="肩宽恒定" x={82} y={46} startFrame={m.mShoulders} opacity={easeOutCubic(seg(frame, m.mShoulders, m.mShoulders + 12))} />
+      <ViewfinderBadge
+        text="肩宽恒定"
+        x={lay.b1Shoulder.x}
+        y={lay.b1Shoulder.relY}
+        size={portrait ? lay.b1Shoulder.size : 44}
+        startFrame={m.mShoulders}
+        opacity={easeOutCubic(seg(frame, m.mShoulders, m.mShoulders + 12))}
+      />
     </div>
   );
 
@@ -950,11 +1034,11 @@ const NoirCinemaFilm: React.FC = () => {
     <div style={{position: 'absolute', inset: 0}}>
       <SilverChiaroscuroBackdrop startFrame={220} endFrame={m.b1.to} angle={-24} />
       <SilentIntertitleCard
-        x={390}
-        y={140}
-        width={1140}
-        height={520}
-        size={78}
+        x={lay.b1Intertitle.x}
+        y={lay.b1Intertitle.relY}
+        width={lay.b1Intertitle.box[2] - lay.b1Intertitle.box[0]}
+        height={lay.b1Intertitle.box[3] - lay.b1Intertitle.box[1]}
+        size={lay.b1Intertitle.size}
         text="希区柯克变焦"
         startFrame={228}
         toFrame={m.b1.to}
@@ -968,124 +1052,114 @@ const NoirCinemaFilm: React.FC = () => {
     </MontageCutTransition>
   );
 
-  // Beat 02: Fixed Focal Push-In + Top-Down Track Schematic
-  const beat2Scene = <FixedFocalDollyScene frame={frame} width={ap.width} height={ap.height} m={m} />;
+  const beat2Scene = <FixedFocalDollyScene frame={frame} width={stageW} height={stageH} portrait={portrait} lay={lay} m={m} />;
 
-  // Beat 03: Dual-Action Push + Zoom-Out Rig -> Shutter Cut to Lens Rings Diagram
   const b3DualP = easeInOutCubic(seg(frame, m.mPushCart, m.mShoulderConst + 20));
   const b3FocalMm = Math.round(85 - 57 * b3DualP);
   const b3DistM = (8.0 - 5.0 * b3DualP).toFixed(1);
   const b3DualRig = (
     <div style={{position: 'absolute', inset: 0}}>
-      <VenetianBlindLight startFrame={m.b3.from} endFrame={965} angle={-20} strength={0.34} />
-      <VertigoLensRig x={0} y={0} width={ap.width} height={ap.height} startFrame={m.mPushCart - 6} endFrame={m.mShoulderConst + 24} direction="push" />
-      {/* Left Mechanical Dial: Dolly Distance */}
-      <div
-        style={{
-          position: 'absolute',
-          left: 56,
-          top: 230,
-          width: 310,
-          padding: '22px 24px',
-          background: 'rgba(18,18,24,0.86)',
-          border: `2px solid ${C.silver}`,
-          fontFamily: FONT_MONO,
-          color: C.silver,
-        }}
-      >
-        <div style={{fontSize: 22, color: C.mid}}>DOLLY TRACK</div>
-        <div style={{fontSize: 54, fontWeight: 700, marginTop: 6}}>{b3DistM} m</div>
-        <div style={{marginTop: 12, height: 14, background: '#373740'}}>
-          <div style={{height: '100%', width: `${(100 - b3DualP * 68).toFixed(1)}%`, background: C.silver}} />
-        </div>
-        <div style={{fontSize: 24, marginTop: 10, color: C.silver}}>推车靠近 · 放大 ↑</div>
-      </div>
-
-      {/* Right Mechanical Dial: Focal Length Ring */}
-      <div
-        style={{
-          position: 'absolute',
-          right: 56,
-          top: 230,
-          width: 310,
-          padding: '22px 24px',
-          background: 'rgba(18,18,24,0.86)',
-          border: `2px solid ${C.silver}`,
-          fontFamily: FONT_MONO,
-          color: C.silver,
-        }}
-      >
-        <div style={{fontSize: 22, color: C.mid}}>FOCAL LENGTH</div>
-        <div style={{fontSize: 54, fontWeight: 700, marginTop: 6}}>{b3FocalMm} mm</div>
-        <div style={{marginTop: 12, height: 14, background: '#373740'}}>
-          <div style={{height: '100%', width: `${(100 - b3DualP * 68).toFixed(1)}%`, background: C.mid}} />
-        </div>
-        <div style={{fontSize: 24, marginTop: 10, color: C.silver}}>变广缩短 · 缩小 ↓</div>
-      </div>
-
+      <VertigoLensRig
+        x={0}
+        y={0}
+        width={stageW}
+        height={stageH}
+        startFrame={m.mPushCart - 6}
+        endFrame={m.mShoulderConst + 24}
+        direction="push"
+        subjectX={portrait ? '42%' : '39%'}
+      />
+      <VenetianBlindLight startFrame={m.b3.from} endFrame={965} angle={-20} strength={0.28} />
+      <CinemaViewfinderMarks label="SYNC DOLLY + WIDE ZOOM · 35MM" />
       <ViewfinderBadge
-        text="推车放大=广角缩小"
-        x={650}
-        y={34}
+        text="推车放大 = 广角缩小"
+        x={lay.b3Cancel.x}
+        y={lay.b3Cancel.relY}
+        size={portrait ? lay.b3Cancel.size : 44}
         opacity={easeOutCubic(seg(frame, m.mPushCart - 12, m.mPushCart + 4))}
         accent={frame >= m.mCancelOut}
       />
+      {!portrait && (
+        <>
+          <OpticalLensScale
+            side="left"
+            title="DOLLY RAIL"
+            valueText={`${b3DistM} m`}
+            subText="推车靠近 · 放大 ↑"
+            progress={b3DualP}
+            ticks={['8m', '6m', '4m', '3m']}
+          />
+          <OpticalLensScale
+            side="right"
+            title="CINE FOCAL"
+            valueText={`${b3FocalMm} mm`}
+            subText="变广缩短 · 缩小 ↓"
+            progress={1 - b3DualP}
+            ticks={['28', '45', '65', '85']}
+          />
+        </>
+      )}
     </div>
   );
 
   const beat3Scene = (
     <MontageCutTransition mode="shutter" startFrame={965} endFrame={977} outgoing={b3DualRig}>
-      <LensRingsDiagramScene frame={frame} width={ap.width} height={ap.height} m={m} />
+      <LensRingsDiagramScene frame={frame} width={stageW} height={stageH} portrait={portrait} lay={lay} m={m} />
     </MontageCutTransition>
   );
 
-  // Beat 04: Push (Background Shrinks) -> Shutter Cut to Reverse Pull (Background Crowds In)
   const b4PushP = easeInOutCubic(seg(frame, m.b4.from + 12, m.mDoorShrinks + 20));
   const b4PullP = easeInOutCubic(seg(frame, 1284, m.b4.to - 6));
   const b4PushScene = (
     <div style={{position: 'absolute', inset: 0}}>
-      <VenetianBlindLight startFrame={m.b4.from} endFrame={1276} angle={-24} strength={0.44} />
-      <VertigoLensRig x={0} y={0} width={ap.width} height={ap.height} startFrame={m.b4.from + 12} endFrame={m.mDoorShrinks + 20} direction="push" />
-      <ViewfinderBadge text="肩宽钉住·后门缩小" x={64} y={36} opacity={easeOutCubic(seg(frame, m.mDoorFar, m.mDoorFar + 14))} />
-      <div
-        style={{
-          position: 'absolute',
-          right: 64,
-          top: 42,
-          padding: '12px 24px',
-          background: 'rgba(18,18,22,0.86)',
-          border: `2px solid ${C.mid}`,
-          fontFamily: FONT_MONO,
-          fontSize: 32,
-          color: C.silver,
-        }}
-      >
-        DOOR SCALE: {Math.round(100 - 54 * b4PushP)}%
-      </div>
+      <VertigoLensRig x={0} y={0} width={stageW} height={stageH} startFrame={m.b4.from + 12} endFrame={m.mDoorShrinks + 20} direction="push" subjectX="34%" />
+      <VenetianBlindLight startFrame={m.b4.from} endFrame={1276} angle={-24} strength={0.34} />
+      <CinemaViewfinderMarks label="PUSH IN · BG RECEDING" />
+      <ViewfinderBadge
+        text="肩宽钉住·后门缩小"
+        x={lay.b4Shrink.x}
+        y={lay.b4Shrink.relY}
+        size={portrait ? lay.b4Shrink.size : 44}
+        opacity={easeOutCubic(seg(frame, m.mDoorFar, m.mDoorFar + 14))}
+      />
+      {!portrait && (
+        <OpticalLensScale
+          side="right"
+          title="DOOR PROJECTION"
+          valueText={`${Math.round(100 - 54 * b4PushP)}%`}
+          subText="背景随广角收缩"
+          progress={1 - b4PushP}
+          ticks={['46%', '64%', '82%', '100%']}
+          compact
+        />
+      )}
     </div>
   );
 
   const b4ReverseScene = (
     <div style={{position: 'absolute', inset: 0}}>
-      <VenetianBlindLight startFrame={1276} endFrame={m.b4.to} angle={18} strength={0.44} />
-      <VertigoLensRig x={0} y={0} width={ap.width} height={ap.height} startFrame={1284} endFrame={m.b4.to - 6} direction="pull" />
-      <ViewfinderBadge text="后撤拉焦·背景挤近" x={64} y={36} opacity={easeOutCubic(seg(frame, 1280, 1292))} accent />
-      <div
-        style={{
-          position: 'absolute',
-          right: 64,
-          top: 42,
-          padding: '12px 24px',
-          background: 'rgba(241,239,233,0.94)',
-          border: `2px solid ${C.silver}`,
-          fontFamily: FONT_MONO,
-          fontSize: 32,
-          fontWeight: 700,
-          color: C.black,
-        }}
-      >
-        DOOR SCALE: {Math.round(46 + 96 * b4PullP)}%
-      </div>
+      <VertigoLensRig x={0} y={0} width={stageW} height={stageH} startFrame={1284} endFrame={m.b4.to - 6} direction="pull" subjectX="34%" />
+      <VenetianBlindLight startFrame={1276} endFrame={m.b4.to} angle={18} strength={0.34} />
+      <CinemaViewfinderMarks label="PULL BACK · TELE ZOOM" />
+      <ViewfinderBadge
+        text="后撤拉焦·背景挤近"
+        x={lay.b4Reverse.x}
+        y={lay.b4Reverse.relY}
+        size={portrait ? lay.b4Reverse.size : 44}
+        opacity={easeOutCubic(seg(frame, 1280, 1292))}
+        accent
+      />
+      {!portrait && (
+        <OpticalLensScale
+          side="right"
+          title="DOOR PROJECTION"
+          valueText={`${Math.round(46 + 96 * b4PullP)}%`}
+          subText="长焦挤压背景迫近"
+          progress={b4PullP}
+          ticks={['46%', '80%', '112%', '142%']}
+          compact
+        />
+      )}
     </div>
   );
 
@@ -1095,18 +1169,16 @@ const NoirCinemaFilm: React.FC = () => {
     </MontageCutTransition>
   );
 
-  // Beat 05: Side-by-Side Perceptual Comparison -> Iris into Closing Intertitle Finale
   const b5WalkP = easeInOutCubic(seg(frame, m.mWalkCloser, m.mExpectBigger + 26));
   const b5CompareScene = (
-    <div style={{position: 'absolute', inset: 0, display: 'flex', background: '#18181d'}}>
-      {/* Left: Normal approach (silhouette scales up as expected) */}
-      <div style={{position: 'relative', flex: 1, borderRight: `3px solid ${C.silver}`, overflow: 'hidden'}}>
-        <NoirStillFrame x={0} y={0} width={Math.round(ap.width / 2)} height={ap.height}>
+    <div style={{position: 'absolute', inset: 0, display: 'flex', background: '#141419'}}>
+      <div style={{position: 'relative', flex: 1, borderRight: `3px solid ${C.ivory}`, overflow: 'hidden'}}>
+        <NoirStillFrame x={0} y={0} width={Math.round(stageW / 2)} height={stageH}>
           <div
             style={{
               position: 'absolute',
               inset: 0,
-              background: 'radial-gradient(ellipse at 50% 34%, #c2bfb7 0%, #64646c 44%, #1e1e24 90%)',
+              background: 'radial-gradient(ellipse at 50% 34%, #c6c2b8 0%, #64646c 44%, #18181e 90%)',
             }}
           >
             <div
@@ -1119,61 +1191,64 @@ const NoirCinemaFilm: React.FC = () => {
                 transform: 'translateX(-50%)',
               }}
             >
-              <NoirSilhouette tone="#0c0c10" rim="#eae8e2" />
+              <NoirSilhouette tone="#070709" rim="#ece8df" />
             </div>
           </div>
         </NoirStillFrame>
         <div
           style={{
             position: 'absolute',
-            left: 36,
+            left: 24,
             bottom: 34,
-            padding: '10px 20px',
-            background: 'rgba(18,18,22,0.86)',
-            border: `1.5px solid ${C.mid}`,
+            padding: '10px 16px',
+            background: 'rgba(12,12,16,0.88)',
+            borderTop: `1.5px solid ${C.warmMid}`,
+            borderBottom: `1.5px solid ${C.warmMid}`,
             fontFamily: FONT_MONO,
-            fontSize: 30,
-            color: C.silver,
+            fontSize: portrait ? 22 : 28,
+            color: C.ivory,
           }}
         >
-          NORMAL APPROACH · 人变大
+          NORMAL · 人变大
         </div>
       </div>
 
-      {/* Right: Vertigo Dolly-Zoom (shoulders pinned, corridor warps) */}
       <div style={{position: 'relative', flex: 1, overflow: 'hidden'}}>
-        <VenetianBlindLight startFrame={m.b5.from} endFrame={1586} angle={-20} strength={0.32} />
         <VertigoLensRig
           x={0}
           y={0}
-          width={Math.round(ap.width / 2)}
-          height={ap.height}
+          width={Math.round(stageW / 2)}
+          height={stageH}
           startFrame={m.b5.from + 20}
           endFrame={1582}
           direction="push"
+          subjectX="42%"
         />
+        <VenetianBlindLight startFrame={m.b5.from} endFrame={1586} angle={-20} strength={0.28} />
         <div
           style={{
             position: 'absolute',
-            right: 36,
+            right: 24,
             bottom: 34,
-            padding: '10px 20px',
-            background: 'rgba(241,239,233,0.92)',
-            border: `1.5px solid ${C.silver}`,
+            padding: '10px 16px',
+            background: 'rgba(244,240,231,0.92)',
+            borderTop: `1.5px solid ${C.black}`,
+            borderBottom: `1.5px solid ${C.black}`,
             fontFamily: FONT_MONO,
-            fontSize: 30,
+            fontSize: portrait ? 22 : 28,
             fontWeight: 700,
             color: C.black,
           }}
         >
-          DOLLY ZOOM · 主体钉住
+          DOLLY ZOOM · 钉住
         </div>
       </div>
 
       <ViewfinderBadge
         text="常态变大 vs 眩晕钉住"
-        x={640}
-        y={32}
+        x={lay.b5Compare.x}
+        y={lay.b5Compare.relY}
+        size={portrait ? lay.b5Compare.size : 44}
         opacity={easeOutCubic(seg(frame, m.b5.from + 13, m.b5.from + 27))}
         accent
       />
@@ -1183,19 +1258,18 @@ const NoirCinemaFilm: React.FC = () => {
   const finaleRingP = easeInOutCubic(seg(frame, m.b5.to - 42, m.b5.to));
   const b5FinaleScene = (
     <div style={{position: 'absolute', inset: 0}}>
-      <VertigoLensRig x={0} y={0} width={ap.width} height={ap.height} startFrame={1588} endFrame={m.b5.to} direction="pull" />
-      <VenetianBlindLight startFrame={1588} endFrame={m.b5.to} angle={-22} strength={0.62} />
+      <VertigoLensRig x={0} y={0} width={stageW} height={stageH} startFrame={1588} endFrame={m.b5.to} direction="pull" />
+      <VenetianBlindLight startFrame={1588} endFrame={m.b5.to} angle={-22} strength={0.52} />
       <SilentIntertitleCard
-        x={380}
-        y={126}
-        width={1160}
-        height={550}
-        size={70}
+        x={lay.b5Finale.x}
+        y={lay.b5Finale.relY}
+        width={lay.b5Finale.box[2] - lay.b5Finale.box[0]}
+        height={lay.b5Finale.box[3] - lay.b5Finale.box[1]}
+        size={lay.b5Finale.size}
         text={'先找不动的主体\n再看远处'}
         startFrame={1590}
         toFrame={m.b5.to}
       />
-      {/* Graceful silver-rimmed closing aperture iris that frames the card without blacking out */}
       <div
         aria-hidden="true"
         style={{
@@ -1214,7 +1288,6 @@ const NoirCinemaFilm: React.FC = () => {
     </MontageCutTransition>
   );
 
-  // Chain the 5 beats with MontageCutTransitions so transitions stay crisp and luminous
   let activeScene: React.ReactNode;
   if (frame < m.b2.from) {
     activeScene = beat1Scene;
@@ -1246,9 +1319,32 @@ const NoirCinemaFilm: React.FC = () => {
 
   return (
     <>
-      <LetterboxStage tone={frame >= m.b4.from && frame < m.b5.from ? 'cobalt' : 'neutral'} grain={0.18} weave={1.1}>
+      <LetterboxStage tone={frame >= m.b4.from && frame < m.b5.from ? 'cobalt' : 'neutral'} grain={0.22} weave={1.1}>
         {activeScene}
       </LetterboxStage>
+
+      {portrait && frame >= m.b3.from && frame < 965 && (
+        <>
+          <OpticalLensScale
+            side="left"
+            title="DOLLY RAIL"
+            valueText={`${b3DistM} m`}
+            subText="推车靠近 · 放大 ↑"
+            progress={b3DualP}
+            ticks={['8m', '6m', '4m', '3m']}
+            dockedStyle={{left: 48, top: 1038, width: 468}}
+          />
+          <OpticalLensScale
+            side="right"
+            title="CINE FOCAL"
+            valueText={`${b3FocalMm} mm`}
+            subText="变广缩短 · 缩小 ↓"
+            progress={1 - b3DualP}
+            ticks={['28', '45', '65', '85']}
+            dockedStyle={{right: 48, top: 1038, width: 468}}
+          />
+        </>
+      )}
 
       <NoirSubtitles
         highlights={[
