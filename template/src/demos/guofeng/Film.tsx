@@ -13,6 +13,8 @@ import {
   type Timeline,
 } from '../../core';
 import {
+  CelestialArmillaryRing,
+  ClassicalCloudRibbon,
   DryBrushConnector,
   GUOFENG_COLORS,
   GuofengSubtitles,
@@ -20,8 +22,11 @@ import {
   InkBrushPath,
   InkBrushText,
   InkDropTransition,
+  InkGnomonSundial,
+  InkMountainRange,
   InkWashCloud,
   ScrollUnroll,
+  SealOrnament,
   VermilionSeal,
   WuSiLanColumns,
   XuanScrollStage,
@@ -273,7 +278,6 @@ const GuofengDemoScene: React.FC = () => {
   const eclipticTicks = 24;
   const solarRaw = seg(frame, 945, 1025);
   const solarAngle = 360 * (0.76 * solarRaw + 0.24 * EASE.standard(solarRaw));
-  const moonP = 0.75 * seg(frame, 332, 375) + 0.25 * EASE.standard(seg(frame, 332, 375));
   const eclipticGlow = breathe(44, frame, 0.04, 0.75);
   const gnomonShadowP = 0.78 * seg(frame, 735, 865) + 0.22 * EASE.standard(seg(frame, 735, 865));
 
@@ -281,17 +285,21 @@ const GuofengDemoScene: React.FC = () => {
     <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
       <XuanScrollStage cam={cam} worldWidth={WORLD_WIDTH}>
         <ScrollUnroll worldWidth={WORLD_WIDTH} openStart={1} openEnd={42}>
-          {/* Subtle upper/lower classical margin rule lines (天头地脚) spanning the scroll cleanly */}
-          <line x1={120} y1={96} x2={5480} y2={96} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2} opacity={0.48} />
-          <line x1={120} y1={844} x2={5480} y2={844} stroke={GUOFENG_COLORS.ruleLine} strokeWidth={2} opacity={0.48} />
+          {/* Classical Song scroll horizon: layered ink-wash distant mountains + cloud ribbons */}
+          <InkMountainRange worldWidth={WORLD_WIDTH} baseY={834} />
+          <ClassicalCloudRibbon x={240} y={710} width={380} tone="light" opacity={0.22} />
+          <ClassicalCloudRibbon x={1380} y={725} width={440} tone="celadon" opacity={0.2} />
+          <ClassicalCloudRibbon x={2380} y={705} width={420} tone="light" opacity={0.22} />
+          <ClassicalCloudRibbon x={3580} y={730} width={400} tone="celadon" opacity={0.18} />
+          <ClassicalCloudRibbon x={4640} y={720} width={380} tone="light" opacity={0.22} />
 
-          {/* Clean delicate edge mist washes (opacity <= 0.12, zero muddy blotches over hero marks) */}
+          {/* Delicate edge mist washes */}
           <InkWashCloud x={1440} y={190} startFrame={16} endFrame={120} radius={260} tone="light" opacity={0.11} seed={109} />
           <InkWashCloud x={3460} y={200} startFrame={830} endFrame={920} radius={240} tone="light" opacity={0.11} seed={404} />
 
-          {/* B01 (x=280..1500): Unrolling vertical-rl classical inquiry in WuSiLan columns + ink-drop misconception fade */}
+          {/* B01 (x=280..1500): Classical WuSiLan inquiry + ink-plum branch accent */}
           <g opacity={1 - seg(frame, 265, 290)}>
-            <WuSiLanColumns x={540} y={125} colWidth={150} cols={5} height={690} opacity={0.46} startFrame={20} endFrame={120} />
+            <WuSiLanColumns x={540} y={125} colWidth={150} cols={5} height={675} opacity={0.48} startFrame={20} endFrame={120} />
             <InkBrushText
               text={'清明何以\n总在公历'}
               orientation="vertical-rl"
@@ -302,9 +310,19 @@ const GuofengDemoScene: React.FC = () => {
               endFrame={110}
               tone="dense"
             />
-            {/* Flowing inquiry arc bridging vertical question to '阴历?' + outer classical frame rail */}
             <InkBrushPath d="M 330 220 L 330 680" length={460} startFrame={32} endFrame={124} tone="light" strokeWidth={3.5} bleed={0.5} />
-            <DryBrushConnector d="M 940 310 Q 775 260 615 365" length={360} startFrame={106} endFrame={182} tone="mid" strokeWidth={7} />
+            {/* Ink plum-blossom branch motif anchoring left scroll margin */}
+            <InkBrushPath d="M 210 680 Q 250 520 340 420 Q 375 375 415 350" length={390} startFrame={40} endFrame={140} tone="heavy" strokeWidth={4.5} bleed={0.4} />
+            {frame >= 90 && (
+              <g opacity={seg(frame, 90, 128) * 0.85}>
+                <circle cx={340} cy={420} r={7} fill={GUOFENG_COLORS.vermilion} />
+                <circle cx={382} cy={372} r={5.5} fill={GUOFENG_COLORS.vermilion} />
+                <circle cx={414} cy={348} r={6} fill={GUOFENG_COLORS.cinnabarDeep} />
+              </g>
+            )}
+            <g opacity={seg(frame, 128, 155)}>
+              <DryBrushConnector d="M 940 310 Q 775 260 615 365" length={360} startFrame={128} endFrame={182} tone="mid" strokeWidth={6} />
+            </g>
           </g>
           <InkBrushText
             text={'阴历?'}
@@ -319,71 +337,39 @@ const GuofengDemoScene: React.FC = () => {
           <InkDropTransition cx={510} cy={435} maxRadius={260} startFrame={192} endFrame={258} tone="mid" seed={201} />
           <InkBrushPath d="M 380 430 L 640 430" length={280} startFrame={204} endFrame={240} tone="dense" strokeWidth={8} />
 
-          {/* Bridge DryBrush into B02 */}
-          <DryBrushConnector d="M 1290 610 Q 1440 530 1600 570" length={360} startFrame={252} endFrame={304} tone="mid" strokeWidth={9} />
-
-          {/* B02 (x=1520..2520): Lunar 354d ring vs Solar 365d bar = 11-day gap */}
-          <g opacity={1 - seg(frame, 648, 658)}>
-            <InkBleedRing id="b2-lunar-ring" cx={1760} cy={380} rx={155} ry={155} startFrame={308} endFrame={356} tone="mineral" />
-            {/* Slow continuous orbital ring + 12 lunar month phase ticks + solar guide */}
-            {frame >= 306 && (
-              <g>
-                <circle
-                  cx={1760}
-                  cy={380}
-                  r={184}
-                  fill="none"
-                  stroke={GUOFENG_COLORS.mineralBlue}
-                  strokeWidth={2.6}
-                  strokeDasharray="18 14 7 12"
-                  opacity={0.44 * seg(frame, 306, 336)}
-                  transform={`rotate(${((frame - 306) * 0.24).toFixed(2)} 1760 380)`}
-                />
-                {Array.from({length: 12}, (_, mIdx) => {
-                  const mp = seg(frame, 314 + mIdx * 11, 326 + mIdx * 11);
-                  if (mp <= 0) return null;
-                  const ang = ((mIdx / 12) * Math.PI * 2) - Math.PI / 2;
-                  const bx = 1760 + Math.cos(ang) * 184;
-                  const by = 380 + Math.sin(ang) * 184;
-                  return (
-                    <circle
-                      key={mIdx}
-                      cx={bx.toFixed(1)}
-                      cy={by.toFixed(1)}
-                      r={(5.5 * mp).toFixed(2)}
-                      fill={mIdx % 3 === 0 ? GUOFENG_COLORS.vermilion : GUOFENG_COLORS.mineralBlue}
-                      opacity={0.78 * mp}
-                    />
-                  );
-                })}
-                <path
-                  d={`M 1970 380 L ${(1970 + 410 * seg(frame, 345, 448)).toFixed(1)} 380`}
-                  stroke={GUOFENG_COLORS.ruleLine}
-                  strokeWidth={3}
-                  strokeDasharray="10 8"
-                  opacity={0.75 * seg(frame, 345, 370)}
-                />
-              </g>
-            )}
-            {frame >= 332 ? (
-              <path
-                d="M 1760 270 A 110 110 0 1 1 1760 490 A 75 110 0 1 0 1760 270 Z"
-                fill={GUOFENG_COLORS.mineralBlue}
-                fillOpacity={0.28 * moonP}
-                transform={`translate(1760 380) scale(${breathe(22, frame, 0.025, 0.7)}) translate(-1760 -380)`}
-              />
-            ) : null}
-            <InkBrushText text="阴历 354 日" x={1760} y={595} size={66} align="center" startFrame={348} endFrame={412} tone="mineral" />
-
-            <InkBrushPath d="M 1970 380 L 2380 380" length={420} startFrame={452} endFrame={502} tone="dense" strokeWidth={10} />
-            <InkBrushText text="公转 365 日" x={2175} y={255} size={66} align="center" startFrame={468} endFrame={526} tone="dense" />
-            <InkBrushText text="慢 11 日" x={2175} y={460} size={96} align="center" startFrame={540} endFrame={588} tone="vermilion" />
+          {/* Bridge DryBrush fades out smoothly before B02 settles (no orphaned arc at left edge of B02) */}
+          <g opacity={1 - seg(frame, 290, 315)}>
+            <DryBrushConnector d="M 1290 610 Q 1440 530 1600 570" length={360} startFrame={252} endFrame={304} tone="mid" strokeWidth={9} />
           </g>
 
-          <DryBrushConnector d="M 2410 475 Q 2560 410 2700 465" length={320} startFrame={620} endFrame={668} tone="heavy" strokeWidth={9} />
+          {/* B02 (x=1400..2860, Poster f=600): Full-width Song Astronomical Lunar vs Solar Comparison Chart */}
+          <g opacity={1 - seg(frame, 648, 658)}>
+            {/* Left Medallion: Lunar 354d armillary ring + ink-wash crescent */}
+            <InkBleedRing id="b2-lunar-ring" cx={1665} cy={365} rx={152} ry={152} startFrame={308} endFrame={356} tone="mineral" />
+            <CelestialArmillaryRing variant="lunar" cx={1665} cy={365} r={176} startFrame={306} endFrame={368} />
+            <InkBrushText text="阴历 354 日" x={1665} y={595} size={64} align="center" startFrame={348} endFrame={412} tone="mineral" />
 
-          {/* B03 (x=2560..3460): Farming must follow solar declination + animated gnomon shadow scale (圭表日影) */}
+            {/* Center Calligraphy Balance Bridge (graceful tapered ink brush stroke + fine gold rule) */}
+            <InkBrushPath d="M 1895 368 Q 2105 352 2315 368" length={430} startFrame={450} endFrame={502} tone="dense" strokeWidth={7} bleed={0.55} />
+            <InkBrushPath d="M 1935 384 Q 2105 372 2275 384" length={350} startFrame={475} endFrame={516} tone="gold" strokeWidth={2.8} bleed={0.25} />
+            <InkBrushText text="公转 365 日" x={2105} y={248} size={66} align="center" startFrame={468} endFrame={526} tone="dense" />
+            <InkBrushText text="慢 11 日" x={2105} y={452} size={92} align="center" startFrame={540} endFrame={588} tone="vermilion" />
+            <InkBrushPath d="M 1970 572 Q 2105 588 2240 572" length={280} startFrame={574} endFrame={596} tone="vermilion" strokeWidth={4.5} bleed={0.35} />
+
+            {/* Right Medallion: Solar 365d mineral-gold astrolabe with highlighted 11-day excess wedge */}
+            <InkBleedRing id="b2-solar-ring" cx={2585} cy={365} rx={162} ry={162} startFrame={456} endFrame={512} tone="gold" />
+            <CelestialArmillaryRing variant="solar" cx={2585} cy={365} r={182} startFrame={458} endFrame={526} gapDeg={11} />
+            <InkBrushText text="365 - 354 = 11" x={2585} y={595} size={46} align="center" startFrame={536} endFrame={582} tone="vermilion" />
+            <SealOrnament x={2772} y={136} size={74} startFrame={550} />
+          </g>
+
+          <g opacity={1 - seg(frame, 680, 710)}>
+            <DryBrushConnector d="M 2780 465 Q 2855 430 2935 465" length={180} startFrame={620} endFrame={668} tone="heavy" strokeWidth={8} />
+          </g>
+
+          {/* B03 (x=2560..3460): Farming must follow solar declination + stone gnomon sundial */}
           <g opacity={1 - seg(frame, 873, 883)}>
+            <InkGnomonSundial x={2710} y={765} startFrame={710} endFrame={760} />
             <InkBrushText
               text={'农时唯认\n太阳冷暖'}
               orientation="vertical-rl"
@@ -394,8 +380,7 @@ const GuofengDemoScene: React.FC = () => {
               endFrame={758}
               tone="dense"
             />
-            <DryBrushConnector d="M 2710 250 L 2710 730" length={490} startFrame={720} endFrame={765} tone="heavy" strokeWidth={10} />
-            {/* Animated solar gnomon shadow indicator sweeping along ruler across B03 (continuous motion past f816!) */}
+            <DryBrushConnector d="M 2710 250 L 2710 715" length={475} startFrame={720} endFrame={765} tone="heavy" strokeWidth={10} />
             {frame >= 735 && (
               <g>
                 {[0, 1, 2, 3, 4].map((idx) => {
@@ -432,15 +417,18 @@ const GuofengDemoScene: React.FC = () => {
                 />
               </g>
             )}
-            <InkBrushText text="不按月相" x={2860} y={670} size={66} align="center" startFrame={772} endFrame={816} tone="mid" />
-            <InkBrushPath d="M 2730 762 L 2995 762" length={280} startFrame={812} endFrame={856} tone="vermilion" strokeWidth={6} />
+            <InkBrushText text="不按月相" x={3030} y={665} size={66} align="center" startFrame={772} endFrame={816} tone="mid" />
+            <InkBrushPath d="M 2895 756 L 3165 756" length={280} startFrame={812} endFrame={856} tone="vermilion" strokeWidth={6} />
           </g>
 
-          {/* Bridge ink bloom into B04 ecliptic geometry */}
-          <InkDropTransition cx={3520} cy={440} maxRadius={210} startFrame={842} endFrame={895} tone="light" seed={842} />
+          {/* Bridge ink bloom into B04 ecliptic geometry (fades cleanly once dial forms) */}
+          <g opacity={1 - seg(frame, 905, 945)}>
+            <InkDropTransition cx={3520} cy={440} maxRadius={210} startFrame={842} endFrame={895} tone="light" seed={842} />
+          </g>
 
-          {/* B04 (x=3480..4460): 360° Ecliptic Ring split every 15° */}
-          <InkBleedRing id="b4-ecliptic" cx={3960} cy={430} rx={210} ry={210} startFrame={896} endFrame={950} tone="dense" />
+          {/* B04 (x=3480..4460): 360° Ecliptic Ring split every 15° with Song armillary bezel */}
+          <InkBleedRing id="b4-ecliptic" cx={3960} cy={430} rx={226} ry={226} startFrame={896} endFrame={950} tone="gold" />
+          <InkBleedRing id="b4-ecliptic-in" cx={3960} cy={430} rx={210} ry={210} startFrame={896} endFrame={950} tone="dense" />
           {frame >= 945 && (
             <g transform={`translate(3960 430) scale(${eclipticGlow})`}>
               {Array.from({length: eclipticTicks}, (_, i) => {
@@ -451,10 +439,10 @@ const GuofengDemoScene: React.FC = () => {
                   <g key={i} transform={`rotate(${i * 15})`} opacity={reveal}>
                     <path
                       d="M 0 0 V -198 A 198 198 0 0 1 51.25 -191.25 Z"
-                      fill={i % 12 < 6 ? GUOFENG_COLORS.mineralBlue : GUOFENG_COLORS.vermilion}
-                      fillOpacity={0.52} stroke={GUOFENG_COLORS.paper} strokeWidth={2}
+                      fill={i % 12 < 6 ? GUOFENG_COLORS.celadon : GUOFENG_COLORS.goldOchre}
+                      fillOpacity={0.34} stroke={GUOFENG_COLORS.paper} strokeWidth={2}
                     />
-                    <line x1={0} y1={quarter ? -168 : -184} x2={0} y2={-212}
+                    <line x1={0} y1={quarter ? -168 : -184} x2={0} y2={-216}
                       stroke={quarter ? GUOFENG_COLORS.vermilion : GUOFENG_COLORS.inkDense}
                       strokeWidth={quarter ? 6 : 3.5} />
                   </g>
@@ -466,12 +454,15 @@ const GuofengDemoScene: React.FC = () => {
               </g>
             </g>
           )}
-          <InkBrushText text="黄道 360°" x={3960} y={132} size={74} align="center" startFrame={904} endFrame={962} tone="dense" />
+          <InkBrushText text="黄道 360°" x={3960} y={128} size={74} align="center" startFrame={904} endFrame={962} tone="dense" />
           <InkBrushText text="15° 一节气" x={3960} y={695} size={78} align="center" startFrame={1012} endFrame={1070} tone="vermilion" />
 
-          <DryBrushConnector d="M 4210 430 Q 4360 390 4480 420" length={300} startFrame={1112} endFrame={1160} tone="heavy" strokeWidth={11} />
+          <g opacity={1 - seg(frame, 1200, 1245)}>
+            <DryBrushConnector d="M 4210 430 Q 4360 390 4480 420" length={300} startFrame={1112} endFrame={1160} tone="heavy" strokeWidth={11} />
+          </g>
 
           {/* B05 (x=4420..5360): Pure Solar Calendar + Lunisolar synthesis seals */}
+          <WuSiLanColumns x={4490} y={132} colWidth={340} cols={2} height={630} opacity={0.36} startFrame={1156} endFrame={1220} />
           <InkBrushText text="纯正太阳历" x={4830} y={185} size={86} align="center" startFrame={1164} endFrame={1228} tone="heavy" />
           <InkBrushText text="阴阳合历" x={4830} y={355} size={136} align="center" startFrame={1232} endFrame={1304} tone="dense" />
           <VermilionSeal text="阳历定气" kind="yin" x={4560} y={565} size={148} frameStamp={1312} tiltDeg={-3} />
@@ -485,7 +476,7 @@ const GuofengDemoScene: React.FC = () => {
           {text: '十五度', role: 'A'},
           {text: '阴阳合历', role: 'B'},
         ]}
-        emphasis={['黄道', '农历', '太阳历']}
+        emphasis={['黄道', '农历', '太阳历', '十一天']}
       />
     </div>
   );
@@ -534,9 +525,9 @@ export const {Root} = defineFilm({
     emitBrushLineEvents(manifest, {
       id: 'b2-lunar',
       text: '阴历 354 日',
-      x: 1760,
+      x: 1665,
       y: 595,
-      size: 66,
+      size: 64,
       startFrame: 348,
       endFrame: 412,
       toFrame: 648,
@@ -547,8 +538,8 @@ export const {Root} = defineFilm({
     emitBrushLineEvents(manifest, {
       id: 'b2-solar',
       text: '公转 365 日',
-      x: 2175,
-      y: 255,
+      x: 2105,
+      y: 248,
       size: 66,
       startFrame: 468,
       endFrame: 526,
@@ -560,9 +551,9 @@ export const {Root} = defineFilm({
     emitBrushLineEvents(manifest, {
       id: 'b2-gap',
       text: '慢 11 日',
-      x: 2175,
-      y: 460,
-      size: 96,
+      x: 2105,
+      y: 452,
+      size: 92,
       startFrame: 540,
       endFrame: 588,
       toFrame: 648,
@@ -589,8 +580,8 @@ export const {Root} = defineFilm({
     emitBrushLineEvents(manifest, {
       id: 'b3-no-moon',
       text: '不按月相',
-      x: 2860,
-      y: 670,
+      x: 3030,
+      y: 665,
       size: 66,
       startFrame: 772,
       endFrame: 816,

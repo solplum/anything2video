@@ -1,4 +1,5 @@
 import React from 'react';
+import {staticFile} from 'remotion';
 import {
   FONT_SANS,
   FONT_SERIF,
@@ -79,32 +80,64 @@ export function emitCollageTextEvents(
   });
 }
 
-function buildStripTornPoly(width: number, height: number, seed: number): string {
-  const cols = Math.max(5, Math.floor(width / 26));
-  const rows = Math.max(3, Math.floor(height / 20));
+function buildStripTornGeom(width: number, height: number, seed: number): {
+  poly: string;
+  pulpPoly: string;
+  fibers: Array<{x1: number; y1: number; x2: number; y2: number}>;
+} {
+  const cols = Math.max(8, Math.floor(width / 16));
+  const rows = Math.max(4, Math.floor(height / 14));
   const dx = width / cols;
   const dy = height / rows;
-  const pts: string[] = [];
+  const pts: Array<[number, number]> = [];
+  const pulpPts: Array<[number, number]> = [];
+
+  const pushPt = (px: number, py: number, nx: number, ny: number, idx: number, tag: string) => {
+    pts.push([px, py]);
+    const exp = 2.6 + (hashSeed(seed, 'pulp', tag, idx) % 32) / 10;
+    pulpPts.push([px + nx * exp, py + ny * exp]);
+  };
+
   for (let i = 0; i <= cols; i++) {
     const j = i === 0 || i === cols ? 0 : ((hashSeed(seed, 't', i) % 8) - 4);
-    pts.push(`${(i * dx).toFixed(1)},${j.toFixed(1)}`);
+    pushPt(i * dx, j, 0, -1, i, 't');
   }
   for (let i = 1; i <= rows; i++) {
-    const j = i === rows ? 0 : ((hashSeed(seed, 'r', i) % 10) - 5);
-    pts.push(`${(width + j).toFixed(1)},${(i * dy).toFixed(1)}`);
+    const j = i === rows ? 0 : ((hashSeed(seed, 'r', i) % 9) - 4);
+    pushPt(width + j, i * dy, 1, 0, i, 'r');
   }
   for (let i = cols - 1; i >= 0; i--) {
     const j = i === 0 ? 0 : ((hashSeed(seed, 'b', i) % 8) - 4);
-    pts.push(`${(i * dx).toFixed(1)},${(height + j).toFixed(1)}`);
+    pushPt(i * dx, height + j, 0, 1, i, 'b');
   }
   for (let i = rows - 1; i >= 1; i--) {
-    const j = ((hashSeed(seed, 'l', i) % 10) - 5);
-    pts.push(`${j.toFixed(1)},${(i * dy).toFixed(1)}`);
+    const j = ((hashSeed(seed, 'l', i) % 9) - 4);
+    pushPt(j, i * dy, -1, 0, i, 'l');
   }
-  return pts.join(' ');
+
+  const fibers = pts
+    .filter((_, idx) => idx % 2 === 0)
+    .map(([px, py], idx) => {
+      const dxC = px - width / 2;
+      const dyC = py - height / 2;
+      const len = Math.hypot(dxC, dyC) || 1;
+      const fray = 3.2 + (hashSeed(seed, 'fib', idx) % 36) / 10;
+      return {
+        x1: Number(px.toFixed(1)),
+        y1: Number(py.toFixed(1)),
+        x2: Number((px + (fray * dxC) / len).toFixed(1)),
+        y2: Number((py + (fray * dyC) / len).toFixed(1)),
+      };
+    });
+
+  return {
+    poly: pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' '),
+    pulpPoly: pulpPts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' '),
+    fibers,
+  };
 }
 
-/** 12fps stepped hand-torn paper label strip (true serrated polygon, never a flat CSS card) */
+/** 12fps stepped hand-torn paper label strip (4-layer torn cardstock + pulp rim + soft shadow) */
 export const CutoutHeadline: React.FC<{
   text: string;
   x: number;
@@ -131,16 +164,17 @@ export const CutoutHeadline: React.FC<{
   align = 'left',
 }) => {
   const {frame} = useFilm();
+  const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
   const chars = Array.from(text);
   let textW = 0;
   for (const ch of chars) {
     textW += /[\u3400-\u4dbf\u4e00-\u9fff]/u.test(ch) ? size * 1.04 : ch === ' ' ? size * 0.35 : size * 0.62;
   }
-  const boxW = Math.round(textW + 64);
-  const boxH = Math.round(size * 1.24 + 26);
+  const boxW = Math.round(textW + 68);
+  const boxH = Math.round(size * 1.24 + 28);
   const seed = hashSeed('cutout-strip', text, Math.round(x), Math.round(y));
-  const poly = React.useMemo(() => buildStripTornPoly(boxW, boxH, seed), [boxW, boxH, seed]);
+  const geom = React.useMemo(() => buildStripTornGeom(boxW, boxH, seed), [boxW, boxH, seed]);
   if (frame < startFrame) return null;
 
   const steppedF = Math.floor((frame * 12) / 30) * 2.5;
@@ -152,6 +186,9 @@ export const CutoutHeadline: React.FC<{
   const slideY = (1 - sp) * -32;
   const scale = 1 + 0.04 * airborne;
   const boil = (((hashSeed('hl-boil', seed, Math.floor((frame * 12) / 30) % 6) % 100) / 50) - 1) * 0.45;
+  const shX = (5 + 11 * airborne).toFixed(1);
+  const shY = (7 + 13 * airborne).toFixed(1);
+  const blurId = `hl-blur-${uid}`;
 
   return (
     <div
@@ -166,11 +203,48 @@ export const CutoutHeadline: React.FC<{
       }}
     >
       <svg width={boxW} height={boxH} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
-        <g transform={`translate(${(6 + 12 * airborne).toFixed(1)}, ${(8 + 14 * airborne).toFixed(1)})`} opacity={0.22 + 0.06 * airborne}>
-          <polygon points={poly} fill={COLLAGE_COLORS.espresso} />
+        <defs>
+          <filter id={blurId} x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation={4 + 4 * airborne} />
+          </filter>
+        </defs>
+        {/* 1. Soft directional cast shadow */}
+        <polygon
+          points={geom.pulpPoly}
+          fill={COLLAGE_COLORS.espresso}
+          opacity={0.22 + 0.06 * airborne}
+          transform={`translate(${shX}, ${shY})`}
+          filter={`url(#${blurId})`}
+        />
+        {/* 2. Tight contact shadow */}
+        <polygon
+          points={geom.pulpPoly}
+          fill={COLLAGE_COLORS.espresso}
+          opacity={0.14}
+          transform="translate(2, 3)"
+        />
+        {/* 3. Exposed torn cotton-pulp rim & fibers */}
+        <polygon points={geom.pulpPoly} fill={COLLAGE_COLORS.paperPulp} />
+        <g stroke={COLLAGE_COLORS.paperPulp} strokeWidth={0.9} strokeLinecap="round" opacity={0.85}>
+          {geom.fibers.map((f, idx) => (
+            <line key={idx} x1={f.x1} y1={f.y1} x2={f.x2} y2={f.y2} />
+          ))}
         </g>
-        <polygon points={poly} fill={bg} stroke={COLLAGE_COLORS.espresso} strokeWidth={2.5} strokeLinejoin="round" />
+        {/* 4. Colored cardstock face (MUST remain last <polygon> for style-collage test) */}
+        <polygon points={geom.poly} fill={bg} stroke="rgba(38, 31, 26, 0.16)" strokeWidth={1} strokeLinejoin="round" />
       </svg>
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 2,
+          backgroundImage: `url("${staticFile('textures/newsprint.png')}")`,
+          backgroundSize: '360px 360px',
+          opacity: 0.22,
+          mixBlendMode: 'multiply',
+          pointerEvents: 'none',
+        }}
+      />
       <div
         style={{
           position: 'relative',

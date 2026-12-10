@@ -1,4 +1,5 @@
 import React from 'react';
+import {cancelRender, continueRender, delayRender, staticFile} from 'remotion';
 import {useFilm} from './film';
 import {EASE, blurFromVelocity, noise1} from './motion';
 import {hashSeed} from './rand';
@@ -39,6 +40,63 @@ export const LightFalloff: React.FC<{
     }}
   />
 );
+
+const texturePromises = new Map<string, Promise<void>>();
+const useIsoLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
+
+function ensureTextureLoaded(src: string): Promise<void> {
+  const cached = texturePromises.get(src);
+  if (cached) return cached;
+  const p = new Promise<void>((resolve, reject) => {
+    const img = new Image();
+    const finish = () => {
+      const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      if (typeof img.decode === 'function') {
+        img.decode().then(settle, settle);
+      } else {
+        settle();
+      }
+    };
+    img.onload = finish;
+    img.onerror = () => {
+      texturePromises.delete(src);
+      reject(new Error(`Failed to preload texture: ${src}`));
+    };
+    img.src = src;
+  });
+  texturePromises.set(src, p);
+  return p;
+}
+
+/** Preloads and decodes a background texture behind Remotion delayRender so CSS background-image stays deterministic across cold/warm frames. */
+export function usePreloadTexture(publicPath: string): void {
+  const src = staticFile(publicPath);
+  useIsoLayoutEffect(() => {
+    if (typeof Image === 'undefined') return;
+    const handle = delayRender(`texture:${publicPath}`);
+    let settled = false;
+    ensureTextureLoaded(src).then(
+      () => {
+        if (!settled) {
+          settled = true;
+          continueRender(handle);
+        }
+      },
+      (err) => {
+        if (!settled) {
+          settled = true;
+          cancelRender(err);
+        }
+      }
+    );
+    return () => {
+      if (!settled) {
+        settled = true;
+        continueRender(handle);
+      }
+    };
+  }, [publicPath, src]);
+}
 
 /** Deterministic SVG turbulence film grain stepped at 12fps (integer seed). */
 export const FilmGrain: React.FC<{

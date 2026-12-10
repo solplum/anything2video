@@ -369,12 +369,26 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
         >
           <feTurbulence
             type="fractalNoise"
-            baseFrequency="0.22"
+            baseFrequency="0.16"
             numOctaves={2}
             seed={hashSeed(seed, text) % 997}
-            result="grain"
+            result="wobble"
           />
-          <feDisplacementMap in="SourceGraphic" in2="grain" scale={2.4} xChannelSelector="R" yChannelSelector="G" />
+          <feDisplacementMap in="SourceGraphic" in2="wobble" scale={2.8} xChannelSelector="R" yChannelSelector="G" result="distorted" />
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.62"
+            numOctaves={2}
+            seed={(hashSeed(seed, text) + 17) % 997}
+            result="tooth"
+          />
+          <feColorMatrix
+            in="tooth"
+            type="matrix"
+            values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -0.75 1.28"
+            result="chalkMask"
+          />
+          <feComposite in="distorted" in2="chalkMask" operator="in" />
         </filter>
       </defs>
       <g filter={`url(#${grainFilterId})`}>{nodes}</g>
@@ -441,12 +455,26 @@ export const ChalkPath: React.FC<{
     >
       <feTurbulence
         type="fractalNoise"
-        baseFrequency="0.22"
+        baseFrequency="0.16"
         numOctaves={2}
         seed={hashSeed('cp', d) % 997}
-        result="grain"
+        result="wobble"
       />
-      <feDisplacementMap in="SourceGraphic" in2="grain" scale={2.2} xChannelSelector="R" yChannelSelector="G" />
+      <feDisplacementMap in="SourceGraphic" in2="wobble" scale={2.5} xChannelSelector="R" yChannelSelector="G" result="distorted" />
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="0.6"
+        numOctaves={2}
+        seed={(hashSeed('cp', d) + 29) % 997}
+        result="tooth"
+      />
+      <feColorMatrix
+        in="tooth"
+        type="matrix"
+        values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -1.25 1.6"
+        result="chalkMask"
+      />
+      <feComposite in="distorted" in2="chalkMask" operator="in" />
     </filter>
   );
 

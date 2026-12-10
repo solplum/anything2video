@@ -167,7 +167,8 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
 
     const scale = item.size / 1024;
     const clipPrefix = `gf-${instanceId}-${idx}`;
-    const dryFade = 0.13 + 0.17 * (1 - seg(frame, c1, c1 + 24));
+    // Soft ink bleed matches pigment color (prevents muddy gray halo around vermilion glyphs)
+    const dryFade = 0.08 + 0.1 * (1 - seg(frame, c1, c1 + 24));
 
     if (item.kind === 'hanzi' && item.hanzi) {
       const strokes = item.hanzi.strokes;
@@ -186,7 +187,6 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
               const clipId = `${clipPrefix}-s${sIdx}`;
               const dashLen = st.medianLength + 70;
               const offset = dashLen * (1 - p);
-              // Calligraphic brush pressure: heavy entry, lifted waist, pressed closing stroke
               const pressWidth = baseMedianW * (1.28 - 0.36 * Math.sin(p * Math.PI * 0.88) + 0.18 * p * p);
 
               return (
@@ -200,8 +200,8 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
                     <path
                       d={st.medianPath}
                       fill="none"
-                      stroke={GUOFENG_COLORS.inkMid}
-                      strokeWidth={baseMedianW * 1.52 * bleed}
+                      stroke={inkColor}
+                      strokeWidth={baseMedianW * 1.24 * bleed}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeDasharray={dashLen}
@@ -250,8 +250,8 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
                   <path
                     d={pd}
                     fill="none"
-                    stroke={GUOFENG_COLORS.inkMid}
-                    strokeWidth={sw * 1.65 * bleed}
+                    stroke={inkColor}
+                    strokeWidth={sw * 1.28 * bleed}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeDasharray={len}
@@ -306,20 +306,20 @@ export const InkBrushPath: React.FC<{
   if (p <= 0) return null;
   const col = resolveInkColor(tone);
   const dashLen = length + 20;
-  const w = strokeWidth * (1.18 - 0.24 * Math.sin(p * Math.PI));
+  const w = strokeWidth * (1.1 - 0.22 * Math.sin(p * Math.PI));
   return (
     <g>
       {bleed > 0 ? (
         <path
           d={d}
           fill="none"
-          stroke={GUOFENG_COLORS.inkMid}
-          strokeWidth={strokeWidth * 2.2 * bleed}
+          stroke={col}
+          strokeWidth={strokeWidth * 1.55 * bleed}
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeDasharray={dashLen}
           strokeDashoffset={dashLen * (1 - p)}
-          opacity={0.18 + 0.08 * (1 - seg(frame, endFrame, endFrame + 24))}
+          opacity={0.11 + 0.06 * (1 - seg(frame, endFrame, endFrame + 24))}
         />
       ) : null}
       <path
@@ -336,11 +336,11 @@ export const InkBrushPath: React.FC<{
         d={d}
         fill="none"
         stroke={col}
-        strokeWidth={Math.max(1.8, strokeWidth * 0.35)}
-        strokeDasharray="16 10 8 8"
+        strokeWidth={Math.max(1.6, strokeWidth * 0.34)}
+        strokeDasharray="18 10 9 7"
         strokeDashoffset={dashLen * (1 - p)}
-        opacity={0.38}
-        transform="translate(2.5, 1.8)"
+        opacity={0.42}
+        transform="translate(2.2, 2.6)"
       />
     </g>
   );

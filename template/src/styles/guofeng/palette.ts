@@ -8,14 +8,21 @@ export const GUOFENG_COLORS = {
   inkLight: '#a79f8e',
   inkPale: '#cfc7b6',
   vermilion: '#b8291e',
+  cinnabarDeep: '#961e15',
   mineralBlue: '#3d5960',
+  celadon: '#5a7a74',
+  indigoWash: '#2d444e',
+  goldOchre: '#b88a3c',
+  goldBright: '#d9b263',
   ruleLine: '#c8bc9e',
   brocade: '#d8cbb4',
+  silkBorder: '#dfd3bc',
+  silkTrim: '#a88c5e',
   woodRoller: '#593c24',
   woodDark: '#382413',
 } as const;
 
-export type InkToneKey = 'dense' | 'heavy' | 'mid' | 'light' | 'vermilion' | 'mineral';
+export type InkToneKey = 'dense' | 'heavy' | 'mid' | 'light' | 'vermilion' | 'mineral' | 'gold' | 'celadon';
 
 export function resolveInkColor(tone: InkToneKey | string): string {
   switch (tone) {
@@ -31,6 +38,10 @@ export function resolveInkColor(tone: InkToneKey | string): string {
       return GUOFENG_COLORS.vermilion;
     case 'mineral':
       return GUOFENG_COLORS.mineralBlue;
+    case 'gold':
+      return GUOFENG_COLORS.goldOchre;
+    case 'celadon':
+      return GUOFENG_COLORS.celadon;
     default:
       return tone;
   }

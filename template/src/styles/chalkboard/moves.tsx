@@ -320,13 +320,13 @@ export const ChalkRuler: React.FC<{
         const barW = (unitWidth - 10) * p;
         return (
           <g key={idx}>
-            <rect
-              x={ux + 4}
-              y={y - 26}
-              width={Math.max(4, barW)}
-              height={16}
-              rx={5}
-              fill={strokeColor}
+            <ChalkPath
+              d={`M ${(ux + 6).toFixed(1)} ${y - 18} L ${(ux + 6 + Math.max(4, barW)).toFixed(1)} ${y - 18}`}
+              length={unitWidth + 10}
+              startFrame={uStart}
+              endFrame={uEnd}
+              color={color}
+              strokeWidth={11}
             />
             {tickPop > 0.02 ? (
               <line
@@ -345,3 +345,132 @@ export const ChalkRuler: React.FC<{
     </g>
   );
 };
+
+/** Hand-drawn double-stroke chalk theorem / proof box */
+export const ChalkBox: React.FC<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  startFrame: number;
+  endFrame: number;
+  color?: ChalkColorKey | string;
+  seed?: number;
+  dashed?: string;
+  fillOpacity?: number;
+  children?: React.ReactNode;
+}> = ({x, y, width, height, startFrame, endFrame, color = 'second', seed = 41, dashed, fillOpacity = 0.045, children}) => {
+  const {frame} = useFilm();
+  if (frame < startFrame) return null;
+  const outer = makeHandRectPath(x, y, width, height, seed);
+  const inner = makeHandRectPath(x + 8, y + 8, Math.max(20, width - 16), Math.max(20, height - 16), seed + 17);
+  const fillCol = resolveChalkColor(color);
+  const p = seg(frame, startFrame, endFrame);
+
+  return (
+    <g>
+      <rect x={x} y={y} width={width} height={height} rx={4} fill={fillCol} opacity={fillOpacity * p} />
+      <ChalkPath d={outer.d} length={outer.length} startFrame={startFrame} endFrame={endFrame} color={color} strokeWidth={4.5} dashed={dashed} />
+      <ChalkPath d={inner.d} length={inner.length} startFrame={startFrame + 6} endFrame={endFrame + 6} color={color} strokeWidth={2.2} dashed="10 10" />
+      {children}
+    </g>
+  );
+};
+
+/** Hand-drawn chalk curly brace spanning horizontal or vertical span */
+export const ChalkBrace: React.FC<{
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  depth?: number;
+  startFrame: number;
+  endFrame: number;
+  color?: ChalkColorKey | string;
+}> = ({x1, y1, x2, y2, depth = 24, startFrame, endFrame, color = 'second'}) => {
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  const horiz = Math.abs(x2 - x1) >= Math.abs(y2 - y1);
+  let d: string;
+  let len: number;
+  if (horiz) {
+    const dir = depth;
+    const span = x2 - x1;
+    d = `M ${x1} ${y1} Q ${x1 + span * 0.08} ${y1 - dir * 0.7} ${x1 + span * 0.28} ${y1 - dir * 0.65} Q ${mx - span * 0.08} ${y1 - dir * 0.6} ${mx} ${y1 - dir * 1.15} Q ${mx + span * 0.08} ${y2 - dir * 0.6} ${x2 - span * 0.28} ${y2 - dir * 0.65} Q ${x2 - span * 0.08} ${y2 - dir * 0.7} ${x2} ${y2}`;
+    len = Math.abs(span) + Math.abs(dir) * 4;
+  } else {
+    const dir = depth;
+    const span = y2 - y1;
+    d = `M ${x1} ${y1} Q ${x1 + dir * 0.7} ${y1 + span * 0.08} ${x1 + dir * 0.65} ${y1 + span * 0.28} Q ${x1 + dir * 0.6} ${my - span * 0.08} ${x1 + dir * 1.15} ${my} Q ${x2 + dir * 0.6} ${my + span * 0.08} ${x2 + dir * 0.65} ${y2 - span * 0.28} Q ${x2 + dir * 0.7} ${y2 - span * 0.08} ${x2} ${y2}`;
+    len = Math.abs(span) + Math.abs(dir) * 4;
+  }
+  return <ChalkPath d={d} length={len} startFrame={startFrame} endFrame={endFrame} color={color} strokeWidth={4} />;
+};
+
+/** Hand-drawn curved chalk jump arc (supports wide hops or self-looping hops) */
+export const ChalkJumpArc: React.FC<{
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  cx: number;
+  cy: number;
+  startFrame: number;
+  endFrame: number;
+  color?: ChalkColorKey | string;
+  strokeWidth?: number;
+  dashed?: string;
+  headSize?: number;
+}> = ({x1, y1, x2, y2, cx, cy, startFrame, endFrame, color = 'second', strokeWidth = 4.5, dashed, headSize = 18}) => {
+  const len = Math.hypot(cx - x1, cy - y1) + Math.hypot(x2 - cx, y2 - cy);
+  const ang = Math.atan2(y2 - cy, x2 - cx);
+  const h1x = (x2 + Math.cos(ang + Math.PI * 0.82) * headSize).toFixed(1);
+  const h1y = (y2 + Math.sin(ang + Math.PI * 0.82) * headSize).toFixed(1);
+  const h2x = (x2 + Math.cos(ang - Math.PI * 0.82) * headSize).toFixed(1);
+  const h2y = (y2 + Math.sin(ang - Math.PI * 0.82) * headSize).toFixed(1);
+  const span = Math.max(2, endFrame - startFrame);
+  const shaftEnd = startFrame + Math.max(1, Math.round(span * 0.78));
+  const shaftD = `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`;
+  const headD = `M ${h1x} ${h1y} L ${x2} ${y2} L ${h2x} ${h2y}`;
+  return (
+    <g>
+      <ChalkPath
+        d={shaftD}
+        length={len}
+        startFrame={startFrame}
+        endFrame={shaftEnd}
+        color={color}
+        strokeWidth={strokeWidth}
+        dashed={dashed}
+      />
+      <ChalkPath
+        d={headD}
+        length={headSize * 2.4}
+        startFrame={shaftEnd}
+        endFrame={endFrame}
+        color={color}
+        strokeWidth={strokeWidth}
+      />
+    </g>
+  );
+};
+
+/** Vertical chalk section divider rule */
+export const ChalkColumnRule: React.FC<{
+  x: number;
+  y1: number;
+  y2: number;
+  startFrame: number;
+  endFrame: number;
+  color?: ChalkColorKey | string;
+}> = ({x, y1, y2, startFrame, endFrame, color = 'white'}) => (
+  <ChalkPath
+    d={`M ${x} ${y1} L ${x} ${y2}`}
+    length={Math.abs(y2 - y1) + 20}
+    startFrame={startFrame}
+    endFrame={endFrame}
+    color={color}
+    strokeWidth={3.2}
+    dashed="14 12"
+  />
+);

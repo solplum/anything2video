@@ -1,4 +1,5 @@
 import React from 'react';
+import {staticFile} from 'remotion';
 import {
   EASE,
   FONT_SANS,
@@ -15,6 +16,7 @@ import {
   springTo,
   stagger,
   useFilm,
+  usePreloadTexture,
   zlerp,
   type CameraState,
   type TimeHelper,
@@ -28,6 +30,12 @@ function beatPulse(frame: number, startFrame: number, time: TimeHelper, pulseFra
   if (hit === undefined) return 0;
   const u = clamp01((frame - hit) / pulseFrames);
   return (1 - u) * (1 - u);
+}
+
+export interface KineticIndexMeta {
+  section: string;
+  code: string;
+  folio: string;
 }
 
 export function registerKineticBlock(
@@ -65,13 +73,105 @@ export function registerKineticBlock(
   });
 }
 
+const SwissModularGrid: React.FC<{
+  polarity: PolarityMode;
+  indexMeta?: KineticIndexMeta;
+}> = ({polarity, indexMeta}) => {
+  const {width = 1920, safeBottom = 910, frame, time} = useFilm();
+  const pal = getScreenPolarity(polarity);
+  const mx = Math.round(76 * (width / 1920));
+  const topY = Math.round(44 * (safeBottom / 910));
+  const botY = safeBottom - Math.round(34 * (safeBottom / 910));
+  const innerW = width - mx * 2;
+  const innerH = botY - topY;
+  const bp = beatPulse(frame, 1, time, 8);
+  const cols = [0.25, 0.5, 0.75];
+  const rows = [0.22, 0.52, 0.8];
+
+  return (
+    <div style={{position: 'absolute', left: 0, top: 0, width, height: safeBottom, pointerEvents: 'none'}}>
+      <svg width={width} height={safeBottom} viewBox={`0 0 ${width} ${safeBottom}`} style={{display: 'block'}}>
+        {/* Outer editorial frame & internal modular Swiss hairlines */}
+        <rect x={mx} y={topY} width={innerW} height={innerH} fill="none" stroke={pal.gridBold} strokeWidth={1.6} />
+        {cols.map((c, idx) => {
+          const cx = mx + innerW * c;
+          return (
+            <line
+              key={`c-${idx}`}
+              x1={cx}
+              y1={topY}
+              x2={cx}
+              y2={botY}
+              stroke={idx === 1 ? pal.gridBold : pal.gridLine}
+              strokeWidth={idx === 1 ? 1.5 : 1}
+              strokeDasharray={idx === 1 ? undefined : '6 8'}
+            />
+          );
+        })}
+        {rows.map((r, idx) => {
+          const ry = topY + innerH * r;
+          return <line key={`r-${idx}`} x1={mx} y1={ry} x2={mx + innerW} y2={ry} stroke={pal.gridLine} strokeWidth={1} />;
+        })}
+        {/* Registration crosshairs at 4 corners */}
+        {[
+          [mx, topY],
+          [mx + innerW, topY],
+          [mx, botY],
+          [mx + innerW, botY],
+        ].map(([rx, ry], idx) => (
+          <g key={`reg-${idx}`}>
+            <line x1={rx - 14} y1={ry} x2={rx + 14} y2={ry} stroke={pal.fg} strokeWidth={2} opacity={0.48} />
+            <line x1={rx} y1={ry - 14} x2={rx} y2={ry + 14} stroke={pal.fg} strokeWidth={2} opacity={0.48} />
+          </g>
+        ))}
+        {/* Live beat indicator bar top-right */}
+        <rect
+          x={mx + innerW - 76}
+          y={topY + 12}
+          width={Math.round(48 + 20 * bp)}
+          height={6}
+          fill={pal.accent}
+          opacity={0.72 + 0.28 * bp}
+        />
+      </svg>
+      {indexMeta ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: mx + 18,
+            right: mx + 110,
+            top: topY + 10,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontFamily: FONT_SANS,
+            fontWeight: 800,
+            fontSize: 22,
+            letterSpacing: '0.12em',
+            color: pal.fg,
+            opacity: 0.78,
+          }}
+        >
+          <span>{indexMeta.section}</span>
+          <span>{indexMeta.code}</span>
+          <span>{indexMeta.folio}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 export const KineticScene: React.FC<{
   polarity: PolarityMode;
   cam?: CameraState;
+  grid?: boolean;
+  indexMeta?: KineticIndexMeta;
   children: React.ReactNode;
-}> = ({polarity, cam, children}) => {
+}> = ({polarity, cam, grid = true, indexMeta, children}) => {
+  usePreloadTexture('textures/newsprint.png');
   const {width, height} = useFilm();
   const pal = getScreenPolarity(polarity);
+  const isInk = polarity === 'ink';
   return (
     <div
       style={{
@@ -85,6 +185,18 @@ export const KineticScene: React.FC<{
         overflow: 'hidden',
       }}
     >
+      {/* Subtle studio overhead light falloff & edge depth */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: isInk
+            ? 'radial-gradient(ellipse 75% 70% at 38% 36%, rgba(255,244,225,0.06) 0%, rgba(0,0,0,0) 68%)'
+            : 'radial-gradient(ellipse 72% 68% at 34% 32%, rgba(255,250,240,0.22) 0%, rgba(0,0,0,0) 68%)',
+          pointerEvents: 'none',
+        }}
+      />
       {cam ? (
         <div
           style={{
@@ -102,8 +214,431 @@ export const KineticScene: React.FC<{
       ) : (
         children
       )}
+      {grid ? <SwissModularGrid polarity={polarity} indexMeta={indexMeta} /> : null}
+      {/* Uncoated poster paper texture & studio vignette */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: `url("${staticFile('textures/newsprint.png')}")`,
+          backgroundSize: '420px 420px',
+          opacity: pal.grainOpacity,
+          mixBlendMode: isInk ? 'screen' : 'multiply',
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: `radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 56%, ${pal.vignette} 100%)`,
+          pointerEvents: 'none',
+        }}
+      />
     </div>
   );
+};
+
+/** Bleed watermark numeral/glyph anchoring large background negative space */
+export const SwissBackdropGlyph: React.FC<{
+  glyph: string;
+  polarity: PolarityMode;
+  startFrame: number;
+  exitFrame?: number;
+  x?: number;
+  y?: number;
+  fontSize?: number;
+  echo?: boolean;
+}> = ({glyph, polarity, startFrame, exitFrame, x, y, fontSize = 540, echo = true}) => {
+  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
+  const pal = getScreenPolarity(polarity);
+  const exitDur = Math.max(5, Math.round(0.2 * fps));
+  if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
+
+  const enterP = EASE.emphasizedDecel(seg(frame, startFrame, startFrame + 14));
+  const exitP = exitFrame !== undefined && frame >= exitFrame ? EASE.emphasizedAccel(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const d = drift(`kt-wm-${glyph}`, frame, {amp: 10, rotAmp: 0, freq: 0.3, fps});
+  const bp = beatPulse(frame, startFrame, time);
+  const left = x ?? Math.round(width * 0.68);
+  const top = y ?? Math.round(safeBottom * 0.56);
+
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        left,
+        top,
+        transform: `translate(-50%, -50%) translate(${(d.dx + (1 - enterP) * 90).toFixed(1)}px, ${(d.dy - exitP * 90).toFixed(1)}px) scale(${(1 + bp * 0.025).toFixed(4)})`,
+        opacity: enterP * (1 - exitP),
+        fontFamily: FONT_SANS,
+        fontWeight: 900,
+        fontSize,
+        lineHeight: 0.88,
+        letterSpacing: '-0.06em',
+        color: pal.watermark,
+        whiteSpace: 'nowrap',
+        pointerEvents: 'none',
+        userSelect: 'none',
+      }}
+    >
+      {echo ? (
+        <span
+          style={{
+            position: 'absolute',
+            left: 16,
+            top: -14,
+            color: 'transparent',
+            WebkitTextStroke: `2px ${pal.gridBold}`,
+            opacity: 0.55,
+          }}
+        >
+          {glyph}
+        </span>
+      ) : null}
+      <span>{glyph}</span>
+    </div>
+  );
+};
+
+export type SwissAnchorVariant = 'escapement' | 'solar-dial' | 'atomic-monolith' | 'scale-bars' | 'chronometer';
+
+/** Architectural Swiss poster geometric counterpoint anchored on the right/flank */
+export const SwissGeometricAnchor: React.FC<{
+  variant: SwissAnchorVariant;
+  polarity: PolarityMode;
+  startFrame: number;
+  exitFrame?: number;
+  bleedGlyph?: string;
+  specLines?: string[];
+  progress?: number;
+}> = ({variant, polarity, startFrame, exitFrame, bleedGlyph = '67', specLines = [], progress}) => {
+  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
+  const pal = getScreenPolarity(polarity);
+  const exitDur = Math.max(5, Math.round(0.2 * fps));
+  if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
+
+  const enterP = EASE.emphasizedDecel(seg(frame, startFrame, startFrame + 14));
+  const exitP = exitFrame !== undefined && frame >= exitFrame ? EASE.emphasizedAccel(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
+  const bp = beatPulse(frame, startFrame, time);
+  const age = Math.max(0, frame - startFrame);
+
+  if (variant === 'atomic-monolith') {
+    const cardW = Math.round(740 * (width / 1920));
+    const cardH = Math.round(716 * (safeBottom / 910));
+    const cardX = width - Math.round(88 * (width / 1920)) - cardW;
+    const cardY = Math.round(108 * (safeBottom / 910));
+    const cx = cardW * 0.52;
+    const cy = cardH * 0.48;
+    const orbitAngle = (age * 2.4) % 360;
+    const orbitAngle2 = (-age * 1.45 + 110) % 360;
+
+    return (
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: cardX,
+          top: cardY,
+          width: cardW,
+          height: cardH,
+          transform: `translateX(${((1 - enterP) * 110 + exitP * 110).toFixed(1)}px) scale(${(0.96 + 0.04 * enterP + bp * 0.012).toFixed(4)})`,
+          opacity: enterP * (1 - exitP),
+          backgroundColor: pal.panelBg,
+          color: pal.panelFg,
+          overflow: 'hidden',
+          boxShadow: `18px 18px 0 ${KINETIC_COLORS.ink}`,
+          border: `3px solid ${pal.panelFg}`,
+          pointerEvents: 'none',
+        }}
+      >
+        {/* Uncoated paper tooth inside monolith */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: `url("${staticFile('textures/newsprint.png')}")`,
+            backgroundSize: '360px 360px',
+            opacity: 0.16,
+            mixBlendMode: 'screen',
+          }}
+        />
+        {/* Giant cropped bleed numeral */}
+        <div
+          style={{
+            position: 'absolute',
+            right: -28,
+            bottom: -58,
+            fontFamily: FONT_SANS,
+            fontWeight: 900,
+            fontSize: 430,
+            lineHeight: 0.84,
+            letterSpacing: '-0.06em',
+            color: 'rgba(245, 240, 230, 0.09)',
+          }}
+        >
+          {bleedGlyph}
+        </div>
+        {/* Halftone dot matrix corner */}
+        <svg width={cardW} height={cardH} viewBox={`0 0 ${cardW} ${cardH}`} style={{position: 'absolute', inset: 0}}>
+          {Array.from({length: 6}, (_, r) =>
+            Array.from({length: 8}, (_, c) => (
+              <circle
+                key={`${r}-${c}`}
+                cx={cardW - 36 - c * 22}
+                cy={42 + r * 22}
+                r={(1.8 + (7 - c) * 0.45).toFixed(2)}
+                fill={pal.panelAccent}
+                opacity={0.45 + 0.05 * r}
+              />
+            ))
+          )}
+          {/* Swiss crosshairs & resonance rings */}
+          <line x1={32} y1={cy} x2={cardW - 32} y2={cy} stroke={pal.panelFg} strokeWidth={1.2} opacity={0.28} />
+          <line x1={cx} y1={32} x2={cx} y2={cardH - 32} stroke={pal.panelFg} strokeWidth={1.2} opacity={0.28} />
+          <circle cx={cx} cy={cy} r={220} fill="none" stroke={pal.panelFg} strokeWidth={1.5} strokeDasharray="8 10" opacity={0.34} />
+          <circle cx={cx} cy={cy} r={168} fill="none" stroke={pal.panelFg} strokeWidth={3} opacity={0.78} />
+          <circle cx={cx} cy={cy} r={116 + bp * 8} fill="none" stroke={pal.panelAccent} strokeWidth={8} opacity={0.92} />
+          <circle cx={cx} cy={cy} r={62} fill={pal.panelAccent} opacity={0.95} />
+          <circle cx={cx} cy={cy} r={20} fill={pal.panelFg} />
+          {/* 24 tick marks around primary resonance ring */}
+          {Array.from({length: 24}, (_, tIdx) => {
+            const ang = (tIdx / 24) * Math.PI * 2;
+            const r0 = tIdx % 6 === 0 ? 150 : 158;
+            const r1 = 178;
+            return (
+              <line
+                key={tIdx}
+                x1={(cx + Math.cos(ang) * r0).toFixed(1)}
+                y1={(cy + Math.sin(ang) * r0).toFixed(1)}
+                x2={(cx + Math.cos(ang) * r1).toFixed(1)}
+                y2={(cy + Math.sin(ang) * r1).toFixed(1)}
+                stroke={tIdx % 6 === 0 ? pal.panelAccent : pal.panelFg}
+                strokeWidth={tIdx % 6 === 0 ? 4 : 2}
+              />
+            );
+          })}
+          {/* Orbiting hyperfine transition nodes */}
+          <circle
+            cx={(cx + Math.cos((orbitAngle * Math.PI) / 180) * 168).toFixed(1)}
+            cy={(cy + Math.sin((orbitAngle * Math.PI) / 180) * 168).toFixed(1)}
+            r={11}
+            fill={pal.panelFg}
+            stroke={pal.panelAccent}
+            strokeWidth={4}
+          />
+          <circle
+            cx={(cx + Math.cos((orbitAngle2 * Math.PI) / 180) * 220).toFixed(1)}
+            cy={(cy + Math.sin((orbitAngle2 * Math.PI) / 180) * 220).toFixed(1)}
+            r={7}
+            fill={pal.panelAccent}
+          />
+        </svg>
+        {/* Top-left Swiss specification badge inside monolith */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 34,
+            top: 32,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            fontFamily: FONT_SANS,
+          }}
+        >
+          <div
+            style={{
+              display: 'inline-block',
+              alignSelf: 'flex-start',
+              backgroundColor: pal.panelAccent,
+              color: pal.panelFg,
+              fontWeight: 900,
+              fontSize: 24,
+              padding: '4px 12px',
+              letterSpacing: '0.08em',
+            }}
+          >
+            {specLines[0] ?? 'SI · 1967'}
+          </div>
+          {specLines.slice(1).map((line, i) => (
+            <div
+              key={i}
+              style={{
+                fontWeight: 700,
+                fontSize: 22,
+                letterSpacing: '0.06em',
+                color: pal.panelFg,
+                opacity: 0.86,
+              }}
+            >
+              {line}
+            </div>
+          ))}
+        </div>
+        {/* Bottom-left metric scale ruler */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 34,
+            bottom: 30,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            fontFamily: FONT_SANS,
+            fontWeight: 800,
+            fontSize: 22,
+            letterSpacing: '0.1em',
+            color: pal.panelFg,
+          }}
+        >
+          <span style={{display: 'inline-block', width: 42, height: 6, backgroundColor: pal.panelAccent}} />
+          <span>ATOMIC HYPERFINE</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === 'scale-bars') {
+    const panelW = Math.round(720 * (width / 1920));
+    const panelH = Math.round(670 * (safeBottom / 910));
+    const panelX = width - Math.round(92 * (width / 1920)) - panelW;
+    const panelY = Math.round(126 * (safeBottom / 910));
+    const bars = [
+      {unit: '10⁰ s', label: '1 SECOND', ratio: 1.0, active: false},
+      {unit: '10⁻³ s', label: 'MILLISECOND', ratio: 0.72, active: true},
+      {unit: '10⁻⁶ s', label: 'MICROSECOND', ratio: 0.48, active: false},
+      {unit: '10⁻⁹ s', label: 'NANOSECOND', ratio: 0.28, active: false},
+    ];
+    return (
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: panelX,
+          top: panelY,
+          width: panelW,
+          height: panelH,
+          border: `3px solid ${pal.fg}`,
+          backgroundColor: 'rgba(245, 240, 230, 0.04)',
+          padding: '38px 40px',
+          boxSizing: 'border-box',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          transform: `translateX(${((1 - enterP) * 90 + exitP * 90).toFixed(1)}px)`,
+          opacity: enterP * (1 - exitP),
+          pointerEvents: 'none',
+        }}
+      >
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontFamily: FONT_SANS, fontWeight: 800, fontSize: 24, letterSpacing: '0.1em'}}>
+          <span style={{color: pal.accent}}>DECIMAL PRECISION</span>
+          <span style={{color: pal.fg, opacity: 0.75}}>GNSS SYNC</span>
+        </div>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 30}}>
+          {bars.map((b, idx) => {
+            const p = EASE.emphasizedDecel(seg(frame, startFrame + idx * 4, startFrame + idx * 4 + 14));
+            const pulseW = b.active ? bp * 0.04 : 0;
+            return (
+              <div key={b.unit} style={{display: 'flex', flexDirection: 'column', gap: 10}}>
+                <div style={{display: 'flex', justifyContent: 'space-between', fontFamily: FONT_SANS, fontWeight: 800, fontSize: 26, color: b.active ? pal.accent : pal.fg}}>
+                  <span>{b.unit}</span>
+                  <span>{b.label}</span>
+                </div>
+                <div style={{height: 36, width: '100%', border: `2px solid ${pal.gridBold}`, position: 'relative', overflow: 'hidden'}}>
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${Math.min(100, Math.round((b.ratio + pulseW) * p * 100))}%`,
+                      backgroundColor: b.active ? pal.accent : pal.fg,
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: `2px solid ${pal.gridBold}`, paddingTop: 18, fontFamily: FONT_SANS, fontWeight: 700, fontSize: 22, color: pal.fg, opacity: 0.85}}>
+          <span>Δt = 1 ns → c · Δt ≈ 30 cm</span>
+          <span style={{color: pal.accent}}>LIVE LOCK</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === 'escapement' || variant === 'solar-dial' || variant === 'chronometer') {
+    const isChrono = variant === 'chronometer';
+    const size = isChrono ? 680 : 380;
+    const left = isChrono ? width / 2 : width - Math.round(168 * (width / 1920));
+    const top = isChrono ? Math.round(safeBottom * 0.44) : Math.round(safeBottom * 0.28);
+    const sweepDeg = variant === 'solar-dial'
+      ? (age * 1.1) % 360
+      : variant === 'escapement'
+        ? Math.sin(age * 0.16) * 26 - 18
+        : (age * 1.8) % 360;
+    const ticks = variant === 'solar-dial' ? 24 : 60;
+    const ringAccent = variant === 'solar-dial' ? pal.fg : pal.accent;
+    return (
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left,
+          top,
+          width: size,
+          height: size,
+          transform: `translate(-50%, -50%) scale(${(0.9 + 0.1 * enterP + bp * 0.018).toFixed(4)})`,
+          opacity: (isChrono ? 0.22 : 0.44) * enterP * (1 - exitP),
+          pointerEvents: 'none',
+        }}
+      >
+        <svg width={size} height={size} viewBox="0 0 400 400" style={{display: 'block'}}>
+          <circle cx={200} cy={200} r={176} fill="none" stroke={pal.gridBold} strokeWidth={2} />
+          <circle cx={200} cy={200} r={136} fill="none" stroke={ringAccent} strokeWidth={variant === 'solar-dial' ? 4.5 : 3} strokeDasharray={variant === 'solar-dial' ? '14 8' : undefined} opacity={0.78} />
+          {variant === 'solar-dial' ? (
+            <circle cx={208} cy={196} r={154} fill="none" stroke={pal.fg} strokeWidth={2} strokeDasharray="4 8" opacity={0.5} />
+          ) : null}
+          {Array.from({length: ticks}, (_, i) => {
+            const ang = (i / ticks) * Math.PI * 2 - Math.PI / 2;
+            const major = i % (ticks / 12) === 0;
+            const r0 = major ? 156 : 168;
+            return (
+              <line
+                key={i}
+                x1={(200 + Math.cos(ang) * r0).toFixed(1)}
+                y1={(200 + Math.sin(ang) * r0).toFixed(1)}
+                x2={(200 + Math.cos(ang) * 182).toFixed(1)}
+                y2={(200 + Math.sin(ang) * 182).toFixed(1)}
+                stroke={major ? ringAccent : pal.fg}
+                strokeWidth={major ? 3.5 : 1.5}
+                opacity={major ? 0.9 : 0.45}
+              />
+            );
+          })}
+          {!isChrono ? (
+            <line
+              x1={200}
+              y1={200}
+              x2={(200 + Math.cos(((sweepDeg - 90) * Math.PI) / 180) * 144).toFixed(1)}
+              y2={(200 + Math.sin(((sweepDeg - 90) * Math.PI) / 180) * 144).toFixed(1)}
+              stroke={ringAccent}
+              strokeWidth={5}
+              strokeLinecap="round"
+            />
+          ) : null}
+          <circle cx={200} cy={200} r={9} fill={ringAccent} />
+        </svg>
+        {progress !== undefined ? (
+          <div style={{position: 'absolute', bottom: -16, left: 0, right: 0, textAlign: 'center', fontFamily: FONT_SANS, fontWeight: 800, fontSize: 22, color: pal.accent}}>
+            {Math.round(progress * 100)}%
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return null;
 };
 
 /** Native move 1: Syllable/word slam keyed to exact speech timestamps (staggered glyphs + fast emphasized exit) */
@@ -125,7 +660,7 @@ export const SyllableSlam: React.FC<{
   const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
   const centered = x === undefined || x === width / 2;
   const pal = getScreenPolarity(polarity);
-  const exitDur = Math.max(5, Math.round(0.2 * fps)); // ~6 frames crisp exit
+  const exitDur = Math.max(5, Math.round(0.2 * fps));
   if (exitFrame !== undefined && frame > exitFrame + exitDur) return null;
   const exitP = exitFrame !== undefined && frame >= exitFrame ? EASE.emphasizedAccel(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
   const firstFrame = words[0]?.frame ?? 1;
@@ -173,6 +708,7 @@ export const SyllableSlam: React.FC<{
                       lineHeight: 1.05,
                       letterSpacing: '-0.03em',
                       color: w.accent ? pal.accent : pal.fg,
+                      textShadow: w.accent ? `6px 6px 0 ${pal.gridBold}` : `5px 5px 0 ${pal.watermark}`,
                       transform: `translateY(${ty.toFixed(1)}px) scale(${sc.toFixed(4)})`,
                       transformOrigin: '50% 65%',
                       whiteSpace: 'pre',
@@ -251,7 +787,10 @@ export const CounterAperture: React.FC<{
       >
         {glyph === 'O' || glyph === '0' ? (
           <svg width={baseSize} height={baseSize} viewBox="0 0 400 400" style={{display: 'block'}}>
+            <circle cx={200} cy={200} r={192} fill="none" stroke={outerColor} strokeWidth={2} strokeDasharray="8 10" opacity={0.42} />
             <circle cx={200} cy={200} r={130} fill={innerColor} stroke={outerColor} strokeWidth={66} />
+            <line x1={12} y1={200} x2={48} y2={200} stroke={outerColor} strokeWidth={4} />
+            <line x1={352} y1={200} x2={388} y2={200} stroke={outerColor} strokeWidth={4} />
           </svg>
         ) : (
           <span style={{position: 'relative', display: 'inline-block'}}>
@@ -353,7 +892,9 @@ export const WordSplitStack: React.FC<{
                 fontFamily: FONT_SANS,
                 fontWeight: 800,
                 fontSize: subSize,
-                color: pal.accent,
+                color: pal.kickerFg,
+                backgroundColor: pal.kickerBg,
+                padding: '6px 22px',
                 transform: `scale(${(0.5 + 0.5 * splitP).toFixed(3)})`,
                 opacity: splitP,
                 whiteSpace: 'nowrap',
@@ -458,6 +999,8 @@ export const BandWipe: React.FC<{
         width: bandWidth,
         height: height + 160,
         backgroundColor: bandColor,
+        borderLeft: direction === 'left' ? `14px solid ${KINETIC_COLORS.cream}` : undefined,
+        borderRight: direction === 'right' ? `14px solid ${KINETIC_COLORS.ink}` : undefined,
         pointerEvents: 'none',
       }}
     />
@@ -474,6 +1017,7 @@ export const ScaleLadder: React.FC<{
   exitFrame?: number;
   heroSize?: number;
   subSize?: number;
+  maxWidth?: number;
   polarity: PolarityMode;
   align?: 'left' | 'center';
 }> = ({
@@ -485,11 +1029,13 @@ export const ScaleLadder: React.FC<{
   exitFrame,
   heroSize = 260,
   subSize = 54,
+  maxWidth,
   polarity,
   align = 'left',
 }) => {
   const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
-  const margin = align === 'left' ? Math.round(140 * width / 1920) : 0;
+  const margin = align === 'left' ? Math.round(128 * width / 1920) : 0;
+  const boxWidth = maxWidth ?? width - 2 * margin;
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.max(5, Math.round(0.22 * fps));
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
@@ -507,8 +1053,8 @@ export const ScaleLadder: React.FC<{
       style={{
         position: 'absolute',
         left: margin,
-        top: Math.round(190 * safeBottom / 910),
-        width: width - 2 * margin,
+        top: Math.round(196 * safeBottom / 910),
+        width: boxWidth,
         textAlign: align,
         opacity: Math.min(1, pHero * 1.4) * (1 - exitP),
         transform: `translate(${holdDrift.dx.toFixed(1)}px, ${(holdDrift.dy + (1 - pHero) * 145 - exitP * 175).toFixed(1)}px) scale(${(holdBreath + bp * 0.035).toFixed(4)})`,
@@ -519,11 +1065,14 @@ export const ScaleLadder: React.FC<{
       {eyebrow ? (
         <div
           style={{
+            display: 'inline-block',
             fontFamily: FONT_SANS,
-            fontWeight: 700,
-            fontSize: Math.max(44, Math.round(subSize * 0.85)),
-            color: pal.accent,
-            marginBottom: 14,
+            fontWeight: 800,
+            fontSize: Math.max(42, Math.round(subSize * 0.84)),
+            color: pal.kickerFg,
+            backgroundColor: pal.kickerBg,
+            padding: '8px 22px',
+            marginBottom: 22,
             letterSpacing: '0.08em',
             transform: `translateX(${((1 - pHero) * -36).toFixed(1)}px)`,
           }}
@@ -542,6 +1091,7 @@ export const ScaleLadder: React.FC<{
             lineHeight: 1.05,
             letterSpacing: '-0.03em',
             color: pal.fg,
+            textShadow: `6px 6px 0 ${pal.watermark}`,
           }}
         >
           {glyphs.map((ch, gIdx) => {
@@ -562,15 +1112,41 @@ export const ScaleLadder: React.FC<{
           })}
         </div>
       </div>
-      {/* Crisp 4px vermilion rule */}
+      {/* Dual architectural Swiss bar */}
       <div
         style={{
-          height: 4,
-          width: `${(pHero * (align === 'left' ? 52 : 34)).toFixed(1)}%`,
-          backgroundColor: KINETIC_COLORS.vermilion,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: align === 'left' ? 'flex-start' : 'center',
+          gap: 10,
           margin: align === 'left' ? '26px 0' : '26px auto',
+          width: align === 'left' ? '88%' : '44%',
         }}
-      />
+      >
+        <div
+          style={{
+            height: 8,
+            width: `${(pHero * 42).toFixed(1)}%`,
+            backgroundColor: polarity === 'vermilion' ? KINETIC_COLORS.ink : KINETIC_COLORS.vermilion,
+          }}
+        />
+        <div
+          style={{
+            height: 2,
+            flex: 1,
+            backgroundColor: pal.fg,
+            opacity: 0.48 * pHero,
+          }}
+        />
+        <div
+          style={{
+            width: 12,
+            height: 12,
+            backgroundColor: polarity === 'vermilion' ? KINETIC_COLORS.cream : KINETIC_COLORS.vermilion,
+            transform: `scale(${(1 + bp * 0.45).toFixed(3)})`,
+          }}
+        />
+      </div>
       {frame >= subFrame ? (
         <div style={{overflow: 'hidden'}}>
           <div
@@ -663,12 +1239,15 @@ export const BeatCounter: React.FC<{
     >
       <div
         style={{
+          display: 'inline-block',
           fontFamily: FONT_SANS,
-          fontWeight: 700,
+          fontWeight: 800,
           fontSize: Math.max(44, labelSize),
-          color: pal.fg,
-          marginBottom: 14,
-          letterSpacing: '0.04em',
+          color: pal.kickerFg,
+          backgroundColor: pal.kickerBg,
+          padding: '6px 24px',
+          marginBottom: 18,
+          letterSpacing: '0.06em',
         }}
       >
         {label}
@@ -681,8 +1260,9 @@ export const BeatCounter: React.FC<{
           lineHeight: 1.0,
           fontVariantNumeric: 'tabular-nums',
           color: accentNumber ? pal.accent : pal.fg,
+          textShadow: `8px 8px 0 ${pal.watermark}`,
           transform: `scale(${lockPop.toFixed(4)})`,
-          display: 'inline-block',
+          display: 'block',
         }}
       >
         {prefix}
@@ -691,8 +1271,8 @@ export const BeatCounter: React.FC<{
       </div>
       <div
         style={{
-          height: 4,
-          width: `${Math.round((0.18 + 0.24 * p + bp * 0.06) * 100)}%`,
+          height: 5,
+          width: `${Math.round((0.22 + 0.28 * p + bp * 0.06) * 100)}%`,
           backgroundColor: pal.fg,
           margin: '20px auto 0',
         }}

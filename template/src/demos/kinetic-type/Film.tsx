@@ -21,9 +21,12 @@ import {
   KineticScene,
   KineticSubtitles,
   ScaleLadder,
+  SwissBackdropGlyph,
+  SwissGeometricAnchor,
   SyllableSlam,
   WordSplitStack,
   registerKineticBlock,
+  type KineticIndexMeta,
 } from '../../styles/kinetic-type';
 
 const DEFAULT_SCRIPT: ScriptJson = {
@@ -263,6 +266,13 @@ const KineticDemoScene: React.FC = () => {
   else if (frame >= b5.from + 6 && frame < b6.from + 6) polarity = 'ink';
   else if (frame >= b6.from + 6) polarity = 'cream';
 
+  let indexMeta: KineticIndexMeta = {section: '01 / PERCEPTION', code: 'Δt = 1s', folio: 'METROLOGY'};
+  if (frame >= b2.from && frame < b3.from + 6) indexMeta = {section: '02 / SOLAR DAY', code: '1 / 86,400', folio: 'EARTH ROTATION'};
+  else if (frame >= b3.from + 6 && frame < b4.from) indexMeta = {section: '03 / REDEFINITION', code: '1967 CGPM', folio: 'ATOMIC ERA'};
+  else if (frame >= b4.from && frame < b5.from + 6) indexMeta = {section: '04 / HYPERFINE', code: 'Cs-133', folio: '9.19 GHz'};
+  else if (frame >= b5.from + 6 && frame < b6.from + 6) indexMeta = {section: '05 / SUBDIVISION', code: 'ms · µs · ns', folio: 'NAVIGATION'};
+  else if (frame >= b6.from + 6) indexMeta = {section: '06 / STANDARD', code: '1.000000000 s', folio: 'SI UNIT'};
+
   const camKeys: CameraPathKey[] = [
     {frame: 1, cx: 960, cy: 445, zoom: 1.06},
     {frame: fHuman - 6, cx: 944, cy: 438, zoom: 1.0},
@@ -288,10 +298,12 @@ const KineticDemoScene: React.FC = () => {
 
   return (
     <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
-      <KineticScene polarity={polarity} cam={cam}>
-        {/* B01: Cream — SyllableSlam + ScaleLadder */}
+      <KineticScene polarity={polarity} cam={cam} indexMeta={indexMeta}>
+        {/* B01: Cream — Escapement dial anchor + SyllableSlam + ScaleLadder */}
         {frame < b2.from ? (
           <>
+            <SwissBackdropGlyph glyph="400" polarity="cream" startFrame={1} exitFrame={b2.from - 4} x={1440} y={560} fontSize={540} />
+            <SwissGeometricAnchor variant="escapement" polarity="cream" startFrame={4} exitFrame={b2.from - 4} />
             <SyllableSlam
               polarity="cream"
               words={[
@@ -317,9 +329,11 @@ const KineticDemoScene: React.FC = () => {
           </>
         ) : null}
 
-        {/* B02: Ink — BeatCounter(86400) + WordSplitStack */}
+        {/* B02: Ink — Solar dial + BeatCounter(86400) + WordSplitStack */}
         {frame >= b2.from && frame < b3.from + 6 ? (
           <>
+            <SwissBackdropGlyph glyph="24H" polarity="ink" startFrame={b2.from} exitFrame={b3.from} x={1480} y={560} fontSize={500} />
+            <SwissGeometricAnchor variant="solar-dial" polarity="ink" startFrame={b2.from} exitFrame={b3.from} />
             <BeatCounter
               polarity="ink"
               label="平均太阳日拆分"
@@ -349,10 +363,19 @@ const KineticDemoScene: React.FC = () => {
           </>
         ) : null}
 
-        {/* B03: Vermilion via BandWipe + CounterAperture zoom through '0' */}
+        {/* B03: Vermilion via BandWipe + Atomic Monolith right anchor + CounterAperture zoom through '0' */}
         <BandWipe startFrame={b3.from - 6} endFrame={b3.from + 6} bandColor={KINETIC_COLORS.vermilion} />
         {frame >= b3.from && frame < b4.from ? (
           <>
+            <SwissBackdropGlyph glyph="1967" polarity="vermilion" startFrame={b3.from} exitFrame={f1967 + 18} x={560} y={640} fontSize={420} />
+            <SwissGeometricAnchor
+              variant="atomic-monolith"
+              polarity="vermilion"
+              startFrame={b3.from + 2}
+              exitFrame={f1967 + 18}
+              bleedGlyph="67"
+              specLines={['SI · 1967', 'Cs-133 TRANSITION', '9,192,631,770 Hz']}
+            />
             <ScaleLadder
               polarity="vermilion"
               eyebrow="1967 · 基准改写"
@@ -361,8 +384,9 @@ const KineticDemoScene: React.FC = () => {
               startFrame={b3.from}
               subFrame={b3.from + 14}
               exitFrame={f1967 + 18}
-              heroSize={220}
-              subSize={54}
+              heroSize={204}
+              subSize={52}
+              maxWidth={890}
               align="left"
             />
             <CounterAperture
@@ -380,6 +404,8 @@ const KineticDemoScene: React.FC = () => {
         {/* B04: Cream — Cs-133 + BeatCounter(9,192,631,770) */}
         {frame >= b4.from && frame < b5.from + 6 ? (
           <>
+            <SwissBackdropGlyph glyph="133" polarity="cream" startFrame={b4.from} exitFrame={b5.from} x={1460} y={580} fontSize={540} />
+            <SwissGeometricAnchor variant="chronometer" polarity="cream" startFrame={b4.from} exitFrame={b5.from} />
             <ScaleLadder
               polarity="cream"
               eyebrow="国际单位制核心"
@@ -406,10 +432,11 @@ const KineticDemoScene: React.FC = () => {
           </>
         ) : null}
 
-        {/* B05: Ink via BandWipe — WordSplitStack(split) + ScaleLadder */}
+        {/* B05: Ink via BandWipe — WordSplitStack(split) + ScaleLadder with logarithmic scale-bars anchor */}
         <BandWipe startFrame={b5.from - 6} endFrame={b5.from + 6} bandColor={KINETIC_COLORS.ink} direction="left" />
         {frame >= b5.from && frame < b6.from + 6 ? (
           <>
+            <SwissBackdropGlyph glyph="10⁻⁹" polarity="ink" startFrame={b5.from} exitFrame={b6.from} x={480} y={620} fontSize={400} />
             <WordSplitStack
               polarity="ink"
               mode="split"
@@ -423,6 +450,7 @@ const KineticDemoScene: React.FC = () => {
               subSize={72}
               y={420}
             />
+            <SwissGeometricAnchor variant="scale-bars" polarity="ink" startFrame={fGps - 14} exitFrame={b6.from} />
             <ScaleLadder
               polarity="ink"
               eyebrow="现实精度"
@@ -430,17 +458,20 @@ const KineticDemoScene: React.FC = () => {
               subText="卫星定位都在校准这个节拍"
               startFrame={fGps - 14}
               subFrame={fGps + 8}
-              heroSize={240}
-              subSize={56}
+              heroSize={220}
+              subSize={52}
+              maxWidth={890}
               align="left"
             />
           </>
         ) : null}
 
-        {/* B06: Cream via BandWipe — 1s Finale */}
+        {/* B06: Cream via BandWipe — 1s Finale with monumental precision chronometer backdrop */}
         <BandWipe startFrame={b6.from - 6} endFrame={b6.from + 6} bandColor={KINETIC_COLORS.cream} />
         {frame >= b6.from ? (
           <>
+            <SwissBackdropGlyph glyph="01" polarity="cream" startFrame={b6.from} x={1520} y={560} fontSize={600} />
+            <SwissGeometricAnchor variant="chronometer" polarity="cream" startFrame={b6.from} />
             <SyllableSlam
               polarity="cream"
               words={[
@@ -466,7 +497,7 @@ const KineticDemoScene: React.FC = () => {
               >
                 <div
                   style={{
-                    height: 4,
+                    height: 6,
                     width: Math.round(1080 * EASE.emphasizedDecel(seg(frame, b6.from + 14, b6.from + 34))),
                     backgroundColor: KINETIC_COLORS.vermilion,
                   }}
