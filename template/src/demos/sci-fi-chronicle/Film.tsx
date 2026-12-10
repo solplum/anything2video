@@ -1342,7 +1342,6 @@ const SciFiChronicleScene: React.FC = () => {
   const devourerClash = evalClashReaction(frame, plan.devourerClashSpec);
 
   const mapSweepX = 240 + (((frame - plan.b2Start) * 14) % 1440);
-  const bpSweepX = 240 + (((frame - plan.b3Start) * 16) % 1440);
   const coronaR = 235 + seg(frame, plan.b4Start, plan.beamImpactFrame) * 65;
   const devX = 1435 + (devourerClash.active ? devourerClash.offsetX : 0);
 
@@ -1375,22 +1374,51 @@ const SciFiChronicleScene: React.FC = () => {
         {inB3 && (
           <g>
             <EngineeringBlueprint codeId="MODEL · TIANWEN-IV" label="" startFrame={plan.b3Start} />
-            <defs>
-              <linearGradient id="sf-bp-wash" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#6CE2FF" stopOpacity="0" />
-                <stop offset="50%" stopColor="#7EE6FF" stopOpacity="0.30" />
-                <stop offset="100%" stopColor="#6CE2FF" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <rect x={bpSweepX - 200} y={295} width={400} height={590} fill="url(#sf-bp-wash)" />
-            <g transform={`translate(1410, 620) rotate(${frame * 1.1})`} stroke="#7EE6FF" fill="none" opacity={0.85}>
-              <circle cx={0} cy={0} r={165} strokeWidth={3} strokeDasharray="24 12" />
-              <ellipse cx={0} cy={0} rx={240} ry={78} strokeWidth={2.5} />
-              <ellipse cx={0} cy={0} rx={78} ry={240} strokeWidth={2.5} />
+            <g transform={`translate(1435, 596)`}>
+              <circle cx={0} cy={0} r={54} fill="url(#sf-bp-solar-core)" />
+              <circle cx={0} cy={0} r={22} fill="#FFF7D0" stroke={SCIFI_COLORS.fleetGold} strokeWidth={2.2} />
+              {[0, 36, -36, 72].map((tilt, ringIdx) => {
+                const spinDeg = frame * (1.1 + ringIdx * 0.35);
+                const rx = 178 - ringIdx * 14;
+                const ry = 56 + ringIdx * 10;
+                return (
+                  <g key={ringIdx} transform={`rotate(${tilt})`}>
+                    <ellipse
+                      cx={0}
+                      cy={0}
+                      rx={rx}
+                      ry={ry}
+                      fill="none"
+                      stroke={ringIdx % 2 === 0 ? '#7EE6FF' : SCIFI_COLORS.fleetGold}
+                      strokeWidth={2}
+                      strokeDasharray={ringIdx === 3 ? '12 8' : undefined}
+                      opacity={0.78}
+                    />
+                    {[0, 1, 2, 3].map((nodeIdx) => {
+                      const ang = ((spinDeg + nodeIdx * 90) * Math.PI) / 180;
+                      const nx = Math.cos(ang) * rx;
+                      const ny = Math.sin(ang) * ry;
+                      return (
+                        <rect
+                          key={nodeIdx}
+                          x={nx - 5}
+                          y={ny - 5}
+                          width={10}
+                          height={10}
+                          rx={2}
+                          fill={ringIdx % 2 === 0 ? '#B8F4FF' : '#FFE28A'}
+                          stroke="#0A1B33"
+                          strokeWidth={1.2}
+                        />
+                      );
+                    })}
+                  </g>
+                );
+              })}
             </g>
-            <foreignObject x={230} y={816} width={960} height={42}>
-              <div style={{fontFamily: FONT_MONO, fontSize: 22, color: '#8EE8FF', opacity: 0.88, userSelect: 'none'}}>
-                MIRROR-ARRAY · 1,000,000 UNITS · DYSON SECTOR ALPHA
+            <foreignObject x={1185} y={836} width={520} height={38}>
+              <div style={{fontFamily: FONT_MONO, fontSize: 18, color: '#8EE8FF', textAlign: 'center', opacity: 0.92, userSelect: 'none'}}>
+                MIRROR-ARRAY · 1,000,000 UNITS · DYSON ALPHA
               </div>
             </foreignObject>
           </g>
@@ -1474,14 +1502,17 @@ const SciFiChronicleScene: React.FC = () => {
             height: 70,
             display: 'flex',
             alignItems: 'center',
-            padding: '0 14px',
+            padding: '0 16px',
             boxSizing: 'border-box',
-            backgroundColor: 'rgba(10, 22, 42, 0.78)',
+            background: 'linear-gradient(90deg, rgba(10, 26, 52, 0.92) 0%, rgba(12, 34, 66, 0.72) 100%)',
             borderLeft: '4px solid #7EE6FF',
+            borderTop: '1px solid rgba(126, 230, 255, 0.32)',
+            borderBottom: '1px solid rgba(126, 230, 255, 0.32)',
             fontFamily: FONT_SANS,
             fontSize: 40,
             fontWeight: 800,
             color: '#FFFFFF',
+            letterSpacing: '0.02em',
             pointerEvents: 'none',
           }}
         >
@@ -1516,7 +1547,7 @@ const SciFiChronicleScene: React.FC = () => {
       <SciFiVersusHUD spec={plan.versusPhase2} />
       <MilestoneCard spec={plan.milestone} />
 
-      <SciFiSubtitles highlights={['零点七四级', '一百五十六', '戴森', '五十五年']} />
+      <SciFiSubtitles highlights={['零点七四级', '一百五十六', '戴森', '恒星能量', '破防', '五十五年']} />
     </div>
   );
 };

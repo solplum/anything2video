@@ -1440,6 +1440,11 @@ const StorybookLifeScene: React.FC = () => {
         {(inB1 || inB2) && (
           <g>
             <WarmLampCone x={215} y={768} />
+            <g transform="translate(80, 682)">
+              <rect x={0} y={78} width={118} height={22} rx={3} fill="#3F5C7E" stroke="#1E1814" strokeWidth={2} />
+              <rect x={8} y={56} width={104} height={22} rx={3} fill="#8F4339" stroke="#1E1814" strokeWidth={2} />
+              <rect x={16} y={36} width={92} height={20} rx={3} fill="#4E6D5A" stroke="#1E1814" strokeWidth={2} />
+            </g>
             <StorybookNotebookProp
               x={385}
               y={660}
@@ -1468,7 +1473,7 @@ const StorybookLifeScene: React.FC = () => {
               ]}
             />
             <PhoneChatProp
-              x={1650}
+              x={1520}
               y={565}
               angle={5}
               enterFrame={plan.b2Start + 18}
@@ -1485,15 +1490,16 @@ const StorybookLifeScene: React.FC = () => {
           <g>
             <defs>
               <radialGradient id="sb-rain-glow" cx="0.5" cy="0.5" r="0.5">
-                <stop offset="0%" stopColor="#8EC2F0" stopOpacity="0.30" />
+                <stop offset="0%" stopColor="#93C5F2" stopOpacity="0.26" />
+                <stop offset="55%" stopColor="#E6B26B" stopOpacity="0.10" />
                 <stop offset="100%" stopColor="#142032" stopOpacity="0" />
               </radialGradient>
             </defs>
             <ellipse
-              cx={rainWalk.worldX + 110}
-              cy={530}
-              rx={520}
-              ry={250}
+              cx={rainWalk.worldX + 115}
+              cy={535}
+              rx={460}
+              ry={260}
               fill="url(#sb-rain-glow)"
             />
             <StorybookFigure
@@ -1512,10 +1518,10 @@ const StorybookLifeScene: React.FC = () => {
             />
             <SpeechBubbleCrowd
               bubbles={[
-                {text: '才这点分?', x: 380, y: 395, enterFrame: plan.b3Start + 6},
-                {text: '早找工作', x: 1510, y: 395, enterFrame: plan.b3Start + 24},
-                {text: '太冒险了', x: 420, y: 565, enterFrame: plan.b3Start + 42},
-                {text: '能上岸吗', x: 1470, y: 565, enterFrame: plan.b3Start + 60},
+                {text: '才这点分?', x: 355, y: 380, enterFrame: plan.b3Start + 6},
+                {text: '早找工作', x: 1365, y: 380, enterFrame: plan.b3Start + 24},
+                {text: '太冒险了', x: 430, y: 525, enterFrame: plan.b3Start + 42},
+                {text: '能上岸吗', x: 1320, y: 525, enterFrame: plan.b3Start + 60},
               ]}
             />
           </g>
@@ -1524,6 +1530,11 @@ const StorybookLifeScene: React.FC = () => {
         {inB4 && (
           <g>
             <WarmLampCone x={260} y={760} />
+            <g transform="translate(880, 712)">
+              <rect x={0} y={14} width={44} height={46} rx={8} fill="#D8CEBA" stroke="#3D2C20" strokeWidth={2.5} />
+              <path d="M 44 22 C 62 22, 62 48, 44 48" fill="none" stroke="#3D2C20" strokeWidth={4} />
+              <ellipse cx={22} cy={14} rx={20} ry={6} fill="#6E4427" />
+            </g>
             <StorybookNotebookProp
               x={415}
               y={665}
@@ -1539,7 +1550,7 @@ const StorybookLifeScene: React.FC = () => {
               pageFlipState={pageFlipB4}
               notebookBounds={{x: 415, y: 665, width: 250, height: 132}}
             />
-            <g transform="translate(1015, 600)">
+            <g transform="translate(945, 600)">
               <rect x={0} y={0} width={340} height={170} rx={8} fill={STORYBOOK_COLORS.paperCream} stroke="#8B6E4E" strokeWidth={3} />
               <line x1={170} y1={6} x2={170} y2={164} stroke="#B89B78" strokeWidth={2} />
               <foreignObject x={0} y={0} width={170} height={170} overflow="visible">
@@ -1582,9 +1593,9 @@ const StorybookLifeScene: React.FC = () => {
               </foreignObject>
             </g>
             <PhoneChatProp
-              x={1635}
+              x={1500}
               y={555}
-              angle={-5}
+              angle={-4}
               enterFrame={plan.b4Start + 16}
               messages={[
                 {text: '这题通了'},
@@ -1615,6 +1626,11 @@ const StorybookLifeScene: React.FC = () => {
               fill="rgba(255, 224, 146, 0.34)"
             />
             <WarmLampCone x={215} y={768} />
+            <g transform="translate(80, 682)">
+              <rect x={0} y={78} width={118} height={22} rx={3} fill="#3F5C7E" stroke="#1E1814" strokeWidth={2} />
+              <rect x={8} y={56} width={104} height={22} rx={3} fill="#8F4339" stroke="#1E1814" strokeWidth={2} />
+              <rect x={16} y={36} width={92} height={20} rx={3} fill="#4E6D5A" stroke="#1E1814" strokeWidth={2} />
+            </g>
             <StorybookNotebookProp x={490} y={665} />
             <StorybookFigure x={700} y={420} pose="resolve" dramaPose={drama} />
             <FlipCalendarProp x={1000} y={590} tag="12月" value="01天" />

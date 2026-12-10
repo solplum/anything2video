@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  FONT_MONO,
   cameraAt,
   collectHanziFromStrings,
   defineFilm,
@@ -20,6 +21,7 @@ import {
   PlotterPaperStage,
   PlotterPathDraw,
   PlotterPenTravel,
+  PlotterSheetFrame,
   PlotterStrokeLine,
   PlotterSubtitles,
   emitPlotterLineEvents,
@@ -448,11 +450,20 @@ const B5_COMET = sampleEllipse(980, 1650, 660, 150, -32, 64, -55, 130);
 
 const PlotterMotorBlock: React.FC<{x: number; y: number; angleDeg: number}> = ({x, y, angleDeg}) => (
   <g transform={`translate(${x} ${y})`} fill="none" stroke={PLOTTER_COLORS.ink}>
-    <rect x={-26} y={-26} width={52} height={52} rx={4} fill={PLOTTER_COLORS.paper} strokeWidth={2.2} />
-    <circle r={16} stroke={PLOTTER_COLORS.axis} strokeWidth={1.6} />
+    <rect x={-30} y={-30} width={60} height={60} rx={6} fill={PLOTTER_COLORS.gantry} strokeWidth={2.2} />
+    <rect x={-22} y={-22} width={44} height={44} rx={4} fill={PLOTTER_COLORS.paperLight} stroke={PLOTTER_COLORS.graphite} strokeWidth={1.2} />
+    {[
+      [-24, -24],
+      [24, -24],
+      [-24, 24],
+      [24, 24],
+    ].map(([sx, sy], i) => (
+      <circle key={i} cx={sx} cy={sy} r={2.3} fill={PLOTTER_COLORS.graphite} stroke="none" />
+    ))}
+    <circle r={16} stroke={PLOTTER_COLORS.axis} strokeWidth={1.8} fill="#edf3f9" />
     <g transform={`rotate(${angleDeg.toFixed(1)})`}>
-      <line x1={-13} y1={0} x2={13} y2={0} stroke={PLOTTER_COLORS.ink} strokeWidth={2.2} />
-      <circle cx={10} cy={0} r={2.4} fill={PLOTTER_COLORS.axis} stroke="none" />
+      <line x1={-13} y1={0} x2={13} y2={0} stroke={PLOTTER_COLORS.ink} strokeWidth={2.4} strokeLinecap="round" />
+      <circle cx={10} cy={0} r={2.8} fill={PLOTTER_COLORS.brass} stroke={PLOTTER_COLORS.ink} strokeWidth={1.2} />
     </g>
   </g>
 );
@@ -468,8 +479,9 @@ const SketchPlotterDemoScene: React.FC = () => {
   const b1ShaftX = (1 - Math.cos(b1Theta)) * 420;
   const b1ShaftY = Math.sin(b1Theta) * 420;
 
-  // B03 rotating radius arm across 6 equal 15-degree steps
-  const b3ArmP = easeInOutCubic(seg(frame, plan.mRadius, plan.mTop + 42));
+  // B03 rotating radius arm across 6 equal 15-degree steps (matches PlotterPathDraw eased progress)
+  const b3Raw = seg(frame, plan.mRadius, plan.mTop + 42);
+  const b3ArmP = 0.42 * b3Raw + 0.58 * easeInOutCubic(b3Raw);
   const b3AngleRad = (b3ArmP * Math.PI) / 2;
   const b3TipX = 4440 + 440 * Math.cos(b3AngleRad);
   const b3TipY = 740 - 440 * Math.sin(b3AngleRad);
@@ -501,6 +513,7 @@ const SketchPlotterDemoScene: React.FC = () => {
       <PlotterPaperStage cam={cam} worldWidth={5800} worldHeight={2400}>
         {/* ZONE 1 (B01): Dual Straight Rails Drawing a Clean Quarter Arc */}
         <g>
+          <PlotterSheetFrame x={160} y={82} width={1620} height={776} dwgNo="DWG-01" titleAscii="DUAL-AXIS ARC" />
           <HighlighterSweep x={238} y={128} width={332} height={60} tone="yellow" startFrame={1} endFrame={26} />
           <PlotterStrokeLine {...plan.titles.b1} strokeWidth={3.6} />
 
@@ -534,6 +547,7 @@ const SketchPlotterDemoScene: React.FC = () => {
 
         {/* ZONE 2 (B02): Failed Sequential L-Path vs Uniform Diagonal */}
         <g>
+          <PlotterSheetFrame x={2060} y={82} width={1620} height={776} dwgNo="DWG-02" titleAscii="AXIS SYNC TEST" />
           <HighlighterSweep x={2138} y={114} width={320} height={58} tone="yellow" startFrame={plan.b2.from + 4} endFrame={plan.b2.from + 26} />
           <PlotterStrokeLine {...plan.titles.b2} strokeWidth={3.5} />
 
@@ -603,15 +617,87 @@ const SketchPlotterDemoScene: React.FC = () => {
           )}
         </g>
 
-        {/* ZONE 3 (B03): Equal-Angle Radius Sampling & Axis Projections */}
+        {/* ZONE 3 (B03): Equal-Angle Radius Sampling & Synchronized XY Step-Rate Plots */}
         <g>
+          <PlotterSheetFrame x={3920} y={82} width={1740} height={776} dwgNo="DWG-03" titleAscii="POLAR-XY RATE" specText="STEP 1/16" />
           <HighlighterSweep x={4018} y={114} width={320} height={58} tone="mint" startFrame={plan.b3.from + 6} endFrame={plan.b3.from + 28} />
           <PlotterStrokeLine {...plan.titles.b3} strokeWidth={3.5} />
 
-          {/* Axes & center */}
+          {/* Left quadrant blueprint underdrawing: gantry rails, quarter-circle construction, radial rays & axis labels */}
           <g fill="none">
-            <path d="M 4390 740 H 4970 M 4440 245 V 790" stroke={PLOTTER_COLORS.ink} strokeWidth={2.2} />
-            <circle cx={4440} cy={740} r={6} fill={PLOTTER_COLORS.axis} />
+            <rect x={4365} y={222} width={605} height={14} rx={3} fill={PLOTTER_COLORS.gantry} stroke={PLOTTER_COLORS.ink} strokeWidth={1.6} />
+            <rect x={4365} y={222} width={14} height={518} rx={3} fill={PLOTTER_COLORS.gantry} stroke={PLOTTER_COLORS.ink} strokeWidth={1.6} />
+            <path d="M 4390 740 H 4960 M 4440 236 V 790" stroke={PLOTTER_COLORS.ink} strokeWidth={2.4} />
+            {/* Faint graphite compass construction quarter-circle & radial guide rays */}
+            <path d={polylineD(B3_ARC)} stroke={PLOTTER_COLORS.pencil} strokeWidth={2} strokeDasharray="8 7" opacity={0.78} />
+            {b3Samples.map((deg) => {
+              const rad = (deg * Math.PI) / 180;
+              return (
+                <line
+                  key={`ray-${deg}`}
+                  x1={4440}
+                  y1={740}
+                  x2={4440 + 440 * Math.cos(rad)}
+                  y2={740 - 440 * Math.sin(rad)}
+                  stroke={PLOTTER_COLORS.pencil}
+                  strokeWidth={1.2}
+                  strokeDasharray="4 6"
+                  opacity={0.52}
+                />
+              );
+            })}
+            <circle cx={4440} cy={740} r={7} fill={PLOTTER_COLORS.brass} stroke={PLOTTER_COLORS.ink} strokeWidth={1.8} />
+            {/* Shaded live XY projection bands on axes */}
+            {frame >= plan.mRadius && (
+              <>
+                <line x1={4440} y1={740} x2={b3TipX} y2={740} stroke={PLOTTER_COLORS.mint} strokeWidth={8} opacity={0.78} />
+                <line x1={4440} y1={740} x2={4440} y2={b3TipY} stroke={PLOTTER_COLORS.yellow} strokeWidth={8} opacity={0.78} />
+                <line x1={b3TipX} y1={b3TipY} x2={b3TipX} y2={740} stroke={PLOTTER_COLORS.axis} strokeWidth={1.6} strokeDasharray="5 5" />
+                <line x1={b3TipX} y1={b3TipY} x2={4440} y2={b3TipY} stroke={PLOTTER_COLORS.axis} strokeWidth={1.6} strokeDasharray="5 5" />
+              </>
+            )}
+          </g>
+          <PlotterMotorBlock x={4372} y={229} angleDeg={b3ArmP * 360} />
+
+          {/* Clean ASCII/math drafting labels for left quadrant (ZERO new Hanzi) */}
+          <foreignObject x={4376} y={752} width={110} height={32}>
+            <div style={{fontFamily: FONT_MONO, fontSize: 16, fontWeight: 700, color: PLOTTER_COLORS.ink}}>O(0,0)</div>
+          </foreignObject>
+          <foreignObject x={4882} y={748} width={96} height={32}>
+            <div style={{fontFamily: FONT_MONO, fontSize: 15, fontWeight: 700, color: PLOTTER_COLORS.axis}}>X = R·cosθ</div>
+          </foreignObject>
+          <foreignObject x={4456} y={244} width={116} height={32}>
+            <div style={{fontFamily: FONT_MONO, fontSize: 15, fontWeight: 700, color: PLOTTER_COLORS.axis}}>Y = R·sinθ</div>
+          </foreignObject>
+          {[0, 30, 45, 60, 90].map((deg) => {
+            const rad = (deg * Math.PI) / 180;
+            const lx = deg === 90 ? 4394 : 4440 + 486 * Math.cos(rad) - 20;
+            const ly = deg === 90 ? 286 : 740 - 486 * Math.sin(rad) - 14;
+            return (
+              <foreignObject key={`lbl-${deg}`} x={lx} y={ly} width={44} height={26}>
+                <div style={{fontFamily: FONT_MONO, fontSize: 14, fontWeight: 700, color: PLOTTER_COLORS.graphite, textAlign: 'center'}}>
+                  {deg}°
+                </div>
+              </foreignObject>
+            );
+          })}
+
+          {/* Left-side supplementary drafting notes below title */}
+          <g transform="translate(4005, 250)">
+            <rect x={0} y={0} width={315} height={210} rx={4} fill={PLOTTER_COLORS.paperLight} stroke={PLOTTER_COLORS.index} strokeWidth={1.8} />
+            <line x1={0} y1={38} x2={315} y2={38} stroke={PLOTTER_COLORS.index} strokeWidth={1.4} />
+            <foreignObject x={14} y={6} width={285} height={30}>
+              <div style={{fontFamily: FONT_MONO, fontSize: 15, fontWeight: 700, color: PLOTTER_COLORS.axis}}>EQUAL-ANGLE SAMPLING</div>
+            </foreignObject>
+            <foreignObject x={14} y={48} width={288} height={154}>
+              <div style={{fontFamily: FONT_MONO, fontSize: 15, lineHeight: 1.55, color: PLOTTER_COLORS.ink}}>
+                <div>RADIUS  R = 440 px</div>
+                <div>STEP   Δθ = 15° (6×)</div>
+                <div style={{color: PLOTTER_COLORS.axis, fontWeight: 700}}>Δy ∝ R·cos(θ)·Δθ</div>
+                <div style={{color: PLOTTER_COLORS.graphite, fontWeight: 700}}>Δx ∝ R·sin(θ)·Δθ</div>
+                <div>0°→90° UNIFORM ARC</div>
+              </div>
+            </foreignObject>
           </g>
 
           {/* Highlighted vertical big jump (0..15 deg) & horizontal big jump (75..90 deg) */}
@@ -650,7 +736,7 @@ const SketchPlotterDemoScene: React.FC = () => {
                 y2={740 - r1 * Math.sin(rad)}
                 stroke={PLOTTER_COLORS.axis}
                 strokeWidth={2.4}
-                opacity={0.75 * pTick}
+                opacity={0.82 * pTick}
               />
             );
           })}
@@ -667,15 +753,15 @@ const SketchPlotterDemoScene: React.FC = () => {
             startFrame={plan.mRadius}
             endFrame={plan.mTop + 42}
             stroke={PLOTTER_COLORS.ink}
-            strokeWidth={4.8}
+            strokeWidth={5.2}
             carriage={{railX: 4390, railY: 245}}
             eased
           />
           {/* Live XY projection sliders riding axes during radius sweep */}
           {frame >= plan.mRadius && (
             <g>
-              <circle cx={b3TipX} cy={740} r={7} fill={PLOTTER_COLORS.mint} stroke={PLOTTER_COLORS.axis} strokeWidth={2.2} />
-              <circle cx={4440} cy={b3TipY} r={7} fill={PLOTTER_COLORS.yellow} stroke={PLOTTER_COLORS.axis} strokeWidth={2.2} />
+              <circle cx={b3TipX} cy={740} r={8} fill={PLOTTER_COLORS.mint} stroke={PLOTTER_COLORS.axis} strokeWidth={2.4} />
+              <circle cx={4440} cy={b3TipY} r={8} fill={PLOTTER_COLORS.yellow} stroke={PLOTTER_COLORS.axis} strokeWidth={2.4} />
             </g>
           )}
 
@@ -702,10 +788,161 @@ const SketchPlotterDemoScene: React.FC = () => {
           {/* Live rotating radius arm */}
           {frame >= plan.mRadius && (
             <g fill="none">
-              <line x1={4440} y1={740} x2={b3TipX} y2={b3TipY} stroke={PLOTTER_COLORS.axis} strokeWidth={3.2} />
-              <circle cx={b3TipX} cy={b3TipY} r={8.5} fill={PLOTTER_COLORS.paper} stroke={PLOTTER_COLORS.axis} strokeWidth={2.8} />
+              <line x1={4440} y1={740} x2={b3TipX} y2={b3TipY} stroke={PLOTTER_COLORS.axis} strokeWidth={3.4} />
+              <circle cx={b3TipX} cy={b3TipY} r={9} fill={PLOTTER_COLORS.paperLight} stroke={PLOTTER_COLORS.axis} strokeWidth={3} />
             </g>
           )}
+
+          {/* RIGHT PANEL: Live Synchronized Y-STEP & X-STEP Rate Charts + Polar Telemetry */}
+          {(() => {
+            const thetaDeg = b3ArmP * 90;
+            const cosVal = Math.cos(b3AngleRad);
+            const sinVal = Math.sin(b3AngleRad);
+            const gx0 = 5034;
+            const gw = 524;
+            const chartPts = (fn: (a: number) => number, yBase: number, amp: number, maxP: number) => {
+              if (maxP <= 0) return `${gx0.toFixed(1)},${(yBase - fn(0) * amp).toFixed(1)}`;
+              const steps = 28;
+              const n = Math.max(1, Math.round(steps * maxP));
+              return Array.from({length: n + 1}, (_, i) => {
+                const t = (i / n) * maxP;
+                const a = (t * Math.PI) / 2;
+                return `${(gx0 + t * gw).toFixed(1)},${(yBase - fn(a) * amp).toFixed(1)}`;
+              }).join(' ');
+            };
+            const curX = gx0 + b3ArmP * gw;
+            const yBaseTop = 394;
+            const yBaseBot = 534;
+            const amp = 56;
+            const yPlotY = yBaseTop - cosVal * amp;
+            const xPlotY = yBaseBot - sinVal * amp;
+
+            return (
+              <g>
+                {/* Live Polar Telemetry Card (x=5265..5585, right of b3Horiz pin) */}
+                <g transform="translate(5265, 176)">
+                  <rect x={0} y={0} width={320} height={100} rx={4} fill={PLOTTER_COLORS.paperLight} stroke={PLOTTER_COLORS.ink} strokeWidth={2} />
+                  <rect x={0} y={0} width={320} height={28} fill={PLOTTER_COLORS.axis} />
+                  <foreignObject x={12} y={2} width={296} height={24}>
+                    <div style={{fontFamily: FONT_MONO, fontSize: 14, fontWeight: 700, color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '100%'}}>
+                      <span>LIVE TELEMETRY</span>
+                      <span>θ = {thetaDeg.toFixed(1)}°</span>
+                    </div>
+                  </foreignObject>
+                  <foreignObject x={12} y={35} width={296} height={58}>
+                    <div style={{fontFamily: FONT_MONO, fontSize: 16, fontWeight: 700, color: PLOTTER_COLORS.ink, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, alignItems: 'center', height: '100%'}}>
+                      <div style={{background: PLOTTER_COLORS.mint, padding: '4px 8px', border: `1.5px solid ${PLOTTER_COLORS.ink}`}}>
+                        Δy: {(cosVal * 100).toFixed(0)}%
+                      </div>
+                      <div style={{background: PLOTTER_COLORS.yellow, padding: '4px 8px', border: `1.5px solid ${PLOTTER_COLORS.ink}`}}>
+                        Δx: {(sinVal * 100).toFixed(0)}%
+                      </div>
+                    </div>
+                  </foreignObject>
+                </g>
+
+                {/* Top Right Chart: Y-STEP RATE (dy/dθ = cos θ, peaks at 0°) */}
+                <g>
+                  <rect x={5000} y={286} width={585} height={134} rx={4} fill={PLOTTER_COLORS.paperLight} stroke={PLOTTER_COLORS.ink} strokeWidth={2} />
+                  <line x1={5000} y1={318} x2={5585} y2={318} stroke={PLOTTER_COLORS.index} strokeWidth={1.4} />
+                  <foreignObject x={5016} y={289} width={553} height={26}>
+                    <div style={{fontFamily: FONT_MONO, fontSize: 15, fontWeight: 700, color: PLOTTER_COLORS.ink, display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '100%'}}>
+                      <span>Y-STEP RATE (Δy ∝ cos θ)</span>
+                      <span style={{color: PLOTTER_COLORS.axis}}>PEAK @ 0°</span>
+                    </div>
+                  </foreignObject>
+                  {[0, 1, 2, 3, 4, 5].map((bin) => {
+                    const aMid = ((bin + 0.5) * 15 * Math.PI) / 180;
+                    const bh = Math.cos(aMid) * (amp - 2);
+                    const bx = gx0 + (bin / 6) * gw + 4;
+                    const bw = gw / 6 - 8;
+                    const active = b3ArmP >= bin / 6;
+                    return (
+                      <rect
+                        key={bin}
+                        x={bx}
+                        y={yBaseTop - bh}
+                        width={bw}
+                        height={bh}
+                        fill={bin === 0 ? PLOTTER_COLORS.mint : '#dce8f4'}
+                        stroke={PLOTTER_COLORS.graphite}
+                        strokeWidth={1.2}
+                        opacity={active ? 0.85 : 0.35}
+                      />
+                    );
+                  })}
+                  <line x1={gx0} y1={yBaseTop} x2={gx0 + gw} y2={yBaseTop} stroke={PLOTTER_COLORS.ink} strokeWidth={2} />
+                  <line x1={gx0} y1={328} x2={gx0} y2={yBaseTop} stroke={PLOTTER_COLORS.ink} strokeWidth={2} />
+                  <polyline points={chartPts(Math.cos, yBaseTop, amp, 1)} fill="none" stroke={PLOTTER_COLORS.pencil} strokeWidth={1.8} strokeDasharray="6 6" />
+                  <polyline points={chartPts(Math.cos, yBaseTop, amp, b3ArmP)} fill="none" stroke={PLOTTER_COLORS.ink} strokeWidth={3.6} strokeLinecap="round" />
+                  <circle cx={curX} cy={yPlotY} r={6.8} fill={PLOTTER_COLORS.mint} stroke={PLOTTER_COLORS.ink} strokeWidth={2.2} />
+                  <foreignObject x={gx0} y={396} width={gw} height={22}>
+                    <div style={{fontFamily: FONT_MONO, fontSize: 12, fontWeight: 700, color: PLOTTER_COLORS.graphite, display: 'flex', justifyContent: 'space-between'}}>
+                      <span>0° (MAX Δy)</span><span>30°</span><span>60°</span><span>90° (0)</span>
+                    </div>
+                  </foreignObject>
+                </g>
+
+                {/* Bottom Right Chart: X-STEP RATE (dx/dθ = sin θ, peaks at 90°, cleanly above b3Vert & f878 safeBottom) */}
+                <g>
+                  <rect x={5000} y={428} width={585} height={132} rx={4} fill={PLOTTER_COLORS.paperLight} stroke={PLOTTER_COLORS.ink} strokeWidth={2} />
+                  <line x1={5000} y1={458} x2={5585} y2={458} stroke={PLOTTER_COLORS.index} strokeWidth={1.4} />
+                  <foreignObject x={5016} y={430} width={553} height={26}>
+                    <div style={{fontFamily: FONT_MONO, fontSize: 15, fontWeight: 700, color: PLOTTER_COLORS.ink, display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '100%'}}>
+                      <span>X-STEP RATE (Δx ∝ sin θ)</span>
+                      <span style={{color: PLOTTER_COLORS.axis}}>PEAK @ 90°</span>
+                    </div>
+                  </foreignObject>
+                  {[0, 1, 2, 3, 4, 5].map((bin) => {
+                    const aMid = ((bin + 0.5) * 15 * Math.PI) / 180;
+                    const bh = Math.sin(aMid) * (amp - 2);
+                    const bx = gx0 + (bin / 6) * gw + 4;
+                    const bw = gw / 6 - 8;
+                    const active = b3ArmP >= bin / 6;
+                    return (
+                      <rect
+                        key={bin}
+                        x={bx}
+                        y={yBaseBot - bh}
+                        width={bw}
+                        height={bh}
+                        fill={bin === 5 ? PLOTTER_COLORS.yellow : '#dce8f4'}
+                        stroke={PLOTTER_COLORS.graphite}
+                        strokeWidth={1.2}
+                        opacity={active ? 0.85 : 0.35}
+                      />
+                    );
+                  })}
+                  <line x1={gx0} y1={yBaseBot} x2={gx0 + gw} y2={yBaseBot} stroke={PLOTTER_COLORS.ink} strokeWidth={2} />
+                  <line x1={gx0} y1={468} x2={gx0} y2={yBaseBot} stroke={PLOTTER_COLORS.ink} strokeWidth={2} />
+                  <polyline points={chartPts(Math.sin, yBaseBot, amp, 1)} fill="none" stroke={PLOTTER_COLORS.pencil} strokeWidth={1.8} strokeDasharray="6 6" />
+                  <polyline points={chartPts(Math.sin, yBaseBot, amp, b3ArmP)} fill="none" stroke={PLOTTER_COLORS.ink} strokeWidth={3.6} strokeLinecap="round" />
+                  <circle cx={curX} cy={xPlotY} r={6.8} fill={PLOTTER_COLORS.yellow} stroke={PLOTTER_COLORS.ink} strokeWidth={2.2} />
+                  <foreignObject x={gx0} y={536} width={gw} height={22}>
+                    <div style={{fontFamily: FONT_MONO, fontSize: 12, fontWeight: 700, color: PLOTTER_COLORS.graphite, display: 'flex', justifyContent: 'space-between'}}>
+                      <span>0° (0)</span><span>30°</span><span>60°</span><span>90° (MAX Δx)</span>
+                    </div>
+                  </foreignObject>
+                </g>
+
+                {/* Instantaneous Ratio Comparison Meter (x=5336..5585, right of b3Vert pin) */}
+                <g transform="translate(5336, 568)">
+                  <rect x={0} y={0} width={249} height={106} rx={4} fill={PLOTTER_COLORS.paperLight} stroke={PLOTTER_COLORS.ink} strokeWidth={1.8} />
+                  <foreignObject x={10} y={6} width={229} height={24}>
+                    <div style={{fontFamily: FONT_MONO, fontSize: 13, fontWeight: 700, color: PLOTTER_COLORS.axis}}>INSTANT STEP RATIO</div>
+                  </foreignObject>
+                  <rect x={12} y={38} width={Math.max(8, 178 * cosVal)} height={22} fill={PLOTTER_COLORS.mint} stroke={PLOTTER_COLORS.ink} strokeWidth={1.6} />
+                  <rect x={12} y={68} width={Math.max(8, 178 * sinVal)} height={22} fill={PLOTTER_COLORS.yellow} stroke={PLOTTER_COLORS.ink} strokeWidth={1.6} />
+                  <foreignObject x={198} y={36} width={42} height={56}>
+                    <div style={{fontFamily: FONT_MONO, fontSize: 14, fontWeight: 700, color: PLOTTER_COLORS.ink, lineHeight: '30px'}}>
+                      <div>Δy</div>
+                      <div>Δx</div>
+                    </div>
+                  </foreignObject>
+                </g>
+              </g>
+            );
+          })()}
 
           {/* Hairline dimensions comparing dy near 0 deg vs dx near 90 deg */}
           {frame >= plan.mVertMore - 6 && (
@@ -725,6 +962,7 @@ const SketchPlotterDemoScene: React.FC = () => {
 
         {/* ZONE 4 (B04): Stepper Pulses & Macro Staircase Zoom */}
         <g>
+          <PlotterSheetFrame x={2080} y={1272} width={1560} height={740} dwgNo="DWG-04" titleAscii="MICRO-STEP ZOOM" />
           <HighlighterSweep x={2190} y={1327} width={320} height={58} tone="coral" startFrame={plan.b4.from - 4} endFrame={plan.b4.from + 22} />
           <PlotterStrokeLine {...plan.titles.b4} strokeWidth={3.8} />
 
@@ -821,6 +1059,7 @@ const SketchPlotterDemoScene: React.FC = () => {
 
         {/* ZONE 5 (B05): Full Circle Closure & Orbital Star Chart */}
         <g>
+          <PlotterSheetFrame x={160} y={1224} width={1620} height={796} dwgNo="DWG-05" titleAscii="ORBITAL CLOSURE" />
           <HighlighterSweep x={224} y={1270} width={396} height={58} tone="yellow" startFrame={plan.titles.b5.startFrame} endFrame={plan.b5.from + 26} />
           <PlotterStrokeLine {...plan.titles.b5} strokeWidth={3.5} />
 

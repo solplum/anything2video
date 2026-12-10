@@ -39,23 +39,35 @@ export interface WarmLampConeProps {
 
 export const WarmLampCone: React.FC<WarmLampConeProps> = ({x = 215, y = 768, flicker = true}) => {
   const {frame} = useFilm();
+  const uid = React.useId().replace(/:/g, '');
+  const coneGradId = `sb-cone-grad-${uid}`;
+  const bloomGradId = `sb-lamp-bloom-${uid}`;
   const pulse = flicker ? 0.94 + 0.06 * fbm1('sb-lamp-pulse', frame / 14, 2) : 1;
   return (
     <g transform={`translate(${x - 215}, ${y - 768})`}>
       <defs>
-        <linearGradient id="sb-cone-grad" x1="0.2" y1="0" x2="0.6" y2="1">
-          <stop offset="0%" stopColor={STORYBOOK_COLORS.bulbCore} stopOpacity={0.74 * pulse} />
-          <stop offset="48%" stopColor={STORYBOOK_COLORS.lampGold} stopOpacity={0.34 * pulse} />
+        <linearGradient id={coneGradId} x1="0.2" y1="0" x2="0.6" y2="1">
+          <stop offset="0%" stopColor={STORYBOOK_COLORS.bulbCore} stopOpacity={0.78 * pulse} />
+          <stop offset="48%" stopColor={STORYBOOK_COLORS.lampGold} stopOpacity={0.38 * pulse} />
           <stop offset="100%" stopColor={STORYBOOK_COLORS.lampGold} stopOpacity="0" />
         </linearGradient>
+        <radialGradient id={bloomGradId} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0%" stopColor="#FFF6D6" stopOpacity={0.85 * pulse} />
+          <stop offset="50%" stopColor={STORYBOOK_COLORS.lampGold} stopOpacity={0.34 * pulse} />
+          <stop offset="100%" stopColor={STORYBOOK_COLORS.lampGold} stopOpacity="0" />
+        </radialGradient>
       </defs>
-      <polygon points="325,455 780,865 110,865" fill="url(#sb-cone-grad)" />
-      <rect x={170} y={765} width={100} height={22} rx={10} fill="#252E3D" />
+      <circle cx={322} cy={476} r={165} fill={`url(#${bloomGradId})`} />
+      <polygon points="325,455 820,875 90,875" fill={`url(#${coneGradId})`} />
+      <ellipse cx={220} cy={782} rx={60} ry={10} fill="#141822" opacity={0.42} />
+      <rect x={170} y={765} width={100} height={22} rx={10} fill="#252E3D" stroke="#161C26" strokeWidth={2.5} />
+      <rect x={182} y={768} width={76} height={6} rx={3} fill="#46556B" opacity={0.6} />
       <line x1={215} y1={768} x2={175} y2={605} stroke="#2C3748" strokeWidth={14} strokeLinecap="round" />
       <line x1={175} y1={605} x2={290} y2={445} stroke="#364357" strokeWidth={12} strokeLinecap="round" />
-      <circle cx={175} cy={605} r={10} fill="#46556B" />
-      <path d="M265 420 L355 415 L385 470 L255 475 Z" fill="#2A3445" />
-      <ellipse cx={322} cy={472} rx={48} ry={12} fill={STORYBOOK_COLORS.bulbCore} opacity={0.92 * pulse} />
+      <circle cx={175} cy={605} r={11} fill="#D89A4B" stroke="#1B2230" strokeWidth={2.5} />
+      <path d="M265 420 L355 415 L385 470 L255 475 Z" fill="#2A3445" stroke="#171D28" strokeWidth={2.5} strokeLinejoin="round" />
+      <path d="M270 422 L350 417 L358 430 L266 435 Z" fill="#465770" opacity={0.6} />
+      <ellipse cx={322} cy={472} rx={48} ry={12} fill={STORYBOOK_COLORS.bulbCore} opacity={0.94 * pulse} />
     </g>
   );
 };
@@ -99,7 +111,7 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
   x = 650,
   y = 415,
   pose = 'study',
-  hoodieColor = STORYBOOK_COLORS.hoodieLight,
+  hoodieColor = STORYBOOK_COLORS.coatCamel,
   umbrella = false,
   dramaPose,
   walkPose,
@@ -137,51 +149,108 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
     const [fKneeX, fKneeY] = legJoint(hipX + 10, hipY, 72, fThigh);
     const [fFootX, fFootY] = legJoint(fKneeX, fKneeY, 68, fThigh - fKnee);
 
-    const [bElbowX, bElbowY] = legJoint(108, 200 + hipBobY + shoulderDrop, 56, bArm);
-    const [bHandX, bHandY] = legJoint(bElbowX, bElbowY, 48, bArm + bElbow);
-    const uHandX = 152;
-    const uHandY = 175 + hipBobY + breathY * 0.6;
+    const [bElbowX, bElbowY] = legJoint(104, 200 + hipBobY + shoulderDrop, 54, bArm);
+    const [bHandX, bHandY] = legJoint(bElbowX, bElbowY, 46, bArm + bElbow);
+    const uHandX = 156;
+    const uHandY = 182 + hipBobY + breathY * 0.6;
 
     const lookOffset = headTurn * 0.35;
     const umbTilt = facing * 7 + leanDeg * 0.5;
     const rainDropBounce = (frame % 9) / 9;
+    const coatTone = hoodieColor;
+    const coatShade = hoodieColor === STORYBOOK_COLORS.hoodieLight ? STORYBOOK_COLORS.hoodieShade : STORYBOOK_COLORS.coatCamelShade;
 
     return (
       <g transform={`translate(${x}, ${y})`}>
+        <ellipse cx={112} cy={450} rx={58} ry={10} fill="#080D17" opacity={0.5} />
         <g transform={`translate(${hipX}, 0) scale(${facing}, 1) translate(${-hipX}, 0)`}>
-          <line x1={hipX - 10} y1={hipY} x2={bKneeX} y2={bKneeY} stroke="#1B2436" strokeWidth={28} strokeLinecap="round" />
-          <line x1={bKneeX} y1={bKneeY} x2={bFootX} y2={bFootY} stroke="#1B2436" strokeWidth={24} strokeLinecap="round" />
-          <ellipse cx={bFootX + 8} cy={bFootY + 4} rx={19} ry={9} fill="#2A364B" />
-          <rect x={bFootX - 8} y={bFootY + 5} width={33} height={5} rx={2} fill="#E6ECF5" />
+          {/* Back leg with crisp denim rim contrast */}
+          <line x1={hipX - 10} y1={hipY} x2={bKneeX} y2={bKneeY} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={32} strokeLinecap="round" />
+          <line x1={hipX - 10} y1={hipY} x2={bKneeX} y2={bKneeY} stroke={STORYBOOK_COLORS.denimDark} strokeWidth={27} strokeLinecap="round" />
+          <line x1={bKneeX} y1={bKneeY} x2={bFootX} y2={bFootY} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={28} strokeLinecap="round" />
+          <line x1={bKneeX} y1={bKneeY} x2={bFootX} y2={bFootY} stroke={STORYBOOK_COLORS.denimDark} strokeWidth={23} strokeLinecap="round" />
+          <ellipse cx={bFootX + 8} cy={bFootY + 4} rx={21} ry={10} fill="#2A3A52" stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.5} />
+          <rect x={bFootX - 8} y={bFootY + 6} width={34} height={6} rx={2.5} fill="#EAE6D8" />
 
-          <line x1={108} y1={200 + hipBobY + shoulderDrop} x2={bElbowX} y2={bElbowY} stroke={STORYBOOK_COLORS.hoodieShade} strokeWidth={24} strokeLinecap="round" />
-          <line x1={bElbowX} y1={bElbowY} x2={bHandX} y2={bHandY} stroke={STORYBOOK_COLORS.hoodieShade} strokeWidth={21} strokeLinecap="round" />
-          <circle cx={bHandX} cy={bHandY} r={12} fill={STORYBOOK_COLORS.skinPeach} />
+          {/* Back swinging arm */}
+          <line x1={104} y1={200 + hipBobY + shoulderDrop} x2={bElbowX} y2={bElbowY} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={28} strokeLinecap="round" />
+          <line x1={104} y1={200 + hipBobY + shoulderDrop} x2={bElbowX} y2={bElbowY} stroke={coatShade} strokeWidth={23} strokeLinecap="round" />
+          <line x1={bElbowX} y1={bElbowY} x2={bHandX} y2={bHandY} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={25} strokeLinecap="round" />
+          <line x1={bElbowX} y1={bElbowY} x2={bHandX} y2={bHandY} stroke={coatShade} strokeWidth={20} strokeLinecap="round" />
+          <circle cx={bHandX} cy={bHandY} r={12} fill={STORYBOOK_COLORS.skinPeach} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.2} />
 
-          <line x1={hipX + 10} y1={hipY} x2={fKneeX} y2={fKneeY} stroke="#232E44" strokeWidth={29} strokeLinecap="round" />
-          <line x1={fKneeX} y1={fKneeY} x2={fFootX} y2={fFootY} stroke="#232E44" strokeWidth={25} strokeLinecap="round" />
-          <ellipse cx={fFootX + 9} cy={fFootY + 4} rx={20} ry={9} fill="#36455E" />
-          <rect x={fFootX - 8} y={fFootY + 5} width={34} height={5} rx={2} fill="#F2F6FC" />
+          {/* Front leg */}
+          <line x1={hipX + 10} y1={hipY} x2={fKneeX} y2={fKneeY} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={33} strokeLinecap="round" />
+          <line x1={hipX + 10} y1={hipY} x2={fKneeX} y2={fKneeY} stroke={STORYBOOK_COLORS.denimLight} strokeWidth={28} strokeLinecap="round" />
+          <line x1={fKneeX} y1={fKneeY} x2={fFootX} y2={fFootY} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={29} strokeLinecap="round" />
+          <line x1={fKneeX} y1={fKneeY} x2={fFootX} y2={fFootY} stroke={STORYBOOK_COLORS.denimLight} strokeWidth={24} strokeLinecap="round" />
+          <ellipse cx={fFootX + 9} cy={fFootY + 4} rx={22} ry={10} fill="#3A5070" stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.5} />
+          <rect x={fFootX - 8} y={fFootY + 6} width={35} height={6} rx={2.5} fill="#FAF5EA" />
 
           <g transform={`translate(${hipX}, ${hipY}) rotate(${leanDeg * facing}) translate(${-hipX}, ${-hipY})`}>
+            {/* Flowing coat tail, collar, scarf, and satchel strap */}
             <g transform={`translate(0, ${breathY + shoulderDrop}) scale(1, ${chestScaleY})`}>
-              <path d="M 64 195 Q 92 152 140 154 Q 178 158 188 206 L 194 318 L 58 318 Z" fill={hoodieColor} />
-              <path d="M 122 156 Q 174 162 188 206 L 194 318 L 116 318 Z" fill={STORYBOOK_COLORS.hoodieShade} />
-              <path d="M 80 166 Q 116 190 156 168 Q 138 144 100 146 Z" fill="#525761" />
+              <path
+                d="M 60 192 Q 86 150 142 152 Q 182 156 196 206 L 204 334 Q 130 342 52 332 Z"
+                fill={coatTone}
+                stroke={STORYBOOK_COLORS.inkOutline}
+                strokeWidth={3}
+                strokeLinejoin="round"
+              />
+              <path d="M 128 154 Q 178 158 196 206 L 204 334 Q 160 338 118 336 Z" fill={coatShade} />
+              <path d="M 62 194 Q 72 260 60 326" fill="none" stroke="#ECC38D" strokeWidth={3} opacity={0.65} strokeLinecap="round" />
+              {/* Diagonal leather satchel strap */}
+              <path d="M 92 160 L 176 296 L 160 304 L 78 166 Z" fill="#4A3224" stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2} />
+              {/* Knitted scarf & hanging tail */}
+              <path
+                d="M 76 156 Q 118 184 162 158 Q 146 138 96 140 Z"
+                fill={STORYBOOK_COLORS.scarfTerracotta}
+                stroke={STORYBOOK_COLORS.inkOutline}
+                strokeWidth={2.5}
+              />
+              <path
+                d="M 134 166 L 150 232 L 122 238 L 114 172 Z"
+                fill={STORYBOOK_COLORS.scarfShade}
+                stroke={STORYBOOK_COLORS.inkOutline}
+                strokeWidth={2.4}
+                strokeLinejoin="round"
+              />
             </g>
 
+            {/* Head + enveloping layered hair dome (completely covers crown) */}
             <g transform={`translate(116, ${144 + breathY}) rotate(${headPitch}) translate(-116, ${-(144 + breathY)})`}>
-              <rect x={98} y={134 + breathY} width={32} height={28} rx={10} fill="#EAC0A0" />
-              <ellipse cx={116} cy={94 + breathY} rx={58} ry={60} fill={STORYBOOK_COLORS.skinPeach} />
+              <rect x={98} y={132 + breathY} width={34} height={28} rx={10} fill={STORYBOOK_COLORS.skinShadow} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.2} />
+              {/* Back hair silhouette */}
               <path
-                d={`M 56 ${92 + breathY} C 56 ${14 + breathY}, 176 ${14 + breathY}, 172 ${74 + breathY} C 154 ${58 + breathY}, 126 ${60 + breathY}, 102 ${78 + breathY} C 92 ${114 + breathY}, 78 ${132 + breathY}, 62 ${124 + breathY} Z`}
+                d={`M 48 ${108 + breathY} C 44 ${18 + breathY}, 184 ${14 + breathY}, 180 ${86 + breathY} C 180 ${122 + breathY}, 162 ${134 + breathY}, 148 ${128 + breathY} L 62 ${132 + breathY} C 52 ${128 + breathY}, 48 ${118 + breathY}, 48 ${108 + breathY} Z`}
+                fill={STORYBOOK_COLORS.hairBrown}
+                stroke={STORYBOOK_COLORS.inkOutline}
+                strokeWidth={2.8}
+              />
+              {/* Face */}
+              <ellipse cx={118} cy={96 + breathY} rx={54} ry={56} fill={STORYBOOK_COLORS.skinPeach} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.4} />
+              <ellipse cx={64} cy={104 + breathY} rx={9} ry={12} fill={STORYBOOK_COLORS.skinShadow} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2} />
+              {/* Front hair crown + parted bangs */}
+              <path
+                d={`M 54 ${96 + breathY} C 52 ${22 + breathY}, 178 ${18 + breathY}, 176 ${82 + breathY} C 162 ${62 + breathY}, 136 ${58 + breathY}, 114 ${74 + breathY} C 102 ${84 + breathY}, 94 ${112 + breathY}, 70 ${122 + breathY} C 58 ${124 + breathY}, 54 ${112 + breathY}, 54 ${96 + breathY} Z`}
+                fill={STORYBOOK_COLORS.hairBrown}
+                stroke={STORYBOOK_COLORS.inkOutline}
+                strokeWidth={2.6}
+              />
+              <path
+                d={`M 102 ${48 + breathY} Q 138 ${40 + breathY} 170 ${64 + breathY} Q 142 ${74 + breathY} 106 ${66 + breathY} Z`}
                 fill={STORYBOOK_COLORS.hairBrown}
               />
               <path
-                d={`M 96 ${56 + breathY} Q 134 ${46 + breathY} 166 ${66 + breathY} Q 138 ${74 + breathY} 102 ${70 + breathY} Z`}
-                fill={STORYBOOK_COLORS.hairBrown}
+                d={`M 74 ${50 + breathY} Q 112 ${26 + breathY} 152 ${42 + breathY}`}
+                fill="none"
+                stroke={STORYBOOK_COLORS.hairHighlight}
+                strokeWidth={3.5}
+                strokeLinecap="round"
+                opacity={0.7}
               />
-              <ellipse cx={142 + lookOffset} cy={112 + breathY} rx={10} ry={5} fill={STORYBOOK_COLORS.cheekBlush} opacity={0.6} />
+
+              <ellipse cx={142 + lookOffset} cy={112 + breathY} rx={10} ry={5.5} fill={STORYBOOK_COLORS.cheekBlush} opacity={0.62} />
               {eyeOpen < 0.28 ? (
                 <>
                   <path d={`M ${118 + lookOffset} ${96 + breathY} Q ${126 + lookOffset} ${101 + breathY} ${134 + lookOffset} ${96 + breathY}`} fill="none" stroke="#231914" strokeWidth={3.5} strokeLinecap="round" />
@@ -201,7 +270,7 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
                 x2={135 + lookOffset}
                 y2={82 + breathY + browLiftY + browTilt * 0.35}
                 stroke="#231914"
-                strokeWidth={4}
+                strokeWidth={3.8}
                 strokeLinecap="round"
               />
               <line
@@ -210,7 +279,14 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
                 x2={162 + lookOffset}
                 y2={82 + breathY + browLiftY}
                 stroke="#231914"
-                strokeWidth={4}
+                strokeWidth={3.8}
+                strokeLinecap="round"
+              />
+              <path
+                d={`M ${142 + lookOffset} ${104 + breathY} Q ${146 + lookOffset} ${108 + breathY} ${141 + lookOffset} ${111 + breathY}`}
+                fill="none"
+                stroke="#B87A5C"
+                strokeWidth={2}
                 strokeLinecap="round"
               />
               <path
@@ -222,25 +298,38 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
               />
             </g>
 
+            {/* Front arm holding umbrella */}
             <path
-              d={`M 122 ${198 + breathY + shoulderDrop} L 136 ${240 + breathY} L ${uHandX} ${uHandY} L ${uHandX - 18} ${uHandY + 14} L 118 ${252 + breathY} L 98 ${212 + breathY} Z`}
-              fill={hoodieColor}
+              d={`M 118 ${196 + breathY + shoulderDrop} L 136 ${236 + breathY} L ${uHandX} ${uHandY} L ${uHandX - 18} ${uHandY + 14} L 118 ${252 + breathY} L 96 ${212 + breathY} Z`}
+              fill={coatTone}
+              stroke={STORYBOOK_COLORS.inkOutline}
+              strokeWidth={2.6}
+              strokeLinejoin="round"
             />
-            <circle cx={uHandX} cy={uHandY} r={13} fill={STORYBOOK_COLORS.skinPeach} />
+            <circle cx={uHandX} cy={uHandY} r={13} fill={STORYBOOK_COLORS.skinPeach} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.4} />
 
             {umbrella && (
               <g transform={`translate(${uHandX}, ${uHandY}) rotate(${umbTilt})`}>
-                <line x1={0} y1={28} x2={0} y2={-196} stroke="#1B2330" strokeWidth={6} strokeLinecap="round" />
-                <path d="M 0 28 C 0 42, -16 42, -16 28" fill="none" stroke="#4D3629" strokeWidth={6} strokeLinecap="round" />
-                <path d="M -154 -152 Q 0 -248 154 -152 Q 86 -166 0 -154 Q -86 -166 -154 -152 Z" fill="#1F344D" stroke="#6B98C9" strokeWidth={2.5} />
-                <path d="M -88 -160 Q 0 -238 88 -160" fill="none" stroke="#36577D" strokeWidth={2} opacity={0.75} />
-                {[-96, -24, 54, 112].map((rx, idx) => (
+                <line x1={0} y1={28} x2={0} y2={-210} stroke="#1B2330" strokeWidth={6} strokeLinecap="round" />
+                <path d="M 0 28 C 0 44, -18 44, -18 28" fill="none" stroke="#6E4730" strokeWidth={6.5} strokeLinecap="round" />
+                <path
+                  d="M -166 -150 Q 0 -260 166 -150 Q 94 -168 0 -152 Q -94 -168 -166 -150 Z"
+                  fill="#233C59"
+                  stroke="#7FB0E0"
+                  strokeWidth={2.8}
+                  strokeLinejoin="round"
+                />
+                <path d="M -96 -160 Q 0 -248 96 -160" fill="none" stroke="#456E9C" strokeWidth={2.4} opacity={0.82} />
+                <path d="M -38 -154 Q 0 -248 38 -154" fill="none" stroke="#5381B5" strokeWidth={2} opacity={0.72} />
+                <path d="M -138 -158 Q -20 -238 112 -184" fill="none" stroke="#FCE1A6" strokeWidth={3} opacity={0.45} strokeLinecap="round" />
+                <polygon points="-4,-204 4,-204 0,-226" fill="#2A3E57" stroke="#7FB0E0" strokeWidth={1.8} />
+                {[-106, -34, 48, 118].map((rx, idx) => (
                   <circle
                     key={idx}
                     cx={rx + (idx % 2 === 0 ? -8 : 8) * rainDropBounce}
-                    cy={-186 - Math.sin(rainDropBounce * Math.PI) * 14}
-                    r={2.5}
-                    fill="#BBE0FF"
+                    cy={-188 - Math.sin(rainDropBounce * Math.PI) * 14}
+                    r={2.8}
+                    fill="#CDE7FF"
                     opacity={1 - rainDropBounce}
                   />
                 ))}
@@ -289,18 +378,27 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
 
   return (
     <g transform={`translate(${x}, ${y + breathY})`}>
-      {pose === 'study' && <rect x={152} y={168} width={118} height={195} rx={18} fill="#4D3526" />}
+      {pose === 'study' && <rect x={152} y={168} width={118} height={195} rx={18} fill="#4D3526" stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={3} />}
       <g transform={`translate(0, ${shoulderDrop}) scale(1, ${chestScaleY})`}>
-        <path d="M52 215 Q82 162 142 162 Q194 166 210 218 L222 365 L40 365 Z" fill={hoodieColor} />
-        <path d="M142 164 Q194 168 210 218 L222 365 L128 365 Z" fill={STORYBOOK_COLORS.hoodieShade} />
-        <path d="M74 176 Q116 206 164 178 Q144 152 104 152 Z" fill="#525761" />
+        <path
+          d="M52 215 Q82 162 142 162 Q194 166 210 218 L222 365 L40 365 Z"
+          fill={hoodieColor}
+          stroke={STORYBOOK_COLORS.inkOutline}
+          strokeWidth={3}
+          strokeLinejoin="round"
+        />
+        <path d="M142 164 Q194 168 210 218 L222 365 L128 365 Z" fill={STORYBOOK_COLORS.coatCamelShade} />
+        <path d="M74 176 Q116 206 164 178 Q144 152 104 152 Z" fill={STORYBOOK_COLORS.scarfTerracotta} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.4} />
       </g>
 
       <path
         d={`M 68 ${208 + shoulderDrop} L ${elbowX - 6} ${elbowY} L ${rawHandX} ${rawHandY - 12} L ${rawHandX + 12} ${rawHandY + 14} L ${elbowX + 26} ${elbowY + 22} L 94 ${238 + shoulderDrop} Z`}
         fill={hoodieColor}
+        stroke={STORYBOOK_COLORS.inkOutline}
+        strokeWidth={2.6}
+        strokeLinejoin="round"
       />
-      <circle cx={rawHandX} cy={rawHandY} r={16} fill={STORYBOOK_COLORS.skinPeach} />
+      <circle cx={rawHandX} cy={rawHandY} r={16} fill={STORYBOOK_COLORS.skinPeach} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.4} />
       {!isTurning && (
         <g transform={`translate(${rawHandX}, ${rawHandY}) rotate(${wristAngle})`}>
           <line x1={2} y1={-12} x2={-32} y2={26} stroke="#232A38" strokeWidth={6} strokeLinecap="round" />
@@ -308,14 +406,17 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
         </g>
       )}
 
-      <rect x={92} y={148} width={36} height={32} rx={12} fill="#EAC0A0" />
+      <rect x={92} y={148} width={36} height={32} rx={12} fill={STORYBOOK_COLORS.skinShadow} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.2} />
       <g transform={`translate(108, 152) rotate(${-headPitch}) translate(-108, -152)`}>
-        <ellipse cx={106} cy={102} rx={64} ry={66} fill={STORYBOOK_COLORS.skinPeach} />
+        <ellipse cx={106} cy={102} rx={60} ry={62} fill={STORYBOOK_COLORS.skinPeach} stroke={STORYBOOK_COLORS.inkOutline} strokeWidth={2.4} />
         <path
-          d="M40 96 C38 12, 174 10, 174 96 C174 134, 154 154, 140 144 C138 92, 118 66, 62 76 C52 78, 44 86, 40 96 Z"
+          d="M38 98 C34 10, 178 8, 178 96 C178 134, 156 154, 140 144 C138 92, 118 64, 62 76 C50 78, 42 88, 38 98 Z"
           fill={STORYBOOK_COLORS.hairBrown}
+          stroke={STORYBOOK_COLORS.inkOutline}
+          strokeWidth={2.6}
         />
-        <path d="M52 56 Q96 36 142 52 Q112 72 60 76 Z" fill={STORYBOOK_COLORS.hairBrown} />
+        <path d="M52 54 Q98 34 146 50 Q114 72 60 76 Z" fill={STORYBOOK_COLORS.hairBrown} />
+        <path d="M64 40 Q106 20 144 36" fill="none" stroke={STORYBOOK_COLORS.hairHighlight} strokeWidth={3.5} strokeLinecap="round" opacity={0.65} />
         <ellipse cx={72 + faceLookX} cy={120} rx={12} ry={6} fill={STORYBOOK_COLORS.cheekBlush} opacity={0.65} />
 
         {eyeOpen < 0.28 ? (
@@ -338,7 +439,7 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
           x2={82 + faceLookX}
           y2={89 + browLiftY + browTilt * 0.3}
           stroke="#231914"
-          strokeWidth={4.4}
+          strokeWidth={4.2}
           strokeLinecap="round"
         />
         <line
@@ -347,7 +448,7 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
           x2={120 + faceLookX}
           y2={89 + browLiftY - browTilt * 0.3}
           stroke="#231914"
-          strokeWidth={4.4}
+          strokeWidth={4.2}
           strokeLinecap="round"
         />
         <path
@@ -393,11 +494,12 @@ export const StorybookNotebookProp: React.FC<StorybookNotebookPropProps> = ({
 
   return (
     <g transform={`translate(${x}, ${y})`}>
-      <polygon points={`-10,${height + 8} ${width + 12},${height + 8} ${width + 4},10 -2,10`} fill="#192130" opacity={0.38} />
-      <rect x={0} y={0} width={width} height={height} rx={6} fill="#5C4433" />
+      <polygon points={`-10,${height + 8} ${width + 12},${height + 8} ${width + 4},10 -2,10`} fill="#192130" opacity={0.42} />
+      <rect x={0} y={0} width={width} height={height} rx={6} fill="#5C4433" stroke="#2C1E14" strokeWidth={2.5} />
       <rect x={8} y={6} width={pageW} height={height - 12} rx={3} fill={STORYBOOK_COLORS.paperCream} />
       <rect x={halfW + 2} y={6} width={pageW} height={height - 12} rx={3} fill="#FFFBF2" />
       <line x1={halfW} y1={4} x2={halfW} y2={height - 4} stroke="#B89B78" strokeWidth={3} />
+      <path d={`M ${halfW - 10} ${height - 4} L ${halfW - 10} ${height + 16} L ${halfW - 3} ${height + 10} L ${halfW + 4} ${height + 16} L ${halfW + 4} ${height - 4} Z`} fill="#B93B32" />
 
       {pageLines.map((i) => {
         const hasTurnedInk = isAfter && i < turnedLines;
@@ -511,9 +613,9 @@ export const ArtifactFanStack: React.FC<ArtifactFanStackProps> = ({cards}) => {
             key={idx}
             transform={`translate(${c.x}, ${c.y + (1 - pop) * 42}) rotate(${c.angle}) scale(${0.9 + 0.1 * pop})`}
           >
-            <rect x={-190} y={-115} width={380} height={230} rx={10} fill="#08101C" opacity={0.42} transform="translate(12, 18)" />
+            <rect x={-190} y={-115} width={380} height={230} rx={10} fill="#08101C" opacity={0.44} transform="translate(12, 18)" />
             <rect x={-190} y={-115} width={380} height={230} rx={10} fill={STORYBOOK_COLORS.paperCream} stroke={STORYBOOK_COLORS.certRed} strokeWidth={5} />
-            <rect x={-174} y={-99} width={348} height={198} rx={5} fill="none" stroke="#D9A34E" strokeWidth={2} />
+            <rect x={-174} y={-99} width={348} height={198} rx={5} fill="none" stroke="#D9A34E" strokeWidth={2.2} />
             <foreignObject x={-174} y={-76} width={348} height={60} overflow="visible">
               <div
                 style={{
@@ -552,7 +654,8 @@ export const ArtifactFanStack: React.FC<ArtifactFanStackProps> = ({cards}) => {
                 {c.subtitle}
               </div>
             </foreignObject>
-            <circle cx={126} cy={62} r={22} fill="#E3563E" opacity={0.85} />
+            <polygon points="118,74 134,74 140,108 126,98 112,108" fill="#B93B32" />
+            <circle cx={126} cy={62} r={22} fill="#E3563E" opacity={0.9} />
             <circle cx={126} cy={62} r={14} fill={STORYBOOK_COLORS.medalGold} />
           </g>
         );
@@ -581,9 +684,10 @@ export const PhoneChatProp: React.FC<PhoneChatPropProps> = ({
   const pop = springTo(frame, enterFrame, 0, 1, SPRING.gentle);
   return (
     <g transform={`translate(${x}, ${y + (1 - pop) * 36}) rotate(${angle})`}>
-      <rect x={-145} y={-195} width={290} height={390} rx={28} fill="#080C12" opacity={0.45} transform="translate(14, 18)" />
-      <rect x={-145} y={-195} width={290} height={390} rx={28} fill={STORYBOOK_COLORS.phoneBezel} stroke="#454C59" strokeWidth={3} />
+      <rect x={-145} y={-195} width={290} height={390} rx={28} fill="#080C12" opacity={0.48} transform="translate(14, 18)" />
+      <rect x={-145} y={-195} width={290} height={390} rx={28} fill={STORYBOOK_COLORS.phoneBezel} stroke="#505868" strokeWidth={3} />
       <rect x={-128} y={-170} width={256} height={340} rx={16} fill={STORYBOOK_COLORS.phoneScreen} />
+      <rect x={-38} y={-183} width={76} height={8} rx={4} fill="#14171D" />
       {messages.slice(0, 3).map((m, idx) => {
         const showAt = m.atFrame ?? enterFrame;
         if (frame < showAt) return null;
@@ -599,6 +703,8 @@ export const PhoneChatProp: React.FC<PhoneChatPropProps> = ({
               height={76}
               rx={14}
               fill={m.outgoing ? STORYBOOK_COLORS.bubbleWarm : '#FFFFFF'}
+              stroke="#C9B79B"
+              strokeWidth={1.8}
             />
             <foreignObject x={bx} y={by} width={220} height={76} overflow="visible">
               <div
@@ -630,24 +736,56 @@ export interface SpeechBubbleCrowdProps {
   readonly bubbles: ReadonlyArray<{text: string; x: number; y: number; enterFrame: number}>;
 }
 
+const PASSERSBY = [
+  {x: 195, y: 785, scale: 0.92, coat: '#182438', coatShade: '#101826', umb: '#243C5A', facing: 1, scarf: '#9B483E', opacity: 0.88},
+  {x: 445, y: 778, scale: 0.86, coat: '#202D42', coatShade: '#151E2E', umb: null, facing: 1, scarf: '#58708C', opacity: 0.78},
+  {x: 1275, y: 780, scale: 0.88, coat: '#1B283E', coatShade: '#121B2B', umb: '#2E3B52', facing: -1, scarf: '#8B6248', opacity: 0.82},
+  {x: 1470, y: 788, scale: 0.94, coat: '#162033', coatShade: '#0E1522', umb: null, facing: -1, scarf: '#A65446', opacity: 0.88},
+] as const;
+
 export const SpeechBubbleCrowd: React.FC<SpeechBubbleCrowdProps> = ({bubbles}) => {
   const {frame} = useFilm();
   return (
     <g>
-      {[280, 520, 1340, 1580].map((cx, idx) => (
-        <g key={idx} transform={`translate(${cx}, 690)`} opacity={0.86}>
-          <ellipse cx={0} cy={-165} rx={36} ry={40} fill="#0D1420" />
-          <path d="M-64 -115 Q0 -132 64 -115 L78 140 L-78 140 Z" fill="#0D1420" />
-        </g>
-      ))}
+      {PASSERSBY.map((p, idx) => {
+        const sway = Math.sin(frame * 0.09 + idx * 1.4) * 3;
+        return (
+          <g
+            key={idx}
+            transform={`translate(${p.x}, ${p.y}) scale(${p.scale * p.facing}, ${p.scale})`}
+            opacity={p.opacity}
+          >
+            <ellipse cx={0} cy={46} rx={48} ry={8} fill="#080D16" opacity={0.45} />
+            <line x1={-12} y1={-40} x2={-18} y2={42} stroke={p.coatShade} strokeWidth={18} strokeLinecap="round" />
+            <line x1={12} y1={-40} x2={18} y2={42} stroke={p.coat} strokeWidth={18} strokeLinecap="round" />
+            <path d="M-46 -138 Q0 -158 46 -138 L58 -12 Q0 -4 -56 -12 Z" fill={p.coat} stroke="#0B111C" strokeWidth={2.5} />
+            <path d="M4 -146 Q32 -140 46 -138 L58 -12 L8 -8 Z" fill={p.coatShade} />
+            <path d="M-24 -146 Q0 -132 26 -144 L18 -116 L-18 -120 Z" fill={p.scarf} />
+            <circle cx={2} cy={-186 + sway * 0.3} r={32} fill={p.coat} stroke="#0B111C" strokeWidth={2.5} />
+            <path d="M-30 -186 C-30 -222, 34 -222, 34 -188 C24 -198, -14 -198, -30 -186 Z" fill="#101724" />
+            {p.umb && (
+              <g transform={`translate(28, -162) rotate(${8 + sway * 0.4})`}>
+                <line x1={0} y1={42} x2={0} y2={-135} stroke="#1B2330" strokeWidth={4.5} strokeLinecap="round" />
+                <path d="M-118 -96 Q0 -175 118 -96 Q64 -108 0 -98 Q-64 -108 -118 -96 Z" fill={p.umb} stroke="#5F86B0" strokeWidth={2} />
+                <circle cx={0} cy={38} r={9} fill={p.coat} stroke="#0B111C" strokeWidth={2} />
+              </g>
+            )}
+          </g>
+        );
+      })}
       {bubbles.map((b, idx) => {
         if (frame < b.enterFrame) return null;
         const pop = springTo(frame, b.enterFrame, 0, 1, SPRING.snappy);
+        const pointRight = b.x < 960;
+        const tailPts = pointRight ? '85,38 118,38 124,62' : '-118,38 -85,38 -124,62';
         return (
           <g key={idx} transform={`translate(${b.x}, ${b.y + (1 - pop) * 16}) scale(${0.88 + 0.12 * pop})`}>
-            <rect x={-150} y={-40} width={300} height={80} rx={20} fill="#F9F6EE" />
-            <polygon points="-14,40 12,40 -8,58" fill="#F9F6EE" />
-            <foreignObject x={-150} y={-40} width={300} height={80} overflow="visible">
+            <rect x={-148} y={-42} width={304} height={84} rx={16} fill="#09101C" opacity={0.34} transform="translate(6, 9)" />
+            <rect x={-152} y={-42} width={304} height={84} rx={16} fill={STORYBOOK_COLORS.paperCream} stroke={STORYBOOK_COLORS.paperBorder} strokeWidth={3} />
+            <rect x={-144} y={-34} width={288} height={68} rx={11} fill="none" stroke="#DECBAE" strokeWidth={1.6} />
+            <rect x={-142} y={-24} width={7} height={48} rx={3.5} fill={idx % 2 === 0 ? '#C75843' : '#537BA6'} />
+            <polygon points={tailPts} fill={STORYBOOK_COLORS.paperCream} stroke={STORYBOOK_COLORS.paperBorder} strokeWidth={2.5} strokeLinejoin="round" />
+            <foreignObject x={-136} y={-42} width={276} height={84} overflow="visible">
               <div
                 style={{
                   display: 'flex',
@@ -655,8 +793,8 @@ export const SpeechBubbleCrowd: React.FC<SpeechBubbleCrowdProps> = ({bubbles}) =
                   justifyContent: 'center',
                   width: '100%',
                   height: '100%',
-                  color: '#1E2430',
-                  fontSize: 40,
+                  color: '#251D18',
+                  fontSize: 38,
                   fontWeight: 700,
                   fontFamily: FONT_SANS,
                   lineHeight: 1,
@@ -681,8 +819,11 @@ export const FlipCalendarProp: React.FC<{
 }> = ({x, y, tag, value}) => (
   <g transform={`translate(${x}, ${y})`}>
     <polygon points="4,132 184,132 162,10 26,10" fill="#2F3847" />
-    <rect x={10} y={4} width={168} height={118} rx={8} fill={STORYBOOK_COLORS.paperCream} />
+    <rect x={10} y={4} width={168} height={118} rx={8} fill={STORYBOOK_COLORS.paperCream} stroke="#8B6E4E" strokeWidth={2.2} />
     <rect x={10} y={4} width={168} height={48} rx={8} fill={STORYBOOK_COLORS.certRed} />
+    {[34, 72, 116, 154].map((rx) => (
+      <circle key={rx} cx={rx} cy={10} r={4.5} fill="#E4BA68" stroke="#2D231A" strokeWidth={1.8} />
+    ))}
     <foreignObject x={10} y={4} width={168} height={48} overflow="visible">
       <div
         style={{

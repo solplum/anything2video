@@ -45,15 +45,21 @@ export const CelActionBubble: React.FC<CelTextBox & {tone?: CelTone; startFrame?
     const rot = (1 - sp) * (seed % 2 === 0 ? -6 : 6);
     animTransform = `translate(${bx.toFixed(2)}px, ${by.toFixed(2)}px) scale(${(0.72 + 0.28 * sp).toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
   }
+  const bubbleD = `M24 2H${width - 26}Q${width - 2} 2 ${width - 2} 25V${height - 24}
+    Q${width - 2} ${height - 2} ${width - 26} ${height - 2}H62L30 ${height + 22}
+    L34 ${height - 2}H24Q2 ${height - 2} 2 ${height - 24}V25Q2 2 24 2Z`;
   return (
     <div style={{position: 'absolute', left: x, top: y, width, height, transform: animTransform}}>
-      <svg width={width} height={height + 30} style={{position: 'absolute', overflow: 'visible'}} aria-hidden>
-        <path d={`M24 2H${width - 26}Q${width - 2} 2 ${width - 2} 25V${height - 24}
-          Q${width - 2} ${height - 2} ${width - 26} ${height - 2}H62L30 ${height + 22}
-          L34 ${height - 2}H24Q2 ${height - 2} 2 ${height - 24}V25Q2 2 24 2Z`}
-          fill={fill} stroke={colors.ink} strokeWidth={4} strokeLinejoin="round" />
+      <svg
+        width={width}
+        height={height + 30}
+        style={{position: 'absolute', overflow: 'visible', filter: 'drop-shadow(7px 8px 0 rgba(33, 29, 48, 0.22))'}}
+        aria-hidden
+      >
+        <path d={bubbleD} fill={fill} stroke={colors.ink} strokeWidth={4.5} strokeLinejoin="round" />
         <path d={`M74 ${height - 10}H${width - 28}Q${width - 12} ${height - 10} ${width - 10} ${height - 28}`}
           fill="none" stroke={shade} strokeWidth={5} strokeLinecap="round" />
+        <line x1={24} y1={10} x2={width - 36} y2={10} stroke="#ffffff" strokeWidth={4} strokeLinecap="round" opacity={0.55} />
       </svg>
       <div style={{
         position: 'absolute', inset: '12px 20px', display: 'grid', placeItems: 'center', textAlign: 'center',

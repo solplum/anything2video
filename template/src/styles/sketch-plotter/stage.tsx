@@ -1,5 +1,6 @@
 import React from 'react';
-import {cameraCssTransform, fbm1, hashSeed, useFilm, withHandheld, type CameraState} from '../../core';
+import {staticFile} from 'remotion';
+import {cameraCssTransform, fbm1, hashSeed, useFilm, usePreloadTexture, withHandheld, type CameraState} from '../../core';
 import {PLOTTER_COLORS as colors} from './palette';
 
 export const PlotterPaperStage: React.FC<{
@@ -8,6 +9,7 @@ export const PlotterPaperStage: React.FC<{
   worldHeight?: number;
   children: React.ReactNode;
 }> = ({cam, worldWidth, worldHeight, children}) => {
+  usePreloadTexture('textures/rice_paper.png');
   const {frame = 1, width = 1920, height = 1080} = useFilm();
   const w = worldWidth ?? width;
   const h = worldHeight ?? height;
@@ -16,67 +18,87 @@ export const PlotterPaperStage: React.FC<{
   const uid = React.useId().replace(/:/g, '');
   const gridId = `plotter-grid-${uid}`;
 
-  // Seeded non-repeating large-scale drafting vellum paper tonal washes + organic grain hairlines + large drafting curves
   const paperMottles = React.useMemo(() => {
-    const patches = Array.from({length: 22}, (_, i) => {
+    return Array.from({length: 18}, (_, i) => {
       const cx = (hashSeed('pmx', i) % 1000) / 1000 * w;
       const cy = (hashSeed('pmy', i) % 1000) / 1000 * h;
-      const r = 360 + (hashSeed('pmr', i) % 440);
+      const r = 420 + (hashSeed('pmr', i) % 460);
       const warm = i % 2 === 0;
       return {id: `plotter-mottle-${uid}-${i}`, cx, cy, r, warm};
     });
-    const fibers = Array.from({length: 96}, (_, i) => {
-      const x = (hashSeed('pfbx', i) % 1000) / 1000 * w;
-      const y = (hashSeed('pfby', i) % 1000) / 1000 * h;
-      const span = 180 + (hashSeed('pfbl', i) % 240);
-      const bend = ((hashSeed('pfbb', i) % 36) - 18);
-      return {d: `M${x.toFixed(0)} ${y.toFixed(0)} Q${(x + span * 0.5).toFixed(0)} ${(y + bend).toFixed(0)} ${(x + span).toFixed(0)} ${(y + bend * 0.4).toFixed(0)}`};
-    });
-    return {patches, fibers};
   }, [uid, w, h]);
 
   const sheenShift = fbm1('plotter-sheen', frame * 0.02) * 180;
 
   return (
-    <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: colors.grid}}>
-      <svg width={w} height={h} style={{
-        position: 'absolute', left: 0, top: 0, overflow: 'visible',
-        transformOrigin: '0 0', transform: cameraCssTransform(camera, width, height),
-      }}>
+    <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: colors.paper}}>
+      <svg
+        width={w}
+        height={h}
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          overflow: 'visible',
+          transformOrigin: '0 0',
+          transform: cameraCssTransform(camera, width, height),
+        }}
+      >
         <defs>
           <pattern id={gridId} width={100} height={100} patternUnits="userSpaceOnUse">
-            <path d="M20 0v100 M40 0v100 M60 0v100 M80 0v100 M0 20h100 M0 40h100 M0 60h100 M0 80h100"
-              fill="none" stroke="#c3d2e4" strokeWidth={1.05} />
-            <path d="M100 0H0V100" fill="none" stroke="#96aec8" strokeWidth={1.9} />
+            <path
+              d="M20 0v100 M40 0v100 M60 0v100 M80 0v100 M0 20h100 M0 40h100 M0 60h100 M0 80h100"
+              fill="none"
+              stroke="#bfd0e3"
+              strokeWidth={1.0}
+            />
+            <path d="M100 0H0V100" fill="none" stroke="#8ea7c4" strokeWidth={1.85} />
+            <path d="M-4 0H4 M0 -4V4" fill="none" stroke="#6d89ab" strokeWidth={1.4} />
           </pattern>
-          {paperMottles.patches.map((p) => (
+          {paperMottles.map((p) => (
             <radialGradient key={p.id} id={p.id} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={p.warm ? '#dfd3b8' : '#c6d6e8'} stopOpacity={0.44} />
+              <stop offset="0%" stopColor={p.warm ? '#e5d9bd' : '#d2dfee'} stopOpacity={0.34} />
               <stop offset="100%" stopColor={colors.paper} stopOpacity={0} />
             </radialGradient>
           ))}
         </defs>
         <rect width={w} height={h} fill={colors.paper} />
-        {paperMottles.patches.map((p) => (
+        {paperMottles.map((p) => (
           <circle key={p.id} cx={p.cx} cy={p.cy} r={p.r} fill={`url(#${p.id})`} />
         ))}
         <rect width={w} height={h} fill={`url(#${gridId})`} />
-        <g fill="none" stroke="#a6977d" strokeWidth={1.4} opacity={0.46}>
-          {paperMottles.fibers.map((f, idx) => (
-            <path key={idx} d={f.d} />
-          ))}
-        </g>
         <rect
           x={-200}
           y={-200}
           width={w + 400}
           height={h + 400}
           fill="#ffffff"
-          opacity={0.03 + 0.015 * Math.sin((frame + sheenShift) * 0.05)}
+          opacity={0.025 + 0.015 * Math.sin((frame + sheenShift) * 0.05)}
           pointerEvents="none"
         />
         {children}
       </svg>
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: `url("${staticFile('textures/rice_paper.png')}")`,
+          backgroundSize: '460px 460px',
+          opacity: 0.28,
+          mixBlendMode: 'multiply',
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'radial-gradient(ellipse at 50% 44%, rgba(255,253,246,0.18) 0%, rgba(0,0,0,0) 62%, rgba(24, 34, 48, 0.22) 100%)',
+          pointerEvents: 'none',
+        }}
+      />
     </div>
   );
 };

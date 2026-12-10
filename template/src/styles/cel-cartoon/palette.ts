@@ -1,14 +1,21 @@
 export const CEL_COLORS = {
-  paper: '#fff6d9',
+  paper: '#fbf2d8',
+  paperWarm: '#f3e5c0',
+  backdropSky: '#e8eff4',
+  backdropGround: '#e6d8b5',
   ink: '#211d30',
   coral: '#ff766e',
   coralShade: '#ca435e',
-  teal: '#60dfbb',
-  tealShade: '#209f91',
-  blue: '#81adff',
-  blueShade: '#4e6cce',
-  yellow: '#ffdd65',
-  yellowShade: '#e9a33c',
+  teal: '#56d8b4',
+  tealShade: '#1d9789',
+  blue: '#75a5ff',
+  blueShade: '#4463c8',
+  yellow: '#ffdc62',
+  yellowShade: '#e59a32',
+  pencilBlue: '#4f86c6',
+  pegMetal: '#d7dce4',
+  pegShade: '#9aa3b2',
+  subtitleBand: '#f5e8ca',
 } as const;
 
 export const CEL_PAINT = {

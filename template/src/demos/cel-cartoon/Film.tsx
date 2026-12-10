@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  FONT_MONO,
   SPRING,
   cameraAt,
   defineFilm,
@@ -23,6 +24,7 @@ import {
   CelBoilFrame,
   CelElasticMorph,
   CelMacroZoom,
+  CelPegbarHeader,
   CelSquashPop,
   CelStage,
   CelSubtitles,
@@ -545,19 +547,57 @@ const CelBallProp: React.FC<{
         <ellipse cx={size * 1.2} cy={26} rx={shadowRx} ry={11} fill={paint.ink} opacity={0.22 + (1 - alt) * 0.18} />
         {impactFlash > 0.08 && (
           <g opacity={impactFlash} stroke={paint.ink} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
-            <line x1={size * 1.2 - shadowRx - 18} y1={16} x2={size * 1.2 - shadowRx - 54} y2={-6} />
-            <line x1={size * 1.2 + shadowRx + 18} y1={16} x2={size * 1.2 + shadowRx + 54} y2={-6} />
+            <line x1={size * 1.2 - shadowRx - 18} y1={14} x2={size * 1.2 - shadowRx - 54} y2={-8} />
+            <line x1={size * 1.2 + shadowRx + 18} y1={14} x2={size * 1.2 + shadowRx + 54} y2={-8} />
             <path
-              d={`M${size * 1.2 - shadowRx - 12} 22 Q${size * 1.2 - shadowRx - 34} ${4 - 10 * impactFlash} ${size * 1.2 - shadowRx - 52} 22 Z`}
+              d={`M${size * 1.2 - shadowRx - 8} 24 Q${size * 1.2 - shadowRx - 16} ${2 - 10 * impactFlash} ${size * 1.2 - shadowRx - 34} ${8 - 8 * impactFlash} Q${size * 1.2 - shadowRx - 54} ${4 - 6 * impactFlash} ${size * 1.2 - shadowRx - 56} 24 Z`}
               fill={paint.paper}
             />
             <path
-              d={`M${size * 1.2 + shadowRx + 12} 22 Q${size * 1.2 + shadowRx + 34} ${4 - 10 * impactFlash} ${size * 1.2 + shadowRx + 52} 22 Z`}
+              d={`M${size * 1.2 + shadowRx + 8} 24 Q${size * 1.2 + shadowRx + 16} ${2 - 10 * impactFlash} ${size * 1.2 + shadowRx + 34} ${8 - 8 * impactFlash} Q${size * 1.2 + shadowRx + 54} ${4 - 6 * impactFlash} ${size * 1.2 + shadowRx + 56} 24 Z`}
               fill={paint.paper}
             />
           </g>
         )}
       </svg>
+      {/* Animator's onion-skin trailing silhouettes on rapid stretch */}
+      {isStretched && (
+        <>
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: cx - size / 2,
+              top: y - 58,
+              width: size,
+              height: size,
+              borderRadius: '50%',
+              border: `3.5px dashed ${paint.pencilBlue}`,
+              backgroundColor: 'rgba(117, 165, 255, 0.14)',
+              transformOrigin: '50% 100%',
+              transform: `scale(${(scaleX * 0.94).toFixed(4)}, ${(scaleY * 0.96).toFixed(4)})`,
+              opacity: 0.55,
+              pointerEvents: 'none',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: cx - size / 2,
+              top: y - 102,
+              width: size,
+              height: size,
+              borderRadius: '50%',
+              border: `3px dotted ${paint.pencilBlue}`,
+              transformOrigin: '50% 100%',
+              transform: `scale(${(scaleX * 0.88).toFixed(4)}, ${(scaleY * 0.88).toFixed(4)})`,
+              opacity: 0.34,
+              pointerEvents: 'none',
+            }}
+          />
+        </>
+      )}
       {/* Hand-inked boiling ball anchored to bottom contact point */}
       <div
         style={{
@@ -633,21 +673,7 @@ const CelBallProp: React.FC<{
 };
 
 const StudioPegbarBand: React.FC<{zoneX: number}> = ({zoneX}) => (
-  <svg
-    width={1920}
-    height={64}
-    aria-hidden="true"
-    style={{position: 'absolute', left: zoneX - 960, top: 18, pointerEvents: 'none', opacity: 0.45}}
-  >
-    <line x1={80} y1={34} x2={1840} y2={34} stroke={paint.ink} strokeWidth={2} strokeDasharray="10 10" />
-    {[640, 800, 960, 1120, 1280].map((px, i) =>
-      i === 2 ? (
-        <circle key={px} cx={px} cy={34} r={11} fill={paint.paper} stroke={paint.ink} strokeWidth={3} />
-      ) : (
-        <rect key={px} x={px - 22} y={25} width={44} height={18} rx={9} fill={paint.paper} stroke={paint.ink} strokeWidth={3} />
-      )
-    )}
-  </svg>
+  <CelPegbarHeader x={zoneX - 960} y={14} width={1920} />
 );
 
 const CelCartoonDemoScene: React.FC = () => {
@@ -704,7 +730,14 @@ const CelCartoonDemoScene: React.FC = () => {
   const z2IdleSy = 1 + 0.045 * Math.sin(tick12 * 0.5);
 
   // Zone 3 live stroboscopic drop cycle + impact bounce + morph silhouettes
-  const z3Drop = bouncePhysics(frame, b3.from + 12, 34, true);
+  const z3DropPhase = (Math.max(0, frame - (b3.from + 4)) % 36) / 36;
+  const z3DropFast = z3DropPhase < 0.72 ? z3DropPhase / 0.72 : 1 - (z3DropPhase - 0.72) / 0.28;
+  const z3Drop = {
+    alt: 0.78 * (1 - z3DropFast * z3DropFast),
+    scaleY: 1.38 + 0.24 * Math.sin(z3DropFast * Math.PI),
+    scaleX: 1 / (1.38 + 0.24 * Math.sin(z3DropFast * Math.PI)),
+    impactFlash: z3DropPhase > 0.66 && z3DropPhase < 0.8 ? 0.85 : 0,
+  };
   const z3Impact = bouncePhysics(frame, m.slenderDrop, 38, true);
   const morphSquash = React.useMemo(() => ellipsePoints(160, 210, 138, 62, 24), []);
   const morphCircle = React.useMemo(() => ellipsePoints(160, 155, 92, 92, 24), []);
@@ -732,13 +765,17 @@ const CelCartoonDemoScene: React.FC = () => {
           <>
             <StudioPegbarBand zoneX={Z1} />
             <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', left: Z1 - 960, top: 0, pointerEvents: 'none'}}>
+              <rect x={148} y={228} width={1624} height={536} rx={20} fill={paint.ink} opacity={0.12} />
+              <rect x={140} y={220} width={1624} height={536} rx={20} fill={paint.paper} stroke={paint.ink} strokeWidth={4} />
+              <rect x={154} y={234} width={1596} height={378} rx={12} fill="#e9f1f8" />
+              <rect x={154} y={612} width={1596} height={130} rx={12} fill="#eedbb4" />
               {/* Shared apex height line */}
-              <line x1={180} y1={250} x2={1740} y2={250} stroke={paint.tealShade} strokeWidth={4} strokeDasharray="16 12" />
+              <line x1={180} y1={264} x2={1740} y2={264} stroke={paint.tealShade} strokeWidth={4} strokeDasharray="16 12" />
               {/* Ground stage line */}
-              <rect x={140} y={735} width={1640} height={18} rx={9} fill={paint.yellow} stroke={paint.ink} strokeWidth={4} />
+              <rect x={176} y={726} width={1568} height={18} rx={9} fill={paint.yellow} stroke={paint.ink} strokeWidth={4} />
               {/* Vertical track guides */}
-              <line x1={560} y1={250} x2={560} y2={735} stroke={paint.ink} strokeWidth={2.5} strokeDasharray="8 10" opacity={0.35} />
-              <line x1={1360} y1={250} x2={1360} y2={735} stroke={paint.ink} strokeWidth={2.5} strokeDasharray="8 10" opacity={0.35} />
+              <line x1={560} y1={264} x2={560} y2={726} stroke={paint.ink} strokeWidth={2.5} strokeDasharray="8 10" opacity={0.35} />
+              <line x1={1360} y1={264} x2={1360} y2={726} stroke={paint.ink} strokeWidth={2.5} strokeDasharray="8 10" opacity={0.35} />
             </svg>
 
             <CelBallProp
@@ -796,7 +833,11 @@ const CelCartoonDemoScene: React.FC = () => {
           <>
             <StudioPegbarBand zoneX={Z2} />
             <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', left: Z2 - 960, top: 0, pointerEvents: 'none'}}>
-              <rect x={160} y={730} width={1600} height={18} rx={9} fill={paint.teal} stroke={paint.ink} strokeWidth={4} />
+              <rect x={148} y={228} width={1624} height={536} rx={20} fill={paint.ink} opacity={0.12} />
+              <rect x={140} y={220} width={1624} height={536} rx={20} fill={paint.paper} stroke={paint.ink} strokeWidth={4} />
+              <rect x={154} y={234} width={1596} height={378} rx={12} fill="#e7f3ef" />
+              <rect x={154} y={612} width={1596} height={130} rx={12} fill="#eee0ba" />
+              <rect x={176} y={726} width={1568} height={18} rx={9} fill={paint.teal} stroke={paint.ink} strokeWidth={4} />
               {/* Onion-skin resting circle ghost showing how far the ball compressed downward */}
               <circle cx={620} cy={622} r={104} fill="none" stroke={paint.blueShade} strokeWidth={5} strokeDasharray="14 10" opacity={0.75} />
               {/* Upward trajectory arc preview */}
@@ -984,76 +1025,160 @@ const CelCartoonDemoScene: React.FC = () => {
             micro={
               <>
                 <StudioPegbarBand zoneX={Z3} />
-                {/* Shared contact floor line across all 3 stroboscopic breakdown frames */}
+                {/* 3 Illustrated animator's storyboard panels + arc-of-action guides */}
                 <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', left: Z3 - 960, top: 0, pointerEvents: 'none'}}>
-                  <rect x={130} y={725} width={1660} height={18} rx={9} fill={paint.coral} stroke={paint.ink} strokeWidth={4} />
-                  {/* Panel 1 speed streaks */}
-                  {frame >= m.fastest - 8 && (
-                    <g stroke={paint.ink} strokeWidth={4} strokeLinecap="round" opacity={0.75}>
-                      {[270, 325, 435, 480].map((lx, i) => (
-                        <line key={i} x1={lx} y1={245 + ((frame * 9 + i * 35) % 80)} x2={lx} y2={355 + ((frame * 9 + i * 35) % 80)} />
-                      ))}
+                  {[
+                    {x: 118, w: 472, sky: '#e6eff7', floor: '#eddab4', accent: paint.yellow},
+                    {x: 688, w: 544, sky: '#f8ebe6', floor: '#f2d3b5', accent: paint.coral},
+                    {x: 1330, w: 472, sky: '#e4f4ef', floor: '#e4dec1', accent: paint.teal},
+                  ].map((pan, pIdx) => (
+                    <g key={pIdx}>
+                      <rect x={pan.x + 8} y={248} width={pan.w} height={520} rx={18} fill={paint.ink} opacity={0.16} />
+                      <rect x={pan.x} y={240} width={pan.w} height={520} rx={18} fill={paint.paper} stroke={paint.ink} strokeWidth={4.5} />
+                      <rect x={pan.x + 12} y={252} width={pan.w - 24} height={360} rx={10} fill={pan.sky} />
+                      <rect x={pan.x + 12} y={612} width={pan.w - 24} height={136} rx={10} fill={pan.floor} />
+                      <line x1={pan.x + 12} y1={612} x2={pan.x + pan.w - 12} y2={612} stroke={paint.ink} strokeWidth={2.5} opacity={0.25} />
+                      <rect x={pan.x + 18} y={256} width={156} height={34} rx={8} fill={pan.accent} stroke={paint.ink} strokeWidth={3} />
+                      <line x1={pan.x + pan.w / 2} y1={270} x2={pan.x + pan.w / 2} y2={735} stroke={paint.pencilBlue} strokeWidth={1.6} strokeDasharray="8 8" opacity={0.38} />
                     </g>
-                  )}
-                  {/* Connecting filmstrip chevrons between the 3 frames */}
-                  <path d="M620 530 H700 L682 510 M700 530 L682 550" fill="none" stroke={paint.ink} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M1220 530 H1300 L1282 510 M1300 530 L1282 550" fill="none" stroke={paint.ink} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+                  ))}
+
+                  {/* Shared contact floor line across all 3 stroboscopic breakdown frames */}
+                  <rect x={142} y={718} width={424} height={16} rx={8} fill={paint.yellow} stroke={paint.ink} strokeWidth={3.5} />
+                  <rect x={712} y={718} width={496} height={16} rx={8} fill={paint.coral} stroke={paint.ink} strokeWidth={3.5} />
+                  <rect x={1354} y={718} width={424} height={16} rx={8} fill={paint.teal} stroke={paint.ink} strokeWidth={3.5} />
+
+                  {/* Panel 1 speed streaks + teardrop motion guides */}
+                  <g stroke={paint.ink} strokeWidth={4.5} strokeLinecap="round" opacity={0.82}>
+                    {[245, 290, 420, 462].map((lx, i) => (
+                      <line key={i} x1={lx} y1={310 + ((frame * 11 + i * 32) % 90)} x2={lx} y2={430 + ((frame * 11 + i * 32) % 90)} />
+                    ))}
+                  </g>
+
+                  {/* Bold comic inked arrows linking the 3 storyboard frames */}
+                  {[
+                    {x: 604, y: 496},
+                    {x: 1246, y: 496},
+                  ].map((arr, idx) => (
+                    <g key={idx} transform={`translate(${arr.x}, ${arr.y})`}>
+                      <path
+                        d="M0 -14 H46 V-30 L74 0 L46 30 V14 H0 Z"
+                        fill={paint.ink}
+                        opacity={0.2}
+                        transform="translate(4, 5)"
+                      />
+                      <path
+                        d="M0 -14 H46 V-30 L74 0 L46 30 V14 H0 Z"
+                        fill={paint.yellow}
+                        stroke={paint.ink}
+                        strokeWidth={4}
+                        strokeLinejoin="round"
+                      />
+                    </g>
+                  ))}
+
                   {/* Impact starburst behind frame 2 */}
-                  {frame >= m.spreadOut - 6 && (
-                    <g transform="translate(960 660)" opacity={0.85}>
-                      {[-75, -45, -18, 18, 45, 75].map((ang, i) => {
-                        const rad = ((ang - 90) * Math.PI) / 180;
-                        const pulse = 1 + 0.14 * Math.sin(frame * 0.35 + i);
-                        return (
-                          <line
-                            key={i}
-                            x1={Math.cos(rad) * 145}
-                            y1={Math.sin(rad) * 95}
-                            x2={Math.cos(rad) * 205 * pulse}
-                            y2={Math.sin(rad) * 135 * pulse}
-                            stroke={paint.yellowShade}
-                            strokeWidth={7}
-                            strokeLinecap="round"
-                          />
-                        );
-                      })}
+                  <g transform="translate(960 658)" opacity={frame >= m.spreadOut - 6 ? 0.92 : 0.65}>
+                    {[-78, -50, -22, 22, 50, 78].map((ang, i) => {
+                      const rad = ((ang - 90) * Math.PI) / 180;
+                      const pulse = 1 + 0.14 * Math.sin(frame * 0.35 + i);
+                      return (
+                        <line
+                          key={i}
+                          x1={Math.cos(rad) * 140}
+                          y1={Math.sin(rad) * 90}
+                          x2={Math.cos(rad) * 208 * pulse}
+                          y2={Math.sin(rad) * 132 * pulse}
+                          stroke={paint.yellowShade}
+                          strokeWidth={7.5}
+                          strokeLinecap="round"
+                        />
+                      );
+                    })}
+                  </g>
+
+                  {/* Panel 3 animator's blue-pencil rough keyframe sketch before full ink morph */}
+                  {frame < m.squash + 10 && (
+                    <g transform="translate(1566 575)" opacity={0.92}>
+                      <ellipse cx={0} cy={96} rx={118} ry={44} fill="rgba(86, 216, 180, 0.14)" stroke={paint.pencilBlue} strokeWidth={2.8} strokeDasharray="10 8" />
+                      <path d="M-90 88 Q-108 16 -64 -26 M90 88 Q108 16 64 -26" fill="none" stroke={paint.pencilBlue} strokeWidth={2.8} strokeDasharray="8 6" />
+                      <circle cx={0} cy={-16} r={82} fill="rgba(86, 216, 180, 0.24)" stroke={paint.pencilBlue} strokeWidth={4.2} strokeDasharray="16 7" />
+                      <circle cx={0} cy={-16} r={74} fill="none" stroke={paint.ink} strokeWidth={2} strokeDasharray="24 12" opacity={0.45} />
+                      <line x1={-96} y1={-16} x2={96} y2={-16} stroke={paint.pencilBlue} strokeWidth={1.8} opacity={0.65} />
+                      <line x1={0} y1={-110} x2={0} y2={78} stroke={paint.pencilBlue} strokeWidth={1.8} opacity={0.65} />
+                      {/* Rough penciled face & specular guide so Panel 3 matches Panels 1 & 2's character life */}
+                      <ellipse cx={-28} cy={-56} rx={18} ry={8} transform="rotate(-28 -28 -56)" fill="#ffffff" opacity={0.65} />
+                      <ellipse cx={-22} cy={-18} rx={9} ry={11} fill="#ffffff" stroke={paint.pencilBlue} strokeWidth={3} />
+                      <ellipse cx={22} cy={-18} rx={9} ry={11} fill="#ffffff" stroke={paint.pencilBlue} strokeWidth={3} />
+                      <circle cx={-21} cy={-18} r={4} fill={paint.pencilBlue} />
+                      <circle cx={23} cy={-18} r={4} fill={paint.pencilBlue} />
+                      <path d="M-14 6 Q0 18 14 6" fill="none" stroke={paint.pencilBlue} strokeWidth={3.5} strokeLinecap="round" />
+                      <path d="M-24 -130 Q0 -160 24 -130" fill="none" stroke={paint.coral} strokeWidth={4.5} strokeLinecap="round" />
+                      <polygon points="0,-168 -11,-146 11,-146" fill={paint.coral} />
                     </g>
                   )}
                 </svg>
 
-                {/* Pose 1 (Left): Live repeating velocity teardrop stretch-drop cycle */}
+                {/* Exposure-sheet panel badges (HTML divs outside transformed <g>) */}
+                {[
+                  {x: Z3 - 818, text: 'KEY 01 · STRETCH'},
+                  {x: Z3 - 248, text: 'KEY 02 · IMPACT'},
+                  {x: Z3 + 394, text: 'KEY 03 · REBOUND'},
+                ].map((tag, ti) => (
+                  <div
+                    key={ti}
+                    style={{
+                      position: 'absolute',
+                      left: tag.x,
+                      top: 256,
+                      width: 156,
+                      height: 34,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontFamily: FONT_MONO,
+                      fontSize: 13,
+                      fontWeight: 800,
+                      color: paint.ink,
+                      letterSpacing: '0.04em',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {tag.text}
+                  </div>
+                ))}
+
+                {/* Pose 1 (Left): Unmistakable elongated teardrop velocity stretch-drop cycle */}
                 <CelBallProp
-                  cx={Z3 - 585}
-                  groundY={725}
+                  cx={Z3 - 606}
+                  groundY={718}
                   jumpHeight={235}
                   alt={z3Drop.alt}
                   scaleX={z3Drop.scaleX}
                   scaleY={z3Drop.scaleY}
                   tone="coral"
                   seed={51}
-                  size={175}
+                  size={168}
                   impactFlash={z3Drop.impactFlash}
                 />
 
                 {/* Pose 2 (Center): Crisp live impact pancake squash & spring bounce */}
-                {frame >= m.slenderDrop - 6 && (
-                  <CelBallProp
-                    cx={Z3}
-                    groundY={725}
-                    jumpHeight={135}
-                    alt={z3Impact.alt * 0.45}
-                    scaleX={z3Impact.scaleX * 1.15}
-                    scaleY={z3Impact.scaleY * 0.87}
-                    tone="coral"
-                    seed={52}
-                    impactFlash={Math.max(z3Impact.impactFlash, 0.35)}
-                    size={175}
-                  />
-                )}
+                <CelBallProp
+                  cx={Z3}
+                  groundY={718}
+                  jumpHeight={125}
+                  alt={frame >= m.slenderDrop - 6 ? z3Impact.alt * 0.35 : 0}
+                  scaleX={frame >= m.slenderDrop - 6 ? z3Impact.scaleX * 1.18 : 1.38}
+                  scaleY={frame >= m.slenderDrop - 6 ? z3Impact.scaleY * 0.84 : 0.72}
+                  tone="coral"
+                  seed={52}
+                  impactFlash={Math.max(z3Impact.impactFlash, 0.55)}
+                  size={172}
+                />
 
                 {/* Pose 3 (Right): Native CelElasticMorph springing from pancake back into pure circle */}
                 {frame >= m.squash + 10 && (
-                  <div style={{position: 'absolute', left: Z3 + 425, top: 430}}>
+                  <div style={{position: 'absolute', left: Z3 + 446, top: 425}}>
                     <CelElasticMorph
                       from={morphSquash}
                       to={morphCircle}
@@ -1299,13 +1424,17 @@ const CelCartoonDemoScene: React.FC = () => {
         highlights={[
           {text: '石头', role: 'A'},
           {text: '气球', role: 'B'},
+          {text: '更软', role: 'B'},
+          {text: '屈膝', role: 'B'},
           {text: '预备动作', role: 'A'},
+          {text: '细长一滴', role: 'A'},
+          {text: '向两边摊开', role: 'B'},
           {text: '拉长', role: 'A'},
           {text: '压扁', role: 'B'},
           {text: '面积', role: 'B'},
           {text: '画法交换', role: 'A'},
         ]}
-        emphasis={['更软', '屈膝', '细长一滴', '守住面积', '变软']}
+        emphasis={['守住面积', '变软']}
       />
     </div>
   );

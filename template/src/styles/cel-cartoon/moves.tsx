@@ -19,6 +19,49 @@ export function emitCelMove(
   manifest.event({type, frame: anchorFrame(startFrame, endFrame, phase), gain: 0.68, pan});
 }
 
+export const CelPegbarHeader: React.FC<{x?: number; y?: number; width?: number}> = ({x = 0, y = 14, width = 1920}) => {
+  const uid = React.useId().replace(/:/g, '');
+  const pegGradId = `cel-peg-bar-${uid}`;
+  const centerX = width / 2;
+  const barW = 920;
+  const barX = centerX - barW / 2;
+  return (
+    <svg
+      width={width}
+      height={68}
+      aria-hidden="true"
+      style={{position: 'absolute', left: x, top: y, overflow: 'visible', pointerEvents: 'none'}}
+    >
+      <defs>
+        <linearGradient id={pegGradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#edf1f7" />
+          <stop offset="52%" stopColor={colors.pegMetal} />
+          <stop offset="100%" stopColor={colors.pegShade} />
+        </linearGradient>
+      </defs>
+      {/* Cel sheet top rule & light-table punch ticks */}
+      <line x1={76} y1={34} x2={width - 76} y2={34} stroke={colors.ink} strokeWidth={2} strokeDasharray="12 10" opacity={0.32} />
+      {/* Brushed aluminum Acme pegbar */}
+      <rect x={barX + 5} y={16} width={barW} height={36} rx={9} fill={colors.ink} opacity={0.18} />
+      <rect x={barX} y={12} width={barW} height={36} rx={8} fill={`url(#${pegGradId})`} stroke={colors.ink} strokeWidth={3} />
+      <line x1={barX + 12} y1={18} x2={barX + barW - 12} y2={18} stroke="#ffffff" strokeWidth={2} opacity={0.7} />
+      {[centerX - 310, centerX - 155, centerX, centerX + 155, centerX + 310].map((px, i) =>
+        i === 2 ? (
+          <g key={px}>
+            <circle cx={px} cy={30} r={12} fill="#fdf7e4" stroke={colors.ink} strokeWidth={3} />
+            <circle cx={px} cy={30} r={5} fill="#8a94a6" stroke={colors.ink} strokeWidth={1.8} />
+          </g>
+        ) : (
+          <g key={px}>
+            <rect x={px - 24} y={20} width={48} height={20} rx={10} fill="#fdf7e4" stroke={colors.ink} strokeWidth={3} />
+            <rect x={px - 16} y={25} width={32} height={10} rx={5} fill="#b7c0cf" />
+          </g>
+        )
+      )}
+    </svg>
+  );
+};
+
 export const CelSquashPop: React.FC<MotionFrames & {
   x?: number;
   y?: number;
@@ -75,10 +118,14 @@ export const CelBoilFrame: React.FC<{
       <defs>
         <clipPath id={`cel-shade-${id}`}><path d={d} /></clipPath>
       </defs>
+      {/* Subtle acetate cel offset shadow on animation paper */}
+      <g transform={`translate(${(dx + 8).toFixed(2)} ${(dy + 10).toFixed(2)})`} opacity={0.14}>
+        <path d={d} fill={colors.ink} />
+      </g>
       <g transform={`translate(${dx.toFixed(2)} ${dy.toFixed(2)}) rotate(${rot.toFixed(2)} ${width / 2} ${height / 2})`}>
         <path d={d} fill={fill} />
         {shadowPath && <path d={shadowPath} fill={shade} clipPath={`url(#cel-shade-${id})`} />}
-        <path d={d} fill="none" stroke={colors.ink} strokeWidth={strokeWidth} strokeLinejoin="round" />
+        <path d={d} fill="none" stroke={colors.ink} strokeWidth={strokeWidth + 0.8} strokeLinejoin="round" />
         <path
           d={d}
           transform={`translate(${dx2.toFixed(2)} ${dy2.toFixed(2)})`}
@@ -183,7 +230,6 @@ export const CelElasticMorph: React.FC<MotionFrames & {
   const d = from.map(([x, y], i) =>
     `${i === 0 ? 'M' : 'L'}${(x + (to[i][0] - x) * morph).toFixed(2)} ${(y + (to[i][1] - y) * morph).toFixed(2)}`,
   ).join(' ') + 'Z';
-  const shadowPath = `M0 ${height * 0.75} Q${width * 0.5} ${height * 0.46} ${width} ${height * 0.7}
-    V${height}H0Z`;
-  return <CelBoilFrame {...{d, shadowPath, width, height, tone, seed}} />;
+  const shadow = `M${(width * 0.68).toFixed(1)} 0H${width}V${height}H${(width * 0.25).toFixed(1)}Q${(width * 0.85).toFixed(1)} ${(height * 0.65).toFixed(1)} ${(width * 0.68).toFixed(1)} 0Z`;
+  return <CelBoilFrame d={d} shadowPath={shadow} width={width} height={height} tone={tone} seed={seed} />;
 };

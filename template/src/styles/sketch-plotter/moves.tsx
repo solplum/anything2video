@@ -1,5 +1,5 @@
 import React from 'react';
-import {clamp01, easeInOutCubic, easeOutCubic, FONT_SANS, seg, springStep, SPRING, useFilm, type ManifestBuilder} from '../../core';
+import {clamp01, easeInOutCubic, easeOutCubic, FONT_MONO, FONT_SANS, seg, springStep, SPRING, useFilm, type ManifestBuilder} from '../../core';
 import {PLOTTER_COLORS as colors, type MarkerTone} from './palette';
 
 interface PlotterFrames {
@@ -60,15 +60,19 @@ export const PlotterPathDraw: React.FC<PlotterFrames & {
       {target > 0 && <path d={d} stroke={stroke} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />}
       {carriage && frame <= endFrame && (
         <g stroke={colors.axis}>
-          <path d={`M${carriage.railX ?? 0} ${y}H${x} M${x} ${carriage.railY ?? 0}V${y}`}
-            strokeWidth={1.3} strokeDasharray="4 6" opacity={0.78} />
+          <path
+            d={`M${carriage.railX ?? 0} ${y}H${x} M${x} ${carriage.railY ?? 0}V${y}`}
+            strokeWidth={1.5}
+            strokeDasharray="6 6"
+            opacity={0.78}
+          />
           <g transform={`translate(${x} ${y})`}>
-            <circle r={24} stroke={colors.axis} strokeWidth={1.1} strokeDasharray="3 4" opacity={0.55} />
-            <path d="M-28 -18H28 M-18 -28V28 M18 -28V28 M-28 18H28" strokeWidth={1.4} opacity={0.75} />
-            <rect x={-13} y={-13} width={26} height={26} rx={3} strokeWidth={2} fill={colors.paper} fillOpacity={0.82} />
-            <path d="M-8 -9H8L0 1Z" fill={colors.axis} />
-            <circle r={4.8} fill={colors.axis} opacity={0.28} stroke="none" />
-            <circle r={2.6} fill={colors.ink} stroke="none" />
+            <circle r={26} stroke={colors.axis} strokeWidth={1.2} strokeDasharray="3 5" opacity={0.58} />
+            <path d="M-30 -20H30 M-20 -30V30 M20 -30V30 M-30 20H30" strokeWidth={1.5} opacity={0.72} />
+            <rect x={-16} y={-16} width={32} height={32} rx={4} fill={colors.gantry} stroke={colors.ink} strokeWidth={2.2} />
+            <rect x={-11} y={-11} width={22} height={22} rx={2} fill={colors.paperLight} stroke={colors.axis} strokeWidth={1.4} />
+            <circle r={6.5} fill={colors.brass} stroke={colors.ink} strokeWidth={1.6} />
+            <circle r={2.4} fill={colors.ink} stroke="none" />
           </g>
         </g>
       )}
@@ -93,16 +97,71 @@ export const PlotterPenTravel: React.FC<PlotterFrames & {
   const scale = 1 + lift * 0.22;
 
   return (
-    <g fill="none" stroke={colors.axis} opacity={0.82}>
-      <path d={`M${railX} ${y}H${x} M${x} ${railY}V${y}`} strokeWidth={1.1} strokeDasharray="3 7" opacity={0.55} />
-      <line x1={from[0]} y1={from[1]} x2={x} y2={y} stroke={colors.graphite} strokeWidth={1} strokeDasharray="2 6" opacity={0.45} />
+    <g fill="none" stroke={colors.axis} opacity={0.85}>
+      <path d={`M${railX} ${y}H${x} M${x} ${railY}V${y}`} strokeWidth={1.2} strokeDasharray="3 7" opacity={0.55} />
+      <line x1={from[0]} y1={from[1]} x2={x} y2={y} stroke={colors.graphite} strokeWidth={1.1} strokeDasharray="2 6" opacity={0.48} />
       <g transform={`translate(${x} ${y}) scale(${scale.toFixed(3)})`}>
-        <rect x={-12} y={-12} width={24} height={24} rx={3} strokeWidth={1.6} fill={colors.paper} fillOpacity={0.72} />
-        <circle r={4} stroke={colors.axis} strokeWidth={1.5} fill={colors.paper} />
+        <rect x={-13} y={-13} width={26} height={26} rx={3} strokeWidth={1.8} fill={colors.gantry} fillOpacity={0.85} />
+        <circle r={4.5} stroke={colors.ink} strokeWidth={1.5} fill={colors.brass} />
       </g>
     </g>
   );
 };
+
+export const PlotterSheetFrame: React.FC<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  dwgNo: string;
+  titleAscii: string;
+  specText?: string;
+}> = ({x, y, width, height, dwgNo, titleAscii, specText = 'SCALE 1:1'}) => (
+  <g transform={`translate(${x} ${y})`} pointerEvents="none">
+    <rect x={6} y={8} width={width} height={height} rx={6} fill={colors.ink} opacity={0.08} />
+    <rect x={0} y={0} width={width} height={height} rx={4} fill="rgba(250, 246, 236, 0.34)" stroke={colors.ink} strokeWidth={2.4} />
+    <rect x={10} y={10} width={width - 20} height={height - 20} fill="none" stroke={colors.graphite} strokeWidth={1.1} />
+    {/* Corner brass drafting pins */}
+    {[
+      [22, 22],
+      [width - 22, 22],
+      [22, height - 22],
+      [width - 22, height - 22],
+    ].map(([px, py], i) => (
+      <g key={i}>
+        <circle cx={px} cy={py} r={7.5} fill={colors.brass} stroke={colors.ink} strokeWidth={1.6} />
+        <circle cx={px - 2} cy={py - 2} r={2} fill="#fff7d6" />
+      </g>
+    ))}
+    {/* Top millimeter ruler ticks */}
+    {Array.from({length: Math.floor((width - 120) / 40)}, (_, i) => {
+      const tx = 60 + i * 40;
+      const major = i % 5 === 0;
+      return <line key={i} x1={tx} y1={10} x2={tx} y2={major ? 22 : 17} stroke={colors.graphite} strokeWidth={major ? 1.5 : 1} opacity={0.65} />;
+    })}
+    {/* Compact ISO technical title block at top-right */}
+    <g transform={`translate(${width - 420} 18)`}>
+      <rect x={0} y={0} width={374} height={42} fill={colors.paperLight} stroke={colors.ink} strokeWidth={1.6} />
+      <line x1={126} y1={0} x2={126} y2={42} stroke={colors.graphite} strokeWidth={1.2} />
+      <line x1={296} y1={0} x2={296} y2={42} stroke={colors.graphite} strokeWidth={1.2} />
+      <foreignObject x={4} y={0} width={118} height={42}>
+        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontFamily: FONT_MONO, fontSize: 15, fontWeight: 700, color: colors.axis, whiteSpace: 'nowrap'}}>
+          {dwgNo}
+        </div>
+      </foreignObject>
+      <foreignObject x={130} y={0} width={162} height={42}>
+        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontFamily: FONT_MONO, fontSize: 14, fontWeight: 700, color: colors.ink, whiteSpace: 'nowrap'}}>
+          {titleAscii}
+        </div>
+      </foreignObject>
+      <foreignObject x={298} y={0} width={72} height={42}>
+        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', fontFamily: FONT_MONO, fontSize: 13, fontWeight: 700, color: colors.graphite, whiteSpace: 'nowrap'}}>
+          {specText}
+        </div>
+      </foreignObject>
+    </g>
+  </g>
+);
 
 export const HighlighterSweep: React.FC<PlotterFrames & {
   x: number;
@@ -180,15 +239,15 @@ export const PlotterCalloutPin: React.FC<{
 
   return (
     <g opacity={sp} transform={`translate(0 ${((1 - sp) * 14).toFixed(1)})`}>
-      <path d={`M${tx} ${ty} L${elbow} ${yMid} H${edge}`} fill="none" stroke={colors.axis} strokeWidth={1.8} />
-      <circle cx={tx} cy={ty} r={8.5} fill={colors.paper} stroke={colors.axis} strokeWidth={1.8} />
-      <circle cx={tx} cy={ty} r={3} fill={colors.axis} />
+      <path d={`M${tx} ${ty} L${elbow} ${yMid} H${edge}`} fill="none" stroke={colors.axis} strokeWidth={2} />
+      <circle cx={tx} cy={ty} r={9} fill={colors.paperLight} stroke={colors.axis} strokeWidth={2} />
+      <circle cx={tx} cy={ty} r={3.5} fill={colors.axis} />
       <foreignObject x={x} y={y} width={width} height={height}>
         <div style={{
           boxSizing: 'border-box', height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center',
-          padding: '0 10px', border: `1.5px solid ${colors.axis}`, background: tone ? colors[tone] : colors.paper,
-          boxShadow: '0 4px 12px rgba(15, 31, 51, 0.10)',
-          color: colors.ink, font: `700 ${size}px/1.16 ${FONT_SANS}`,
+          padding: '0 10px', border: `2px solid ${colors.ink}`, background: tone ? colors[tone] : colors.paperLight,
+          boxShadow: '4px 5px 0 rgba(14, 29, 48, 0.16)',
+          color: colors.ink, font: `800 ${size}px/1.16 ${FONT_SANS}`,
         }}>{text}</div>
       </foreignObject>
     </g>
