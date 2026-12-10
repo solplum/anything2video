@@ -1,19 +1,21 @@
 import React from 'react';
 import {
   FONT_SANS,
-  cameraAt,
+  cameraPath,
   clamp01,
   defineFilm,
   easeInOutCubic,
   easeOutCubic,
+  followChain,
   seg,
+  shutterSamples,
   smooth,
   springStep,
   SPRING,
   stagger,
   useFilm,
   type BuildManifestContext,
-  type CameraKeyframe,
+  type CameraPathKey,
   type ScriptJson,
   type Timeline,
 } from '../../core';
@@ -313,19 +315,19 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
   const mContinuous = time.mark('连续频谱', {beatId: 'B05'});
   const mInside = time.mark('里面的转动', {beatId: 'B05'});
 
-  const camKeys: CameraKeyframe[] = [
-    {frame: 1, cx: 1010, cy: 525, zoom: 1.05},
-    {frame: mLeft, cx: 940, cy: 530, zoom: 1.02, ease: 'inOutCubic'},
-    {frame: b1.to, cx: 960, cy: 540, zoom: 1.0, ease: 'inOutCubic'},
-    {frame: mBigger, cx: 960, cy: 535, zoom: 1.05, ease: 'inOutCubic'},
-    {frame: mPhase, cx: 970, cy: 535, zoom: 1.02, ease: 'inOutCubic'},
-    {frame: b2.to, cx: 960, cy: 540, zoom: 1.0, ease: 'inOutCubic'},
-    {frame: mMore, cx: 950, cy: 530, zoom: 1.05, ease: 'inOutCubic'},
-    {frame: b3.to, cx: 960, cy: 540, zoom: 1.0, ease: 'inOutCubic'},
-    {frame: mAverage, cx: 980, cy: 535, zoom: 1.06, ease: 'inOutCubic'},
-    {frame: b4.to, cx: 960, cy: 540, zoom: 1.0, ease: 'inOutCubic'},
-    {frame: mContinuous, cx: 960, cy: 535, zoom: 1.04, ease: 'inOutCubic'},
-    {frame: b5.to, cx: 960, cy: 540, zoom: 0.96, ease: 'inOutCubic'},
+  const camKeys: CameraPathKey[] = [
+    {frame: 1, cx: 1004, cy: 528, zoom: 1.04, rot: -0.2, hold: true},
+    {frame: mLeft, cx: 944, cy: 532, zoom: 1.02, rot: 0.15},
+    {frame: b1.to, cx: 960, cy: 540, zoom: 1.0, rot: 0, hold: true, settle: 0.02},
+    {frame: mBigger, cx: 960, cy: 535, zoom: 1.045, rot: 0.18},
+    {frame: mPhase, cx: 970, cy: 535, zoom: 1.02, rot: -0.15},
+    {frame: b2.to, cx: 960, cy: 540, zoom: 1.0, rot: 0, hold: true, settle: 0.02},
+    {frame: mMore, cx: 952, cy: 532, zoom: 1.045, rot: 0.16},
+    {frame: b3.to, cx: 960, cy: 540, zoom: 1.0, rot: 0, hold: true, settle: 0.02},
+    {frame: mAverage, cx: 978, cy: 534, zoom: 1.05, rot: -0.2, hold: true, settle: 0.025},
+    {frame: b4.to, cx: 960, cy: 540, zoom: 1.0, rot: 0, hold: true},
+    {frame: mContinuous, cx: 960, cy: 536, zoom: 1.035, rot: 0.12},
+    {frame: b5.to, cx: 960, cy: 540, zoom: 0.98, rot: 0, hold: true},
   ];
 
   const b1Steps: readonly FormulaStep[] = [
@@ -512,30 +514,36 @@ const WindingMachinePlot: React.FC<{
   const cy = 320;
   const scale = 250;
 
-  // Sweep test winding frequency from off-resonance 1.32 -> resonant 2.00
-  const lockP = smooth(seg(frame, mAverage - 28, mRemain + 12));
-  const scanDrift = 0.24 * Math.sin((frame - b4Start) * 0.065) * (1 - lockP);
-  const fTest = 1.44 + scanDrift + (2.0 - 1.44) * lockP;
-  const phaseDrift = (frame - b4Start) * 0.015 * (1 - lockP);
+  const evalWinding = (f: number) => {
+    const lockP = smooth(seg(f, mAverage - 28, mRemain + 12));
+    const scanDrift = 0.24 * Math.sin((f - b4Start) * 0.065) * (1 - lockP);
+    const fTest = 1.44 + scanDrift + (2.0 - 1.44) * lockP;
+    const phaseDrift = (f - b4Start) * 0.015 * (1 - lockP);
+    const count = 160;
+    let sumX = 0;
+    let sumY = 0;
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= count; i++) {
+      const t = (i / count) * 2.0;
+      const signal = 0.52 + 0.42 * Math.cos(2 * Math.PI * 2.0 * t);
+      const angle = -2 * Math.PI * fTest * t + phaseDrift;
+      const wx = signal * Math.cos(angle);
+      const wy = signal * Math.sin(angle);
+      sumX += wx;
+      sumY += wy;
+      pts.push([cx + wx * scale, cy - wy * scale]);
+    }
+    const meanX = cx + (sumX / (count + 1)) * scale * (0.9 + 0.55 * lockP);
+    const meanY = cy - (sumY / (count + 1)) * scale * (0.9 + 0.55 * lockP);
+    const pathD = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+    return {lockP, meanX, meanY, pathD};
+  };
 
-  const count = 180;
-  let sumX = 0;
-  let sumY = 0;
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= count; i++) {
-    const t = (i / count) * 2.0;
-    const signal = 0.52 + 0.42 * Math.cos(2 * Math.PI * 2.0 * t);
-    const angle = -2 * Math.PI * fTest * t + phaseDrift;
-    const wx = signal * Math.cos(angle);
-    const wy = signal * Math.sin(angle);
-    sumX += wx;
-    sumY += wy;
-    pts.push([cx + wx * scale, cy - wy * scale]);
-  }
-  const meanX = cx + (sumX / (count + 1)) * scale * (0.9 + 0.55 * lockP);
-  const meanY = cy - (sumY / (count + 1)) * scale * (0.9 + 0.55 * lockP);
-  const pathD = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const ringR = 16 + 18 * lockP + 5 * Math.sin(frame * 0.24);
+  const cur = evalWinding(frame);
+  const trails = followChain(frame, evalWinding, 3, 2.2);
+  const shutter = shutterSamples(frame, {shutterAngle: 200, samples: 4});
+  const ringR = 16 + 18 * cur.lockP + 5 * Math.sin(frame * 0.24);
+  const lockPulse = frame >= mRemain && frame <= mRemain + 24 ? easeOutCubic(seg(frame, mRemain, mRemain + 24)) : -1;
 
   return (
     <svg
@@ -550,22 +558,47 @@ const WindingMachinePlot: React.FC<{
       <line x1={cx - scale - 30} y1={cy} x2={cx + scale + 30} y2={cy} stroke={MATH_COLORS.axis} strokeWidth={1.8} />
       <line x1={cx} y1={cy - scale - 24} x2={cx} y2={cy + scale + 24} stroke={MATH_COLORS.axis} strokeWidth={1.8} />
 
-      {/* Wound curve */}
-      <path d={pathD} fill={MATH_COLORS.cyan} fillOpacity={0.14 + 0.14 * lockP} stroke={MATH_COLORS.cyan} strokeWidth={3.6} strokeLinejoin="round" />
+      {trails.slice().reverse().map(({value, index, alpha}) => (
+        <path
+          key={index}
+          d={value.pathD}
+          fill={index === 0 ? MATH_COLORS.cyan : 'none'}
+          fillOpacity={index === 0 ? 0.14 + 0.14 * value.lockP : 0}
+          stroke={index === 0 ? MATH_COLORS.cyan : MATH_COLORS.magenta}
+          strokeWidth={index === 0 ? 3.8 : 1.8}
+          strokeLinejoin="round"
+          opacity={index === 0 ? 1 : alpha * 0.45}
+        />
+      ))}
 
-      {/* Center of Mass vector & resonance target ring */}
-      <line x1={cx} y1={cy} x2={meanX} y2={meanY} stroke={MATH_COLORS.gold} strokeWidth={4.5} strokeLinecap="round" />
-      <circle cx={meanX} cy={meanY} r={ringR} fill="none" stroke={MATH_COLORS.gold} strokeWidth={2.5} opacity={0.45 + 0.5 * lockP} />
-      <circle cx={meanX} cy={meanY} r={10} fill={MATH_COLORS.gold} stroke={MATH_COLORS.void} strokeWidth={2.5} />
+      {shutter.slice(0, -1).map((s, idx) => {
+        const st = evalWinding(s.frame);
+        return (
+          <g key={idx} opacity={s.weight * 0.65}>
+            <line x1={cx} y1={cy} x2={st.meanX} y2={st.meanY} stroke={MATH_COLORS.gold} strokeWidth={2.6} strokeLinecap="round" />
+            <circle cx={st.meanX} cy={st.meanY} r={7.5} fill={MATH_COLORS.gold} />
+          </g>
+        );
+      })}
+
+      <line x1={cx} y1={cy} x2={cur.meanX} y2={cur.meanY} stroke={MATH_COLORS.gold} strokeWidth={4.5} strokeLinecap="round" />
+      <circle cx={cur.meanX} cy={cur.meanY} r={ringR} fill="none" stroke={MATH_COLORS.gold} strokeWidth={2.5} opacity={0.45 + 0.5 * cur.lockP} />
+      {lockPulse >= 0 && (
+        <circle cx={cur.meanX} cy={cur.meanY} r={22 + 96 * lockPulse} fill="none" stroke={MATH_COLORS.emerald} strokeWidth={3.2 * (1 - lockPulse)} opacity={1 - lockPulse} />
+      )}
+      <circle cx={cur.meanX} cy={cur.meanY} r={10} fill={MATH_COLORS.gold} stroke={MATH_COLORS.void} strokeWidth={2.5} />
       <circle cx={cx} cy={cy} r={5} fill={MATH_COLORS.text} />
     </svg>
   );
 };
 
 const MathFieldDemoScene: React.FC = () => {
-  const {frame, fps, time} = useFilm();
+  const {frame, fps, time, width, height} = useFilm();
   const plan = React.useMemo(() => buildPlan(time), [time]);
-  const cam = cameraAt(frame, plan.camKeys);
+  const cam = cameraPath(frame, plan.camKeys, fps);
+  const portrait = height > width;
+  const stageScale = portrait ? width / 1920 : 1;
+  const stageTop = portrait ? Math.round((height * 0.84 - 1080 * stageScale) / 2) : 0;
 
   // B01 animated values (larger hero circle >= 1/3 frame height)
   const b1LeftReveal = easeInOutCubic(seg(frame, plan.mLeft - 10, plan.mLeft + 26));
@@ -604,7 +637,18 @@ const MathFieldDemoScene: React.FC = () => {
   const b5Sigma = 0.25 + 0.07 * Math.sin((frame - plan.mContinuous) * 0.09);
 
   return (
-    <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
+    <div style={{position: 'relative', width, height, overflow: 'hidden', background: MATH_COLORS.void}}>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: stageTop,
+          width: 1920,
+          height: 1080,
+          transformOrigin: '0 0',
+          transform: stageScale !== 1 ? `scale(${stageScale.toFixed(6)})` : undefined,
+        }}
+      >
       <MathFieldStage cam={cam}>
         <ObservatoryBackdrop />
 
@@ -870,6 +914,7 @@ const MathFieldDemoScene: React.FC = () => {
           </div>
         )}
       </MathFieldStage>
+      </div>
 
       <MathSubtitles
         highlights={[

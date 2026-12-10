@@ -1,5 +1,19 @@
 import React from 'react';
-import {clamp01, easeOutCubic, seg, smooth, springStep, SPRING, useFilm, type ManifestBuilder} from '../../core';
+import {
+  EASE,
+  SPRING,
+  clamp01,
+  easeOutCubic,
+  laggedWave,
+  pathArcPoint,
+  seg,
+  smoothBump,
+  springStep,
+  useFilm,
+  velocityStretch,
+  type ManifestBuilder,
+  type Vec2,
+} from '../../core';
 import {MATH_COLORS, MATH_FONT, type MathTone} from './palette';
 import {emitMathMoveEvent} from './moves';
 
@@ -33,7 +47,7 @@ export const FormulaMorph: React.FC<FormulaTiming & {
   y?: number;
   size?: number;
 }> = ({steps, settleFrames = 14, toFrame, x, y, size}) => {
-  const {frame, width, safeBottom, timeline} = useFilm();
+  const {frame, fps, width, safeBottom, timeline} = useFilm();
   const first = steps[0]?.frame ?? Infinity;
   const last = toFrame ?? timeline.totalFrames;
   if (frame < first || frame > last) return null;
@@ -42,12 +56,11 @@ export const FormulaMorph: React.FC<FormulaTiming & {
   const index = (nextIndex < 0 ? steps.length : nextIndex) - 1;
   const now = steps[index];
   const before = steps[index - 1];
-  const p = smooth(seg(frame, now.frame, settleAt(steps, index, settleFrames, last)));
+  const transitionDur = Math.max(0, settleAt(steps, index, settleFrames, last) - now.frame);
   const previous = new Map(before?.terms.map((term) => [term.id, term]));
   const current = new Map(now.terms.map((term) => [term.id, term]));
-  const ids = new Set([...current.keys(), ...previous.keys()]);
+  const ids = [...new Set([...previous.keys(), ...current.keys()])];
   const fontSize = size ?? Math.min(78, width * 0.061);
-  const interpolate = (a: number, b: number) => a + (b - a) * p;
 
   return (
     <div style={{
@@ -55,11 +68,19 @@ export const FormulaMorph: React.FC<FormulaTiming & {
       fontFamily: MATH_FONT, fontSize, fontVariantNumeric: 'lining-nums',
       lineHeight: 1.2, whiteSpace: 'pre', pointerEvents: 'none',
     }}>
-      {[...ids].map((id, termIdx) => {
+      {ids.map((id, termIdx) => {
         const old = previous.get(id);
         const next = current.get(id);
         const target = next ?? old;
-        if (!target || (!next && p === 1) || (!old && p === 0)) return null;
+        if (!target) return null;
+        const p = before && transitionDur > 0
+          ? laggedWave(frame, now.frame, termIdx, ids.length, transitionDur, 0.2, EASE.emphasizedDecel)
+          : 1;
+        const prevP = before && transitionDur > 0
+          ? laggedWave(frame - 1, now.frame, termIdx, ids.length, transitionDur, 0.2, EASE.emphasizedDecel)
+          : 1;
+        if ((!next && p >= 0.99) || (!old && p <= 0.01)) return null;
+
         const a = old ?? target;
         const b = next ?? target;
         const fromColor = a.tone ? MATH_COLORS[a.tone] : MATH_COLORS.text;
@@ -68,25 +89,36 @@ export const FormulaMorph: React.FC<FormulaTiming & {
           ? clamp01(easeOutCubic(seg(frame, now.frame + termIdx, now.frame + termIdx + Math.max(5, Math.round(settleFrames * 0.45)))))
           : p;
         const sp = !old && next
-          ? springStep(Math.max(0, frame - (now.frame + termIdx)) / 30, SPRING.snappy)
+          ? springStep(Math.max(0, frame - (now.frame + termIdx)) / fps, SPRING.snappy)
           : p;
-        const scale = old && next
-          ? interpolate(old.scale ?? 1, next.scale ?? 1)
-          : next
-            ? 0.86 + 0.14 * sp
-            : 1 - 0.18 * p;
-        const left = old && next ? a.x + (b.x - a.x) * p : b.x;
+        const arcRad = old && next ? (termIdx % 2 === 0 ? -0.58 : 0.58) : 0.28;
+        const fromPos: Vec2 = [a.x, a.y ?? 0];
+        const toPos: Vec2 = [b.x, b.y ?? 0];
+        const [arcX, arcY] = old && next ? pathArcPoint(fromPos, toPos, p, arcRad) : [b.x, b.y ?? 0];
+        const [prevArcX, prevArcY] = old && next ? pathArcPoint(fromPos, toPos, prevP, arcRad) : [b.x, b.y ?? 0];
+        const left = old && next ? arcX : b.x;
         const top = old && next
-          ? (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * p
+          ? arcY
           : next
             ? (b.y ?? 0) + (1 - sp) * 0.24
             : (a.y ?? 0) - p * 0.22;
+        const settlePop = old && next && p > 0.72 ? 1 + 0.1 * smoothBump(seg(p, 0.72, 1)) : 1;
+        const baseScale = old && next
+          ? (a.scale ?? 1) + ((b.scale ?? 1) - (a.scale ?? 1)) * p
+          : next
+            ? 0.86 + 0.14 * sp
+            : 1 - 0.18 * p;
+        const stretch = old && next
+          ? velocityStretch((arcX - prevArcX) * fontSize, (arcY - prevArcY) * fontSize, {gain: 0.012, maxStretch: 1.24, threshold: 3})
+          : {angleDeg: 0, sx: 1, sy: 1};
+        const tiltBlend = clamp01((stretch.sx - 1) / 0.1);
+        const tiltDeg = stretch.angleDeg * 0.22 * tiltBlend;
         const swapping = old && next && (old.text !== next.text || old.italic !== next.italic);
         const clipPct = !old && next ? ((1 - localWrite) * 100).toFixed(1) : '0';
         return (
           <span key={id} style={{
             position: 'absolute', left: `${left}em`, top: `${top}em`, transformOrigin: 'left center',
-            transform: `scale(${scale.toFixed(4)})`,
+            transform: `rotate(${tiltDeg.toFixed(2)}deg) scale(${(baseScale * settlePop * stretch.sx).toFixed(4)}, ${(baseScale * settlePop * stretch.sy).toFixed(4)})`,
             opacity: old && next ? 1 : next ? clamp01(0.25 + 0.75 * localWrite) : 1 - p,
             clipPath: !old && next && localWrite < 0.99 ? `inset(-8% ${clipPct}% -8% 0)` : undefined,
             color: fromColor === toColor ? toColor : `color-mix(in srgb, ${fromColor} ${(1 - p) * 100}%, ${toColor})`,

@@ -1,5 +1,17 @@
 import React from 'react';
-import {easeOutCubic, FONT_SANS, seg, SPRING, springTo, useFilm, type ManifestBuilder} from '../../core';
+import {
+  anticipateOvershoot,
+  boil,
+  easeOutCubic,
+  followChain,
+  FONT_SANS,
+  laggedWave,
+  seg,
+  SPRING,
+  useFilm,
+  velocityStretch,
+  type ManifestBuilder,
+} from '../../core';
 import {emitJojoMoveEvent} from './moves';
 import {useMangaFrame, useMangaPalette} from './stage';
 
@@ -22,19 +34,21 @@ export const OnomatopoeiaSlam: React.FC<
     children?: React.ReactNode;
   }
 > = ({text, x, y, size, tilt = -10, children, ...timing}) => {
-  const {width, safeBottom} = useFilm();
+  const {width, height, safeBottom} = useFilm();
   const frame = useMangaFrame();
   const colors = useMangaPalette();
   const {startFrame, toFrame} = timing;
   const active = frame >= startFrame && frame <= toFrame;
   const elapsed = frame - startFrame;
+  const baseTop = y ?? safeBottom * 0.25;
+  const portrait = height > width;
+  // Keep vertical entry trajectory within visible top bounds when placed near the top edge in 9:16.
+  const entryDropY = portrait && baseTop < 90 ? 18 : -64;
   const p = active ? seg(frame, startFrame, impactEnd(timing)) : 1;
   const damping = (1 - p) ** 2;
-  const joltX = 22 * damping * Math.cos(elapsed * 2.35);
-  const joltY = -14 * damping * Math.cos(elapsed * 2.95);
-  const entrySpring = springTo(frame, startFrame, 0.72, 1.0, SPRING.bouncy);
-  const afterPulse = active && elapsed > 12 ? 1 + 0.024 * Math.sin(elapsed * 0.35) : 1;
-  const hitScale = (entrySpring + damping * 0.16 * Math.sin(elapsed * 1.4)) * afterPulse;
+  const joltX = 24 * damping * Math.cos(elapsed * 2.4);
+  const joltY = -16 * damping * Math.cos(elapsed * 3.0);
+  const glyphs = Array.from(text);
   const extrusion = Array.from({length: 7}, (_, i) => {
     const d = 2 + i * 2;
     return `${-d / 2}px ${d}px 0 ${i < 4 ? colors.ink : colors.counter}`;
@@ -59,22 +73,62 @@ export const OnomatopoeiaSlam: React.FC<
             position: 'absolute',
             left: x ?? width * 0.19,
             top: y ?? safeBottom * 0.25,
-            transform: `translate(${-30 * damping}px, ${8 * damping}px) rotate(${tilt}deg) skewX(-10deg) scale(${hitScale})`,
+            display: 'flex',
+            alignItems: 'baseline',
+            transform: `rotate(${tilt}deg)`,
             transformOrigin: 'left center',
-            fontFamily: FONT_SANS,
-            fontSize: size ?? Math.min(154, width * 0.14),
-            fontWeight: 900,
-            lineHeight: 1.08,
-            letterSpacing: '-0.045em',
-            whiteSpace: 'nowrap',
-            color: colors.accent,
-            WebkitTextStroke: `7px ${colors.ink}`,
-            paintOrder: 'stroke fill',
-            textShadow: extrusion,
             pointerEvents: 'none',
           }}
         >
-          {text}
+          {glyphs.map((ch, idx) => {
+            const gStart = startFrame + idx * 1.1;
+            const gEnd = gStart + 12;
+            const gp = anticipateOvershoot(frame, gStart, gEnd, {
+              pullback: 0.14,
+              anticipateRatio: 0.2,
+              springCfg: SPRING.stamp,
+            });
+            const prevGp = anticipateOvershoot(frame - 1, gStart, gEnd, {
+              pullback: 0.14,
+              anticipateRatio: 0.2,
+              springCfg: SPRING.stamp,
+            });
+            const flyX = (1 - gp) * -14;
+            const flyY = (1 - gp) * entryDropY;
+            const prevFlyX = (1 - prevGp) * -14;
+            const prevFlyY = (1 - prevGp) * -64;
+            const stretch = velocityStretch(flyX - prevFlyX, flyY - prevFlyY, {
+              gain: 0.015,
+              maxStretch: 1.32,
+              threshold: 2.5,
+            });
+            const shear = -10 - (stretch.sx - 1) * 20;
+            const afterPulse = elapsed > 12 ? 1 + 0.022 * Math.sin(elapsed * 0.35 + idx * 0.4) : 1;
+            const scaleBase = (0.78 + 0.22 * gp) * (1 + laggedWave(frame, startFrame, idx, glyphs.length, 10, 0.24) * 0.05) * afterPulse;
+
+            return (
+              <span
+                key={idx}
+                style={{
+                  display: 'inline-block',
+                  transform: `translate(${flyX.toFixed(1)}px, ${flyY.toFixed(1)}px) skewX(${shear.toFixed(1)}deg) scale(${(scaleBase * stretch.sy).toFixed(4)}, ${(scaleBase * stretch.sx).toFixed(4)})`,
+                  transformOrigin: 'center bottom',
+                  fontFamily: FONT_SANS,
+                  fontSize: size ?? Math.min(154, width * 0.14),
+                  fontWeight: 900,
+                  lineHeight: 1.08,
+                  letterSpacing: '-0.045em',
+                  whiteSpace: 'pre',
+                  color: colors.accent,
+                  WebkitTextStroke: `7px ${colors.ink}`,
+                  paintOrder: 'stroke fill',
+                  textShadow: extrusion,
+                }}
+              >
+                {ch}
+              </span>
+            );
+          })}
         </div>
       )}
     </>
@@ -121,31 +175,43 @@ export const MenacingAura: React.FC<{
   return (
     <div aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
       {slots.map(({x, y, size, delay, tilt}, i) => {
-        const p = ((frame - startFrame + delay) % 72) / 72;
-        const floatY = (y - 0.06 * p) * safeBottom;
-        const vis = (0.86 + 0.14 * Math.sin(Math.PI * p)) * segment;
-        return (
-          <span
-            key={i}
-            style={{
-              position: 'absolute',
-              left: x * width,
-              top: floatY,
-              transform: `rotate(${tilt + 4 * Math.sin(2 * Math.PI * p)}deg) skewX(-13deg)`,
-              opacity: vis,
-              fontFamily: FONT_SANS,
-              fontSize: Math.min(width, safeBottom) * 0.128 * size,
-              fontWeight: 900,
-              lineHeight: 1,
-              color: i % 2 === 0 ? colors.sfxFill : colors.sfxEdge,
-              WebkitTextStroke: `7px ${colors.ink}`,
-              paintOrder: 'stroke fill',
-              textShadow: `-6px 6px 0 ${colors.ink}, -11px 11px 0 ${colors.field}`,
-            }}
-          >
-            {glyph}
-          </span>
-        );
+        const evalGlyph = (f: number) => {
+          const theta = ((f - startFrame + delay) / 60) * Math.PI * 2;
+          const b = boil(`aura-${glyph}-${i}`, f, {fps: 12, amp: 2.8});
+          return {
+            left: x * width + b.dx,
+            top: (y - 0.022 * Math.sin(theta)) * safeBottom + b.dy,
+            rot: tilt + 4.5 * Math.cos(theta),
+            scale: 1 + 0.14 * (0.5 + 0.5 * Math.sin(theta)),
+            vis: (0.86 + 0.14 * Math.sin(theta)) * segment,
+          };
+        };
+        const chain = followChain(frame, evalGlyph, 3, 2.2);
+        return chain
+          .slice()
+          .reverse()
+          .map(({value, index, alpha}) => (
+            <span
+              key={`${i}-${index}`}
+              style={{
+                position: 'absolute',
+                left: value.left,
+                top: value.top,
+                transform: `rotate(${value.rot.toFixed(1)}deg) skewX(-13deg) scale(${value.scale.toFixed(3)})`,
+                opacity: index === 0 ? value.vis : value.vis * alpha * 0.42,
+                fontFamily: FONT_SANS,
+                fontSize: Math.min(width, safeBottom) * 0.128 * size,
+                fontWeight: 900,
+                lineHeight: 1,
+                color: index === 0 ? (i % 2 === 0 ? colors.sfxFill : colors.sfxEdge) : colors.counter,
+                WebkitTextStroke: `7px ${colors.ink}`,
+                paintOrder: 'stroke fill',
+                textShadow: index === 0 ? `-6px 6px 0 ${colors.ink}, -11px 11px 0 ${colors.field}` : undefined,
+              }}
+            >
+              {glyph}
+            </span>
+          ));
       })}
     </div>
   );

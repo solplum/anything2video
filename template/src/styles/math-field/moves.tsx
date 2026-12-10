@@ -1,5 +1,20 @@
 import React from 'react';
-import {clamp01, seg, smooth, useFilm, type ManifestBuilder} from '../../core';
+import {
+  EASE,
+  SPRING,
+  clamp01,
+  followChain,
+  laggedWave,
+  morphRing,
+  ringToSvgPath,
+  seg,
+  shutterSamples,
+  smooth,
+  springStep,
+  useFilm,
+  type ManifestBuilder,
+  type Vec2,
+} from '../../core';
 import {MATH_COLORS, type MathTone} from './palette';
 
 export function emitMathMoveEvent(
@@ -69,7 +84,7 @@ export const DeformingGrid: React.FC<MathPlotRect & {
   strength?: number;
   tone?: MathTone;
 }> = ({mode = 'shear', startFrame, endFrame, strength = 1, tone = 'cyan', ...rect}) => {
-  const {frame} = useFilm();
+  const {frame, fps} = useFilm();
   const plot = usePlot(rect);
   const {w, h} = plot;
   const reach = Math.abs(strength);
@@ -79,23 +94,34 @@ export const DeformingGrid: React.FC<MathPlotRect & {
   const margin = mode === 'rotation' ? Math.cos(turn) + Math.sin(turn) : 1;
   const scale = Math.min(w / xExtent, h / yExtent) * 0.46 / margin;
   const point = (x: number, y: number): Point => [w / 2 + x * scale, h / 2 - y * scale];
-  const amount = (mode === 'polar' ? clamp01(strength) : strength) * smooth(seg(frame, startFrame, endFrame));
   const lines = samples(13, -1, 1);
   const steps = samples(49, -1, 1);
   const color = MATH_COLORS[tone];
-  const [originX, originY] = point(...deform(0, 0, mode, amount));
+  const dur = Math.max(8, endFrame - startFrame);
+  const baseAmt = mode === 'polar' ? clamp01(strength) : strength;
+  const centerAmt = baseAmt * smooth(seg(frame, startFrame, endFrame));
+  const [originX, originY] = point(...deform(0, 0, mode, centerAmt));
   return (
     <Plot {...plot}>
       <g fill="none">
         <path d={lines.map((k) => pathFor([point(-1, k), point(1, k)]) + pathFor([point(k, -1), point(k, 1)])).join(' ')}
           stroke={MATH_COLORS.grid} strokeWidth={1} strokeDasharray="3 6" />
-        {lines.map((k, i) => (
-          <path key={i} d={pathFor(steps.map((v) => point(...deform(v, k, mode, amount)))) + ' ' +
-            pathFor(steps.map((v) => point(...deform(k, v, mode, amount))))}
-            stroke={i === 6 ? color : MATH_COLORS.axis}
-            strokeWidth={i === 6 ? 3.1 : 1.55} opacity={i === 6 ? 1 : 0.83} />
-        ))}
-        <circle cx={originX} cy={originY} r={4} fill={color} />
+        {lines.map((k, i) => {
+          const radialIdx = Math.abs(i - 6);
+          const waveP = laggedWave(frame, startFrame, radialIdx, 7, dur, 0.24, EASE.emphasizedDecel);
+          const sp = frame < startFrame ? 0 : clamp01(springStep(Math.max(0, (frame - startFrame - radialIdx * 1.8) / fps) * 1.15, SPRING.snappy));
+          const prevWave = laggedWave(frame - 1, startFrame, radialIdx, 7, dur, 0.24, EASE.emphasizedDecel);
+          const vel = Math.abs(waveP - prevWave) * 14;
+          const amount = baseAmt * (0.72 * waveP + 0.28 * sp);
+          return (
+            <path key={i} d={pathFor(steps.map((v) => point(...deform(v, k, mode, amount)))) + ' ' +
+              pathFor(steps.map((v) => point(...deform(k, v, mode, amount))))}
+              stroke={i === 6 ? color : MATH_COLORS.axis}
+              strokeWidth={i === 6 ? 3.2 : 1.55 + Math.min(0.85, vel * 0.4)}
+              opacity={i === 6 ? 1 : Math.min(0.98, 0.72 + vel * 0.25)} />
+          );
+        })}
+        <circle cx={originX} cy={originY} r={4.5} fill={color} />
       </g>
     </Plot>
   );
@@ -145,10 +171,26 @@ export const VectorFieldPlot: React.FC<MathPlotRect & {
     <Plot {...plot}>
       <path d={pathFor([point([-1, 0]), point([1, 0])]) + ' ' + pathFor([point([0, -1]), point([0, 1])])}
         fill="none" stroke={MATH_COLORS.axis} strokeWidth={1} strokeDasharray="4 5" />
-      {show !== 'arrows' && seeds.flatMap((x) => seeds.map((y) => {
+      {show !== 'arrows' && seeds.flatMap((x, ix) => seeds.map((y, iy) => {
         const points = [...streamHalf(x, y, -0.067, vector).reverse(), [x, y] as const, ...streamHalf(x, y, 0.067, vector)];
-        return <path key={`${x}:${y}`} d={pathFor(points.map(point))} fill="none"
-          stroke={color} strokeWidth={2.1} opacity={show === 'both' ? 0.31 : 0.8} />;
+        if (points.length < 2) return null;
+        const d = pathFor(points.map(point));
+        const phase = ((frame * 0.032 + (ix * 0.19 + iy * 0.31)) % 1.4) - 0.2;
+        return (
+          <g key={`${x}:${y}`} fill="none">
+            <path d={d} stroke={color} strokeWidth={2.0} opacity={show === 'both' ? 0.28 : 0.42} strokeLinecap="round" />
+            <path
+              d={d}
+              pathLength={1}
+              stroke={color}
+              strokeWidth={show === 'both' ? 2.6 : 3.1}
+              strokeLinecap="round"
+              strokeDasharray="0.22 1.2"
+              strokeDashoffset={-phase}
+              opacity={show === 'both' ? 0.72 : 0.92}
+            />
+          </g>
+        );
       }))}
       {show !== 'streamlines' && arrows.flatMap((x) => arrows.map((y) => {
         const [vx, vy] = vector(x, y);
@@ -223,27 +265,40 @@ export const WaveDistribution: React.FC<WaveDistributionProps> = (props) => {
     if (mode === 'standing') return Math.sin((x + 1) * Math.PI * (nodes + 1) / 2) * Math.cos(2.6 * time);
     return components.reduce((sum, term) => sum + term.amplitude * Math.sin(theta(term, time - (x + 1) / 2)), 0) / totalAmplitude;
   };
-  const point = (x: number): Point =>
-    [plotLeft + (x + 1) / 2 * (plotRight - plotLeft), baseline - value(x) * waveHeight];
-  const lo = 2 * clamp01((Math.min(...area) + 1) / 2) - 1;
-  const hi = 2 * clamp01((Math.max(...area) + 1) / 2) - 1;
-  const areaPath = pathFor(samples(113, lo, hi).map(point));
   const color = MATH_COLORS[tone];
-  let tip: Point = [circleX, baseline];
-  const circles = mode === 'epicycles' ? components.map((term, i) => {
-    const [cx, cy] = tip;
-    const signed = radius * term.amplitude / totalAmplitude;
-    tip = [cx + signed * Math.cos(theta(term, time)), cy - signed * Math.sin(theta(term, time))];
+  const enterSp = clamp01(springStep(Math.max(0, (frame - startFrame) / fps) * 1.35, SPRING.snappy));
+  const entryGain = 0.88 + 0.12 * enterSp;
+  const activeWaveH = mode === 'epicycles' ? waveHeight * entryGain : waveHeight;
+  const evalCircles = (evalTime: number) => {
+    let cur: Point = [circleX, baseline];
+    const items: Array<{cx: number; cy: number; r: number; tip: Point; i: number}> = [];
+    for (let i = 0; i < components.length; i++) {
+      const term = components[i];
+      const [cx, cy] = cur;
+      const signed = (radius * term.amplitude * entryGain) / totalAmplitude;
+      cur = [cx + signed * Math.cos(theta(term, evalTime)), cy - signed * Math.sin(theta(term, evalTime))];
+      items.push({cx, cy, r: Math.abs(signed), tip: cur, i});
+    }
+    return {items, tip: cur};
+  };
+  const {items: circleData, tip} = evalCircles(time);
+  const shutter = mode === 'epicycles' ? shutterSamples(frame, {shutterAngle: 190, samples: 4}) : [];
+  const circles = mode === 'epicycles' ? circleData.map(({cx, cy, r, tip: cTip, i}) => {
     const accent = [MATH_COLORS.gold, MATH_COLORS.magenta, MATH_COLORS.emerald][i % 3];
     return (
       <g key={i} fill="none" stroke={accent}>
-        <circle cx={cx} cy={cy} r={Math.abs(signed)} fill={accent} fillOpacity={i === 0 ? 0.07 : 0.04} opacity={0.72} strokeWidth={i === 0 ? 2.1 : 1.7} />
-        <path d={pathFor([[cx, cy], tip])} strokeWidth={3.1} strokeLinecap="round" />
-        <circle cx={tip[0]} cy={tip[1]} r={i === components.length - 1 ? 5.2 : 3.8} fill={accent} />
+        <circle cx={cx} cy={cy} r={r} fill={accent} fillOpacity={i === 0 ? 0.07 : 0.04} opacity={0.72} strokeWidth={i === 0 ? 2.1 : 1.7} />
+        <path d={pathFor([[cx, cy], cTip])} strokeWidth={3.1} strokeLinecap="round" />
+        <circle cx={cTip[0]} cy={cTip[1]} r={i === components.length - 1 ? 5.4 : 3.8} fill={accent} />
       </g>
     );
   }) : null;
   const baselineTicks = samples(13, plotLeft, plotRight).map((x) => `M${x} ${baseline - 4}v8`).join(' ');
+  const point = (x: number): Point =>
+    [plotLeft + (x + 1) / 2 * (plotRight - plotLeft), baseline - value(x) * activeWaveH];
+  const lo = 2 * clamp01((Math.min(...area) + 1) / 2) - 1;
+  const hi = 2 * clamp01((Math.max(...area) + 1) / 2) - 1;
+  const areaPath = pathFor(samples(113, lo, hi).map(point));
 
   return (
     <Plot {...plot}>
@@ -252,10 +307,72 @@ export const WaveDistribution: React.FC<WaveDistributionProps> = (props) => {
       {hi > lo && <path d={`${areaPath} L${point(hi)[0]} ${baseline} L${point(lo)[0]} ${baseline} Z`}
         fill={color} fillOpacity={0.23} />}
       {circles}
+      {mode === 'epicycles' && shutter.slice(0, -1).map((s, idx) => {
+        const st = evalCircles((s.frame - startFrame) / fps);
+        return (
+          <circle key={`sm-${idx}`} cx={st.tip[0]} cy={st.tip[1]} r={4.2} fill={MATH_COLORS.gold} opacity={s.weight * 0.65} />
+        );
+      })}
       {circles && <path d={pathFor([tip, point(-1)])} fill="none" stroke={MATH_COLORS.muted}
         strokeWidth={1.5} strokeDasharray="6 7" />}
       <path d={pathFor(samples(161, -1, 1).map(point))} fill="none" stroke={color} strokeWidth={4}
         strokeLinejoin="round" />
+    </Plot>
+  );
+};
+
+export const MorphingContourPlot: React.FC<MathPlotRect & {
+  from: readonly Vec2[];
+  to: readonly Vec2[];
+  startFrame: number;
+  endFrame: number;
+  tone?: MathTone;
+  trailTone?: MathTone;
+  arcRad?: number;
+  trails?: number;
+}> = ({
+  from,
+  to,
+  startFrame,
+  endFrame,
+  tone = 'cyan',
+  trailTone = 'magenta',
+  arcRad = 0.4,
+  trails = 4,
+  ...rect
+}) => {
+  const {frame, fps} = useFilm();
+  const plot = usePlot(rect);
+  const {w, h} = plot;
+  const color = MATH_COLORS[tone];
+  const ghostColor = MATH_COLORS[trailTone];
+  const scale = Math.min(w, h) * 0.42;
+  const toScreen = (ring: readonly Vec2[]): Vec2[] => ring.map(([rx, ry]) => [w / 2 + rx * scale, h / 2 - ry * scale] as const);
+  const evalRing = (f: number) => {
+    const raw = seg(f, startFrame, endFrame);
+    const sp = f < startFrame ? 0 : clamp01(springStep(((f - startFrame) / fps) * 1.15, SPRING.snappy));
+    const mix = clamp01(0.74 * smooth(raw) + 0.26 * sp);
+    return toScreen(morphRing(from, to, mix, {count: 84, arcRad}));
+  };
+  const chain = followChain(frame, evalRing, Math.max(1, trails), 2.1);
+
+  return (
+    <Plot {...plot}>
+      {chain
+        .slice()
+        .reverse()
+        .map(({value, index, alpha}) => (
+          <path
+            key={index}
+            d={ringToSvgPath(value, true)}
+            fill={index === 0 ? color : 'none'}
+            fillOpacity={index === 0 ? 0.16 : 0}
+            stroke={index === 0 ? color : ghostColor}
+            strokeWidth={index === 0 ? 3.8 : 2.0}
+            strokeLinejoin="round"
+            opacity={index === 0 ? 1 : alpha * 0.52}
+          />
+        ))}
     </Plot>
   );
 };

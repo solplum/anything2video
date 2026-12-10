@@ -7,6 +7,7 @@ export {aspectFromDimensions, getAspectSpec, getLayoutSpec, type AspectSpec} fro
 export * from './rand';
 export * from './time';
 export * from './motion';
+export * from './motionPrimitives';
 export * from './camera';
 export * from './strokes';
 export * from './text';

@@ -3,6 +3,8 @@ import {
   EASE,
   FONT_SANS,
   breathe,
+  cameraCssTransform,
+  cameraPath,
   clamp01,
   defineFilm,
   drift,
@@ -12,6 +14,7 @@ import {
   springTo,
   useFilm,
   type BuildManifestContext,
+  type CameraPathKey,
   type ScriptJson,
   type Timeline,
 } from '../../core';
@@ -1056,7 +1059,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
               second={
                 <div style={{position: 'absolute', inset: 0}}>
                   {stageBgBackdrop('#4c1d95', '#ec4899', colors.ink)}
-                  <SpeedlineBurst x={720} y={840} strength={0.9} startFrame={plan.b4.from + 4} toFrame={plan.b4.to} />
+                  <SpeedlineBurst x={720} y={840} strength={0.9} startFrame={plan.b4.from + 4} toFrame={plan.b4.to} impactFrames={[plan.b4.from + 4, plan.mNoOne - 12]} />
                   {renderPortraitPayoffMatrix(true)}
                   {frame >= plan.mBothTalk && (
                     <MangaBanner text="双双开口 3年 · 独改必变 5年" x={lay.b4Lock.x} y={lay.b4Lock.y} width={lay.b4Lock.width!} size={lay.b4Lock.size} accent startFrame={plan.mBothTalk} />
@@ -1388,7 +1391,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
             second={
               <div style={{position: 'absolute', inset: 0}}>
                 {stageBgBackdrop('#4c1d95', '#ec4899', colors.ink)}
-                <SpeedlineBurst x={1255} y={585} strength={0.92} startFrame={plan.b4.from + 4} toFrame={plan.b4.to} />
+                <SpeedlineBurst x={1255} y={585} strength={0.92} startFrame={plan.b4.from + 4} toFrame={plan.b4.to} impactFrames={[plan.b4.from + 4, plan.mNoOne - 12]} />
 
                 {renderPayoffMatrix(true)}
 
@@ -1484,9 +1487,31 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
 };
 
 const JojoDemoScene: React.FC = () => {
-  const {time, width, height} = useFilm();
+  const {frame, fps, time, width, height} = useFilm();
   const plan = React.useMemo(() => buildPlan(time), [time]);
   const portrait = height > width;
+  const cx0 = width / 2;
+  const cy0 = height / 2;
+  const camKeys = React.useMemo<CameraPathKey[]>(() => {
+    const raw: CameraPathKey[] = [
+      {frame: 1, cx: cx0, cy: cy0, zoom: 1.0, rot: 0, hold: true},
+      {frame: plan.mSplit - 6, cx: cx0, cy: cy0, zoom: 1.025, rot: -0.35},
+      {frame: plan.b2.from + 12, cx: cx0, cy: cy0, zoom: 1.0, rot: 0, hold: true, settle: 0.02},
+      {frame: plan.mWalkFree - 4, cx: cx0 + 18, cy: cy0 - (portrait ? 0 : 10), zoom: portrait ? 1.015 : 1.04, rot: 0.45, hold: true, settle: 0.025},
+      {frame: plan.b3.from + 14, cx: cx0, cy: cy0, zoom: 1.01, rot: 0},
+      {frame: plan.mThree - 6, cx: cx0 - 16, cy: cy0 - 10, zoom: 1.045, rot: -0.45, hold: true, settle: 0.025},
+      {frame: plan.b4.from + 14, cx: cx0, cy: cy0, zoom: 1.01, rot: 0},
+      {frame: plan.freezeStart, cx: cx0, cy: cy0 - (portrait ? 0 : 8), zoom: portrait ? 1.0 : 1.04, rot: portrait ? 0 : -0.4, hold: true, settle: portrait ? 0 : 0.02},
+      {frame: plan.freezeEnd + 8, cx: cx0, cy: cy0, zoom: 1.0, rot: 0, hold: true},
+      {frame: plan.mNextTime - 10, cx: cx0, cy: cy0 - 12, zoom: 1.035, rot: 0.3, hold: true, settle: 0.02},
+      {frame: time.totalFrames, cx: cx0, cy: cy0, zoom: 1.0, rot: 0, hold: true},
+    ];
+    // Deduplicate coincident timestamps (preferring later cue) so arbitrary retimed timelines never fail cameraPath().
+    const byFrame = new Map<number, CameraPathKey>();
+    for (const k of raw) byFrame.set(k.frame, k);
+    return [...byFrame.values()].sort((a, b) => a.frame - b.frame);
+  }, [cx0, cy0, plan, portrait, time.totalFrames]);
+  const cam = cameraPath(frame, camKeys, fps);
 
   const paletteCuts = React.useMemo(
     () => [
@@ -1502,11 +1527,21 @@ const JojoDemoScene: React.FC = () => {
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
-      <ColorInvertFreeze startFrame={plan.freezeStart} endFrame={plan.freezeEnd} zoom={1.14} focus={[0.66, 0.62]}>
-        <MangaPageStage paletteCuts={paletteCuts}>
-          <JojoStageContent plan={plan} portrait={portrait} />
-        </MangaPageStage>
-      </ColorInvertFreeze>
+      <div
+        style={{
+          position: 'absolute',
+          width,
+          height,
+          transformOrigin: '0 0',
+          transform: cameraCssTransform(cam, width, height),
+        }}
+      >
+        <ColorInvertFreeze startFrame={plan.freezeStart} endFrame={plan.freezeEnd} zoom={portrait ? 1.05 : 1.12} focus={[0.5, 0.52]}>
+          <MangaPageStage paletteCuts={paletteCuts}>
+            <JojoStageContent plan={plan} portrait={portrait} />
+          </MangaPageStage>
+        </ColorInvertFreeze>
+      </div>
 
       <JojoSubtitles
         highlights={[

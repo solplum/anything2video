@@ -1,6 +1,18 @@
 import React from 'react';
 import {Freeze} from 'remotion';
-import {breathe, clamp01, EASE, mulberry32, seg, SPRING, springTo, useFilm, type ManifestBuilder} from '../../core';
+import {
+  anticipateOvershoot,
+  clamp01,
+  hitstopWarp,
+  mulberry32,
+  seg,
+  shutterSamples,
+  SPRING,
+  springTo,
+  steppedImpactFrame,
+  useFilm,
+  type ManifestBuilder,
+} from '../../core';
 import {MangaFrame, useMangaFrame, useMangaPalette} from './stage';
 
 type MangaSound = 'speed_whoosh' | 'manga_slam' | 'freeze_sting' | 'menacing_rumble';
@@ -26,24 +38,98 @@ export const DiagonalPanelTear: React.FC<{
   const w = width ?? screenWidth;
   const h = height ?? safeBottom;
   const slope = Math.min(w * 0.32, h * 0.52);
-  const raw = seg(frame, startFrame, endFrame);
-  const p = 0.72 * raw + 0.28 * EASE.standard(raw);
+  const span = endFrame - startFrame;
+  const useHitstop = span >= 12;
+  const warp = useHitstop ? hitstopWarp(frame, [{at: startFrame + Math.round(span * 0.62), holdFrames: 2}]) : null;
+  const effFrame = warp ? warp.warpedFrame : frame;
+
+  const evalProgress = (f: number) =>
+    anticipateOvershoot(f, startFrame, useHitstop ? endFrame - 2 : endFrame, {
+      pullback: 0.06,
+      anticipateRatio: 0.2,
+      springCfg: SPRING.stamp,
+    });
+
+  const p = evalProgress(effFrame);
+  const clampP = clamp01(p);
   const upper = -42 + p * (w + slope + 84);
   const lower = upper - slope;
-  const enterShift = p < 1 ? (1 - p) * 28 : 0;
+  const enterShift = clampP < 1 ? (1 - clampP) * 34 : 0;
+  const recoilJitter = warp?.inHitstop ? (warp.hitAge % 2 === 0 ? 7 : -7) : 0;
+  const prevP = evalProgress(effFrame - 1);
+  const speed = Math.abs(p - prevP) * (w + slope);
+  const bladeSmears =
+    p > 0 && p < 1 && speed > 14 ? shutterSamples(effFrame, {shutterAngle: 210, samples: 5}) : [];
 
   return (
-    <div style={{position: 'absolute', left: x, top: y, width: w, height: h, overflow: 'hidden'}}>
-      {p < 1 && <div style={{position: 'absolute', inset: 0,
-        clipPath: `polygon(${upper}px 0, 100% 0, 100% 100%, ${lower}px 100%)`}}>{first}</div>}
-      {p > 0 && <div style={{position: 'absolute', inset: 0,
-        transform: enterShift > 0.1 ? `translateX(${-enterShift.toFixed(1)}px)` : undefined,
-        clipPath: `polygon(0 0, ${upper}px 0, ${lower}px 100%, 0 100%)`}}>{second}</div>}
+    <div
+      style={{
+        position: 'absolute',
+        left: x,
+        top: y,
+        width: w,
+        height: h,
+        overflow: 'hidden',
+        transform: recoilJitter ? `translate(${recoilJitter}px, ${(-recoilJitter * 0.45).toFixed(1)}px)` : undefined,
+      }}
+    >
+      {p < 1 && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            clipPath: `polygon(${upper.toFixed(1)}px 0, 200% 0, 200% 100%, ${lower.toFixed(1)}px 100%)`,
+          }}
+        >
+          {first}
+        </div>
+      )}
+      {p > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            clipPath: `polygon(-100% 0, ${upper.toFixed(1)}px 0, ${lower.toFixed(1)}px 100%, -100% 100%)`,
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              transform: enterShift > 0.1 ? `translateX(${-enterShift.toFixed(1)}px)` : undefined,
+              width: w + 48,
+            }}
+          >
+            {second}
+          </div>
+        </div>
+      )}
+      {frame >= startFrame && p <= 0.04 && (
+        <svg width={w} height={h} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+          <path d={`M24 0 L8 ${h}`} stroke={colors.accent} strokeWidth={7} strokeDasharray="34 14" opacity={0.9} />
+        </svg>
+      )}
+      {bladeSmears.slice(0, -1).map((s, idx) => {
+        const sp = evalProgress(s.frame);
+        const su = -42 + sp * (w + slope + 84);
+        const sl = su - slope;
+        return (
+          <svg
+            key={idx}
+            width={w}
+            height={h}
+            aria-hidden="true"
+            style={{position: 'absolute', inset: 0, pointerEvents: 'none', opacity: s.weight * 0.68}}
+          >
+            <path d={`M${su.toFixed(1)} 0L${sl.toFixed(1)} ${h}`} stroke={colors.counter} strokeWidth={22} fill="none" />
+          </svg>
+        );
+      })}
       {p > 0 && p < 1 && (
         <svg width={w} height={h} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
-          <path d={`M${upper} 0L${lower} ${h}`} stroke={colors.ink} strokeWidth={18} fill="none" />
-          <path d={`M${upper - 5} 0L${lower - 5} ${h}`} stroke={colors.accent} strokeWidth={6} fill="none" />
-          <path d={`M${upper - 10} 0L${lower - 10} ${h}`} stroke={colors.light} strokeWidth={2.5} fill="none" />
+          <path d={`M${upper.toFixed(1)} 0L${lower.toFixed(1)} ${h}`} stroke={colors.ink} strokeWidth={20} fill="none" />
+          <path d={`M${(upper - 5).toFixed(1)} 0L${(lower - 5).toFixed(1)} ${h}`} stroke={colors.accent} strokeWidth={7} fill="none" />
+          <path d={`M${(upper - 10).toFixed(1)} 0L${(lower - 10).toFixed(1)} ${h}`} stroke={colors.light} strokeWidth={2.5} fill="none" />
         </svg>
       )}
     </div>
@@ -66,16 +152,28 @@ export const SpeedlineBurst: React.FC<{
   strength?: number;
   startFrame?: number;
   toFrame?: number;
-}> = ({x, y, strength = 1, startFrame = 1, toFrame = Infinity}) => {
-  const frame = useMangaFrame();
+  impactFrames?: readonly number[];
+}> = ({x, y, strength = 1, startFrame = 1, toFrame = Infinity, impactFrames}) => {
+  const rawFrame = useMangaFrame();
   const {width, safeBottom} = useFilm();
   const colors = useMangaPalette();
-  if (frame < startFrame || frame > toFrame) return null;
+  if (rawFrame < startFrame || rawFrame > toFrame) return null;
+
+  const impacts = impactFrames ?? [startFrame];
+  let frame = rawFrame;
+  let burstGlow = 0;
+  for (const imp of impacts) {
+    if (rawFrame >= imp && rawFrame <= imp + 12) {
+      frame = steppedImpactFrame(rawFrame, imp, {burstFrames: 12, burstFps: 12});
+      burstGlow = Math.max(burstGlow, 1 - clamp01((rawFrame - imp) / 12));
+    }
+  }
+
   const cx = x ?? width / 2;
   const cy = y ?? safeBottom * 0.47;
   const radial = Math.min(width, safeBottom);
   const far = Math.hypot(width, safeBottom) + 12;
-  const pulse = 0.78 + 0.22 * Math.cos((frame - startFrame) * 0.42);
+  const pulse = 0.78 + 0.22 * Math.cos((frame - startFrame) * 0.42) - 0.12 * burstGlow;
   const shimmerRot = Math.sin((frame - startFrame) * 0.31) * 1.4;
 
   return (
@@ -84,13 +182,24 @@ export const SpeedlineBurst: React.FC<{
       {rays.map(({angle, depth, base, light}, i) => {
         const rayBreath = 1 + 0.24 * Math.sin(frame * 0.62 + i * 0.85);
         const inner = radial * depth * pulse * rayBreath;
-        const flare = base * (1 + 0.22 * Math.cos(frame * 0.5 + i));
+        const flare = base * (1 + 0.22 * Math.cos(frame * 0.5 + i)) * (1 + 0.4 * burstGlow);
         return (
           <path key={i} d={`M${inner.toFixed(1)} 0L${far} ${(-(flare * 2.1)).toFixed(1)}V${flare.toFixed(1)}Z`}
             transform={`translate(${cx} ${cy}) rotate(${(angle * 180 / Math.PI + shimmerRot).toFixed(2)})`}
             fill={light ? colors.light : colors.ink} opacity={light ? 0.76 : 0.92} />
         );
       })}
+      {burstGlow > 0.05 && (
+        <circle
+          cx={cx}
+          cy={cy}
+          r={110 + (1 - burstGlow) * radial * 0.55}
+          fill="none"
+          stroke={colors.accent}
+          strokeWidth={9 * burstGlow}
+          opacity={burstGlow * 0.8}
+        />
+      )}
     </svg>
   );
 };
@@ -103,17 +212,25 @@ export const ColorInvertFreeze: React.FC<{
   children: React.ReactNode;
 }> = ({startFrame, endFrame, focus = [0.5, 0.45], zoom = 1.16, children}) => {
   const frame = useMangaFrame();
+  const {width, safeBottom} = useFilm();
+  const colors = useMangaPalette();
+  const preAnt = frame >= startFrame - 2 && frame < startFrame;
+  const flashOn = frame >= startFrame && frame < startFrame + 2;
   const frozen = frame >= startFrame && frame <= endFrame;
   const age = frame - startFrame;
   const resumeAge = frame - endFrame;
-  const snapZoom = frozen
-    ? springTo(frame, startFrame, 1.02, zoom, SPRING.snappy)
-    : resumeAge > 0 && resumeAge < 12
-      ? springTo(frame, endFrame, zoom, 1.0, SPRING.snappy)
-      : 1;
+  const snapZoom = preAnt
+    ? 0.97
+    : frozen
+      ? springTo(frame, startFrame, 1.02, zoom, SPRING.snappy)
+      : resumeAge > 0 && resumeAge < 12
+        ? springTo(frame, endFrame, zoom, 1.0, SPRING.snappy)
+        : 1;
   const shakeAmp = frozen ? (1 - clamp01(age / 7)) ** 2 : 0;
-  const jx = shakeAmp * 16 * Math.cos(age * 2.7);
-  const jy = shakeAmp * 11 * Math.sin(age * 3.1);
+  const jx = shakeAmp * 18 * Math.cos(age * 2.7);
+  const jy = shakeAmp * 12 * Math.sin(age * 3.1);
+  const echoDecay = frozen ? Math.max(0, 1 - clamp01(age / 9)) : 0;
+
   return (
     <div style={{
       position: 'absolute', inset: 0, overflow: 'hidden',
@@ -130,6 +247,32 @@ export const ColorInvertFreeze: React.FC<{
           <Freeze frame={startFrame - 1} active={frozen}>{children}</Freeze>
         </MangaFrame.Provider>
       </div>
+      {frozen && echoDecay > 0.06 && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            transformOrigin: `${focus[0] * 100}% ${focus[1] * 100}%`,
+            transform: `translate(${(jx + 16 * echoDecay).toFixed(1)}px, ${(jy - 10 * echoDecay).toFixed(1)}px) scale(${(snapZoom * 1.015).toFixed(4)})`,
+            opacity: 0.42 * echoDecay,
+            mixBlendMode: 'screen',
+            filter: 'hue-rotate(140deg) saturate(1.8)',
+            pointerEvents: 'none',
+          }}
+        >
+          <MangaFrame.Provider value={startFrame}>
+            <Freeze frame={startFrame - 1} active>{children}</Freeze>
+          </MangaFrame.Provider>
+        </div>
+      )}
+      {flashOn && (
+        <svg viewBox={`0 0 ${width} ${safeBottom}`} aria-hidden="true" style={{position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none'}}>
+          <polygon points={`0,0 ${width * 0.62},0 ${width * 0.38},${safeBottom} 0,${safeBottom}`} fill={colors.ink} opacity={0.85} />
+          <polygon points={`${width * 0.62},0 ${width},0 ${width},${safeBottom} ${width * 0.38},${safeBottom}`} fill={colors.accent} opacity={0.8} />
+          <polygon points={`${width * 0.54},0 ${width * 0.64},0 ${width * 0.42},${safeBottom} ${width * 0.32},${safeBottom}`} fill={colors.light} />
+        </svg>
+      )}
       {frozen && (
         <div aria-hidden="true" style={{
           position: 'absolute', inset: 0, pointerEvents: 'none',

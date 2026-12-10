@@ -1,0 +1,386 @@
+import {
+  EASE,
+  SPRING,
+  springStep,
+  type EaseFn,
+  type SecondOrderConfig,
+} from './motion';
+import {clamp01, easeInCubic, seg, stepFrame} from './time';
+
+export type Vec2 = readonly [number, number];
+
+/**
+ * Resample a closed 2D polygon ring to `count` evenly spaced vertices by perimeter arc length.
+ */
+export function resampleClosedRing(points: readonly Vec2[], count: number): Vec2[] {
+  if (!Number.isInteger(count) || count < 3) {
+    throw new Error(`resampleClosedRing requires integer count >= 3, got ${count}`);
+  }
+  if (points.length === 0) {
+    throw new Error('resampleClosedRing requires at least 1 point');
+  }
+  for (let i = 0; i < points.length; i++) {
+    const [x, y] = points[i];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new Error(`resampleClosedRing encountered non-finite vertex at index ${i}`);
+    }
+  }
+  if (points.length === 1) {
+    return Array.from({length: count}, () => [points[0][0], points[0][1]] as const);
+  }
+
+  const n = points.length;
+  const cumulative = new Array<number>(n + 1);
+  cumulative[0] = 0;
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % n];
+    const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!Number.isFinite(segLen)) {
+      throw new Error(`resampleClosedRing edge ${i} length overflowed`);
+    }
+    total += segLen;
+    if (!Number.isFinite(total)) {
+      throw new Error('resampleClosedRing perimeter overflowed');
+    }
+    cumulative[i + 1] = total;
+  }
+
+  if (total <= 1e-9) {
+    const [ax, ay] = points[0];
+    return Array.from({length: count}, () => [ax, ay] as const);
+  }
+
+  const out: Vec2[] = new Array(count);
+  let edgeIdx = 0;
+  for (let k = 0; k < count; k++) {
+    const target = (k / count) * total;
+    while (edgeIdx < n - 1 && cumulative[edgeIdx + 1] < target) {
+      edgeIdx++;
+    }
+    const d0 = cumulative[edgeIdx];
+    const d1 = cumulative[edgeIdx + 1];
+    const span = d1 - d0;
+    const a = points[edgeIdx];
+    const b = points[(edgeIdx + 1) % n];
+    const u = span > 1e-9 ? clamp01((target - d0) / span) : 0;
+    out[k] = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  }
+  return out;
+}
+
+/**
+ * Normalize polygon winding using shoelace signed area so morph pairs never invert or twist.
+ */
+export function normalizeRingWinding(ring: readonly Vec2[], clockwise = true): Vec2[] {
+  if (ring.length < 3) return ring.map(([x, y]) => [x, y] as const);
+  let area2 = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, y0] = ring[i];
+    const [x1, y1] = ring[(i + 1) % ring.length];
+    area2 += x0 * y1 - x1 * y0;
+  }
+  const isClockwise = area2 >= 0;
+  const copy = ring.map(([x, y]) => [x, y] as const);
+  return isClockwise === clockwise ? copy : copy.reverse();
+}
+
+/**
+ * Cyclically rotate `to` to minimize sum-of-squared vertex distances against `from`.
+ */
+export function alignRingRotation(from: readonly Vec2[], to: readonly Vec2[]): Vec2[] {
+  if (from.length !== to.length) {
+    throw new Error(`alignRingRotation requires equal lengths, got ${from.length} vs ${to.length}`);
+  }
+  const n = from.length;
+  if (n === 0) return [];
+  let bestShift = 0;
+  let bestCost = Infinity;
+  for (let shift = 0; shift < n; shift++) {
+    let cost = 0;
+    for (let i = 0; i < n; i++) {
+      const a = from[i];
+      const b = to[(i + shift) % n];
+      const dx = a[0] - b[0];
+      const dy = a[1] - b[1];
+      cost += dx * dx + dy * dy;
+    }
+    if (cost < bestCost) {
+      bestCost = cost;
+      bestShift = shift;
+    }
+  }
+  return Array.from({length: n}, (_, i) => to[(i + bestShift) % n]);
+}
+
+/**
+ * Circular arc interpolation from `from` to `to` sweeping `arcRad` radians (Manim path_arc).
+ */
+export function pathArcPoint(from: Vec2, to: Vec2, t: number, arcRad: number): Vec2 {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  if (Math.abs(arcRad) < 1e-4 || (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6)) {
+    return [from[0] + dx * t, from[1] + dy * t];
+  }
+  const half = arcRad * 0.5;
+  const sinHalf = Math.sin(half);
+  const cosHalf = Math.cos(half);
+  if (Math.abs(sinHalf) < 1e-6) {
+    return [from[0] + dx * t, from[1] + dy * t];
+  }
+  const mx = (from[0] + to[0]) * 0.5;
+  const my = (from[1] + to[1]) * 0.5;
+  const cotHalf = cosHalf / sinHalf;
+  const cx = mx - dy * 0.5 * cotHalf;
+  const cy = my + dx * 0.5 * cotHalf;
+  const vx = from[0] - cx;
+  const vy = from[1] - cy;
+  const theta = arcRad * t;
+  const cosT = Math.cos(theta);
+  const sinT = Math.sin(theta);
+  return [cx + vx * cosT - vy * sinT, cy + vx * sinT + vy * cosT];
+}
+
+/**
+ * Morph between two closed polygon rings with arc-length resampling, winding normalization,
+ * minimum-distance rotation alignment, and optional circular arc trajectory.
+ */
+export function morphRing(
+  from: readonly Vec2[],
+  to: readonly Vec2[],
+  t: number,
+  opts: {count?: number; arcRad?: number; clampT?: boolean} = {},
+): Vec2[] {
+  const {count = 72, arcRad = 0, clampT = true} = opts;
+  const p = clampT ? clamp01(t) : t;
+  const ringA = normalizeRingWinding(resampleClosedRing(from, count), true);
+  const ringB = alignRingRotation(ringA, normalizeRingWinding(resampleClosedRing(to, count), true));
+  if (Math.abs(arcRad) < 1e-4) {
+    return ringA.map((a, i) => [a[0] + (ringB[i][0] - a[0]) * p, a[1] + (ringB[i][1] - a[1]) * p] as const);
+  }
+  return ringA.map((a, i) => pathArcPoint(a, ringB[i], p, arcRad));
+}
+
+export function ringToSvgPath(ring: readonly Vec2[], closed = true): string {
+  if (ring.length === 0) return '';
+  const body = ring.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`).join(' ');
+  return closed ? `${body} Z` : body;
+}
+
+/**
+ * Staggered cascade fitting `count` items inside `[startFrame, startFrame + totalDuration]`.
+ */
+export function laggedWave(
+  frame: number,
+  startFrame: number,
+  index: number,
+  count: number,
+  totalDuration: number,
+  lagRatio = 0.25,
+  ease: EaseFn = EASE.emphasizedDecel,
+): number {
+  if (!Number.isInteger(count) || count < 1) {
+    throw new Error(`laggedWave requires integer count >= 1, got ${count}`);
+  }
+  if (!Number.isFinite(totalDuration) || totalDuration <= 0) {
+    throw new Error(`laggedWave requires positive totalDuration, got ${totalDuration}`);
+  }
+  if (!Number.isFinite(lagRatio) || lagRatio < 0) {
+    throw new Error(`laggedWave requires non-negative lagRatio, got ${lagRatio}`);
+  }
+  const idx = Math.max(0, Math.min(count - 1, index));
+  const denom = 1 + lagRatio * Math.max(0, count - 1);
+  const subDur = totalDuration / denom;
+  const itemStart = startFrame + idx * lagRatio * subDur;
+  return ease(seg(frame, itemStart, itemStart + subDur));
+}
+
+export function rushInto(t: number): number {
+  const x = clamp01(t);
+  if (x === 0 || x === 1) return x;
+  return 1 - Math.cos((x * Math.PI) / 2);
+}
+
+export function rushFrom(t: number): number {
+  const x = clamp01(t);
+  if (x === 0 || x === 1) return x;
+  return Math.sin((x * Math.PI) / 2);
+}
+
+export function smoothBump(t: number): number {
+  const x = clamp01(t);
+  const s = Math.sin(Math.PI * x);
+  return s * s;
+}
+
+/**
+ * Finite central-difference derivative of `springStep` in units/sec.
+ */
+export function springVelocity(sec: number, cfg: SecondOrderConfig): number {
+  if (sec <= 0) return 0;
+  const dt = 1e-3;
+  const s0 = Math.max(0, sec - dt);
+  const s1 = sec + dt;
+  return (springStep(s1, cfg) - springStep(s0, cfg)) / (s1 - s0);
+}
+
+/**
+ * Anticipation pullback to `-pullback` followed by second-order spring launch to `1`.
+ */
+export function anticipateOvershoot(
+  frame: number,
+  startFrame: number,
+  endFrame: number,
+  opts: {pullback?: number; anticipateRatio?: number; springCfg?: SecondOrderConfig; fps?: number} = {},
+): number {
+  const {pullback = 0.16, anticipateRatio = 0.24, springCfg = SPRING.bouncy, fps = 30} = opts;
+  if (endFrame <= startFrame) return frame >= startFrame ? 1 : 0;
+  if (frame <= startFrame) return 0;
+  const ratio = clamp01(anticipateRatio);
+  const releaseFrame = startFrame + (endFrame - startFrame) * ratio;
+  if (frame < releaseFrame && ratio > 0) {
+    return -pullback * easeInCubic(seg(frame, startFrame, releaseFrame));
+  }
+  const launchSpanSec = Math.max(0.15, (endFrame - releaseFrame) / fps);
+  const sec = ((frame - releaseFrame) / fps) * (0.78 / launchSpanSec);
+  return -pullback + (1 + pullback) * springStep(sec, springCfg);
+}
+
+/**
+ * Area-preserving (`sx * sy === 1`) velocity-aligned stretch & squash deformation.
+ */
+export function velocityStretch(
+  vx: number,
+  vy: number,
+  opts: {gain?: number; maxStretch?: number; threshold?: number} = {},
+): {angleDeg: number; sx: number; sy: number; speed: number} {
+  const {gain = 0.014, maxStretch = 1.48, threshold = 2.0} = opts;
+  const speed = Math.hypot(vx, vy);
+  if (!Number.isFinite(speed) || speed <= threshold) {
+    return {angleDeg: 0, sx: 1, sy: 1, speed: Number.isFinite(speed) ? speed : 0};
+  }
+  const excess = speed - threshold;
+  const sx = 1 + (maxStretch - 1) * (1 - Math.exp(-excess * gain));
+  const sy = 1 / sx;
+  const angleDeg = (Math.atan2(vy, vx) * 180) / Math.PI;
+  return {angleDeg, sx, sy, speed};
+}
+
+/**
+ * Deterministic multi-tap trailing follow-through chain evaluated purely at past frame offsets.
+ */
+export function followChain<T>(
+  frame: number,
+  evalAt: (f: number) => T,
+  links: number,
+  lagFrames = 1.6,
+): ReadonlyArray<{value: T; index: number; alpha: number}> {
+  if (!Number.isInteger(links) || links < 1) {
+    throw new Error(`followChain requires integer links >= 1, got ${links}`);
+  }
+  const decay = 0.58;
+  return Array.from({length: links}, (_, index) => ({
+    value: evalAt(frame - index * lagFrames),
+    index,
+    alpha: index === 0 ? 1 : Math.pow(decay, index),
+  }));
+}
+
+/**
+ * Shutter-angle temporal sub-frame sample schedule ending at `frame`.
+ */
+export function shutterSamples(
+  frame: number,
+  opts: {shutterAngle?: number; samples?: number} = {},
+): ReadonlyArray<{frame: number; weight: number}> {
+  const {shutterAngle = 180, samples = 5} = opts;
+  if (!Number.isInteger(samples) || samples < 1) {
+    throw new Error(`shutterSamples requires integer samples >= 1, got ${samples}`);
+  }
+  if (samples === 1 || shutterAngle <= 0) {
+    return [{frame, weight: 1}];
+  }
+  const spanFrames = clamp01(shutterAngle / 360);
+  const rawWeights = Array.from({length: samples}, (_, i) => {
+    const frac = i / (samples - 1);
+    return 0.25 + 0.75 * frac * frac;
+  });
+  const totalW = rawWeights.reduce((acc, w) => acc + w, 0);
+  return rawWeights.map((w, i) => {
+    const frac = i / (samples - 1);
+    return {
+      frame: frame - (1 - frac) * spanFrames,
+      weight: w / totalW,
+    };
+  });
+}
+
+export interface HitstopSpec {
+  at: number;
+  holdFrames: number;
+}
+
+/**
+ * Piecewise-monotonic time remap that freezes motion during disjoint `[at, at + holdFrames)` windows.
+ */
+export function hitstopWarp(
+  frame: number,
+  hits: readonly HitstopSpec[],
+): {warpedFrame: number; inHitstop: boolean; hitAge: number; hitProgress: number; activeIndex: number} {
+  const sorted = [...hits]
+    .filter((h) => h.holdFrames > 0)
+    .sort((a, b) => a.at - b.at);
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i].at < sorted[i - 1].at + sorted[i - 1].holdFrames) {
+      throw new Error(
+        `hitstopWarp requires disjoint windows: [${sorted[i - 1].at}, ${sorted[i - 1].at + sorted[i - 1].holdFrames}) overlaps ${sorted[i].at}`,
+      );
+    }
+  }
+  let consumedHold = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const hit = sorted[i];
+    if (frame < hit.at) {
+      return {
+        warpedFrame: frame - consumedHold,
+        inHitstop: false,
+        hitAge: 0,
+        hitProgress: 0,
+        activeIndex: -1,
+      };
+    }
+    const holdEnd = hit.at + hit.holdFrames;
+    if (frame < holdEnd) {
+      const hitAge = frame - hit.at;
+      return {
+        warpedFrame: hit.at - consumedHold,
+        inHitstop: true,
+        hitAge,
+        hitProgress: clamp01(hitAge / hit.holdFrames),
+        activeIndex: i,
+      };
+    }
+    consumedHold += hit.holdFrames;
+  }
+  return {
+    warpedFrame: frame - consumedHold,
+    inHitstop: false,
+    hitAge: 0,
+    hitProgress: 0,
+    activeIndex: -1,
+  };
+}
+
+/**
+ * Steps frame cadence down to `burstFps` inside `[impactFrame, impactFrame + burstFrames]`.
+ */
+export function steppedImpactFrame(
+  frame: number,
+  impactFrame: number,
+  opts: {burstFrames?: number; burstFps?: number; fps?: number} = {},
+): number {
+  const {burstFrames = 14, burstFps = 12, fps = 30} = opts;
+  if (frame < impactFrame || frame > impactFrame + burstFrames) return frame;
+  return impactFrame + stepFrame(frame - impactFrame, burstFps, fps);
+}

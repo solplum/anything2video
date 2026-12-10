@@ -180,3 +180,63 @@ test('followThrough steady state, stagger orders, tween, and blurFromVelocity wo
   const b = core.blurFromVelocity(12, 0, {shutter: 0.5, cap: 12, min: 6});
   assert.ok(b && b.stdX === 6 && b.stdY === 0 && b.angle === 0);
 });
+
+test('ring morphing, pathArcPoint, and laggedWave preserve endpoints and bounds', () => {
+  const sq = [[0, 0], [100, 0], [100, 100], [0, 100]];
+  const tri = [[50, 0], [100, 100], [0, 100]];
+  const r0 = core.morphRing(sq, tri, 0, {count: 36});
+  const r1 = core.morphRing(sq, tri, 1, {count: 36, arcRad: 0.6});
+  assert.equal(r0.length, 36);
+  assert.equal(r1.length, 36);
+  assert.ok(core.ringToSvgPath(r0, true).startsWith('M'));
+  assert.doesNotMatch(core.ringToSvgPath(core.resampleClosedRing([[5, 5], [5, 5]], 8)), /NaN/);
+
+  const arcMid = core.pathArcPoint([0, 0], [100, 0], 0.5, Math.PI / 2);
+  assert.ok(Math.abs(arcMid[0] - 50) < 1e-6 && Math.abs(arcMid[1]) > 10);
+  const arcEnd = core.pathArcPoint([0, 0], [100, 0], 1, Math.PI / 2);
+  assert.ok(Math.hypot(arcEnd[0] - 100, arcEnd[1]) < 1e-6);
+
+  assert.equal(core.rushInto(0), 0);
+  assert.equal(core.rushInto(1), 1);
+  assert.equal(core.rushFrom(0), 0);
+  assert.equal(core.rushFrom(1), 1);
+  assert.equal(core.smoothBump(0), 0);
+  assert.ok(Math.abs(core.smoothBump(0.5) - 1) < 1e-6);
+  assert.equal(core.laggedWave(10, 10, 0, 4, 20), 0);
+  assert.equal(core.laggedWave(30, 10, 3, 4, 20), 1);
+});
+
+test('anticipateOvershoot, velocityStretch, shutterSamples, hitstopWarp, and steppedImpactFrame behave deterministically', () => {
+  let minAnt = 0;
+  let maxAnt = 0;
+  for (let f = 10; f <= 34; f++) {
+    const v = core.anticipateOvershoot(f, 10, 26);
+    minAnt = Math.min(minAnt, v);
+    maxAnt = Math.max(maxAnt, v);
+  }
+  assert.ok(minAnt < -0.05 && maxAnt > 1.05, `range=[${minAnt}, ${maxAnt}]`);
+
+  const vs = core.velocityStretch(40, 30);
+  assert.ok(vs.sx > 1 && Math.abs(vs.sx * vs.sy - 1) < 1e-9);
+  assert.equal(core.velocityStretch(1, 0).sx, 1);
+
+  const chain = core.followChain(20, (f) => f * 2, 3, 2);
+  assert.deepEqual(chain.map((c) => c.value), [40, 36, 32]);
+  assert.ok(chain[0].alpha === 1 && chain[1].alpha > chain[2].alpha);
+
+  const samples = core.shutterSamples(50, {shutterAngle: 180, samples: 5});
+  assert.equal(samples.length, 5);
+  assert.ok(Math.abs(samples.reduce((s, x) => s + x.weight, 0) - 1) < 1e-9);
+  assert.equal(samples[4].frame, 50);
+
+  let prevW = -Infinity;
+  for (let f = 5; f <= 30; f++) {
+    const hw = core.hitstopWarp(f, [{at: 10, holdFrames: 3}, {at: 18, holdFrames: 2}]);
+    assert.ok(hw.warpedFrame >= prevW, `non-monotonic at f=${f}: ${prevW} -> ${hw.warpedFrame}`);
+    prevW = hw.warpedFrame;
+  }
+  assert.throws(() => core.hitstopWarp(12, [{at: 10, holdFrames: 4}, {at: 12, holdFrames: 4}]), /disjoint/);
+  assert.equal(core.steppedImpactFrame(20, 20, {burstFrames: 10, burstFps: 12}), 20);
+  assert.equal(core.steppedImpactFrame(21, 20, {burstFrames: 10, burstFps: 12}), 20);
+  assert.equal(core.steppedImpactFrame(35, 20, {burstFrames: 10, burstFps: 12}), 35);
+});
