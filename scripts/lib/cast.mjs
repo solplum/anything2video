@@ -183,6 +183,18 @@ export const CAST_PROFILES = {
     motionSignature: 'fbm1 胶片摇曳与百叶窗投影平移 + 12fps 胶片颗粒刮痕 + 硬切插卡与遮幅呼吸',
     rationale: '用强明暗对比与胶片蒙太奇承载悬疑推理、商业内幕、电影美学与人性博弈叙事。',
   },
+  'prism-sizzle': {
+    archetype: '棱镜展映商业宣传片：手风琴多格分屏、居中准星极性快切、Bento 信息网格与光学光圈扫光',
+    baseScore: 40,
+    strongSignals: ['宣传片', '发布片', '品牌片', '产品发布', '预告片', 'showreel', 'sizzle', 'promo', 'trailer', 'launch', '发布会', '品牌展映', '快剪', 'prism-sizzle'],
+    mediumSignals: ['新品', '高燃', '混剪', '开场', '亮点', '核心卖点', '重磅发布', '品牌升级'],
+    supportSignals: ['展示', '旗舰', '科技感', '节奏', '对比'],
+    antiSignals: ['小学数学', '除数', '赤壁', '古画', '清明上河图', '考研', '涡扇', 'api', 'react'],
+    aspectBonus: {'16:9': 4, '9:16': 4},
+    moodAffinity: ['upbeat', 'tech', 'epic'],
+    motionSignature: '8叶机械光圈开启 + 三栏手风琴分屏挤压 + Bento 动态网格重排与居中准星极性快切',
+    rationale: '兼具潮流 Showreel 的节奏攻击力、Bento 卖点密度与光学镜头质感，最适合品牌发布片、产品宣传片与预告片。',
+  },
   'war-chronicle': {
     archetype: '离线矢量历史兵推沙盘：分层晕渲疆域图、对数抛物线飞掠镜头与 Minard 兵力箭',
     baseScore: 41,

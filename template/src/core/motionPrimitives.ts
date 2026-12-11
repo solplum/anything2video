@@ -597,3 +597,231 @@ export function shockwaveRing(
   const strokeWidth = maxStroke + (minStroke - maxStroke) * progress;
   return {active: true, progress, radius, opacity, strokeWidth};
 }
+
+export interface LayoutRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r?: number;
+}
+
+/**
+ * Pure deterministic bounding-rect interpolation for Bento Grid expansion and live cell redistribution.
+ */
+export function bentoLayoutInterpolate(
+  fromRects: readonly LayoutRect[],
+  toRects: readonly LayoutRect[],
+  t: number,
+  ease: EaseFn = EASE.emphasizedDecel,
+): LayoutRect[] {
+  if (fromRects.length !== toRects.length) {
+    throw new Error(`bentoLayoutInterpolate requires equal lengths, got ${fromRects.length} vs ${toRects.length}`);
+  }
+  const p = ease(clamp01(t));
+  return fromRects.map((a, i) => {
+    const b = toRects[i];
+    const rA = a.r ?? 0;
+    const rB = b.r ?? 0;
+    return {
+      x: a.x + (b.x - a.x) * p,
+      y: a.y + (b.y - a.y) * p,
+      w: a.w + (b.w - a.w) * p,
+      h: a.h + (b.h - a.h) * p,
+      r: rA + (rB - rA) * p,
+    };
+  });
+}
+
+/**
+ * Pure odometer/KPI numeric roll with rapid acceleration and crisp settle.
+ */
+export function slotRollValue(target: number, progress: number, ease: EaseFn = EASE.emphasizedDecel): number {
+  if (!Number.isFinite(target)) {
+    throw new Error(`slotRollValue requires finite target, got ${target}`);
+  }
+  return target * ease(clamp01(progress));
+}
+
+/**
+ * Deterministic metallic/glass specular highlight sweep position and alpha envelope.
+ */
+export function specularSweepX(
+  frame: number,
+  startFrame: number,
+  duration: number,
+  spanWidth: number,
+): {x: number; alpha: number; active: boolean} {
+  if (!Number.isFinite(frame) || !Number.isFinite(startFrame) || !Number.isFinite(duration) || !Number.isFinite(spanWidth)) {
+    throw new Error(`Invalid specularSweepX params`);
+  }
+  if (duration <= 0) return {x: -spanWidth, alpha: 0, active: false};
+  if (frame < startFrame || frame > startFrame + duration) {
+    return {x: frame < startFrame ? -spanWidth * 0.4 : spanWidth * 1.4, alpha: 0, active: false};
+  }
+  const raw = seg(frame, startFrame, startFrame + duration);
+  const p = EASE.glide(raw);
+  const x = -spanWidth * 0.35 + spanWidth * 1.7 * p;
+  const alpha = clamp01(Math.sin(Math.PI * raw));
+  return {x, alpha, active: true};
+}
+
+/**
+ * Pure dynamic accordion split-screen viewport solver from non-negative pane weights.
+ */
+export function splitPaneRects(
+  weights: readonly number[],
+  bounds: LayoutRect,
+  gap = 16,
+  orientation: 'horizontal' | 'vertical' = 'horizontal',
+): LayoutRect[] {
+  if (weights.length === 0) return [];
+  if (!Number.isFinite(gap) || gap < 0) {
+    throw new Error(`splitPaneRects requires non-negative finite gap, got ${gap}`);
+  }
+  const totalWeight = weights.reduce((acc, w) => acc + Math.max(0, w), 0);
+  if (!Number.isFinite(totalWeight) || totalWeight <= 1e-6) {
+    throw new Error('splitPaneRects requires positive weight sum');
+  }
+  const n = weights.length;
+  const totalGap = gap * Math.max(0, n - 1);
+  const avail = (orientation === 'horizontal' ? bounds.w : bounds.h) - totalGap;
+  const out: LayoutRect[] = [];
+  let cursor = orientation === 'horizontal' ? bounds.x : bounds.y;
+  for (let i = 0; i < n; i++) {
+    const frac = Math.max(0, weights[i]) / totalWeight;
+    const span = Math.max(0, avail * frac);
+    if (orientation === 'horizontal') {
+      out.push({x: cursor, y: bounds.y, w: span, h: bounds.h, r: bounds.r});
+    } else {
+      out.push({x: bounds.x, y: cursor, w: bounds.w, h: span, r: bounds.r});
+    }
+    cursor += span + gap;
+  }
+  return out;
+}
+
+/**
+ * Pure deterministic R/G/B chromatic aberration vector offset tuples.
+ */
+export function chromaticShiftOffsets(
+  intensity: number,
+  angleDeg = 0,
+): {rx: number; ry: number; gx: number; gy: number; bx: number; by: number} {
+  if (!Number.isFinite(intensity) || !Number.isFinite(angleDeg)) {
+    throw new Error(`Invalid chromaticShiftOffsets params: intensity=${intensity}, angleDeg=${angleDeg}`);
+  }
+  const rad = (angleDeg * Math.PI) / 180;
+  const dx = Math.cos(rad) * intensity;
+  const dy = Math.sin(rad) * intensity;
+  return {
+    rx: dx,
+    ry: dy,
+    gx: 0,
+    gy: 0,
+    bx: -dx,
+    by: -dy,
+  };
+}
+
+export interface IrisBladeSpec {
+  index: number;
+  points: string;
+  pivotX: number;
+  pivotY: number;
+  angleDeg: number;
+}
+
+/**
+ * Pure deterministic N-blade mechanical camera aperture polygon geometry.
+ */
+export function irisBladeTransforms(
+  openProgress: number,
+  bladeCount: number,
+  cx: number,
+  cy: number,
+  radius: number,
+): IrisBladeSpec[] {
+  if (!Number.isInteger(bladeCount) || bladeCount < 3) {
+    throw new Error(`irisBladeTransforms requires integer bladeCount >= 3, got ${bladeCount}`);
+  }
+  if (!Number.isFinite(radius) || radius <= 0) {
+    throw new Error(`irisBladeTransforms requires positive finite radius, got ${radius}`);
+  }
+  const open = clamp01(openProgress);
+  const out: IrisBladeSpec[] = [];
+  const bladeSwingDeg = open * 52;
+  const stepAngle = (2 * Math.PI) / bladeCount;
+  const outerR = radius * 1.38;
+  const pivotR = radius * 1.02;
+
+  for (let i = 0; i < bladeCount; i++) {
+    const baseTheta = i * stepAngle;
+    const px = cx + Math.cos(baseTheta) * pivotR;
+    const py = cy + Math.sin(baseTheta) * pivotR;
+    const sweepRad = (bladeSwingDeg * Math.PI) / 180;
+    const t0 = baseTheta - 0.15 + sweepRad;
+    const t1 = baseTheta + stepAngle * 1.18 + sweepRad;
+    const innerR = radius * (0.04 + 0.92 * open);
+
+    const p1x = cx + Math.cos(baseTheta - 0.25) * outerR;
+    const p1y = cy + Math.sin(baseTheta - 0.25) * outerR;
+    const p2x = cx + Math.cos(baseTheta + stepAngle * 1.05) * outerR;
+    const p2y = cy + Math.sin(baseTheta + stepAngle * 1.05) * outerR;
+    const p3x = cx + Math.cos(t1) * innerR;
+    const p3y = cy + Math.sin(t1) * innerR;
+    const p4x = cx + Math.cos(t0) * Math.max(4, innerR * 0.65);
+    const p4y = cy + Math.sin(t0) * Math.max(4, innerR * 0.65);
+
+    out.push({
+      index: i,
+      points: `${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)} ${p3x.toFixed(1)},${p3y.toFixed(1)} ${p4x.toFixed(1)},${p4y.toFixed(1)}`,
+      pivotX: px,
+      pivotY: py,
+      angleDeg: (baseTheta * 180) / Math.PI + bladeSwingDeg,
+    });
+  }
+  return out;
+}
+
+export interface AnamorphicFlareSpec {
+  streakX: number;
+  streakY: number;
+  streakW: number;
+  streakH: number;
+  coreRadius: number;
+  alpha: number;
+  ghosts: ReadonlyArray<{x: number; y: number; r: number; alpha: number}>;
+}
+
+/**
+ * Pure deterministic horizontal anamorphic optical streak and ghost-ring descriptors.
+ */
+export function anamorphicFlareLayers(
+  cx: number,
+  cy: number,
+  intensity: number,
+  width: number,
+): AnamorphicFlareSpec {
+  if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(width) || width <= 0) {
+    throw new Error(`Invalid anamorphicFlareLayers params: cx=${cx}, cy=${cy}, width=${width}`);
+  }
+  const amp = clamp01(intensity);
+  const streakW = width * (0.45 + 0.72 * amp);
+  const streakH = 3 + 12 * amp;
+  const ghosts = [-0.28, -0.14, 0.16, 0.34].map((offset, idx) => ({
+    x: cx + offset * width * 0.42,
+    y: cy + (idx % 2 === 0 ? -1 : 1) * 4 * amp,
+    r: 18 + idx * 14,
+    alpha: amp * (0.22 - idx * 0.035),
+  }));
+  return {
+    streakX: cx - streakW * 0.5,
+    streakY: cy - streakH * 0.5,
+    streakW,
+    streakH,
+    coreRadius: 34 + 58 * amp,
+    alpha: amp,
+    ghosts,
+  };
+}

@@ -1,0 +1,62 @@
+# 棱镜展映 (`prism-sizzle`)
+
+**世界分类**：`real-cinema`（真实媒介与电影叙事）  
+**核心定位**：品牌宣传片 / 产品发布片 / 商业 Showreel / Trailer  
+**契约默认值**：`subtitleMode: "none"`、`narrationMode: "visual-only"`、`defaultTts: "none"`、`defaultMusicMode: "beat-segments"`（同时支持 `band` 字幕带与 `spoken` 口播）。
+
+## 1. 视觉与节奏设计法则
+
+1. **B 主干（棱镜快剪与极性碰撞）**：曜石黑 `#07070b` 与粉笔白 `#f5f4ef` 强极性切换，配酸橙 `#c8ff00`、群青 `#2b59ff`、晶红 `#ff2a85` 三色色散，通过手风琴多栏挤压、居中准星快切与骤停留白（Ma）建立节奏爆发力。
+2. **A 信息密度（模块化 Bento 卖点格）**：在高速节拍中通过 `bentoLayoutInterpolate`、`slotRollValue` 与 `wavefrontCascade` 承载真实 KPI 数字、规格胶囊与对比面板，做到「既燃又言之有物」。
+3. **C 光学点睛（光圈与扫光质感）**：开场采用 8 叶机械光圈（`irisBladeTransforms`）与香槟金扫光（`specularSweepX`），关键爆发与终章叠加克制的横向光学光丝（`anamorphicFlareLayers`），提升商业大片质感而不牺牲竖屏可用面积。
+
+## 2. 16:9 与 9:16 响应式适配
+
+- `AccordionSplitStage` 与 `ArchitectureCompareSplit` 依据 `aspect === '9:16'` 自动切换 `splitPaneRects(..., 'horizontal' | 'vertical')`。
+- `BentoPrismGrid` 在横屏下呈现 2×2+1 非对称矩阵，在竖屏下自动重排为顶部主卡 + 中部双列指标 + 底部 2×2 能力网格，所有坐标均以 `getLayoutSpec(aspect, subtitleMode).safeBottom` 为底边界。
+
+## 8. 核心动作原语
+
+- `ApertureIntroOverlay`：8 叶机械光圈两段开启与香槟金边缘扫光。
+- `ChromaticSlamTitle`：快门残影与 RGB 色散砸屏标题。
+- `AccordionSplitStage`：三栏手风琴分屏（滚动 KPI + 棱镜晶核 + 遥测开关）。
+- `BentoPrismGrid`：胶囊到 4 格 Bento 模块化产品网格平滑重排。
+- `MatchCutApertureBurst`：居中圆环准星极性快切连击。
+- `ArchitectureCompareSplit`：新旧架构双栏数据对比。
+- `PrismLockupCard`：骤停留白与棱镜地平线品牌定格。
+
+## 9. 最小可编译示例
+
+示例时间轴为 120 帧（30 fps，4.0 秒）：
+
+```tsx
+import React from 'react';
+import {type BuildManifestContext} from '../../core';
+import {
+  ApertureIntroOverlay,
+  ChromaticSlamTitle,
+  PrismLockupCard,
+  PrismStage,
+} from '../../styles/prism-sizzle';
+
+export const buildManifest = ({manifest, width, safeBottom}: BuildManifestContext) => {
+  manifest.event({type: 'camera_shutter', frame: 18});
+  manifest.text({
+    id: 'prism-title',
+    text: 'AETHER ONE',
+    fromFrame: 40,
+    writeEndFrame: 50,
+    toFrame: 120,
+    fontSize: 88,
+    box: [80, Math.round(safeBottom * 0.3), width - 80, Math.round(safeBottom * 0.7)],
+  });
+};
+
+export const Scene: React.FC = () => (
+  <PrismStage polarity="obsidian" flareIntensity={0.35} flareTint="sapphire">
+    <ApertureIntroOverlay startFrame={1} endFrame={42} teaserLabel="BEYOND LIGHT" />
+    <ChromaticSlamTitle startFrame={40} endFrame={85} title="AETHER ONE" />
+    <PrismLockupCard startFrame={86} endFrame={120} brandTitle="AETHER ONE" />
+  </PrismStage>
+);
+```

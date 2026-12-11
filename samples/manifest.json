@@ -1,6 +1,6 @@
 {
   "version": 9,
-  "count": 21,
+  "count": 22,
   "worlds": [
     {
       "id": "handcraft",
@@ -30,7 +30,7 @@
     {
       "id": "real-cinema",
       "name": "真实媒介与电影叙事",
-      "description": "光学玻璃产品实演（含 CRT 终端皮肤）与高反差黑白胶片电影"
+      "description": "光学玻璃产品实演（含 CRT 终端皮肤）、高反差黑白胶片电影与棱镜多格快剪商业宣传片"
     },
     {
       "id": "history-geo",
@@ -379,6 +379,35 @@
       "summary": "高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑",
       "engineDir": "template/src/styles/noir-cinema",
       "poster": "posters/noir-cinema.jpg",
+      "posterExists": true,
+      "implemented": true
+    },
+    {
+      "id": "prism-sizzle",
+      "name": "棱镜展映",
+      "family": "real-cinema",
+      "aliases": [
+        "棱镜展映",
+        "宣传片",
+        "发布片",
+        "品牌宣传片",
+        "产品宣传片",
+        "预告片",
+        "快剪",
+        "混剪",
+        "showreel",
+        "sizzle",
+        "promo",
+        "trailer",
+        "launch",
+        "prism-sizzle",
+        "prism"
+      ],
+      "requires3D": false,
+      "supportsBlender": false,
+      "summary": "多格手风琴快剪、极性色散破屏、Bento 模块化信息网格与光学光圈扫光转场，融合潮流 Showreel 爆发力与商业发布会密度",
+      "engineDir": "template/src/styles/prism-sizzle",
+      "poster": "posters/prism-sizzle.jpg",
       "posterExists": true,
       "implemented": true
     },

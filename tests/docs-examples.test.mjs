@@ -116,6 +116,7 @@ const expected = {
   diorama: [['library'], 'turntable_whir'],
   'glass-product': [['code-0', 'code-1'], 'ui_whoosh'],
   'noir-cinema': [['intertitle'], 'noir_sting'],
+  'prism-sizzle': [['prism-title'], 'camera_shutter'],
   'war-chronicle': [['west-pass', 'east-ford'], 'horn_call'],
   'archival-parallax': [['gate-title', 'gate-detail'], 'parchment_turn'],
   'epoch-gallery': [['gallery-card'], 'page_turn'],

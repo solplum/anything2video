@@ -164,6 +164,15 @@
     "audioSha256": "c5bf2a99119c9b34f7d9a38b5e4ac01c316f25084be84534b9fd13bf90131e75",
     "eventsSha256": "dd46d2551a255e2b9d0c503ed3f7e2fd76b7b47777050f5351476e9f80115e8a"
   },
+  "prism-sizzle": {
+    "title": "AETHER ONE · 光速引擎发布片",
+    "frames": 720,
+    "events": 13,
+    "texts": 3,
+    "inputsSha256": "32bcbc13cf39a229b925c83d8470679eb6a8141bbae400c12eee5b6361bd06c4",
+    "audioSha256": "cf6cb15e59041d26a0f36dd929c62a3047687ee4597909fb8adfc7a5e6c81135",
+    "eventsSha256": "2e22e7ec028f424f0fc056e5ae51fade9d1aa57e7c430943392f98433d91a3fd"
+  },
   "war-chronicle": {
     "title": "四十二万大军如何沿一条线消失",
     "frames": 1758,

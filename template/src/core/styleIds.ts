@@ -15,6 +15,7 @@ export const VALID_STYLE_IDS = [
   'diorama',
   'glass-product',
   'noir-cinema',
+  'prism-sizzle',
   'war-chronicle',
   'archival-parallax',
   'epoch-gallery',

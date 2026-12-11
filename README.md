@@ -2,7 +2,7 @@
 
 给一个主题、小说桥段、网页、PDF 或代码仓库，可指定或由系统自动匹配一种物理视觉风格。AI Agent 会先查阅资料或梳理故事分幕，撰写脚本，再用 Remotion 为这部片单独编写画面代码，导出带旁白、拟音、配乐和字幕的 30 fps MP4 视频。
 
-v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全套包含 8 个视觉世界共 21 种风格，覆盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影、历史兵推、策展展廊（`epoch-gallery`）与故事剧场。内置声明式 `StyleContract`（按风格原生媒介契约决定 `subtitleMode: 'band'|'none'` 全屏无字幕带、`narrationMode` 无旁白视觉节奏与 `scoreMode`）、共享叙事底座（时空编年章、成长/对抗数值 HUD、剧情简报条、分幕情绪调色板）、3 个纯代码故事漫剧风格、3 项既有风格叙事扩展、按选题自动选角（`a2v cast` 或省略 `--style`），以及物理动效内核与 9 项成品自动验收门禁。
+v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全套包含 8 个视觉世界共 22 种风格，覆盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影、历史兵推、策展展廊（`epoch-gallery`）、商业宣传片（`prism-sizzle`）与故事剧场。内置声明式 `StyleContract`（按风格原生媒介契约决定 `subtitleMode: 'band'|'none'` 全屏无字幕带、`narrationMode` 无旁白视觉节奏与 `scoreMode`）、共享叙事底座（时空编年章、成长/对抗数值 HUD、剧情简报条、分幕情绪调色板）、3 个纯代码故事漫剧风格、3 项既有风格叙事扩展、按选题自动选角（`a2v cast` 或省略 `--style`），以及物理动效内核与 9 项成品自动验收门禁。
 
 [风格展廊](samples/index.html) · [Skill 入口](SKILL.md) · [风格元数据](styles/catalog.json) · [Agent 指令](AGENTS.md) · `node scripts/a2v.mjs schema`
 
@@ -28,9 +28,9 @@ v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全�
 
 ## 开始体验
 
-### 1. 免 API Key，在 Remotion Studio 试看 21 套示范片
+### 1. 免 API Key，在 Remotion Studio 试看 22 套示范片
 
-此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 21 部自带音频的示范片。
+此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 22 部自带音频的示范片。
 
 ```bash
 npm ci --prefix template
@@ -59,7 +59,7 @@ node scripts/a2v.mjs doctor
 若需要命令行分步制作、输出 9:16 竖屏或长片、导入 PDF 与 GitHub 仓库或接入可选扩展，可运行 `node scripts/a2v.mjs doctor` 与 `node scripts/a2v.mjs <cmd> --help` 查看完整选项。
 
 <!-- style-catalog:start -->
-## 8 个视觉世界 · 21 种风格
+## 8 个视觉世界 · 22 种风格
 
 ### 手造物理介质（3 个）
 
@@ -99,12 +99,13 @@ node scripts/a2v.mjs doctor
 | <img src="samples/posters/math-field.jpg" width="260" alt="深空数理 预览"> | **深空数理** | 极净深空画布上的坐标网格形变、公式项平滑迁移与向量场、波形和概率分布实时演化 | `math-field` | [index.ts](template/src/styles/math-field/index.ts) |
 | <img src="samples/posters/diorama.jpg" width="260" alt="微缩沙盘 预览"> | **微缩沙盘** | Remotion + Three.js 移轴景深微缩模型世界，磨砂粘土与柔和顶光，可选 Blender 写实底片 | `diorama` | [index.ts](template/src/styles/diorama/index.ts) |
 
-### 真实媒介与电影叙事（2 个）
+### 真实媒介与电影叙事（3 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
 | <img src="samples/posters/glass-product.jpg" width="260" alt="产品实演 预览"> | **产品实演** | 光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤 | `glass-product` | [index.ts](template/src/styles/glass-product/index.ts) |
 | <img src="samples/posters/noir-cinema.jpg" width="260" alt="胶片电影 预览"> | **胶片电影** | 高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑 | `noir-cinema` | [index.ts](template/src/styles/noir-cinema/index.ts) |
+| <img src="samples/posters/prism-sizzle.jpg" width="260" alt="棱镜展映 预览"> | **棱镜展映** | 多格手风琴快剪、极性色散破屏、Bento 模块化信息网格与光学光圈扫光转场，融合潮流 Showreel 爆发力与商业发布会密度 | `prism-sizzle` | [index.ts](template/src/styles/prism-sizzle/index.ts) |
 
 ### 历史与地缘叙事（3 个）
 

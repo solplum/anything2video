@@ -18,6 +18,14 @@ export const STYLE_CONTRACTS: Record<StyleId, StyleContract> = {
   diorama: CLASSIC_STYLE_CONTRACT,
   'glass-product': CLASSIC_STYLE_CONTRACT,
   'noir-cinema': CLASSIC_STYLE_CONTRACT,
+  'prism-sizzle': {
+    subtitleMode: 'none',
+    narrationMode: 'visual-only',
+    defaultTts: 'none',
+    defaultMusicMode: 'beat-segments',
+    supportedSubtitleModes: ['none', 'band'],
+    supportedNarrationModes: ['visual-only', 'silent-cards', 'spoken'],
+  },
   'war-chronicle': CLASSIC_STYLE_CONTRACT,
   'archival-parallax': CLASSIC_STYLE_CONTRACT,
   'epoch-gallery': {

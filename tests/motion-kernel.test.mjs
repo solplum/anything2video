@@ -322,3 +322,39 @@ test('areaScale, velocityGate, and shockwaveRing behave deterministically and gu
   assert.throws(() => core.shockwaveRing(10, 10, {maxStroke: 1, minStroke: 2}), /Invalid shockwaveRing/);
   assert.throws(() => core.shockwaveRing(10, 10, {maxRadius: NaN}), /Invalid shockwaveRing/);
 });
+
+test('promo layout, split-screen, chromatic, iris, and anamorphic flare primitives are pure and bounded', () => {
+  const fromR = [{x: 0, y: 0, w: 100, h: 100, r: 8}, {x: 100, y: 100, w: 0, h: 0, r: 4}];
+  const toR = [{x: 20, y: 40, w: 400, h: 300, r: 24}, {x: 440, y: 40, w: 200, h: 300, r: 24}];
+  const mid = core.bentoLayoutInterpolate(fromR, toR, 0.5, (t) => t);
+  assert.deepEqual(mid, [
+    {x: 10, y: 20, w: 250, h: 200, r: 16},
+    {x: 270, y: 70, w: 100, h: 150, r: 14},
+  ]);
+
+  assert.equal(core.slotRollValue(10.4, 0), 0);
+  assert.equal(core.slotRollValue(10.4, 1), 10.4);
+  const sweepMid = core.specularSweepX(20, 10, 20, 500);
+  assert.equal(sweepMid.active, true);
+  assert.ok(sweepMid.alpha > 0.9);
+  assert.equal(core.specularSweepX(40, 10, 20, 500).active, false);
+
+  const panesH = core.splitPaneRects([1, 2, 1], {x: 40, y: 60, w: 840, h: 400, r: 16}, 20, 'horizontal');
+  assert.equal(panesH.length, 3);
+  assert.equal(panesH[0].w, 200);
+  assert.equal(panesH[1].w, 400);
+  assert.equal(panesH[2].x, 680);
+  const panesV = core.splitPaneRects([1, 1], {x: 0, y: 0, w: 500, h: 420}, 20, 'vertical');
+  assert.deepEqual(panesV.map((p) => p.h), [200, 200]);
+
+  const chroma = core.chromaticShiftOffsets(10, 0);
+  assert.ok(Math.abs(chroma.rx - 10) < 1e-9 && Math.abs(chroma.bx + 10) < 1e-9 && chroma.gx === 0);
+
+  const blades = core.irisBladeTransforms(0.5, 8, 960, 540, 240);
+  assert.equal(blades.length, 8);
+  assert.ok(blades.every((b) => b.points.split(' ').length === 4));
+
+  const flare = core.anamorphicFlareLayers(960, 540, 0.8, 1920);
+  assert.equal(flare.ghosts.length, 4);
+  assert.ok(flare.streakW > 1920 && Math.abs(flare.alpha - 0.8) < 1e-9);
+});
