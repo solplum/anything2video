@@ -240,3 +240,49 @@ test('anticipateOvershoot, velocityStretch, shutterSamples, hitstopWarp, and ste
   assert.equal(core.steppedImpactFrame(21, 20, {burstFrames: 10, burstFps: 12}), 20);
   assert.equal(core.steppedImpactFrame(35, 20, {burstFrames: 10, burstFps: 12}), 35);
 });
+
+test('springImpulse, wavefrontCascade, pixelSnap, and pixelSquashBox behave deterministically', () => {
+  assert.equal(core.springImpulse(10, 10, {amp: 1.5}), 0);
+  assert.equal(core.springImpulse(5, 10, {amp: 1.5}), 0);
+  for (const zeta of [0.2, 0.45, 0.85]) {
+    const f = 3.2;
+    const fps = 30;
+    const w = 2 * Math.PI * f;
+    const wd = w * Math.sqrt(1 - zeta * zeta);
+    const tPeak = Math.acos(zeta) / wd;
+    const peakFrame = 10 + tPeak * fps;
+    const peakVal = core.springImpulse(peakFrame, 10, {amp: 2.0, f, zeta, fps});
+    assert.ok(Math.abs(peakVal - 2.0) < 1e-6, `zeta=${zeta} peak=${peakVal}`);
+    const decayed = Math.abs(core.springImpulse(10 + 120, 10, {amp: 2.0, f, zeta, fps}));
+    assert.ok(decayed < 0.01, `decayed=${decayed}`);
+  }
+  assert.throws(() => core.springImpulse(12, 10, {f: 0}), /Invalid springImpulse/);
+  assert.throws(() => core.springImpulse(12, 10, {zeta: 1}), /Invalid springImpulse/);
+
+  const wBefore = core.wavefrontCascade(17, 4, {startFrame: 10, speedCellsPerFrame: 0.5, settleFrames: 8});
+  assert.equal(wBefore.active, false);
+  assert.equal(wBefore.progress, 0);
+  assert.equal(wBefore.impulse, 0);
+  const wArrive = core.wavefrontCascade(18, 4, {startFrame: 10, speedCellsPerFrame: 0.5, settleFrames: 8});
+  assert.equal(wArrive.active, true);
+  assert.equal(wArrive.progress, 0);
+  const wMid = core.wavefrontCascade(22, 4, {startFrame: 10, speedCellsPerFrame: 0.5, settleFrames: 8});
+  assert.ok(wMid.active && wMid.progress > 0 && wMid.progress < 1 && Math.abs(wMid.impulse - 1) < 1e-9);
+  const wDone = core.wavefrontCascade(26, 4, {startFrame: 10, speedCellsPerFrame: 0.5, settleFrames: 8});
+  assert.equal(wDone.progress, 1);
+  assert.ok(wDone.impulse < 1e-9);
+  assert.throws(() => core.wavefrontCascade(10, -1, {startFrame: 10}), /non-negative/);
+
+  assert.equal(core.pixelSnap(57.6, 6), 60);
+  assert.equal(core.pixelSnap(-9, 6), -6);
+  assert.equal(core.pixelSnap(-9.1, 6), -12);
+  const box = core.pixelSquashBox(96, 1.12, 0.88, 6);
+  assert.equal(box.w % 6, 0);
+  assert.equal(box.h % 6, 0);
+  assert.equal(Math.abs(box.dx % 6), 0);
+  assert.equal(Math.abs(box.dy % 6), 0);
+  assert.equal(box.dy, core.pixelSnap(96 - box.h, 6));
+  assert.ok(core.pixelSquashBox(96, 0.01, 0.01, 6).w >= 6);
+  assert.throws(() => core.pixelSnap(10, 0), /positive finite/);
+  assert.throws(() => core.pixelSquashBox(96, 0, 1, 6), /Invalid pixelSquashBox/);
+});

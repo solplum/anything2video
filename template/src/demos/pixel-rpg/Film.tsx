@@ -718,8 +718,11 @@ function HudBarRow({
 }
 
 const PixelRpgDemoScene: React.FC = () => {
-  const {frame, time} = useFilm();
+  const {frame, time, width, height, safeBottom} = useFilm();
   const s = buildSchedule(time);
+  const portrait = height > width;
+  const stageScale = portrait ? width / 1920 : 1;
+  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
 
   const inB1Close = frame >= s.b1.from && frame < s.b1.cutFrame;
   const inB1Wide = frame >= s.b1.cutFrame && frame <= s.b1.to;
@@ -736,8 +739,11 @@ const PixelRpgDemoScene: React.FC = () => {
     : inB5Close
       ? snapPixel(-Math.min(24, Math.floor((frame - s.b5.victoryCut) / 22) * 6), 6)
       : snapPixel(Math.round(Math.sin(Math.floor(stepFrame(frame - 1, 4) / 8) * 0.5) * 4), 4);
+  const slamShakeActive = inB1Close && frame >= s.b1.wallHit && frame < s.b1.wallHit + 8;
+  const slamShakeX = slamShakeActive ? snapPixel(((frame - s.b1.wallHit) % 2 === 0 ? 1 : -1) * 6 * Math.exp(-(frame - s.b1.wallHit) * 0.25), 6) : 0;
+  const slamShakeY = slamShakeActive ? snapPixel(((frame - s.b1.wallHit) % 2 === 0 ? -1 : 1) * 6 * Math.exp(-(frame - s.b1.wallHit) * 0.35), 6) : 0;
   const baseGrid = inB1Close || inB2 || inB5Close ? GRID_CLOSE : GRID_FULL;
-  const activeGrid: TileGrid = {...baseGrid, x: baseGrid.x + camFollowX};
+  const activeGrid: TileGrid = {...baseGrid, x: baseGrid.x + camFollowX + slamShakeX, y: baseGrid.y + slamShakeY};
   const activeOffset: TileCell = inB1Close || inB2 ? CROP_WEST_OFFSET : inB5Close ? CROP_EAST_OFFSET : [0, 0];
   const chestLocal = shiftCell(CHEST_CELL, activeOffset);
 
@@ -757,7 +763,18 @@ const PixelRpgDemoScene: React.FC = () => {
   const chestOpen = inB5Close && frame >= s.b5.victoryCut + 46;
 
   return (
-    <>
+    <div style={{position: 'relative', width, height, overflow: 'hidden', background: PIXEL.dungeon}}>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: stageTop,
+          width: portrait ? 1920 : width,
+          height: portrait ? 910 : height,
+          transformOrigin: '0 0',
+          transform: stageScale !== 1 ? `scale(${stageScale.toFixed(6)})` : undefined,
+        }}
+      >
       <PixelTileStage grid={activeGrid} map={activeMap}>
         {/* Subtle integer-aligned grid coordinate lines during B02 & B03 */}
         {(inB2 && frame >= s.b2.gridMark) && (
@@ -794,7 +811,7 @@ const PixelRpgDemoScene: React.FC = () => {
         {/* B01 close-up: Hero slams wall then pivots north */}
         {inB1Close && (
           <>
-            <PixelSpriteActor grid={activeGrid} waypoints={s.b1WalkClose} endFrame={s.b1.cutFrame - 1} />
+            <PixelSpriteActor grid={activeGrid} waypoints={s.b1WalkClose} endFrame={s.b1.cutFrame - 1} hitFrames={[s.b1.wallHit]} />
             {frame >= s.b1.wallHit && frame < s.b1.reverseMark && (
               <TileGlyph
                 grid={activeGrid}
@@ -1210,8 +1227,9 @@ const PixelRpgDemoScene: React.FC = () => {
           <PixelInventoryCard key={item.id} {...item} />
         ))}
       </PixelTileStage>
+      </div>
       <PixelSubtitles emphasis={['宝箱', 'A星', '总和最小', '金线', '少走弯路']} />
-    </>
+    </div>
   );
 };
 

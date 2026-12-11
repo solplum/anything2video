@@ -721,11 +721,14 @@ const PipelineTopRail: React.FC<{activeStage: number; msValue: number; frame: nu
 };
 
 const GlassProductFilm: React.FC = () => {
-  const {frame, time} = useFilm();
+  const {frame, time, width, height, safeBottom} = useFilm();
   const m = getMarks(time);
   const cursor = buildCursorTrack(m);
   const code = buildCodeLines(m);
   const camBase = cameraAt(frame, buildCameraKeys(m));
+  const portrait = height > width;
+  const stageScale = portrait ? width / 1920 : 1;
+  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
 
   const stageIndex =
     frame <= m.b1.to ? 0 : frame <= m.b2.to ? 1 : frame <= m.b3.to ? 2 : frame <= m.b4.to ? 3 : 4;
@@ -780,9 +783,21 @@ const GlassProductFilm: React.FC = () => {
   const coldLitP = blendOut(m.mLitFirst + 8, m.b5.to - 18);
 
   return (
-    <>
+    <div style={{position: 'relative', width, height, overflow: 'hidden', background: C.studio}}>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: stageTop,
+          width: portrait ? 1920 : width,
+          height: portrait ? 910 : height,
+          transformOrigin: '0 0',
+          transform: stageScale !== 1 ? `scale(${stageScale.toFixed(6)})` : undefined,
+        }}
+      >
       <GlassSpaceStage
         cam={cam}
+        stageSize={portrait ? {width: 1920, height: 1080, safeBottom: 910} : undefined}
         overlay={
           <>
             <PipelineTopRail activeStage={stageIndex} msValue={globalMs} frame={frame} />
@@ -804,7 +819,17 @@ const GlassProductFilm: React.FC = () => {
         {/* ==================== BEAT 01: Omnibox Enter + 100ms Slow-Mo ==================== */}
         {stageIndex === 0 && (
           <>
-            <FloatingGlassWindow x={76} y={78} width={1010} height={328} title="Omnibox" startFrame={1} endFrame={14} depth={12}>
+            <FloatingGlassWindow
+              x={76}
+              y={78}
+              width={1010}
+              height={328}
+              title="Omnibox"
+              startFrame={1}
+              endFrame={14}
+              depth={12}
+              impactFrames={[m.mEnter, m.m100ms]}
+            >
               <div style={{position: 'absolute', inset: 0, padding: '24px 30px', display: 'flex', flexDirection: 'column', gap: 24}}>
                 <div
                   style={{
@@ -898,7 +923,23 @@ const GlassProductFilm: React.FC = () => {
               lines={code.b1}
             />
 
-            <ProductMediaFrame x={1156} y={78} width={692} height={750} title="First Paint" startFrame={6} endFrame={22} depth={20}>
+            <ProductMediaFrame
+              x={1156}
+              y={78}
+              width={692}
+              height={750}
+              title="First Paint"
+              startFrame={6}
+              endFrame={22}
+              depth={20}
+              packetArrivalFrames={[
+                m.mEnter + 2 + 24,
+                m.m100ms + 24,
+                m.mPixels + 24,
+                m.mSmoothPath + 24,
+                ...code.b1.map((c) => c.endFrame + 26),
+              ]}
+            >
               <div style={{position: 'absolute', inset: 24, display: 'flex', flexDirection: 'column', gap: 22}}>
                 {/* Shimmering skeleton transitioning toward first paint */}
                 <div style={{height: 62, borderRadius: 14, background: `rgba(108,232,246,${(0.14 + 0.16 * b1RaceP).toFixed(2)})`, border: `1px solid ${C.cyan}`}} />
@@ -965,7 +1006,17 @@ const GlassProductFilm: React.FC = () => {
               lines={code.b2}
             />
 
-            <FloatingGlassWindow x={740} y={88} width={480} height={338} title="Browser Cache" startFrame={m.b2.from + 4} endFrame={m.b2.from + 20}>
+            <FloatingGlassWindow
+              x={740}
+              y={88}
+              width={480}
+              height={338}
+              title="Browser Cache"
+              startFrame={m.b2.from + 4}
+              endFrame={m.b2.from + 20}
+              impactFrames={[m.mCache]}
+              packetArrivalFrames={[m.mStep1 + 10 + 24, m.mCache - 20 + 24]}
+            >
               <div style={{position: 'absolute', inset: 22, display: 'flex', flexDirection: 'column', gap: 14, fontFamily: FONT_MONO, fontSize: 32, color: '#dbe8f8'}}>
                 {['assets.io', 'demo.dev'].map((entry, idx) => {
                   const isTarget = idx === 1;
@@ -995,7 +1046,17 @@ const GlassProductFilm: React.FC = () => {
               </div>
             </FloatingGlassWindow>
 
-            <FloatingGlassWindow x={740} y={468} width={480} height={356} title="DNS Resolver" startFrame={m.b2.from + 8} endFrame={m.b2.from + 24}>
+            <FloatingGlassWindow
+              x={740}
+              y={468}
+              width={480}
+              height={356}
+              title="DNS Resolver"
+              startFrame={m.b2.from + 8}
+              endFrame={m.b2.from + 24}
+              impactFrames={[m.mDns]}
+              packetArrivalFrames={[m.mCache + 8 + 26, m.mDns - 10 + 26]}
+            >
               <div style={{position: 'absolute', inset: 22, display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT_MONO, fontSize: 32, color: '#dbe8f8'}}>
                 {[
                   {name: 'Root', threshold: 0.15},
@@ -1025,7 +1086,17 @@ const GlassProductFilm: React.FC = () => {
               </div>
             </FloatingGlassWindow>
 
-            <FloatingGlassWindow x={1282} y={148} width={564} height={606} title="Resolved Address" startFrame={m.b2.from + 12} endFrame={m.b2.from + 28} depth={16}>
+            <FloatingGlassWindow
+              x={1282}
+              y={148}
+              width={564}
+              height={606}
+              title="Resolved Address"
+              startFrame={m.b2.from + 12}
+              endFrame={m.b2.from + 28}
+              depth={16}
+              packetArrivalFrames={[m.mDns - 22 + 24, m.mDns + 4 + 24]}
+            >
               <div style={{position: 'absolute', inset: 28, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'center'}}>
                 <svg aria-hidden="true" viewBox="0 0 360 190" width="100%" height={190}>
                   {[78, 56, 36].map((r, i) => (
@@ -1077,7 +1148,16 @@ const GlassProductFilm: React.FC = () => {
         {/* ==================== BEAT 03: Reuse Fast Path vs TCP/TLS Handshake ==================== */}
         {stageIndex === 2 && (
           <>
-            <FloatingGlassWindow x={74} y={76} width={1772} height={224} title="Connection Pool" startFrame={m.b3.from} endFrame={m.b3.from + 14}>
+            <FloatingGlassWindow
+              x={74}
+              y={76}
+              width={1772}
+              height={224}
+              title="Connection Pool"
+              startFrame={m.b3.from}
+              endFrame={m.b3.from + 14}
+              impactFrames={[m.mReuseConn + 4]}
+            >
               <div style={{position: 'absolute', inset: '18px 28px', display: 'flex', alignItems: 'center', gap: 28, fontFamily: FONT_MONO, fontSize: 26}}>
                 <div style={{padding: '14px 26px', borderRadius: 14, background: 'rgba(180,232,184,0.2)', border: `2px solid ${C.mint}`, color: C.mint, fontWeight: 700}}>
                   KEEP-ALIVE
@@ -1101,10 +1181,21 @@ const GlassProductFilm: React.FC = () => {
               size={44}
               startFrame={m.b3.from + 4}
               endFrame={m.b3.from + 20}
+              impactFrames={[m.mNewConn + 6]}
               lines={code.b3}
             />
 
-            <FloatingGlassWindow x={714} y={334} width={556} height={492} title="TCP + TLS 1.3" startFrame={m.b3.from + 8} endFrame={m.b3.from + 24}>
+            <FloatingGlassWindow
+              x={714}
+              y={334}
+              width={556}
+              height={492}
+              title="TCP + TLS 1.3"
+              startFrame={m.b3.from + 8}
+              endFrame={m.b3.from + 24}
+              impactFrames={[m.mTlsHandshake]}
+              packetArrivalFrames={code.b3.map((c) => c.endFrame + 22)}
+            >
               <div style={{position: 'absolute', inset: 22, display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT_MONO, fontSize: 28}}>
                 {[
                   {label: 'SYN →', p: synP, color: C.cyan},
@@ -1143,7 +1234,17 @@ const GlassProductFilm: React.FC = () => {
               </div>
             </FloatingGlassWindow>
 
-            <FloatingGlassWindow x={1298} y={334} width={548} height={492} title="HTTP · First Bytes" startFrame={m.b3.from + 12} endFrame={m.b3.from + 28}>
+            <FloatingGlassWindow
+              x={1298}
+              y={334}
+              width={548}
+              height={492}
+              title="HTTP · First Bytes"
+              startFrame={m.b3.from + 12}
+              endFrame={m.b3.from + 28}
+              impactFrames={[m.mSendReq]}
+              packetArrivalFrames={[m.mTlsHandshake + 20 + 22, m.mSendReq + 22, m.mFirstBytes + 22]}
+            >
               <div style={{position: 'absolute', inset: 22, display: 'flex', flexDirection: 'column', gap: 18, fontFamily: FONT_MONO, fontSize: 27}}>
                 <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '14px 18px', borderRadius: 12, background: 'rgba(76,228,246,0.16)', border: `1px solid ${C.cyan}`, color: C.cyan, fontWeight: 700}}>
                   <span>HTTP/2 200 OK</span>
@@ -1208,7 +1309,17 @@ const GlassProductFilm: React.FC = () => {
               lines={code.b4}
             />
 
-            <FloatingGlassWindow x={742} y={78} width={510} height={750} title="Render Pipeline" startFrame={m.b4.from + 4} endFrame={m.b4.from + 18}>
+            <FloatingGlassWindow
+              x={742}
+              y={78}
+              width={510}
+              height={750}
+              title="Render Pipeline"
+              startFrame={m.b4.from + 4}
+              endFrame={m.b4.from + 18}
+              impactFrames={[m.mDomStruct, m.mLayout]}
+              packetArrivalFrames={code.b4.map((c) => c.endFrame + 20)}
+            >
               <div style={{position: 'absolute', inset: 20, display: 'flex', flexDirection: 'column', gap: 18}}>
                 {/* Stage 1: DOM Tree */}
                 <div style={{flex: 1, borderRadius: 14, padding: 16, background: 'rgba(18,32,60,0.82)', border: `1px solid ${domP > 0.2 ? C.cyan : C.edge}`}}>
@@ -1278,7 +1389,18 @@ const GlassProductFilm: React.FC = () => {
               </div>
             </FloatingGlassWindow>
 
-            <ProductMediaFrame x={1284} y={78} width={566} height={750} title="Browser Paint" startFrame={m.b4.from + 8} endFrame={m.b4.from + 22} depth={18}>
+            <ProductMediaFrame
+              x={1284}
+              y={78}
+              width={566}
+              height={750}
+              title="Browser Paint"
+              startFrame={m.b4.from + 8}
+              endFrame={m.b4.from + 22}
+              depth={18}
+              impactFrames={[m.mReservedSlot]}
+              packetArrivalFrames={[m.mDomStruct + 20, m.mLayout + 20, m.mPaint + 20, m.mReservedSlot + 20]}
+            >
               <div style={{position: 'absolute', inset: 24, display: 'flex', flexDirection: 'column', gap: 18}}>
                 {/* Painted Header & Title Pixels */}
                 <div
@@ -1468,7 +1590,17 @@ const GlassProductFilm: React.FC = () => {
             </FloatingGlassWindow>
 
             {/* Right Window: 2nd Visit (Warm Cache + Connection Reuse) */}
-            <FloatingGlassWindow x={988} y={78} width={858} height={748} title="Warm Cache" startFrame={m.b5.from + 4} endFrame={m.b5.from + 20}>
+            <FloatingGlassWindow
+              x={988}
+              y={78}
+              width={858}
+              height={748}
+              title="Warm Cache"
+              startFrame={m.b5.from + 4}
+              endFrame={m.b5.from + 20}
+              impactFrames={[m.mCacheSkip, m.mConnReuse + 8, m.mLitFirst]}
+              packetArrivalFrames={[m.mTwice + 20, m.mCacheSkip + 20, m.mConnReuse + 20, m.mLitFirst + 20]}
+            >
               <div style={{position: 'absolute', inset: 28, display: 'flex', flexDirection: 'column', gap: 22}}>
                 <div style={{fontFamily: FONT_SANS, fontSize: 46, fontWeight: 700, color: C.mint}}>复用访问 38ms</div>
                 {[
@@ -1538,6 +1670,7 @@ const GlassProductFilm: React.FC = () => {
           </>
         )}
       </GlassSpaceStage>
+      </div>
 
       <GlassSubtitles
         highlights={[
@@ -1550,7 +1683,7 @@ const GlassProductFilm: React.FC = () => {
         ]}
         emphasis={['缓存', '安全连接', '绘制和合成', '首屏']}
       />
-    </>
+    </div>
   );
 };
 

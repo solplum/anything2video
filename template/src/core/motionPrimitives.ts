@@ -384,3 +384,107 @@ export function steppedImpactFrame(
   if (frame < impactFrame || frame > impactFrame + burstFrames) return frame;
   return impactFrame + stepFrame(frame - impactFrame, burstFps, fps);
 }
+
+export interface SpringImpulseOpts {
+  amp?: number;
+  f?: number;
+  zeta?: number;
+  fps?: number;
+}
+
+/**
+ * Closed-form underdamped second-order impulse response normalized so its first positive peak equals `amp`.
+ */
+export function springImpulse(
+  frame: number,
+  triggerFrame: number,
+  opts: SpringImpulseOpts = {},
+): number {
+  const {amp = 1, f = 3.2, zeta = 0.42, fps = 30} = opts;
+  if (
+    !Number.isFinite(amp) ||
+    !Number.isFinite(f) ||
+    f <= 0 ||
+    !Number.isFinite(zeta) ||
+    zeta <= 0 ||
+    zeta >= 1 ||
+    !Number.isFinite(fps) ||
+    fps <= 0
+  ) {
+    throw new Error(`Invalid springImpulse params: amp=${amp}, f=${f}, zeta=${zeta}, fps=${fps}`);
+  }
+  if (frame <= triggerFrame) return 0;
+  const t = (frame - triggerFrame) / fps;
+  const w = 2 * Math.PI * f;
+  const wd = w * Math.sqrt(1 - zeta * zeta);
+  const tPeak = Math.acos(zeta) / wd;
+  const norm = Math.exp(-zeta * w * tPeak) * Math.sin(wd * tPeak);
+  if (norm <= 1e-9) return 0;
+  return (amp * Math.exp(-zeta * w * t) * Math.sin(wd * t)) / norm;
+}
+
+export interface WavefrontCascadeOpts {
+  startFrame: number;
+  speedCellsPerFrame?: number;
+  settleFrames?: number;
+  ease?: EaseFn;
+}
+
+/**
+ * Distance-driven frontier wave arriving at `startFrame + dist / speedCellsPerFrame`.
+ */
+export function wavefrontCascade(
+  frame: number,
+  dist: number,
+  opts: WavefrontCascadeOpts,
+): {progress: number; impulse: number; active: boolean} {
+  const {startFrame, speedCellsPerFrame = 0.25, settleFrames = 10, ease = EASE.emphasizedDecel} = opts;
+  if (!Number.isFinite(dist) || dist < 0) {
+    throw new Error(`wavefrontCascade requires non-negative finite dist, got ${dist}`);
+  }
+  if (!Number.isFinite(speedCellsPerFrame) || speedCellsPerFrame <= 0) {
+    throw new Error(`wavefrontCascade requires positive speedCellsPerFrame, got ${speedCellsPerFrame}`);
+  }
+  if (!Number.isFinite(settleFrames) || settleFrames <= 0) {
+    throw new Error(`wavefrontCascade requires positive settleFrames, got ${settleFrames}`);
+  }
+  const arriveFrame = startFrame + dist / speedCellsPerFrame;
+  const raw = seg(frame, arriveFrame, arriveFrame + settleFrames);
+  return {
+    progress: ease(raw),
+    impulse: smoothBump(raw),
+    active: frame >= arriveFrame,
+  };
+}
+
+/**
+ * Snap a coordinate or dimension onto integer multiples of `pixel`.
+ */
+export function pixelSnap(value: number, pixel: number): number {
+  if (!Number.isFinite(pixel) || pixel <= 0) {
+    throw new Error(`pixelSnap requires positive finite pixel size, got ${pixel}`);
+  }
+  return Math.round(value / pixel) * pixel || 0;
+}
+
+/**
+ * Compute pixel-grid-aligned squash/stretch dimensions anchored at bottom-center.
+ */
+export function pixelSquashBox(
+  baseSize: number,
+  sx: number,
+  sy: number,
+  pixel: number,
+): {w: number; h: number; dx: number; dy: number} {
+  if (!Number.isFinite(baseSize) || baseSize <= 0 || !Number.isFinite(sx) || sx <= 0 || !Number.isFinite(sy) || sy <= 0) {
+    throw new Error(`Invalid pixelSquashBox params: baseSize=${baseSize}, sx=${sx}, sy=${sy}`);
+  }
+  const w = Math.max(pixel, pixelSnap(baseSize * sx, pixel));
+  const h = Math.max(pixel, pixelSnap(baseSize * sy, pixel));
+  return {
+    w,
+    h,
+    dx: pixelSnap((baseSize - w) * 0.5, pixel),
+    dy: pixelSnap(baseSize - h, pixel),
+  };
+}

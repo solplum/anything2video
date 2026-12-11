@@ -42,6 +42,8 @@ export const CodeStreamWindow: React.FC<GlassBounds & {
   startFrame?: number;
   endFrame?: number;
   depth?: number;
+  impactFrames?: readonly number[];
+  packetArrivalFrames?: readonly number[];
 }> = ({lines, size = 42, title, ...window}) => {
   const {frame} = useFilm();
   const activeIdx = lines.reduce(

@@ -95,3 +95,47 @@ test('plotter text projects its full source box into portrait coordinates', () =
   assert.ok(checkReadability(texts, 30, 120, '9:16').passed);
   assert.equal(checkReadability(texts, 30, 120, '16:9').passed, false);
 });
+
+test('GlassSpaceStage preserves native 9:16 safeBottom and camera origin unless stageSize is passed', () => {
+  const {components, render} = styleFixture('glass-product/stage.tsx', {
+    frame: 10,
+    width: 1080,
+    height: 1920,
+    safeBottom: 1600,
+  });
+  const htmlNative = render(h(components.GlassSpaceStage, {}, h('div', {id: 'child'})));
+  assert.match(htmlNative, /height:1600px/);
+  const htmlScaled = render(
+    h(components.GlassSpaceStage, {stageSize: {width: 1920, height: 1080, safeBottom: 910}}, h('div', {id: 'child'})),
+  );
+  assert.match(htmlScaled, /height:910px/);
+});
+
+test('pixel-rpg evalHitstopTime stays monotonic across back-to-back hits and PixelSpriteActor locks knockback direction', () => {
+  const {evalHitstopTime} = loadTemplate('styles/pixel-rpg/moves.tsx');
+  let prev = -Infinity;
+  let holdsSeen = 0;
+  for (let f = 1; f <= 30; f++) {
+    const res = evalHitstopTime(f, [10, 14], 4, 8);
+    assert.ok(res.actorFrame >= prev, `non-monotonic actorFrame at f=${f}: ${prev} -> ${res.actorFrame}`);
+    prev = res.actorFrame;
+    if (res.inHitstop) holdsSeen++;
+  }
+  assert.equal(holdsSeen, 8);
+
+  const waypoints = [
+    {frame: 1, cell: [1, 2]},
+    {frame: 20, cell: [2, 2]},
+    {frame: 22, cell: [2, 2]},
+    {frame: 30, cell: [1, 2]},
+  ];
+  const grid = {x: 0, y: 0, pixel: 6};
+  const leftAt = (f) => {
+    const {components, render} = styleFixture('pixel-rpg/moves.tsx', {frame: f, width: 1920, height: 1080, safeBottom: 910});
+    const $ = parse(render(h(components.PixelSpriteActor, {grid, waypoints, hitFrames: [20], hitHoldFrames: 4})));
+    const spriteStyle = $('svg[aria-label="Pixel sprite"]').attr('style');
+    return Number(/left:(-?\d+)px/.exec(spriteStyle)[1]);
+  };
+  // During post-hit knockback (f25, f26), hero reverses toward [1,2] at f23+ yet knockback stays leftward (<= 192 base x)
+  assert.ok(leftAt(25) <= 192 && leftAt(26) <= 192, `expected locked leftward knockback, got f25=${leftAt(25)}, f26=${leftAt(26)}`);
+});
