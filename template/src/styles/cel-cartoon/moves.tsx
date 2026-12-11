@@ -1,5 +1,27 @@
 import React from 'react';
-import {SPRING, clamp01, easeInCubic, easeInOutCubic, hashSeed, jitter, seg, smooth, springStep, stepFrame, useFilm, type ManifestBuilder} from '../../core';
+import {
+  SPRING,
+  anticipateOvershoot,
+  areaScale,
+  clamp01,
+  easeInCubic,
+  followChain,
+  hashSeed,
+  hitstopWarp,
+  jitter,
+  morphRing,
+  ringToSvgPath,
+  seg,
+  shockwaveRing,
+  smooth,
+  springImpulse,
+  springStep,
+  stepFrame,
+  useFilm,
+  velocityGate,
+  velocityStretch,
+  type ManifestBuilder,
+} from '../../core';
 import {CEL_COLORS as colors, CEL_PAINT, type CelTone} from './palette';
 
 interface MotionFrames {
@@ -17,6 +39,54 @@ export function emitCelMove(
 ): void {
   const phase = type === 'pop_stretch' ? popRelease : type === 'boing' ? slideRelease : 0;
   manifest.event({type, frame: anchorFrame(startFrame, endFrame, phase), gain: 0.68, pan});
+}
+
+export interface CelImpactReboundState {
+  warpedFrame: number;
+  inHitstop: boolean;
+  hitAge: number;
+  sx: number;
+  sy: number;
+  impactFlash: number;
+  floorSag: number;
+}
+
+/**
+ * Pure f(frame) collision hitstop + peak-squash hold + damped jelly rebound + floor sag.
+ */
+export function celImpactRebound(
+  frame: number,
+  impactFrame: number,
+  opts: {holdFrames?: number; squashAmp?: number; f?: number; zeta?: number; fps?: number; floorAmp?: number} = {},
+): CelImpactReboundState {
+  const {holdFrames = 2, squashAmp = 0.42, f = 3.6, zeta = 0.30, fps = 30, floorAmp = 18} = opts;
+  const hw = hitstopWarp(frame, [{at: impactFrame, holdFrames}]);
+  const wf = hw.warpedFrame;
+  if (wf < impactFrame) {
+    return {
+      warpedFrame: wf,
+      inHitstop: false,
+      hitAge: 0,
+      sx: 1,
+      sy: 1,
+      impactFlash: 0,
+      floorSag: 0,
+    };
+  }
+  const elapsedSec = Math.max(0, (wf - impactFrame) / fps);
+  const rebound = 1 - springStep(elapsedSec, {f, zeta, r: 0});
+  const {sx, sy} = areaScale(1 - squashAmp * rebound, 0.46, 1.85);
+  const impactFlash = clamp01(1 - (frame - impactFrame) / 11);
+  const floorSag = springImpulse(frame + 1, impactFrame, {amp: floorAmp, f: f + 0.4, zeta: 0.34, fps});
+  return {
+    warpedFrame: wf,
+    inHitstop: hw.inHitstop,
+    hitAge: hw.hitAge,
+    sx,
+    sy,
+    impactFlash,
+    floorSag,
+  };
 }
 
 export const CelPegbarHeader: React.FC<{x?: number; y?: number; width?: number}> = ({x = 0, y = 14, width = 1920}) => {
@@ -56,43 +126,116 @@ export const CelPegbarHeader: React.FC<{x?: number; y?: number; width?: number}>
             <rect x={px - 24} y={20} width={48} height={20} rx={10} fill="#fdf7e4" stroke={colors.ink} strokeWidth={3} />
             <rect x={px - 16} y={25} width={32} height={10} rx={5} fill="#b7c0cf" />
           </g>
-        )
+        ),
       )}
     </svg>
   );
 };
 
-export const CelSquashPop: React.FC<MotionFrames & {
-  x?: number;
-  y?: number;
-  jump?: number;
-  children: React.ReactNode;
-}> = ({x = 0, y = 0, jump = 120, startFrame, endFrame, children}) => {
+export const CelSquashPop: React.FC<
+  MotionFrames & {
+    x?: number;
+    y?: number;
+    jump?: number;
+    children: React.ReactNode;
+  }
+> = ({x = 0, y = 0, jump = 120, startFrame, endFrame, children}) => {
   const {frame, fps = 30} = useFilm();
   if (frame < startFrame) return null;
 
-  const p = seg(frame, startFrame, endFrame);
-  const durSec = Math.max(0.25, (endFrame - startFrame) / fps);
-  const landing = 0.66;
-  const flight = seg(p, popRelease, landing);
-  const height = 4 * jump * flight * (1 - flight);
-  const breath = p >= 1 ? 0.016 * Math.sin(stepFrame(frame, 12, fps) * 0.45) : 0;
-  let scaleY: number;
-  if (p < popRelease) {
-    scaleY = 1 - 0.24 * smooth(seg(p, 0, popRelease));
-  } else if (p < landing) {
-    scaleY = 0.76 + 0.64 * smooth(seg(p, popRelease, popRelease + 0.13)) - 0.12 * smooth(seg(p, 0.52, landing));
-  } else if (p < 0.74) {
-    scaleY = 1.28 - 0.60 * smooth(seg(p, landing, 0.74));
-  } else {
-    const settleSec = Math.max(0, (p - 0.74) * durSec);
-    scaleY = 0.68 + 0.32 * springStep(settleSec, SPRING.bouncy) + breath;
-  }
+  const span = Math.max(12, endFrame - startFrame);
+  const landingFrame = startFrame + Math.round(span * 0.66);
+  const releaseFrame = startFrame + Math.round(span * popRelease);
 
-  return <div style={{
-    position: 'absolute', left: x, top: y, transformOrigin: '50% 100%',
-    transform: `translateY(${-height}px) scale(${(1 / scaleY).toFixed(4)},${scaleY.toFixed(4)})`,
-  }}>{children}</div>;
+  const evalSquashPose = (fEval: number) => {
+    const rb = celImpactRebound(fEval, landingFrame, {holdFrames: 2, squashAmp: 0.36, f: 3.6, zeta: 0.30, fps});
+    const wf = rb.warpedFrame;
+    if (wf <= startFrame) return {height: 0, sx: 1, sy: 1, inHitstop: false};
+    if (wf < releaseFrame) {
+      const syCrouch = 1 - 0.32 * easeInCubic(seg(wf, startFrame, releaseFrame));
+      const {sx, sy} = areaScale(syCrouch, 0.46, 1.85);
+      return {height: 0, sx, sy, inHitstop: false};
+    }
+    if (wf < landingFrame) {
+      const fl = seg(wf, releaseFrame, landingFrame);
+      const height = 4 * jump * fl * (1 - fl);
+      const prevFl = seg(wf - 1, releaseFrame, landingFrame);
+      const vy = -(4 * jump * fl * (1 - fl) - 4 * jump * prevFl * (1 - prevFl));
+      const vs = velocityStretch(0, vy, {gain: 0.018, maxStretch: 1.44, threshold: 2.5});
+      const {sx, sy} = areaScale(vs.sx, 0.46, 1.85);
+      return {height, sx, sy, inHitstop: false};
+    }
+    const postP = seg(wf, landingFrame, Math.max(landingFrame + 12, endFrame));
+    const tinyHop = 0.10 * jump * Math.sin(postP * Math.PI) * Math.exp(-postP * 2.2);
+    const breath = postP >= 1 ? 0.016 * Math.sin(stepFrame(fEval, 12, fps) * 0.45) : 0;
+    const {sx, sy} = areaScale(rb.sy + breath, 0.46, 1.85);
+    return {height: Math.max(0, tinyHop), sx, sy, inHitstop: rb.inHitstop};
+  };
+
+  const cur = evalSquashPose(frame);
+  const prev = evalSquashPose(frame - 1);
+  const vyDisplay = cur.inHitstop ? 0 : Math.abs(cur.height - prev.height);
+  const gate = velocityGate(vyDisplay, 8, 28);
+  const ghosts = gate > 0.04 ? followChain(frame, evalSquashPose, 3, 1.4).slice(1) : [];
+  const wave = shockwaveRing(frame, landingFrame, {durationFrames: 14, baseRadius: 28, maxRadius: 165, maxStroke: 7});
+
+  return (
+    <div style={{position: 'absolute', left: x, top: y}}>
+      <div style={{position: 'relative', display: 'inline-block'}}>
+        {wave.active && (
+          <svg
+            width={380}
+            height={110}
+            viewBox="-190 -55 380 110"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: 0,
+              transform: 'translate(-50%, 50%)',
+              pointerEvents: 'none',
+            }}
+          >
+            <ellipse
+              cx={0}
+              cy={0}
+              rx={wave.radius}
+              ry={wave.radius * 0.24}
+              fill="none"
+              stroke={colors.tealShade}
+              strokeWidth={wave.strokeWidth}
+              opacity={wave.opacity * 0.8}
+            />
+          </svg>
+        )}
+        {ghosts.map((g) => (
+          <div
+            key={g.index}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              transformOrigin: '50% 100%',
+              transform: `translateY(${(-g.value.height).toFixed(2)}px) scale(${g.value.sx.toFixed(4)}, ${g.value.sy.toFixed(4)})`,
+              opacity: Number((g.alpha * 0.36 * gate).toFixed(3)),
+              pointerEvents: 'none',
+            }}
+          >
+            {children}
+          </div>
+        ))}
+        <div
+          style={{
+            position: 'relative',
+            transformOrigin: '50% 100%',
+            transform: `translateY(${(-cur.height).toFixed(2)}px) scale(${cur.sx.toFixed(4)},${cur.sy.toFixed(4)})`,
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export const CelBoilFrame: React.FC<{
@@ -116,7 +259,9 @@ export const CelBoilFrame: React.FC<{
   return (
     <svg width={width} height={height} style={{display: 'block', overflow: 'visible'}} aria-hidden>
       <defs>
-        <clipPath id={`cel-shade-${id}`}><path d={d} /></clipPath>
+        <clipPath id={`cel-shade-${id}`}>
+          <path d={d} />
+        </clipPath>
       </defs>
       {/* Subtle acetate cel offset shadow on animation paper */}
       <g transform={`translate(${(dx + 8).toFixed(2)} ${(dy + 10).toFixed(2)})`} opacity={0.14}>
@@ -141,34 +286,79 @@ export const CelBoilFrame: React.FC<{
   );
 };
 
-export const CelAnticipationSlide: React.FC<MotionFrames & {
-  dx?: number;
-  dy?: number;
-  pullback?: number;
-  children: React.ReactNode;
-}> = ({dx = 240, dy = 0, pullback = 0.14, startFrame, endFrame, children}) => {
+export const CelAnticipationSlide: React.FC<
+  MotionFrames & {
+    dx?: number;
+    dy?: number;
+    pullback?: number;
+    children: React.ReactNode;
+  }
+> = ({dx = 240, dy = 0, pullback = 0.16, startFrame, endFrame, children}) => {
   const {frame, fps = 30} = useFilm();
   if (frame < startFrame) return null;
 
-  const p = seg(frame, startFrame, endFrame);
-  const durSec = Math.max(0.25, (endFrame - startFrame) / fps);
-  const releaseFrame = startFrame + (endFrame - startFrame) * slideRelease;
-  const distance = p < slideRelease
-    ? -pullback * easeInCubic(seg(p, 0, slideRelease))
-    : -pullback + (1 + pullback) * springStep(Math.max(0, (frame - releaseFrame) / fps) * (0.9 / Math.max(0.3, durSec)), SPRING.bouncy);
-  const idleSway = p >= 1 ? 3 * Math.sin(stepFrame(frame, 12, fps) * 0.5) : 0;
-  return <div style={{transform: `translate(${(dx * distance).toFixed(2)}px,${(dy * distance + idleSway).toFixed(2)}px)`}}>{children}</div>;
+  const evalSlide = (fEval: number) => {
+    const p = seg(fEval, startFrame, endFrame);
+    const dist = anticipateOvershoot(fEval, startFrame, endFrame, {
+      pullback,
+      anticipateRatio: slideRelease,
+      springCfg: SPRING.bouncy,
+      fps,
+    });
+    const idleSway = p >= 1 ? 3 * Math.sin(stepFrame(fEval, 12, fps) * 0.5) : 0;
+    return {x: dx * dist, y: dy * dist + idleSway};
+  };
+
+  const cur = evalSlide(frame);
+  const prev = evalSlide(frame - 1);
+  const vx = cur.x - prev.x;
+  const vy = cur.y - prev.y;
+  const speed = Math.hypot(vx, vy);
+  const gate = velocityGate(speed, 7, 26);
+  const vs = velocityStretch(vx, vy, {gain: 0.014, maxStretch: 1.32, threshold: 5});
+  const ghosts = gate > 0.05 ? followChain(frame, evalSlide, 3, 1.3).slice(1) : [];
+
+  return (
+    <div style={{position: 'relative'}}>
+      {ghosts.map((g) => (
+        <div
+          key={g.index}
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            transform: `translate(${g.value.x.toFixed(2)}px,${g.value.y.toFixed(2)}px)`,
+            opacity: Number((g.alpha * 0.34 * gate).toFixed(3)),
+            pointerEvents: 'none',
+          }}
+        >
+          {children}
+        </div>
+      ))}
+      <div
+        style={{
+          transformOrigin: '50% 50%',
+          transform: `translate(${cur.x.toFixed(2)}px,${cur.y.toFixed(2)}px) scale(${vs.sx.toFixed(4)},${vs.sy.toFixed(4)})`,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
 };
 
-const ScaleDiveLayer: React.FC<MotionFrames & {
-  cx: number;
-  cy: number;
-  scaleTo?: number;
-  mode: 'dive-out' | 'emerge-in';
-  worldWidth: number;
-  worldHeight: number;
-  children: React.ReactNode;
-}> = ({startFrame, endFrame, cx, cy, scaleTo = 2.6, mode, worldWidth, worldHeight, children}) => {
+const ScaleDiveLayer: React.FC<
+  MotionFrames & {
+    cx: number;
+    cy: number;
+    scaleTo?: number;
+    mode: 'dive-out' | 'emerge-in';
+    worldWidth: number;
+    worldHeight: number;
+    children: React.ReactNode;
+  }
+> = ({startFrame, endFrame, cx, cy, scaleTo = 2.6, mode, worldWidth, worldHeight, children}) => {
   const {frame, fps = 30} = useFilm();
   const diving = mode === 'dive-out';
   if (diving ? frame > endFrame : frame < startFrame) return null;
@@ -179,57 +369,115 @@ const ScaleDiveLayer: React.FC<MotionFrames & {
     : 0.52 + 0.48 * springStep(Math.max(0, (frame - startFrame) / fps), SPRING.snappy);
   const opacity = diving ? 1 - easeInCubic(seg(p, 0.45, 1)) : Math.min(1, p * 2.2);
 
-  return <div style={{
-    position: 'absolute', left: 0, top: 0, width: worldWidth, height: worldHeight,
-    transformOrigin: `${cx}px ${cy}px`,
-    transform: Math.abs(scale - 1) > 0.002 ? `scale(${scale.toFixed(4)})` : undefined,
-    opacity: Number(opacity.toFixed(3)), pointerEvents: 'none',
-  }}>{children}</div>;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        width: worldWidth,
+        height: worldHeight,
+        transformOrigin: `${cx}px ${cy}px`,
+        transform: Math.abs(scale - 1) > 0.002 ? `scale(${scale.toFixed(4)})` : undefined,
+        opacity: Number(opacity.toFixed(3)),
+        pointerEvents: 'none',
+      }}
+    >
+      {children}
+    </div>
+  );
 };
 
-export const CelMacroZoom: React.FC<MotionFrames & {
-  cx: number;
-  cy: number;
-  scaleTo?: number;
-  worldWidth?: number;
-  worldHeight?: number;
-  macro: React.ReactNode;
-  micro: React.ReactNode;
-}> = ({startFrame, endFrame, cx, cy, scaleTo = 3.2, worldWidth, worldHeight, macro, micro}) => {
+export const CelMacroZoom: React.FC<
+  MotionFrames & {
+    cx: number;
+    cy: number;
+    scaleTo?: number;
+    worldWidth?: number;
+    worldHeight?: number;
+    macro: React.ReactNode;
+    micro: React.ReactNode;
+  }
+> = ({startFrame, endFrame, cx, cy, scaleTo = 3.2, worldWidth, worldHeight, macro, micro}) => {
   const {width = 1920, height = 1080} = useFilm();
   const geometry = {cx, cy, worldWidth: worldWidth ?? width, worldHeight: worldHeight ?? height};
   const microStart = anchorFrame(startFrame, endFrame, 0.3);
-  return <>
-    <ScaleDiveLayer {...geometry} startFrame={startFrame} endFrame={endFrame} mode="dive-out" scaleTo={scaleTo}>
-      {macro}
-    </ScaleDiveLayer>
-    <ScaleDiveLayer {...geometry} startFrame={microStart} endFrame={endFrame} mode="emerge-in">
-      {micro}
-    </ScaleDiveLayer>
-  </>;
+  return (
+    <>
+      <ScaleDiveLayer {...geometry} startFrame={startFrame} endFrame={endFrame} mode="dive-out" scaleTo={scaleTo}>
+        {macro}
+      </ScaleDiveLayer>
+      <ScaleDiveLayer {...geometry} startFrame={microStart} endFrame={endFrame} mode="emerge-in">
+        {micro}
+      </ScaleDiveLayer>
+    </>
+  );
 };
 
 type Point = readonly [number, number];
 
-export const CelElasticMorph: React.FC<MotionFrames & {
-  from: readonly Point[];
-  to: readonly Point[];
-  width: number;
-  height: number;
-  tone?: CelTone;
-  seed?: number;
-}> = ({from, to, width, height, tone, seed, startFrame, endFrame}) => {
+export const CelElasticMorph: React.FC<
+  MotionFrames & {
+    from: readonly Point[];
+    to: readonly Point[];
+    width: number;
+    height: number;
+    tone?: CelTone;
+    seed?: number;
+  }
+> = ({from, to, width, height, tone, seed, startFrame, endFrame}) => {
   const {frame, fps = 30} = useFilm();
-  if (from.length < 3 || from.length !== to.length)
+  if (from.length < 3 || from.length !== to.length) {
     throw new Error('CelElasticMorph requires matching silhouettes with at least three vertices');
+  }
 
+  const count = Math.max(24, from.length);
   const p = seg(frame, startFrame, endFrame);
-  const morphBase = frame < startFrame ? 0 : springStep(Math.max(0, (frame - startFrame) / fps), SPRING.bouncy);
+  const morphBase =
+    frame < startFrame
+      ? 0
+      : anticipateOvershoot(frame, startFrame, endFrame, {
+          pullback: 0.1,
+          anticipateRatio: 0.16,
+          springCfg: SPRING.bouncy,
+          fps,
+        });
   const idleBreath = p >= 1 ? 0.045 * Math.sin(stepFrame(frame, 12, fps) * 0.48) : 0;
   const morph = morphBase + idleBreath;
-  const d = from.map(([x, y], i) =>
-    `${i === 0 ? 'M' : 'L'}${(x + (to[i][0] - x) * morph).toFixed(2)} ${(y + (to[i][1] - y) * morph).toFixed(2)}`,
-  ).join(' ') + 'Z';
+  const ring = morphRing(from, to, morph, {count, arcRad: 0.14, clampT: false});
+  const d = ringToSvgPath(ring, true);
   const shadow = `M${(width * 0.68).toFixed(1)} 0H${width}V${height}H${(width * 0.25).toFixed(1)}Q${(width * 0.85).toFixed(1)} ${(height * 0.65).toFixed(1)} ${(width * 0.68).toFixed(1)} 0Z`;
-  return <CelBoilFrame d={d} shadowPath={shadow} width={width} height={height} tone={tone} seed={seed} />;
+
+  const prevMorph =
+    frame - 1 < startFrame
+      ? 0
+      : anticipateOvershoot(frame - 1, startFrame, endFrame, {
+          pullback: 0.1,
+          anticipateRatio: 0.16,
+          springCfg: SPRING.bouncy,
+          fps,
+        });
+  const ghostGate = velocityGate(Math.abs(morphBase - prevMorph) * 180, 3, 14);
+  const ghostD =
+    ghostGate > 0.05 && frame > startFrame
+      ? ringToSvgPath(morphRing(from, to, morphBase - 0.18, {count, arcRad: 0.14, clampT: true}), true)
+      : null;
+
+  return (
+    <div style={{position: 'relative', width, height}}>
+      {ghostD && (
+        <svg width={width} height={height} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+          <path
+            d={ghostD}
+            fill="rgba(79, 134, 198, 0.10)"
+            stroke={colors.pencilBlue}
+            strokeWidth={3}
+            strokeDasharray="10 6"
+            opacity={Number((0.75 * ghostGate).toFixed(3))}
+          />
+        </svg>
+      )}
+      <CelBoilFrame d={d} shadowPath={shadow} width={width} height={height} tone={tone} seed={seed} />
+    </div>
+  );
 };

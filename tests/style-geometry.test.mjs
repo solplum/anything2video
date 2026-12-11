@@ -139,3 +139,116 @@ test('pixel-rpg evalHitstopTime stays monotonic across back-to-back hits and Pix
   // During post-hit knockback (f25, f26), hero reverses toward [1,2] at f23+ yet knockback stays leftward (<= 192 base x)
   assert.ok(leftAt(25) <= 192 && leftAt(26) <= 192, `expected locked leftward knockback, got f25=${leftAt(25)}, f26=${leftAt(26)}`);
 });
+
+test('CelStage preserves native 9:16 dimensions unless stageSize is passed', () => {
+  const {components, render} = styleFixture('cel-cartoon/stage.tsx', {
+    frame: 10,
+    width: 1080,
+    height: 1920,
+    safeBottom: 1600,
+  });
+  const htmlNative = render(h(components.CelStage, {}, h('div', {id: 'child'})));
+  assert.match(htmlNative, /width:1080px;height:1920px/);
+  const htmlScaled = render(
+    h(components.CelStage, {stageSize: {width: 1920, height: 1080}}, h('div', {id: 'child'})),
+  );
+  assert.match(htmlScaled, /width:1920px;height:1080px/);
+});
+
+test('KineticScene preserves native 9:16 safeBottom unless stageSize is passed, and SyllableSlam keeps stable slots', () => {
+  const {components, render} = styleFixture('kinetic-type/actors.tsx', {
+    frame: 10,
+    width: 1080,
+    height: 1920,
+    safeBottom: 1600,
+    time: {
+      isOnBeat: () => false,
+      beatsIn: () => [],
+    },
+  });
+  const htmlNative = render(h(components.KineticScene, {polarity: 'cream'}, h('div', {id: 'child'})));
+  assert.match(htmlNative, /width:1080px;height:1600px/);
+  const htmlScaled = render(
+    h(
+      components.KineticScene,
+      {polarity: 'cream', stageSize: {width: 1920, height: 1080, safeBottom: 910}},
+      h('div', {id: 'child'}),
+    ),
+  );
+  assert.match(htmlScaled, /width:1920px;height:910px/);
+
+  // Before second word's frame (f=10 < 16), both slots stay mounted with visibility:hidden on word 2 and zero ghost spans
+  const $ = parse(
+    render(
+      h(components.SyllableSlam, {
+        polarity: 'cream',
+        words: [
+          {text: '一', frame: 5},
+          {text: '秒', frame: 16, accent: true},
+        ],
+      }),
+    ),
+  );
+  const visStates = $('div')
+    .map((_, el) => $(el).attr('style') || '')
+    .get()
+    .filter((s) => s.includes('visibility:'));
+  assert.ok(visStates.some((s) => s.includes('visibility:visible')));
+  assert.ok(visStates.some((s) => s.includes('visibility:hidden')));
+
+  // Word after an accented word must appear at its exact authored frame with zero cumulative hitstop delay,
+  // and small custom fontSize must not throw shockwaveRing invalid range errors.
+  const {components: slamComp, render: slamRender} = styleFixture('kinetic-type/actors.tsx', {
+    frame: 42,
+    width: 1920,
+    height: 1080,
+    safeBottom: 910,
+    time: {isOnBeat: () => false, beatsIn: () => []},
+  });
+  const $slam = parse(
+    slamRender(
+      h(slamComp.SyllableSlam, {
+        polarity: 'cream',
+        words: [
+          {text: '一', frame: 12},
+          {text: '秒', frame: 36, accent: true, fontSize: 24},
+          {text: '钟', frame: 42},
+        ],
+      }),
+    ),
+  );
+  const zhongSpan = $slam('span').filter((_, el) => $slam(el).text() === '钟').first();
+  const zhongOpacity = Number(/opacity:([0-9.]+)/.exec(zhongSpan.attr('style') || '')?.[1] ?? 0);
+  assert.ok(zhongOpacity > 0, `expected '钟' visible on authored frame 42, got opacity=${zhongOpacity}`);
+});
+
+test('BeatAccentStamp supports small fontSize and preserves wave duration past small pulseFrames', () => {
+  const {components, render} = styleFixture('kinetic-type/beatAccent.tsx', {
+    frame: 12,
+    width: 1920,
+    height: 1080,
+    safeBottom: 910,
+    time: {
+      isOnBeat: () => false,
+      beatsIn: (from, to) => (10 >= from && 10 <= to ? [10] : []),
+    },
+  });
+  const $ = parse(render(h(components.BeatAccentStamp, {fontSize: 16, pulseFrames: 1}, 'X')));
+  assert.equal($('circle').length, 1);
+});
+
+test('CelSquashPop shockwave anchors relative to arbitrary children wrapper rather than hardcoded 220x220', () => {
+  const {components, render} = styleFixture('cel-cartoon/moves.tsx', {
+    frame: 76,
+    width: 1920,
+    height: 1080,
+    safeBottom: 910,
+  });
+  const $ = parse(
+    render(
+      h(components.CelSquashPop, {x: 100, y: 50, startFrame: 10, endFrame: 110}, h('div', {style: {width: 80, height: 80}})),
+    ),
+  );
+  const svgStyle = $('svg').first().attr('style') || '';
+  assert.match(svgStyle, /left:50%;bottom:0/);
+});

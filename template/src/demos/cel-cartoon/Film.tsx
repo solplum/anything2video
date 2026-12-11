@@ -2,17 +2,26 @@ import React from 'react';
 import {
   FONT_MONO,
   SPRING,
+  areaScale,
   cameraAt,
+  clamp01,
   defineFilm,
   easeInOutCubic,
+  followChain,
+  hitstopWarp,
   seg,
+  shockwaveRing,
+  springImpulse,
   springStep,
   stepFrame,
   useFilm,
+  velocityGate,
+  velocityStretch,
   withHandheld,
   type BuildManifestContext,
   type CameraKeyframe,
   type ScriptJson,
+  type ShockwaveRingState,
   type TimeHelper,
   type Timeline,
 } from '../../core';
@@ -28,6 +37,7 @@ import {
   CelSquashPop,
   CelStage,
   CelSubtitles,
+  celImpactRebound,
   emitCelMove,
   emitCelTextEvents,
   type CelTone,
@@ -480,37 +490,138 @@ function buildCamKeys(cues: ReturnType<typeof computeCues>): CameraKeyframe[] {
   ];
 }
 
-// Compute repeating parabolic bounce state (altitude 0..1, scaleY, impact flash)
-function bouncePhysics(frame: number, cycleStart: number, period = 54, elastic = true) {
-  const rel = Math.max(0, frame - cycleStart);
-  const phase = (rel % period) / period;
-  // Parabolic arc peaking at phase = 0.5, touching ground at phase = 0 / 1
-  const flight = phase < 0.14 ? 0 : (phase - 0.14) / 0.86;
-  const alt = 4 * flight * (1 - flight);
-  let scaleY = 1;
-  let impactFlash = 0;
-  if (elastic) {
-    if (phase < 0.14) {
-      // Crisp floor squash at contact
-      const sq = Math.sin((phase / 0.14) * Math.PI);
-      scaleY = 1 - 0.42 * sq;
-      impactFlash = sq;
-    } else if (phase < 0.34) {
-      // Fast upward launch stretch
-      const st = Math.sin(((phase - 0.14) / 0.2) * Math.PI);
-      scaleY = 1 + 0.40 * st;
-    } else if (phase > 0.78) {
-      // Fast downward drop stretch right before hitting floor
-      const st = (phase - 0.78) / 0.22;
-      scaleY = 1 + 0.44 * st;
-    } else {
-      // Slow apex recovers smoothly to circle
-      scaleY = 1;
-    }
-  } else if (phase < 0.08) {
-    impactFlash = 1 - phase / 0.08;
+interface CelBounceState {
+  alt: number;
+  scaleY: number;
+  scaleX: number;
+  impactFlash: number;
+  inHitstop: boolean;
+  floorSag: number;
+  wave?: ShockwaveRingState;
+  vyDisplay: number;
+}
+
+// Compute repeating parabolic bounce state with 2f hitstop pancake squash,
+// damped jelly rebound, floor recoil, and velocity-driven area-conserved stretch.
+function bouncePhysics(frame: number, cycleStart: number, period = 54, elastic = true): CelBounceState {
+  if (frame < cycleStart) {
+    return {
+      alt: 0,
+      scaleY: 1,
+      scaleX: 1,
+      impactFlash: 0,
+      inHitstop: false,
+      floorSag: 0,
+      vyDisplay: 0,
+    };
   }
-  return {alt, scaleY, scaleX: 1 / scaleY, impactFlash};
+  const rel = frame - cycleStart;
+  const localF = rel % period;
+  const phase = localF / period;
+
+  if (!elastic) {
+    const flight = phase < 0.14 ? 0 : (phase - 0.14) / 0.86;
+    const alt = 4 * flight * (1 - flight);
+    return {
+      alt,
+      scaleY: 1,
+      scaleX: 1,
+      impactFlash: phase < 0.08 ? 1 - phase / 0.08 : 0,
+      inHitstop: false,
+      floorSag: 0,
+      vyDisplay: 0,
+    };
+  }
+
+  const evalElasticAt = (fEval: number) => {
+    if (fEval < cycleStart) {
+      return {alt: 0, syBase: 1, inHitstop: false, lf: -1};
+    }
+    const rEval = fEval - cycleStart;
+    const lf = rEval % period;
+    const contactDur = 0.14 * period;
+    const hw = hitstopWarp(lf, [{at: 0, holdFrames: 2}]);
+    const wf = hw.warpedFrame;
+    if (wf < contactDur - 2) {
+      const elapsedSec = Math.max(0, wf / 30);
+      const rebound = 1 - springStep(elapsedSec, {f: 4.6, zeta: 0.32, r: 0});
+      return {alt: 0, syBase: 1 - 0.44 * rebound, inHitstop: hw.inHitstop, lf};
+    }
+    const flight = seg(wf, contactDur - 2, period - 2);
+    const alt = 4 * flight * (1 - flight);
+    return {alt, syBase: 1, inHitstop: false, lf};
+  };
+
+  const cur = evalElasticAt(frame);
+  const prev = evalElasticAt(frame - 1);
+  const vyDisplay = cur.inHitstop ? 0 : -(cur.alt - prev.alt) * 300;
+  let rawSy = cur.syBase;
+  if (cur.alt > 0.001) {
+    const vs = velocityStretch(0, vyDisplay, {gain: 0.018, maxStretch: 1.46, threshold: 2.0});
+    rawSy = vs.sx;
+  }
+  const {sx, sy} = areaScale(rawSy, 0.48, 1.82);
+  const impactFlash = phase < 0.18 ? clamp01(1 - cur.lf / 10) : 0;
+  const floorSag = springImpulse(cur.lf + 1, 0, {amp: 18, f: 4.0, zeta: 0.34, fps: 30});
+  const wave = shockwaveRing(cur.lf, 0, {durationFrames: 16, baseRadius: 34, maxRadius: 195, maxStroke: 8});
+
+  return {
+    alt: cur.alt,
+    scaleY: sy,
+    scaleX: sx,
+    impactFlash,
+    inHitstop: cur.inHitstop,
+    floorSag,
+    wave,
+    vyDisplay,
+  };
+}
+
+interface BallTrailTap {
+  cx: number;
+  y: number;
+  sx: number;
+  sy: number;
+  alpha: number;
+}
+
+function buildBounceTrailTaps(
+  frame: number,
+  state: CelBounceState,
+  cx: number,
+  groundY: number,
+  jumpHeight: number,
+  size: number,
+  cycleStart: number,
+  period: number,
+): BallTrailTap[] {
+  if (frame < cycleStart || state.inHitstop) return [];
+  const yAt = (fEval: number) => {
+    const b = bouncePhysics(fEval, cycleStart, period, true);
+    return groundY - size - b.alt * jumpHeight;
+  };
+  const actualVy = yAt(frame) - yAt(frame - 1);
+  const gate = velocityGate(Math.abs(actualVy), 10, 32);
+  if (gate <= 0.04) return [];
+  return followChain(
+    frame,
+    (f) => {
+      const b = bouncePhysics(f, cycleStart, period, true);
+      return {
+        cx,
+        y: groundY - size - b.alt * jumpHeight,
+        sx: b.scaleX,
+        sy: b.scaleY,
+      };
+    },
+    3,
+    1.45,
+  )
+    .slice(1)
+    .map((tap) => ({
+      ...tap.value,
+      alpha: tap.alpha * 0.82 * gate,
+    }));
 }
 
 const CelBallProp: React.FC<{
@@ -525,9 +636,29 @@ const CelBallProp: React.FC<{
   impactFlash?: number;
   size?: number;
   mood?: 'stone' | 'elastic' | 'none';
-}> = ({cx, groundY, jumpHeight, alt, scaleX, scaleY, tone, seed, impactFlash = 0, size = 190, mood = 'elastic'}) => {
+  inHitstop?: boolean;
+  floorSag?: number;
+  wave?: ShockwaveRingState;
+  trailTaps?: readonly BallTrailTap[];
+}> = ({
+  cx,
+  groundY,
+  jumpHeight,
+  alt,
+  scaleX,
+  scaleY,
+  tone,
+  seed,
+  impactFlash = 0,
+  size = 190,
+  mood = 'elastic',
+  inHitstop = false,
+  floorSag = 0,
+  wave,
+  trailTaps,
+}) => {
   const {frame, fps = 30} = useFilm();
-  const y = groundY - size - alt * jumpHeight;
+  const y = groundY - size - alt * jumpHeight + (alt < 0.02 ? floorSag * 0.45 : 0);
   const shadowRx = (size * 0.44) * (1 - alt * 0.42) * Math.sqrt(scaleX);
   const blinkMod = (frame + seed * 11) % 68;
   const isBlink = blinkMod >= 64;
@@ -537,66 +668,110 @@ const CelBallProp: React.FC<{
   const pupilShift = mood === 'elastic' ? Math.sin(tick * 0.35 + seed) * 2.5 : 0;
   return (
     <>
-      {/* Ground contact shadow + cel dust puffs */}
+      {/* Ground contact shadow + shockwave ring + cel dust puffs */}
       <svg
-        width={size * 2.4}
-        height={72}
+        width={size * 2.6}
+        height={84}
         aria-hidden="true"
-        style={{position: 'absolute', left: cx - size * 1.2, top: groundY - 26, overflow: 'visible', pointerEvents: 'none'}}
+        style={{
+          position: 'absolute',
+          left: cx - size * 1.3,
+          top: groundY - 28 + floorSag * 0.5,
+          overflow: 'visible',
+          pointerEvents: 'none',
+        }}
       >
-        <ellipse cx={size * 1.2} cy={26} rx={shadowRx} ry={11} fill={paint.ink} opacity={0.22 + (1 - alt) * 0.18} />
+        <ellipse cx={size * 1.3} cy={28} rx={shadowRx} ry={11} fill={paint.ink} opacity={0.22 + (1 - alt) * 0.18} />
+        {wave && wave.active && (
+          <ellipse
+            cx={size * 1.3}
+            cy={26}
+            rx={wave.radius}
+            ry={wave.radius * 0.23}
+            fill="none"
+            stroke={paint.tealShade}
+            strokeWidth={wave.strokeWidth}
+            opacity={wave.opacity * 0.82}
+          />
+        )}
         {impactFlash > 0.08 && (
           <g opacity={impactFlash} stroke={paint.ink} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
-            <line x1={size * 1.2 - shadowRx - 18} y1={14} x2={size * 1.2 - shadowRx - 54} y2={-8} />
-            <line x1={size * 1.2 + shadowRx + 18} y1={14} x2={size * 1.2 + shadowRx + 54} y2={-8} />
+            <line x1={size * 1.3 - shadowRx - 18} y1={16} x2={size * 1.3 - shadowRx - 54} y2={-6} />
+            <line x1={size * 1.3 + shadowRx + 18} y1={16} x2={size * 1.3 + shadowRx + 54} y2={-6} />
             <path
-              d={`M${size * 1.2 - shadowRx - 8} 24 Q${size * 1.2 - shadowRx - 16} ${2 - 10 * impactFlash} ${size * 1.2 - shadowRx - 34} ${8 - 8 * impactFlash} Q${size * 1.2 - shadowRx - 54} ${4 - 6 * impactFlash} ${size * 1.2 - shadowRx - 56} 24 Z`}
+              d={`M${size * 1.3 - shadowRx - 8} 26 Q${size * 1.3 - shadowRx - 16} ${4 - 10 * impactFlash} ${size * 1.3 - shadowRx - 34} ${10 - 8 * impactFlash} Q${size * 1.3 - shadowRx - 54} ${6 - 6 * impactFlash} ${size * 1.3 - shadowRx - 56} 26 Z`}
               fill={paint.paper}
             />
             <path
-              d={`M${size * 1.2 + shadowRx + 8} 24 Q${size * 1.2 + shadowRx + 16} ${2 - 10 * impactFlash} ${size * 1.2 + shadowRx + 34} ${8 - 8 * impactFlash} Q${size * 1.2 + shadowRx + 54} ${4 - 6 * impactFlash} ${size * 1.2 + shadowRx + 56} 24 Z`}
+              d={`M${size * 1.3 + shadowRx + 8} 26 Q${size * 1.3 + shadowRx + 16} ${4 - 10 * impactFlash} ${size * 1.3 + shadowRx + 34} ${10 - 8 * impactFlash} Q${size * 1.3 + shadowRx + 54} ${6 - 6 * impactFlash} ${size * 1.3 + shadowRx + 56} 26 Z`}
               fill={paint.paper}
             />
           </g>
         )}
       </svg>
-      {/* Animator's onion-skin trailing silhouettes on rapid stretch */}
-      {isStretched && (
-        <>
-          <div
+      {/* Animator's blue-pencil rough-sketch onion-skin ghosts gated by true display velocity */}
+      {trailTaps &&
+        trailTaps.map((tap, idx) => (
+          <svg
+            key={idx}
+            width={size}
+            height={size}
+            viewBox="0 0 220 220"
             aria-hidden="true"
             style={{
               position: 'absolute',
-              left: cx - size / 2,
-              top: y - 58,
-              width: size,
-              height: size,
-              borderRadius: '50%',
-              border: `3.5px dashed ${paint.pencilBlue}`,
-              backgroundColor: 'rgba(117, 165, 255, 0.14)',
+              left: tap.cx - size / 2,
+              top: tap.y,
+              overflow: 'visible',
               transformOrigin: '50% 100%',
-              transform: `scale(${(scaleX * 0.94).toFixed(4)}, ${(scaleY * 0.96).toFixed(4)})`,
-              opacity: 0.55,
+              transform: `scale(${tap.sx.toFixed(4)}, ${tap.sy.toFixed(4)})`,
+              opacity: Number(tap.alpha.toFixed(3)),
               pointerEvents: 'none',
             }}
-          />
-          <div
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              left: cx - size / 2,
-              top: y - 102,
-              width: size,
-              height: size,
-              borderRadius: '50%',
-              border: `3px dotted ${paint.pencilBlue}`,
-              transformOrigin: '50% 100%',
-              transform: `scale(${(scaleX * 0.88).toFixed(4)}, ${(scaleY * 0.88).toFixed(4)})`,
-              opacity: 0.34,
-              pointerEvents: 'none',
-            }}
-          />
-        </>
+          >
+            <circle
+              cx={110}
+              cy={110}
+              r={98}
+              fill="rgba(79, 134, 198, 0.08)"
+              stroke={paint.pencilBlue}
+              strokeWidth={4}
+              strokeDasharray={idx === 0 ? '18 8' : '8 10'}
+            />
+            <line x1={30} y1={110} x2={190} y2={110} stroke={paint.pencilBlue} strokeWidth={2.2} strokeDasharray="8 6" />
+            <line x1={110} y1={30} x2={110} y2={190} stroke={paint.pencilBlue} strokeWidth={2.2} strokeDasharray="8 6" />
+          </svg>
+        ))}
+      {/* Upward fan impact burst rays during collision hitstop */}
+      {inHitstop && (
+        <svg
+          width={320}
+          height={180}
+          viewBox="-160 -160 320 180"
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: cx - 160,
+            top: groundY - 172,
+            pointerEvents: 'none',
+          }}
+        >
+          {[-162, -138, -112, -68, -42, -18].map((deg, idx) => {
+            const rad = (deg * Math.PI) / 180;
+            return (
+              <line
+                key={idx}
+                x1={Math.cos(rad) * 94}
+                y1={Math.sin(rad) * 94}
+                x2={Math.cos(rad) * 136}
+                y2={Math.sin(rad) * 136}
+                stroke={paint.pencilBlue}
+                strokeWidth={5.5}
+                strokeLinecap="round"
+              />
+            );
+          })}
+        </svg>
       )}
       {/* Hand-inked boiling ball anchored to bottom contact point */}
       <div
@@ -677,7 +852,10 @@ const StudioPegbarBand: React.FC<{zoneX: number}> = ({zoneX}) => (
 );
 
 const CelCartoonDemoScene: React.FC = () => {
-  const {frame, fps = 30, time} = useFilm();
+  const {frame, fps = 30, time, width, height, safeBottom} = useFilm();
+  const portrait = height > width;
+  const stageScale = portrait ? width / 1920 : 1;
+  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
   const cues = React.useMemo(() => computeCues(time), [time]);
   const camKeys = React.useMemo(() => buildCamKeys(cues), [cues]);
   const {b1, b2, b3, b4, b5, m} = cues;
@@ -689,42 +867,52 @@ const CelCartoonDemoScene: React.FC = () => {
   const z1PauseSec = inZ1Pause ? (frame - (m.stone + 8)) / fps : 0;
   const z1RawHard = bouncePhysics(frame, 12, 54, false);
   const z1RawSoft = bouncePhysics(frame, 12, 54, true);
-  const z1Hard = inZ1Pause
+  const z1Hard: CelBounceState = inZ1Pause
     ? {
         alt: Math.abs(Math.sin(z1PauseSec * 22)) * 0.04 * Math.exp(-z1PauseSec * 4.5),
         scaleY: 1,
         scaleX: 1,
         impactFlash: Math.max(0, 0.7 - z1PauseSec * 2),
+        inHitstop: false,
+        floorSag: 0,
+        vyDisplay: 0,
       }
     : z1RawHard;
   const z1Jiggle = inZ1Pause
     ? 0.28 * Math.cos(z1PauseSec * 16) * Math.exp(-z1PauseSec * 1.9)
     : 0;
-  const z1Soft = inZ1Pause
+  const z1Soft: CelBounceState = inZ1Pause
     ? {
         alt: 0,
         scaleY: 0.72 + z1Jiggle,
         scaleX: 1 / (0.72 + z1Jiggle),
         impactFlash: 0.35 + 0.35 * Math.abs(Math.sin(tick12 * 0.6)),
+        inHitstop: false,
+        floorSag: 0,
+        vyDisplay: 0,
       }
     : z1RawSoft;
+  const z1Trail = inZ1Pause || frame > b1.to + 8
+    ? undefined
+    : buildBounceTrailTaps(frame, z1Soft, Z1 + 400, 735, 300, 190, 12, 54);
 
-  // Zone 2 jumper character physics: crouch -> spring launch -> landing follow-through -> breathing idle loop
+  // Zone 2 jumper character physics: deep crouch -> spring launch -> 2f hitstop landing -> breathing idle
   const z2CrouchP = seg(frame, m.crouchGround - 6, m.bendKnees + 18) * (1 - seg(frame, m.springUp - 4, m.springUp + 8));
   const z2JumpSec = Math.max(0, (frame - (m.springUp - 4)) / fps);
   const z2FlightP = seg(frame, m.springUp - 4, m.direction + 26);
   const z2Arc = 4 * 220 * z2FlightP * (1 - z2FlightP);
-  const z2LandFollow = frame >= m.direction + 26
-    ? (1 - springStep((frame - (m.direction + 26)) / fps, SPRING.bouncy))
-    : 0;
+  const z2LandRebound = frame >= m.direction + 26
+    ? celImpactRebound(frame, m.direction + 26, {holdFrames: 2, squashAmp: 0.26, f: 3.8, zeta: 0.34, fps})
+    : null;
+  const z2LandFollow = z2LandRebound ? 1 - z2LandRebound.sy : 0;
   const z2Breath = 4.5 * Math.sin(tick12 * 0.45);
-  const z2CharY = 535 + z2CrouchP * 54 - z2Arc + z2LandFollow * 34 + z2Breath;
-  const z2ScarfLag = Math.max(-28, Math.min(34, (z2FlightP > 0 && z2FlightP < 1 ? (z2FlightP < 0.5 ? 28 : -24) : -10 * z2LandFollow) + 6 * Math.sin(tick12 * 0.55)));
+  const z2CharY = 535 + z2CrouchP * 54 - z2Arc + Math.max(0, z2LandFollow) * 58 + z2Breath;
+  const z2ScarfLag = Math.max(-28, Math.min(34, (z2FlightP > 0 && z2FlightP < 1 ? (z2FlightP < 0.5 ? 28 : -24) : -14 * z2LandFollow) + 6 * Math.sin(tick12 * 0.55)));
   const z2StretchY = z2CrouchP > 0.05
     ? 1 - 0.18 * z2CrouchP
     : z2FlightP > 0 && z2FlightP < 1
       ? 1 + 0.18 * Math.sin(z2FlightP * Math.PI)
-      : 1 - 0.14 * z2LandFollow + 0.02 * Math.sin(tick12 * 0.45);
+      : (z2LandRebound ? z2LandRebound.sy : 1) + 0.02 * Math.sin(tick12 * 0.45);
   const z2EyeBlink = (frame % 70) >= 66;
   const z2HeroPreIdle = frame < m.crouchGround - 4;
   const z2IdleSy = 1 + 0.045 * Math.sin(tick12 * 0.5);
@@ -739,6 +927,9 @@ const CelCartoonDemoScene: React.FC = () => {
     impactFlash: z3DropPhase > 0.66 && z3DropPhase < 0.8 ? 0.85 : 0,
   };
   const z3Impact = bouncePhysics(frame, m.slenderDrop, 38, true);
+  const z3ImpactTrail = frame >= m.slenderDrop - 6 && frame >= b3.from - 6 && frame <= b3.to + 8
+    ? buildBounceTrailTaps(frame, z3Impact, Z3, 718, 44, 172, m.slenderDrop, 38)
+    : undefined;
   const morphSquash = React.useMemo(() => ellipsePoints(160, 210, 138, 62, 24), []);
   const morphCircle = React.useMemo(() => ellipsePoints(160, 155, 92, 92, 24), []);
 
@@ -755,11 +946,30 @@ const CelCartoonDemoScene: React.FC = () => {
   const swapped = frame >= m.swapMethod;
   const z5Blue = bouncePhysics(frame, b5.from + 4, 50, swapped);
   const z5Coral = bouncePhysics(frame, b5.from + 4, 50, !swapped);
+  const z5BlueTrail = swapped && frame >= b5.from - 6
+    ? buildBounceTrailTaps(frame, z5Blue, Z5 - 400, 735, 300, 190, b5.from + 4, 50)
+    : undefined;
+  const z5CoralTrail = !swapped && frame >= b5.from - 6
+    ? buildBounceTrailTaps(frame, z5Coral, Z5 + 400, 735, 300, 190, b5.from + 4, 50)
+    : undefined;
+  const z5FloorSag = swapped ? z5Blue.floorSag : z5Coral.floorSag;
+  const z5FloorCx = swapped ? 560 : 1360;
   const swapRibbonP = frame >= m.swapMethod - 14 ? springStep((frame - (m.swapMethod - 14)) / fps, SPRING.bouncy) : 0;
 
   return (
-    <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
-      <CelStage cam={cam} worldWidth={WORLD_WIDTH} worldHeight={WORLD_HEIGHT}>
+    <div style={{position: 'relative', width, height, overflow: 'hidden', background: paint.paper}}>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: stageTop,
+          width: portrait ? 1920 : width,
+          height: portrait ? 910 : height,
+          transformOrigin: '0 0',
+          transform: stageScale !== 1 ? `scale(${stageScale.toFixed(6)})` : undefined,
+        }}
+      >
+      <CelStage cam={cam} worldWidth={WORLD_WIDTH} worldHeight={WORLD_HEIGHT} stageSize={portrait ? {width: 1920, height: 1080} : undefined}>
         {/* ================= ZONE 1 (B01): TWIN BALLS SAME ARC — STONE vs WATER BALLOON ================= */}
         {frame <= b1.to + 8 && (
           <>
@@ -771,8 +981,14 @@ const CelCartoonDemoScene: React.FC = () => {
               <rect x={154} y={612} width={1596} height={130} rx={12} fill="#eedbb4" />
               {/* Shared apex height line */}
               <line x1={180} y1={264} x2={1740} y2={264} stroke={paint.tealShade} strokeWidth={4} strokeDasharray="16 12" />
-              {/* Ground stage line */}
-              <rect x={176} y={726} width={1568} height={18} rx={9} fill={paint.yellow} stroke={paint.ink} strokeWidth={4} />
+              {/* Reactive elastic ground plank bowing under coral water-balloon impact */}
+              <path
+                d={`M176 726 L960 726 Q1360 ${(726 + z1Soft.floorSag * 1.35).toFixed(2)} 1744 726 L1744 744 Q1360 ${(744 + z1Soft.floorSag * 1.35).toFixed(2)} 960 744 L176 744 Z`}
+                fill={paint.yellow}
+                stroke={paint.ink}
+                strokeWidth={4}
+                strokeLinejoin="round"
+              />
               {/* Vertical track guides */}
               <line x1={560} y1={264} x2={560} y2={726} stroke={paint.ink} strokeWidth={2.5} strokeDasharray="8 10" opacity={0.35} />
               <line x1={1360} y1={264} x2={1360} y2={726} stroke={paint.ink} strokeWidth={2.5} strokeDasharray="8 10" opacity={0.35} />
@@ -801,6 +1017,10 @@ const CelCartoonDemoScene: React.FC = () => {
               seed={23}
               mood="elastic"
               impactFlash={z1Soft.impactFlash}
+              inHitstop={z1Soft.inHitstop}
+              floorSag={z1Soft.floorSag}
+              wave={z1Soft.wave}
+              trailTaps={z1Trail}
             />
 
             <CelActionBubble
@@ -1173,6 +1393,9 @@ const CelCartoonDemoScene: React.FC = () => {
                   tone="coral"
                   seed={52}
                   impactFlash={Math.max(z3Impact.impactFlash, 0.55)}
+                  inHitstop={frame >= m.slenderDrop - 6 && z3Impact.inHitstop}
+                  wave={frame >= m.slenderDrop - 6 ? z3Impact.wave : undefined}
+                  trailTaps={z3ImpactTrail}
                   size={172}
                 />
 
@@ -1340,7 +1563,13 @@ const CelCartoonDemoScene: React.FC = () => {
             <StudioPegbarBand zoneX={Z5} />
             <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', left: Z5 - 960, top: 0, pointerEvents: 'none'}}>
               <line x1={180} y1={250} x2={1740} y2={250} stroke={paint.tealShade} strokeWidth={4} strokeDasharray="16 12" />
-              <rect x={140} y={735} width={1640} height={18} rx={9} fill={paint.yellow} stroke={paint.ink} strokeWidth={4} />
+              <path
+                d={`M140 735 L${z5FloorCx - 380} 735 Q${z5FloorCx} ${(735 + z5FloorSag * 1.35).toFixed(2)} ${z5FloorCx + 380} 735 L1780 735 L1780 753 L${z5FloorCx + 380} 753 Q${z5FloorCx} ${(753 + z5FloorSag * 1.35).toFixed(2)} ${z5FloorCx - 380} 753 L140 753 Z`}
+                fill={paint.yellow}
+                stroke={paint.ink}
+                strokeWidth={4}
+                strokeLinejoin="round"
+              />
               {/* Bold cartoon double-headed swap arrows flashing at swap moment */}
               {swapRibbonP > 0 && (
                 <g
@@ -1379,6 +1608,10 @@ const CelCartoonDemoScene: React.FC = () => {
               seed={71}
               mood={swapped ? 'elastic' : 'stone'}
               impactFlash={z5Blue.impactFlash}
+              inHitstop={z5Blue.inHitstop}
+              floorSag={z5Blue.floorSag}
+              wave={z5Blue.wave}
+              trailTaps={z5BlueTrail}
             />
             {/* Right Coral Ball — starts elastic, BECOMES RIGID STONE after mark('画法交换') */}
             <CelBallProp
@@ -1392,6 +1625,10 @@ const CelCartoonDemoScene: React.FC = () => {
               seed={72}
               mood={!swapped ? 'elastic' : 'stone'}
               impactFlash={z5Coral.impactFlash}
+              inHitstop={z5Coral.inHitstop}
+              floorSag={z5Coral.floorSag}
+              wave={z5Coral.wave}
+              trailTaps={z5CoralTrail}
             />
 
             <CelActionBubble
@@ -1419,6 +1656,7 @@ const CelCartoonDemoScene: React.FC = () => {
           </>
         )}
       </CelStage>
+      </div>
 
       <CelSubtitles
         highlights={[

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {createContext, useContext} from 'react';
 import {staticFile} from 'remotion';
 import {
   EASE,
@@ -6,22 +6,48 @@ import {
   FONT_SERIF,
   ManifestBuilder,
   SPRING,
+  anticipateOvershoot,
   breathe,
   cameraCssTransform,
   clamp01,
   coverZoom,
   drift,
   easeOutExpo,
+  followChain,
+  hitstopWarp,
+  laggedWave,
   seg,
+  shockwaveRing,
+  springImpulse,
   springTo,
   stagger,
   useFilm,
   usePreloadTexture,
+  velocityGate,
   zlerp,
   type CameraState,
   type TimeHelper,
 } from '../../core';
 import {KINETIC_COLORS, getScreenPolarity, type PolarityMode} from './palette';
+
+export interface KineticStageSize {
+  width: number;
+  height: number;
+  safeBottom: number;
+}
+
+type TaggedKineticStageSize = KineticStageSize & {isKineticStageSize: true};
+
+const KineticStageSizeContext = createContext<TaggedKineticStageSize | null>(null);
+
+export function useKineticStageSize(): KineticStageSize {
+  const override = useContext(KineticStageSizeContext);
+  const {width = 1920, height = 1080, safeBottom = 910} = useFilm();
+  if (override && typeof override === 'object' && 'isKineticStageSize' in override && override.isKineticStageSize) {
+    return override;
+  }
+  return {width, height, safeBottom};
+}
 
 function beatPulse(frame: number, startFrame: number, time: TimeHelper, pulseFrames = 7): number {
   const hit = time.isOnBeat(frame, 0, 'beat')
@@ -76,8 +102,11 @@ export function registerKineticBlock(
 const SwissModularGrid: React.FC<{
   polarity: PolarityMode;
   indexMeta?: KineticIndexMeta;
-}> = ({polarity, indexMeta}) => {
-  const {width = 1920, safeBottom = 910, frame, time} = useFilm();
+  stageSize?: KineticStageSize;
+}> = ({polarity, indexMeta, stageSize}) => {
+  const {frame, time} = useFilm();
+  const ctxSize = useKineticStageSize();
+  const {width, safeBottom} = stageSize ?? ctxSize;
   const pal = getScreenPolarity(polarity);
   const mx = Math.round(76 * (width / 1920));
   const topY = Math.round(44 * (safeBottom / 910));
@@ -166,13 +195,22 @@ export const KineticScene: React.FC<{
   cam?: CameraState;
   grid?: boolean;
   indexMeta?: KineticIndexMeta;
+  stageSize?: KineticStageSize;
   children: React.ReactNode;
-}> = ({polarity, cam, grid = true, indexMeta, children}) => {
+}> = ({polarity, cam, grid = true, indexMeta, stageSize, children}) => {
   usePreloadTexture('textures/newsprint.png');
-  const {width, height} = useFilm();
+  const film = useFilm();
+  const resolvedSize: TaggedKineticStageSize = {
+    isKineticStageSize: true,
+    width: stageSize?.width ?? film.width,
+    height: stageSize?.height ?? film.height,
+    safeBottom: stageSize?.safeBottom ?? film.safeBottom,
+  };
+  const {width, height} = resolvedSize;
   const pal = getScreenPolarity(polarity);
   const isInk = polarity === 'ink';
   return (
+    <KineticStageSizeContext.Provider value={resolvedSize}>
     <div
       style={{
         position: 'absolute',
@@ -214,7 +252,7 @@ export const KineticScene: React.FC<{
       ) : (
         children
       )}
-      {grid ? <SwissModularGrid polarity={polarity} indexMeta={indexMeta} /> : null}
+      {grid ? <SwissModularGrid polarity={polarity} indexMeta={indexMeta} stageSize={resolvedSize} /> : null}
       {/* Uncoated poster paper texture & studio vignette */}
       <div
         aria-hidden="true"
@@ -238,6 +276,7 @@ export const KineticScene: React.FC<{
         }}
       />
     </div>
+    </KineticStageSizeContext.Provider>
   );
 };
 
@@ -252,7 +291,8 @@ export const SwissBackdropGlyph: React.FC<{
   fontSize?: number;
   echo?: boolean;
 }> = ({glyph, polarity, startFrame, exitFrame, x, y, fontSize = 540, echo = true}) => {
-  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time} = useFilm();
+  const {width, safeBottom} = useKineticStageSize();
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.max(5, Math.round(0.2 * fps));
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
@@ -315,7 +355,8 @@ export const SwissGeometricAnchor: React.FC<{
   specLines?: string[];
   progress?: number;
 }> = ({variant, polarity, startFrame, exitFrame, bleedGlyph = '67', specLines = [], progress}) => {
-  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time} = useFilm();
+  const {width, safeBottom} = useKineticStageSize();
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.max(5, Math.round(0.2 * fps));
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
@@ -641,7 +682,7 @@ export const SwissGeometricAnchor: React.FC<{
   return null;
 };
 
-/** Native move 1: Syllable/word slam keyed to exact speech timestamps (staggered glyphs + fast emphasized exit) */
+/** Native move 1: Syllable/word slam keyed to exact speech timestamps (slot-stable + hitstop punch + velocity echo + shockwave) */
 export const SyllableSlam: React.FC<{
   words: Array<{
     text: string;
@@ -657,7 +698,8 @@ export const SyllableSlam: React.FC<{
   polarity: PolarityMode;
   serif?: boolean;
 }> = ({words, x, y, gap = 28, fontSize = 240, exitFrame, polarity, serif = false}) => {
-  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time} = useFilm();
+  const {width, safeBottom} = useKineticStageSize();
   const centered = x === undefined || x === width / 2;
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.max(5, Math.round(0.2 * fps));
@@ -668,12 +710,31 @@ export const SyllableSlam: React.FC<{
   const holdDrift = drift('kt-slam-d', frame, {amp: 8, rotAmp: 0, freq: 0.42, fps});
   const bp = beatPulse(frame, firstFrame, time);
 
+  const mapWordFrame = (fEval: number, wFrame: number, isAccent?: boolean) =>
+    isAccent ? hitstopWarp(fEval, [{at: wFrame + 2, holdFrames: 2}]).warpedFrame : fEval;
+
+  const evalGlyphPose = (wf: number, gf: number) => {
+    if (wf < gf) return {ty: 64, sc: 1.32, alpha: 0};
+    const p = anticipateOvershoot(wf, gf, gf + 11, {
+      pullback: 0.07,
+      anticipateRatio: 0.16,
+      springCfg: SPRING.bouncy,
+      fps,
+    });
+    const imp = springImpulse(wf, gf + 2, {amp: 0.16, f: 4.2, zeta: 0.42, fps});
+    return {
+      ty: (1 - p) * 62,
+      sc: 1 + imp + (1 - p) * 0.16,
+      alpha: clamp01((wf - gf + 1) / 2.5),
+    };
+  };
+
   return (
     <div
       style={{
         position: 'absolute',
         left: 0,
-        top: y ?? Math.round(410 * safeBottom / 910),
+        top: y ?? Math.round((410 * safeBottom) / 910),
         width,
         transform: `translate(${holdDrift.dx.toFixed(1)}px, calc(-50% + ${(holdDrift.dy - exitP * 165).toFixed(1)}px)) scale(${((holdBreath + bp * 0.042) * (1 - exitP * 0.08)).toFixed(4)})`,
         opacity: 1 - exitP,
@@ -686,19 +747,92 @@ export const SyllableSlam: React.FC<{
       }}
     >
       {words.map((w, idx) => {
-        if (frame < w.frame) return null;
         const fs = w.fontSize ?? fontSize;
         const glyphs = Array.from(w.text);
+        const wordVisible = frame >= w.frame;
+        const mf = mapWordFrame(frame, w.frame, w.accent);
+        const mfPrev = mapWordFrame(frame - 1, w.frame, w.accent);
+        const isFrozen = Math.abs(mf - mfPrev) < 1e-6;
+        const rBase1 = Math.min(28, Math.round(fs * 0.25));
+        const rMax1 = Math.max(rBase1, Math.round(fs * 0.92));
+        const rBase2 = Math.min(18, Math.round(fs * 0.16));
+        const rMax2 = Math.max(rBase2, Math.round(fs * 0.68));
+        const w1 = w.accent ? shockwaveRing(frame, w.frame + 1, {durationFrames: 16, baseRadius: rBase1, maxRadius: rMax1, maxStroke: 8}) : null;
+        const w2 = w.accent ? shockwaveRing(frame, w.frame + 4, {durationFrames: 14, baseRadius: rBase2, maxRadius: rMax2, maxStroke: 4}) : null;
         return (
-          <div key={idx} style={{display: 'flex', alignItems: 'baseline'}}>
+          <div
+            key={idx}
+            style={{
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'baseline',
+              visibility: wordVisible ? 'visible' : 'hidden',
+            }}
+          >
+            {wordVisible && (w1?.active || w2?.active) && (
+              <svg
+                width={fs * 2.1}
+                height={fs * 2.1}
+                viewBox={`${-fs * 1.05} ${-fs * 1.05} ${fs * 2.1} ${fs * 2.1}`}
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  pointerEvents: 'none',
+                }}
+              >
+                {w1?.active && (
+                  <circle cx={0} cy={0} r={w1.radius} fill="none" stroke={pal.accent} strokeWidth={w1.strokeWidth} opacity={w1.opacity * 0.85} />
+                )}
+                {w2?.active && (
+                  <circle cx={0} cy={0} r={w2.radius} fill="none" stroke={pal.fg} strokeWidth={w2.strokeWidth} opacity={w2.opacity * 0.72} />
+                )}
+              </svg>
+            )}
             {glyphs.map((ch, gIdx) => {
               const offsetF = stagger(gIdx, glyphs.length, {spread: Math.min(8, 2.5 * Math.max(1, glyphs.length - 1))});
               const gf = w.frame + offsetF;
-              if (frame < gf) return null;
-              const sc = springTo(frame, gf, 1.38, 1, SPRING.snappy, fps);
-              const ty = (1 - EASE.emphasizedDecel(seg(frame, gf, gf + 9))) * 48;
+              const glyphVisible = frame >= gf;
+              const cur = evalGlyphPose(mf, gf);
+              const prev = evalGlyphPose(mfPrev, gf);
+              const speed =
+                !glyphVisible || cur.alpha <= 0 || prev.alpha <= 0 || isFrozen
+                  ? 0
+                  : Math.abs(cur.ty - prev.ty) + Math.abs(cur.sc - prev.sc) * 140;
+              const gate = velocityGate(speed, 5, 22);
+              const chain =
+                gate > 0.05
+                  ? followChain(frame, (f) => evalGlyphPose(mapWordFrame(f, w.frame, w.accent), gf), 3, 1.35).slice(1)
+                  : [];
               return (
-                <div key={gIdx} style={{overflow: 'hidden', padding: '8px 2px'}}>
+                <div key={gIdx} style={{position: 'relative', padding: '8px 2px', visibility: glyphVisible ? 'visible' : 'hidden'}}>
+                  {chain.map((tap) => (
+                    <span
+                      key={tap.index}
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        left: 2,
+                        top: 8,
+                        fontFamily: serif ? FONT_SERIF : FONT_SANS,
+                        fontWeight: 900,
+                        fontSize: fs,
+                        lineHeight: 1.05,
+                        letterSpacing: '-0.03em',
+                        color: tap.index === 1 ? pal.accent : 'transparent',
+                        WebkitTextStroke: tap.index > 1 ? `2.5px ${w.accent ? pal.accent : pal.fg}` : undefined,
+                        opacity: Number((tap.alpha * tap.value.alpha * 0.34 * gate).toFixed(3)),
+                        transform: `translateY(${tap.value.ty.toFixed(1)}px) scale(${tap.value.sc.toFixed(4)})`,
+                        transformOrigin: '50% 65%',
+                        whiteSpace: 'pre',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      {ch}
+                    </span>
+                  ))}
                   <span
                     style={{
                       display: 'inline-block',
@@ -709,8 +843,9 @@ export const SyllableSlam: React.FC<{
                       letterSpacing: '-0.03em',
                       color: w.accent ? pal.accent : pal.fg,
                       textShadow: w.accent ? `6px 6px 0 ${pal.gridBold}` : `5px 5px 0 ${pal.watermark}`,
-                      transform: `translateY(${ty.toFixed(1)}px) scale(${sc.toFixed(4)})`,
+                      transform: `translateY(${cur.ty.toFixed(1)}px) scale(${cur.sc.toFixed(4)})`,
                       transformOrigin: '50% 65%',
+                      opacity: cur.alpha,
                       whiteSpace: 'pre',
                     }}
                   >
@@ -748,7 +883,8 @@ export const CounterAperture: React.FC<{
   cx,
   cy,
 }) => {
-  const {frame, width = 1920, height = 1080, safeBottom = 910} = useFilm();
+  const {frame} = useFilm();
+  const {width, height, safeBottom} = useKineticStageSize();
   if (frame < startFrame || frame > zoomEnd) return null;
 
   const enterP = easeOutExpo(seg(frame, startFrame, startFrame + 10));
@@ -841,14 +977,31 @@ export const WordSplitStack: React.FC<{
   y,
   polarity,
 }) => {
-  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time} = useFilm();
+  const {width, safeBottom} = useKineticStageSize();
   const top = y ?? Math.round(400 * safeBottom / 910);
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.max(5, Math.round(0.22 * fps));
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
 
-  const enterP = EASE.emphasizedDecel(seg(frame, startFrame, startFrame + 8));
-  const splitP = EASE.emphasizedDecel(seg(frame, splitFrame, splitFrame + 12));
+  const enterP = anticipateOvershoot(frame, startFrame, startFrame + 10, {
+    pullback: 0.07,
+    anticipateRatio: 0.16,
+    springCfg: SPRING.snappy,
+    fps,
+  });
+  const evalSplit = (fEval: number) =>
+    anticipateOvershoot(fEval, splitFrame, splitFrame + 13, {
+      pullback: 0.10,
+      anticipateRatio: 0.16,
+      springCfg: SPRING.bouncy,
+      fps,
+    });
+  const splitP = evalSplit(frame);
+  const splitPrev = evalSplit(frame - 1);
+  const splitGate = velocityGate(Math.abs(splitP - splitPrev) * 420, 8, 40);
+  const splitEchoes = splitGate > 0.05 ? followChain(frame, evalSplit, 3, 1.3).slice(1) : [];
+  const splitWave = shockwaveRing(frame, splitFrame + 2, {durationFrames: 16, baseRadius: 24, maxRadius: 250, maxStroke: 7});
   const exitP = exitFrame !== undefined && frame >= exitFrame ? EASE.emphasizedAccel(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
   const holdBreath = breathe('kt-split', frame, 0.028, 0.46, fps);
   const holdDrift = drift('kt-split-d', frame, {amp: 8, rotAmp: 0, freq: 0.42, fps});
@@ -864,7 +1017,7 @@ export const WordSplitStack: React.FC<{
           top,
           width,
           transform: `translate(${holdDrift.dx.toFixed(1)}px, calc(-50% + ${(holdDrift.dy + (1 - enterP) * 145 - exitP * 165).toFixed(1)}px)) scale(${((holdBreath + bp * 0.038) * (1 - exitP * 0.08)).toFixed(4)})`,
-          opacity: enterP * (1 - exitP),
+          opacity: clamp01(enterP * 1.3) * (1 - exitP),
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -873,6 +1026,57 @@ export const WordSplitStack: React.FC<{
         }}
       >
         <div style={{position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+          {splitWave.active && (
+            <svg
+              width={540}
+              height={540}
+              viewBox="-270 -270 540 540"
+              aria-hidden="true"
+              style={{position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none'}}
+            >
+              <circle cx={0} cy={0} r={splitWave.radius} fill="none" stroke={pal.accent} strokeWidth={splitWave.strokeWidth} opacity={splitWave.opacity * 0.8} />
+            </svg>
+          )}
+          {splitEchoes.map((tap) => {
+            const tapGap = tap.value * (centerInsert ? Math.max(260, centerInsert.length * subSize * 1.15) : 180);
+            const ghostOffset = heroSize * 0.55;
+            return (
+              <React.Fragment key={tap.index}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    fontFamily: FONT_SANS,
+                    fontWeight: 900,
+                    fontSize: heroSize,
+                    color: tap.index === 1 ? pal.accent : 'transparent',
+                    WebkitTextStroke: tap.index > 1 ? `2px ${pal.fg}` : undefined,
+                    opacity: Number((tap.alpha * 0.32 * splitGate).toFixed(3)),
+                    transform: `translateX(${(-tapGap * 0.5 - ghostOffset).toFixed(1)}px)`,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {leftOrTop}
+                </span>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    fontFamily: FONT_SANS,
+                    fontWeight: 900,
+                    fontSize: heroSize,
+                    color: tap.index === 1 ? pal.accent : 'transparent',
+                    WebkitTextStroke: tap.index > 1 ? `2px ${pal.fg}` : undefined,
+                    opacity: Number((tap.alpha * 0.32 * splitGate).toFixed(3)),
+                    transform: `translateX(${(tapGap * 0.5 + ghostOffset).toFixed(1)}px)`,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {rightOrBottom}
+                </span>
+              </React.Fragment>
+            );
+          })}
           <span
             style={{
               fontFamily: FONT_SANS,
@@ -896,7 +1100,7 @@ export const WordSplitStack: React.FC<{
                 backgroundColor: pal.kickerBg,
                 padding: '6px 22px',
                 transform: `scale(${(0.5 + 0.5 * splitP).toFixed(3)})`,
-                opacity: splitP,
+                opacity: clamp01(splitP),
                 whiteSpace: 'nowrap',
               }}
             >
@@ -919,7 +1123,7 @@ export const WordSplitStack: React.FC<{
         <div
           style={{
             height: 4,
-            width: Math.round((360 + gap * 1.1) * enterP),
+            width: Math.max(0, Math.round((360 + gap * 1.1) * clamp01(enterP))),
             backgroundColor: pal.accent,
           }}
         />
@@ -935,7 +1139,7 @@ export const WordSplitStack: React.FC<{
         top,
         width,
         transform: `translate(${holdDrift.dx.toFixed(1)}px, calc(-50% + ${(holdDrift.dy + (1 - enterP) * 145 - exitP * 165).toFixed(1)}px)) scale(${((holdBreath + bp * 0.038) * (1 - exitP * 0.08)).toFixed(4)})`,
-        opacity: enterP * (1 - exitP),
+        opacity: clamp01(enterP * 1.3) * (1 - exitP),
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -984,26 +1188,46 @@ export const BandWipe: React.FC<{
   bandColor: string;
   direction?: 'left' | 'right';
 }> = ({startFrame, endFrame, bandColor, direction = 'right'}) => {
-  const {frame, width = 1920, height = 1080} = useFilm();
+  const {frame} = useFilm();
+  const {width, height} = useKineticStageSize();
   if (frame < startFrame || frame > endFrame) return null;
   const p = EASE.glide(seg(frame, startFrame, endFrame));
+  const pPrev = EASE.glide(seg(frame - 1, startFrame, endFrame));
   const totalW = width + 160;
   const bandWidth = totalW * p;
+  const echoLead = Math.min(44, Math.max(0, (p - pPrev) * 260)) * (1 - p);
   const left = direction === 'right' ? -80 : width + 80 - bandWidth;
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left,
-        top: -80,
-        width: bandWidth,
-        height: height + 160,
-        backgroundColor: bandColor,
-        borderLeft: direction === 'left' ? `14px solid ${KINETIC_COLORS.cream}` : undefined,
-        borderRight: direction === 'right' ? `14px solid ${KINETIC_COLORS.ink}` : undefined,
-        pointerEvents: 'none',
-      }}
-    />
+    <>
+      {echoLead > 2 && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: direction === 'right' ? -80 : width + 80 - Math.min(totalW, bandWidth + echoLead),
+            top: -80,
+            width: Math.min(totalW, bandWidth + echoLead),
+            height: height + 160,
+            backgroundColor: KINETIC_COLORS.vermilion,
+            opacity: 0.65,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+      <div
+        style={{
+          position: 'absolute',
+          left,
+          top: -80,
+          width: bandWidth,
+          height: height + 160,
+          backgroundColor: bandColor,
+          borderLeft: direction === 'left' ? `14px solid ${KINETIC_COLORS.cream}` : undefined,
+          borderRight: direction === 'right' ? `14px solid ${KINETIC_COLORS.ink}` : undefined,
+          pointerEvents: 'none',
+        }}
+      />
+    </>
   );
 };
 
@@ -1033,7 +1257,8 @@ export const ScaleLadder: React.FC<{
   polarity,
   align = 'left',
 }) => {
-  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time} = useFilm();
+  const {width, safeBottom} = useKineticStageSize();
   const margin = align === 'left' ? Math.round(128 * width / 1920) : 0;
   const boxWidth = maxWidth ?? width - 2 * margin;
   const pal = getScreenPolarity(polarity);
@@ -1046,6 +1271,7 @@ export const ScaleLadder: React.FC<{
   const holdBreath = breathe('kt-ladder', frame, 0.026, 0.44, fps);
   const holdDrift = drift('kt-ladder-d', frame, {amp: 8, rotAmp: 0, freq: 0.38, fps});
   const bp = beatPulse(frame, startFrame, time);
+  const ruleSlap = springImpulse(frame, startFrame + 2, {amp: 0.25, f: 4.0, zeta: 0.40, fps});
   const glyphs = Array.from(heroText);
 
   return (
@@ -1074,7 +1300,7 @@ export const ScaleLadder: React.FC<{
             padding: '8px 22px',
             marginBottom: 22,
             letterSpacing: '0.08em',
-            transform: `translateX(${((1 - pHero) * -36).toFixed(1)}px)`,
+            transform: `translateX(${((1 - pHero) * -36).toFixed(1)}px) scale(${(1 + ruleSlap * 0.14).toFixed(4)})`,
           }}
         >
           {eyebrow}
@@ -1095,15 +1321,17 @@ export const ScaleLadder: React.FC<{
           }}
         >
           {glyphs.map((ch, gIdx) => {
-            const gf = startFrame + stagger(gIdx, glyphs.length, {spread: Math.min(8, 2 * Math.max(1, glyphs.length - 1))});
-            const gp = EASE.emphasizedDecel(seg(frame, gf, gf + 10));
+            // Syncopated cascade order for multi-glyph hero ladders
+            const syncIdx = glyphs.length > 2 && gIdx % 2 === 1 ? glyphs.length - 1 - gIdx : gIdx;
+            const gp = laggedWave(frame, startFrame, syncIdx, glyphs.length, 14, 0.22);
+            const gImp = springImpulse(frame, startFrame + syncIdx * 2, {amp: 0.12, f: 4.5, zeta: 0.44, fps});
             return (
               <span
                 key={gIdx}
                 style={{
                   display: 'inline-block',
                   whiteSpace: 'pre',
-                  transform: `translateY(${((1 - gp) * 108).toFixed(1)}%)`,
+                  transform: `translateY(${((1 - gp) * 108).toFixed(1)}%) scale(${(1 + gImp).toFixed(4)})`,
                 }}
               >
                 {ch}
@@ -1125,7 +1353,7 @@ export const ScaleLadder: React.FC<{
       >
         <div
           style={{
-            height: 8,
+            height: Math.max(6, Math.round(8 + ruleSlap * 8)),
             width: `${(pHero * 42).toFixed(1)}%`,
             backgroundColor: polarity === 'vermilion' ? KINETIC_COLORS.ink : KINETIC_COLORS.vermilion,
           }}
@@ -1143,7 +1371,7 @@ export const ScaleLadder: React.FC<{
             width: 12,
             height: 12,
             backgroundColor: polarity === 'vermilion' ? KINETIC_COLORS.cream : KINETIC_COLORS.vermilion,
-            transform: `scale(${(1 + bp * 0.45).toFixed(3)})`,
+            transform: `scale(${(1 + bp * 0.45 + Math.max(0, ruleSlap) * 0.5).toFixed(3)})`,
           }}
         />
       </div>
@@ -1203,7 +1431,8 @@ export const BeatCounter: React.FC<{
   polarity,
   accentNumber = true,
 }) => {
-  const {frame, fps, time, width = 1920, safeBottom = 910} = useFilm();
+  const {frame, fps, time} = useFilm();
+  const {width, safeBottom} = useKineticStageSize();
   const pal = getScreenPolarity(polarity);
   const exitDur = Math.max(5, Math.round(0.2 * fps));
   if (frame < startFrame || (exitFrame !== undefined && frame > exitFrame + exitDur)) return null;
@@ -1216,7 +1445,10 @@ export const BeatCounter: React.FC<{
       ? targetValue.toLocaleString('en-US', {minimumFractionDigits: decimals, maximumFractionDigits: decimals})
       : cur.toLocaleString('en-US', {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
 
-  const lockPop = frame >= settleFrame ? springTo(frame, settleFrame, 1.09, 1, SPRING.snappy, fps) : 1;
+  const lockImpulse = frame >= settleFrame ? springImpulse(frame, settleFrame, {amp: 0.18, f: 4.0, zeta: 0.36, fps}) : 0;
+  const lockPop = (frame >= settleFrame ? springTo(frame, settleFrame, 1.09, 1, SPRING.snappy, fps) : 1) + lockImpulse;
+  const lockWave = shockwaveRing(frame, settleFrame, {durationFrames: 16, baseRadius: 38, maxRadius: 290, maxStroke: 8});
+  const lockEcho = frame >= settleFrame && frame < settleFrame + 12 ? clamp01(1 - (frame - settleFrame) / 12) : 0;
   const exitP = exitFrame !== undefined && frame >= exitFrame ? EASE.emphasizedAccel(seg(frame, exitFrame, exitFrame + exitDur)) : 0;
   const holdBreath = breathe('kt-counter', frame, 0.028, 0.48, fps);
   const holdDrift = drift('kt-counter-d', frame, {amp: 8, rotAmp: 0, freq: 0.42, fps});
@@ -1237,6 +1469,17 @@ export const BeatCounter: React.FC<{
         pointerEvents: 'none',
       }}
     >
+      {lockWave.active && (
+        <svg
+          width={620}
+          height={620}
+          viewBox="-310 -310 620 620"
+          aria-hidden="true"
+          style={{position: 'absolute', left: '50%', top: '52%', transform: 'translate(-50%, -50%)', pointerEvents: 'none'}}
+        >
+          <circle cx={0} cy={0} r={lockWave.radius} fill="none" stroke={pal.accent} strokeWidth={lockWave.strokeWidth} opacity={lockWave.opacity * 0.72} />
+        </svg>
+      )}
       <div
         style={{
           display: 'inline-block',
@@ -1252,27 +1495,53 @@ export const BeatCounter: React.FC<{
       >
         {label}
       </div>
-      <div
-        style={{
-          fontFamily: FONT_SANS,
-          fontWeight: 900,
-          fontSize,
-          lineHeight: 1.0,
-          fontVariantNumeric: 'tabular-nums',
-          color: accentNumber ? pal.accent : pal.fg,
-          textShadow: `8px 8px 0 ${pal.watermark}`,
-          transform: `scale(${lockPop.toFixed(4)})`,
-          display: 'block',
-        }}
-      >
-        {prefix}
-        {formatted}
-        {suffix}
+      <div style={{position: 'relative', display: 'block'}}>
+        {lockEcho > 0.05 && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: 0,
+              fontFamily: FONT_SANS,
+              fontWeight: 900,
+              fontSize,
+              lineHeight: 1.0,
+              fontVariantNumeric: 'tabular-nums',
+              color: 'transparent',
+              WebkitTextStroke: `2.5px ${accentNumber ? pal.accent : pal.fg}`,
+              transform: `scale(${(lockPop + (1 - lockEcho) * 0.14).toFixed(4)})`,
+              opacity: Number((lockEcho * 0.65).toFixed(3)),
+            }}
+          >
+            {prefix}
+            {formatted}
+            {suffix}
+          </div>
+        )}
+        <div
+          style={{
+            fontFamily: FONT_SANS,
+            fontWeight: 900,
+            fontSize,
+            lineHeight: 1.0,
+            fontVariantNumeric: 'tabular-nums',
+            color: accentNumber ? pal.accent : pal.fg,
+            textShadow: `8px 8px 0 ${pal.watermark}`,
+            transform: `scale(${lockPop.toFixed(4)})`,
+            display: 'block',
+          }}
+        >
+          {prefix}
+          {formatted}
+          {suffix}
+        </div>
       </div>
       <div
         style={{
           height: 5,
-          width: `${Math.round((0.22 + 0.28 * p + bp * 0.06) * 100)}%`,
+          width: `${Math.round((0.22 + 0.28 * p + bp * 0.06 + lockEcho * 0.08) * 100)}%`,
           backgroundColor: pal.fg,
           margin: '20px auto 0',
         }}

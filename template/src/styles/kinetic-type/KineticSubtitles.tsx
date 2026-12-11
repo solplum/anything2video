@@ -1,6 +1,6 @@
 import React from 'react';
 import {staticFile} from 'remotion';
-import {FONT_SANS, Subtitles, useFilm} from '../../core';
+import {FONT_SANS, Subtitles, useFilm, usePreloadTexture} from '../../core';
 import {KINETIC_COLORS, getScreenPolarity, type PolarityMode} from './palette';
 
 export const KineticSubtitles: React.FC<{
@@ -8,8 +8,9 @@ export const KineticSubtitles: React.FC<{
   highlights?: Array<{text: string; role: 'A' | 'B'}>;
   emphasis?: string[];
 }> = ({polarity, highlights, emphasis}) => {
+  usePreloadTexture('textures/newsprint.png');
   const pal = getScreenPolarity(polarity);
-  const {width = 1920} = useFilm();
+  const {width = 1920, height = 1080} = useFilm();
   const isInkBand = pal.subBg === KINETIC_COLORS.ink;
   const bandDecor = (
     <>
@@ -82,7 +83,7 @@ export const KineticSubtitles: React.FC<{
         accent2Color: pal.fg,
         fontFamily: FONT_SANS,
         fontWeight: 800,
-        fontSize: 58,
+        fontSize: width < height ? 48 : 58,
         highlights,
         emphasis,
         bandDecor,

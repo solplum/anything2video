@@ -488,3 +488,112 @@ export function pixelSquashBox(
     dy: pixelSnap(baseSize - h, pixel),
   };
 }
+
+export interface AreaScale {
+  sx: number;
+  sy: number;
+}
+
+/**
+ * Clamp vertical scale `sy` into `[minSy, maxSy]` and return `{sx: 1 / sy, sy}`
+ * so 2D area (`sx * sy === 1`) remains conserved without extreme distortion.
+ */
+export function areaScale(sy: number, minSy = 0.45, maxSy = 2.1): AreaScale {
+  if (!Number.isFinite(sy) || sy <= 0) {
+    throw new Error(`areaScale requires positive finite sy, got ${sy}`);
+  }
+  if (!Number.isFinite(minSy) || !Number.isFinite(maxSy) || minSy <= 0 || minSy > maxSy) {
+    throw new Error(`Invalid areaScale bounds: [${minSy}, ${maxSy}]`);
+  }
+  const clampedSy = Math.min(maxSy, Math.max(minSy, sy));
+  const sx = 1 / clampedSy;
+  if (!Number.isFinite(sx)) {
+    throw new Error(`areaScale reciprocal overflowed for sy=${clampedSy}`);
+  }
+  return {sx, sy: clampedSy};
+}
+
+/**
+ * Smoothly gate trailing smear or echo intensity by instantaneous speed:
+ * returns 0 at or below `threshold`, ramping linearly to 1 at `fullSpeed`.
+ */
+export function velocityGate(speed: number, threshold = 6, fullSpeed = 28): number {
+  if (
+    !Number.isFinite(threshold) ||
+    threshold < 0 ||
+    !Number.isFinite(fullSpeed) ||
+    fullSpeed <= threshold ||
+    !Number.isFinite(fullSpeed - threshold)
+  ) {
+    throw new Error(`Invalid velocityGate bounds: threshold=${threshold}, fullSpeed=${fullSpeed}`);
+  }
+  if (!Number.isFinite(speed) || speed <= threshold) return 0;
+  return clamp01((speed - threshold) / (fullSpeed - threshold));
+}
+
+export interface ShockwaveRingOpts {
+  durationFrames?: number;
+  baseRadius?: number;
+  maxRadius?: number;
+  maxStroke?: number;
+  minStroke?: number;
+}
+
+export interface ShockwaveRingState {
+  active: boolean;
+  progress: number;
+  radius: number;
+  opacity: number;
+  strokeWidth: number;
+}
+
+/**
+ * Deterministic expanding shockwave ring curve for collision impacts and kinetic beat slaps.
+ */
+export function shockwaveRing(
+  frame: number,
+  triggerFrame: number,
+  opts: ShockwaveRingOpts = {},
+): ShockwaveRingState {
+  const {
+    durationFrames = 16,
+    baseRadius = 24,
+    maxRadius = 240,
+    maxStroke = 10,
+  } = opts;
+  const minStroke = opts.minStroke ?? Math.min(1.5, maxStroke);
+  if (
+    !Number.isFinite(frame) ||
+    !Number.isFinite(triggerFrame) ||
+    !Number.isFinite(durationFrames) ||
+    durationFrames <= 0 ||
+    !Number.isFinite(baseRadius) ||
+    baseRadius < 0 ||
+    !Number.isFinite(maxRadius) ||
+    maxRadius < baseRadius ||
+    !Number.isFinite(maxStroke) ||
+    maxStroke < 0 ||
+    !Number.isFinite(minStroke) ||
+    minStroke < 0 ||
+    minStroke > maxStroke
+  ) {
+    throw new Error(
+      `Invalid shockwaveRing params: frame=${frame}, triggerFrame=${triggerFrame}, duration=${durationFrames}, r=[${baseRadius},${maxRadius}], stroke=[${minStroke},${maxStroke}]`,
+    );
+  }
+  if (frame < triggerFrame || frame > triggerFrame + durationFrames) {
+    return {
+      active: false,
+      progress: frame < triggerFrame ? 0 : 1,
+      radius: baseRadius,
+      opacity: 0,
+      strokeWidth: minStroke,
+    };
+  }
+  const raw = seg(frame, triggerFrame, triggerFrame + durationFrames);
+  const progress = EASE.emphasizedDecel(raw);
+  const radius = baseRadius + (maxRadius - baseRadius) * progress;
+  const opacity = (1 - raw) * (1 - raw);
+  const strokeWidth = maxStroke + (minStroke - maxStroke) * progress;
+  return {active: true, progress, radius, opacity, strokeWidth};
+}

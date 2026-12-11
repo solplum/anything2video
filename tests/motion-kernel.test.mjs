@@ -286,3 +286,39 @@ test('springImpulse, wavefrontCascade, pixelSnap, and pixelSquashBox behave dete
   assert.throws(() => core.pixelSnap(10, 0), /positive finite/);
   assert.throws(() => core.pixelSquashBox(96, 0, 1, 6), /Invalid pixelSquashBox/);
 });
+
+test('areaScale, velocityGate, and shockwaveRing behave deterministically and guard invalid inputs', () => {
+  const sLow = core.areaScale(0.1, 0.45, 2.1);
+  assert.equal(sLow.sy, 0.45);
+  assert.ok(Math.abs(sLow.sx * sLow.sy - 1) < 1e-12);
+  const sHigh = core.areaScale(5.0, 0.45, 2.1);
+  assert.equal(sHigh.sy, 2.1);
+  assert.ok(Math.abs(sHigh.sx * sHigh.sy - 1) < 1e-12);
+  assert.throws(() => core.areaScale(0), /positive finite/);
+  assert.throws(() => core.areaScale(1e-310, 1e-310, 2.1), /overflowed/);
+
+  assert.equal(core.velocityGate(4, 6, 26), 0);
+  assert.equal(core.velocityGate(6, 6, 26), 0);
+  assert.equal(core.velocityGate(16, 6, 26), 0.5);
+  assert.equal(core.velocityGate(40, 6, 26), 1);
+  assert.equal(core.velocityGate(NaN, 6, 26), 0);
+  assert.equal(core.velocityGate(Number.MAX_VALUE, 0, Number.MAX_VALUE), 1);
+  assert.throws(() => core.velocityGate(10, -1, 20), /Invalid velocityGate/);
+  assert.throws(() => core.velocityGate(10, 20, 20), /Invalid velocityGate/);
+  assert.throws(() => core.velocityGate(10, 0, Infinity), /Invalid velocityGate/);
+
+  const swBefore = core.shockwaveRing(9, 10, {durationFrames: 10, baseRadius: 20, maxRadius: 120});
+  assert.equal(swBefore.active, false);
+  assert.equal(swBefore.opacity, 0);
+  const swStart = core.shockwaveRing(10, 10, {durationFrames: 10, baseRadius: 20, maxRadius: 120});
+  assert.ok(swStart.active && swStart.radius === 20 && swStart.opacity === 1);
+  const swMid = core.shockwaveRing(15, 10, {durationFrames: 10, baseRadius: 20, maxRadius: 120});
+  assert.ok(swMid.active && swMid.radius > 70 && swMid.radius < 120 && Math.abs(swMid.opacity - 0.25) < 1e-9);
+  const swAfter = core.shockwaveRing(21, 10, {durationFrames: 10, baseRadius: 20, maxRadius: 120});
+  assert.equal(swAfter.active, false);
+  assert.equal(swAfter.opacity, 0);
+  const swThin = core.shockwaveRing(14, 10, {durationFrames: 10, baseRadius: 20, maxRadius: 120, maxStroke: 1});
+  assert.equal(swThin.strokeWidth, 1);
+  assert.throws(() => core.shockwaveRing(10, 10, {maxStroke: 1, minStroke: 2}), /Invalid shockwaveRing/);
+  assert.throws(() => core.shockwaveRing(10, 10, {maxRadius: NaN}), /Invalid shockwaveRing/);
+});

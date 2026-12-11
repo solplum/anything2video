@@ -25,6 +25,7 @@ import {
   SwissGeometricAnchor,
   SyllableSlam,
   WordSplitStack,
+  getScreenPolarity,
   registerKineticBlock,
   type KineticIndexMeta,
 } from '../../styles/kinetic-type';
@@ -237,7 +238,10 @@ const DEFAULT_TIMELINE: Timeline = {
 };
 
 const KineticDemoScene: React.FC = () => {
-  const {frame, time, timeline} = useFilm();
+  const {frame, time, timeline, width, height, safeBottom} = useFilm();
+  const portrait = height > width;
+  const stageScale = portrait ? width / 1920 : 1;
+  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
   const b1 = time.beat('B01');
   const b2 = time.beat('B02');
   const b3 = time.beat('B03');
@@ -296,9 +300,27 @@ const KineticDemoScene: React.FC = () => {
   const heartBreath = breathe('kt-heart', frame, 0.026, 0.46);
   const heartDrift = drift('kt-heart-d', frame, {amp: 7, rotAmp: 0, freq: 0.4});
 
+  const pal = getScreenPolarity(polarity);
+
   return (
-    <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
-      <KineticScene polarity={polarity} cam={cam} indexMeta={indexMeta}>
+    <div style={{position: 'relative', width, height, overflow: 'hidden', backgroundColor: pal.bg}}>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: stageTop,
+          width: portrait ? 1920 : width,
+          height: portrait ? 910 : height,
+          transformOrigin: '0 0',
+          transform: stageScale !== 1 ? `scale(${stageScale.toFixed(6)})` : undefined,
+        }}
+      >
+      <KineticScene
+        polarity={polarity}
+        cam={cam}
+        indexMeta={indexMeta}
+        stageSize={portrait ? {width: 1920, height: 1080, safeBottom: 910} : undefined}
+      >
         {/* B01: Cream — Escapement dial anchor + SyllableSlam + ScaleLadder */}
         {frame < b2.from ? (
           <>
@@ -518,6 +540,7 @@ const KineticDemoScene: React.FC = () => {
           </>
         ) : null}
       </KineticScene>
+      </div>
 
       <KineticSubtitles polarity={polarity} highlights={[{text: '一秒', role: 'A'}]} emphasis={['原子', '铯 133']} />
     </div>

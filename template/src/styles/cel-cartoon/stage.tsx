@@ -7,14 +7,17 @@ export const CelStage: React.FC<{
   cam?: CameraState;
   worldWidth?: number;
   worldHeight?: number;
+  stageSize?: {width: number; height: number};
   background?: string;
   children: React.ReactNode;
-}> = ({cam, worldWidth, worldHeight, background = colors.paper, children}) => {
+}> = ({cam, worldWidth, worldHeight, stageSize, background = colors.paper, children}) => {
   usePreloadTexture('textures/rice_paper.png');
   const {width = 1920, height = 1080} = useFilm();
-  const camera = cam ?? {cx: width / 2, cy: height / 2, zoom: 1};
-  const ww = worldWidth ?? width;
-  const wh = worldHeight ?? height;
+  const stageW = stageSize?.width ?? width;
+  const stageH = stageSize?.height ?? height;
+  const camera = cam ?? {cx: stageW / 2, cy: stageH / 2, zoom: 1};
+  const ww = worldWidth ?? stageW;
+  const wh = worldHeight ?? stageH;
 
   return (
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background}}>
@@ -48,7 +51,7 @@ export const CelStage: React.FC<{
           width: ww,
           height: wh,
           transformOrigin: '0 0',
-          transform: cameraCssTransform(camera, width, height),
+          transform: cameraCssTransform(camera, stageW, stageH),
         }}
       >
         {/* Subtle 12-field animator light-table registration corners & horizon tint */}
