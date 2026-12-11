@@ -1,30 +1,35 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {resolveFilmContext} from './catalog.mjs';
+import {resolveFilmContext, getStyleMeta} from './catalog.mjs';
+import {filmContractFromConfig} from './contract.mjs';
 import {bundleAndSelect, createTempPublicDir, resolveFilmInputs, scanSourceHygiene, remotionOptions} from './remotion-host.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
+import {argumentValue} from './init.mjs';
 
 export async function runStills(argv) {
   let filmArg;
   let timesArg = '2,12,24';
   let outDirArg = 'stills';
   let prefix = 'still';
+  let aspectArg;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--film') filmArg = argv[++i];
     else if (k === '--times') timesArg = argv[++i];
     else if (k === '--outdir') outDirArg = argv[++i];
     else if (k === '--prefix') prefix = argv[++i];
+    else if (k === '--aspect') aspectArg = argumentValue(argv, i++);
     else throw new Error(`Unknown flag for stills: ${k}`);
   }
 
   component(prefix, 'prefix');
   const {film, runDir} = resolveFilmContext(filmArg);
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
-  const {aspect, stillW, stillH} = getAspectSpec(film.aspect);
+  const contract = filmContractFromConfig(film, getStyleMeta(film.style));
+  const {aspect, stillW, stillH} = getAspectSpec(aspectArg ?? film.aspect);
   const {chromiumOptions} = remotionOptions(film.style);
   const hygieneIssues = scanSourceHygiene(filmDir);
   if (hygieneIssues.length > 0) {
@@ -50,7 +55,17 @@ export async function runStills(argv) {
       entryPath,
       pubDir,
       chromiumOptions,
-      inputProps: {style: film.style, slug: film.slug, script, timeline, audioSrc: 'audio.wav', aspect, assetsManifest},
+      inputProps: {
+        style: film.style,
+        slug: film.slug,
+        script,
+        timeline,
+        audioSrc: 'audio.wav',
+        aspect,
+        subtitleMode: contract.subtitleMode,
+        contract,
+        assetsManifest,
+      },
     });
     serveUrl = sel.serveUrl;
     const {composition, renderer, browserExecutable} = sel;

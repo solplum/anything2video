@@ -6,6 +6,7 @@ export * from './styleIds';
 export {aspectFromDimensions, getAspectSpec, getLayoutSpec, type AspectSpec} from './aspect';
 export * from './rand';
 export * from './time';
+export * from './beatSync';
 export * from './motion';
 export * from './motionPrimitives';
 export * from './camera';

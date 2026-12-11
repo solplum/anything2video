@@ -352,16 +352,39 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
         }
         return {...seg, execPath, digest: fileDigest(execPath)};
       });
-      const overlaps = resolvedSegs.map((seg, idx) => {
-        const half = seg.crossfadeSec * 0.5;
-        const start = idx > 0 ? Math.max(0, seg.fromSec - half) : seg.fromSec;
-        const end = idx + 1 < resolvedSegs.length ? Math.min(durNum, seg.toSec + half) : seg.toSec;
+      const scBeats = Array.isArray(script?.beats) ? script.beats : [];
+      const coalesced = [];
+      for (let idx = 0; idx < resolvedSegs.length; idx++) {
+        const seg = resolvedSegs[idx];
+        const prev = coalesced.at(-1);
+        const explicitStart = scBeats[idx]?.score?.sourceStartSec !== undefined;
+        if (
+          prev &&
+          prev.kind === 'file' &&
+          seg.kind === 'file' &&
+          !explicitStart &&
+          prev.path === seg.path &&
+          (prev.gainDb ?? null) === (seg.gainDb ?? null) &&
+          Math.abs(prev.toSec - seg.fromSec) <= 1e-6
+        ) {
+          prev.toSec = seg.toSec;
+          prev.fadeOutCrossfadeSec = seg.crossfadeSec;
+          prev.beatId = `${prev.beatId}..${seg.beatId}`;
+          continue;
+        }
+        coalesced.push({...seg, fadeInCrossfadeSec: seg.crossfadeSec, fadeOutCrossfadeSec: seg.crossfadeSec});
+      }
+      const overlaps = coalesced.map((seg, idx) => {
+        const inCrossfade = seg.fadeInCrossfadeSec ?? seg.crossfadeSec;
+        const outCrossfade = seg.fadeOutCrossfadeSec ?? seg.crossfadeSec;
+        const start = idx > 0 ? Math.max(0, seg.fromSec - inCrossfade * 0.5) : seg.fromSec;
+        const end = idx + 1 < coalesced.length ? Math.min(durNum, seg.toSec + outCrossfade * 0.5) : seg.toSec;
         return {
           ...seg,
           mixFromSec: start,
           mixToSec: end,
-          fadeInSec: idx > 0 ? Math.min(seg.crossfadeSec, end - start) : 0.25,
-          fadeOutSec: idx + 1 < resolvedSegs.length ? Math.min(seg.crossfadeSec, end - start) : 1.0,
+          fadeInSec: idx > 0 ? Math.min(inCrossfade, end - start) : 0.25,
+          fadeOutSec: idx + 1 < coalesced.length ? Math.min(outCrossfade, end - start) : 1.0,
         };
       });
       segExecPaths = overlaps.map((s) => s.execPath);

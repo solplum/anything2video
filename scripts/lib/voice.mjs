@@ -1,5 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, getStyleMeta, sha256} from './catalog.mjs';
 import {filmContractFromConfig} from './contract.mjs';
@@ -10,7 +11,7 @@ import {assertOwner, withRunStage} from './run-state.mjs';
 import {getAspectSpec} from './aspect.mjs';
 import {argumentValue, TTS_ENGINES} from './init.mjs';
 import {validateBeatRanges} from './remotion-host.mjs';
-import {resolveMusicTrack} from './music.mjs';
+import {resolveBeatScoreEntries, resolveMusicTrack} from './music.mjs';
 
 const python = VENV_PYTHON;
 const aligner = path.join(REPO_ROOT, 'scripts/align_whisperx.py');
@@ -138,6 +139,72 @@ function gridRecord(grid, track) {
   return {track, bpm, reliable, beats_s, downbeats_s};
 }
 
+function catalogTrackMatch(audioPath, bgmDir = BGM_DIR) {
+  const abs = checkedPath(audioPath);
+  if (!fs.statSync(abs, {throwIfNoEntry: false})?.isFile()) {
+    throw new Error(`Beat-grid audio file not found: ${abs}`);
+  }
+  const digest = fileDigest(abs);
+  const gridJsonPath = path.join(bgmDir, 'beat_grid.json');
+  if (!fs.existsSync(gridJsonPath)) return {abs, digest, match: null};
+  const {tracks} = readJson(gridJsonPath);
+  if (tracks && typeof tracks === 'object') {
+    for (const [trackName, record] of Object.entries(tracks)) {
+      if (record?.sha256 === digest) {
+        return {
+          abs,
+          digest,
+          match: {
+            grid: gridRecord(record, trackName),
+            durationSec: Number.isFinite(record.duration_s) ? record.duration_s : null,
+          },
+        };
+      }
+    }
+  }
+  return {abs, digest, match: null};
+}
+
+function projectGridTimes(grid, offsetSec = 0) {
+  if (!offsetSec) return grid;
+  const shift = (arr) =>
+    arr
+      .map((s) => Number((s - offsetSec).toFixed(4)))
+      .filter((s) => s >= 0);
+  return {
+    ...grid,
+    beats_s: shift(grid.beats_s),
+    downbeats_s: shift(grid.downbeats_s),
+  };
+}
+
+function extendBeatGridForDuration(grid, trackDurationSec, filmDurationSec, offsetSec = 0) {
+  if (!Number.isFinite(trackDurationSec) || trackDurationSec <= 0 || filmDurationSec <= trackDurationSec) {
+    return grid;
+  }
+  const repeat = (baseTimes) => {
+    const out = [...baseTimes];
+    for (let k = 1; ; k++) {
+      const shift = k * trackDurationSec - offsetSec;
+      let added = false;
+      for (const t of baseTimes) {
+        const shifted = Number((t + k * trackDurationSec).toFixed(4));
+        if (shifted <= filmDurationSec + 0.05 && shifted > (out.at(-1) ?? -1)) {
+          out.push(shifted);
+          added = true;
+        }
+      }
+      if (!added || shift > filmDurationSec) break;
+    }
+    return out;
+  };
+  return {
+    ...grid,
+    beats_s: repeat(grid.beats_s),
+    downbeats_s: repeat(grid.downbeats_s),
+  };
+}
+
 export function resolveStaticBeatGrid(mood, bgmDir = BGM_DIR) {
   const track = MOOD_TO_BGM[mood ?? 'knowledge'];
   if (!track || !Object.hasOwn(MOOD_TO_BGM, mood ?? 'knowledge')) throw new Error(`Unknown mood for auto music: ${mood}`);
@@ -145,13 +212,115 @@ export function resolveStaticBeatGrid(mood, bgmDir = BGM_DIR) {
   return gridRecord(tracks?.[track], track);
 }
 
+export function resolveFileBeatGrid(audioPath, {bgmDir = BGM_DIR, vp = null} = {}) {
+  const {abs, match} = catalogTrackMatch(audioPath, bgmDir);
+  if (match) return match.grid;
+  const tmpDir = vp ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-beatgrid-'));
+  const gridFile = path.join(vp ?? tmpDir, 'beat_grid.json');
+  try {
+    execFileSync(python, [customGridProducer, '--audio', abs, '--out', gridFile], {stdio: 'inherit'});
+    return gridRecord(readJson(gridFile), path.basename(abs));
+  } finally {
+    if (tmpDir) fs.rmSync(tmpDir, {recursive: true, force: true});
+  }
+}
+
+export function resolveFilmBeatGrid({
+  film,
+  script,
+  beatGridFlag,
+  beatGridFile,
+  bgmDir = BGM_DIR,
+  runDir = REPO_ROOT,
+  vp = null,
+  deferCustom = false,
+}) {
+  if (beatGridFlag && beatGridFile) {
+    throw new Error('Cannot combine --beat-grid with --beat-grid-file');
+  }
+  if (beatGridFile) {
+    const abs = checkedPath(beatGridFile);
+    if (!fs.statSync(abs, {throwIfNoEntry: false})?.isFile()) {
+      throw new Error(`--beat-grid-file not found: ${abs}`);
+    }
+    const raw = readJson(abs);
+    if (!raw || typeof raw !== 'object' || typeof raw.file !== 'string' || !raw.file.trim()) {
+      throw new Error(`Invalid beat grid JSON (expected single-track {file, bpm, reliable, beats_s, downbeats_s}): ${abs}`);
+    }
+    const grid = gridRecord(raw, raw.file);
+    return deferCustom ? {grid, trackDurationSec: null, offsetSec: 0, deferredAudio: null} : grid;
+  }
+  if (!beatGridFlag) return null;
+  const musicMode = film.music?.mode ?? 'none';
+  if (musicMode === 'auto') {
+    const trackName = MOOD_TO_BGM[script.mood ?? 'knowledge'];
+    const rawTracks = readJson(path.join(bgmDir, 'beat_grid.json')).tracks;
+    const grid = resolveStaticBeatGrid(script.mood, bgmDir);
+    const dur = Number.isFinite(rawTracks?.[trackName]?.duration_s) ? rawTracks[trackName].duration_s : null;
+    return deferCustom ? {grid, trackDurationSec: dur, offsetSec: 0, deferredAudio: null} : grid;
+  }
+  if (musicMode === 'file' || musicMode === 'beat-segments') {
+    let audioPath;
+    let offsetSec = 0;
+    if (musicMode === 'file') {
+      audioPath = resolveMusicTrack(film.music, script, bgmDir, null, runDir).path;
+    } else {
+      const scBeats = Array.isArray(script?.beats) ? script.beats : [];
+      if (!scBeats.length) throw new Error('--beat-grid requires at least one beat in script.json');
+      for (let i = 1; i < scBeats.length; i++) {
+        if (scBeats[i]?.score?.sourceStartSec !== undefined) {
+          throw new Error(
+            `--beat-grid cannot project mid-film sourceStartSec restarts at ${scBeats[i].id}; pass --beat-grid-file <json>`,
+          );
+        }
+      }
+      offsetSec = scBeats[0]?.score?.sourceStartSec ?? 0;
+      let cursor = 1;
+      const synthTimeline = {
+        fps: 30,
+        beats: scBeats.map((b) => {
+          const frames = Math.max(45, Math.round((b.durationSec ?? 3) * 30));
+          const out = {id: b.id, from: cursor, to: cursor + frames - 1};
+          cursor = out.to + 1;
+          return out;
+        }),
+        totalFrames: Math.max(1, cursor - 1),
+      };
+      const entries = resolveBeatScoreEntries(script, synthTimeline, bgmDir, runDir);
+      const fileEntries = entries.filter((e) => e.kind === 'file');
+      const uniquePaths = [...new Set(fileEntries.map((e) => e.path))];
+      if (fileEntries.length !== entries.length || uniquePaths.length !== 1) {
+        throw new Error(
+          `--beat-grid supports single-track beat-segments only; got ${entries.length - fileEntries.length} synth and ${uniquePaths.length} unique file tracks (pass --beat-grid-file <json> for custom mixes)`,
+        );
+      }
+      audioPath = uniquePaths[0];
+    }
+    const {abs, digest, match} = catalogTrackMatch(audioPath, bgmDir);
+    if (match) {
+      const projected = projectGridTimes(match.grid, offsetSec);
+      return deferCustom
+        ? {grid: projected, trackDurationSec: match.durationSec, offsetSec, deferredAudio: null}
+        : projected;
+    }
+    if (deferCustom) {
+      return {grid: null, trackDurationSec: null, offsetSec, deferredAudio: {path: abs, digest, track: path.basename(abs)}};
+    }
+    const rawGrid = resolveFileBeatGrid(abs, {bgmDir, vp});
+    const projected = projectGridTimes(rawGrid, offsetSec);
+    return projected;
+  }
+  throw new Error(`--beat-grid requires --music auto, file, or single-track beat-segments (got mode "${musicMode}")`);
+}
+
 function voiceOptions(argv) {
   const args = {force: false};
-  const flags = {'--film': 'film', '--tts': 'tts', '--voice-file': 'voiceFile'};
+  const flags = {'--film': 'film', '--tts': 'tts', '--voice-file': 'voiceFile', '--beat-grid-file': 'beatGridFile'};
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === '--force') args.force = true;
     else if (flag === '--beat-align' || flag === '--no-beat-align') args.beatAlign = flag === '--beat-align';
+    else if (flag === '--beat-grid') args.beatGrid = true;
     else if (Object.hasOwn(flags, flag)) args[flags[flag]] = argumentValue(argv, i++);
     else throw new Error(`Unknown flag for voice: ${flag}`);
   }
@@ -168,11 +337,6 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
   const {script} = loadValidatedScript(film, runDir);
   const configuredFile = args.voiceFile ?? film.voiceFile;
   const voiceFile = configuredFile && checkedPath(args.voiceFile ? configuredFile : path.resolve(runDir, configuredFile));
-  const overrides = {
-    ...(args.tts !== undefined && {tts: args.tts}),
-    ...(args.voiceFile !== undefined && {voiceFile}),
-    ...(args.beatAlign !== undefined && {beatAlign: args.beatAlign}),
-  };
   const contract = filmContractFromConfig(film, getStyleMeta(film.style));
   const configuredTts = args.tts ?? film.tts ?? (contract.narrationMode === 'spoken' ? 'auto' : 'none');
   const tts = resolveTts(configuredTts, voiceFile);
@@ -187,12 +351,49 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
       throw new Error(`--beat-align requires --music auto or single-file music (got mode "${musicMode}")`);
     }
   }
+  const explicitGridRequested = Boolean(args.beatGrid || args.beatGridFile);
+  if (explicitGridRequested && args.beatAlign === false) {
+    throw new Error('Cannot combine --beat-grid/--beat-grid-file with --no-beat-align');
+  }
   const canUseGrid = tts !== 'none' && tts !== 'audio';
-  const custom = canUseGrid && musicMode === 'file' && args.beatAlign === true ? resolveMusicTrack(film.music, script) : null;
-  const staticGrid = canUseGrid && musicMode === 'auto' && args.beatAlign !== false ? resolveStaticBeatGrid(script.mood) : null;
-  const beatTrack = staticGrid?.track ?? (custom && path.basename(custom.path));
-  const beatGridSha = staticGrid ? sha256(JSON.stringify(staticGrid)) :
-    custom && sha256(JSON.stringify([fileDigest(custom.path), fileDigest(customGridProducer)]));
+  const custom = !explicitGridRequested && canUseGrid && musicMode === 'file' && args.beatAlign === true
+    ? resolveMusicTrack(film.music, script)
+    : null;
+  const staticGrid = !explicitGridRequested && canUseGrid && musicMode === 'auto' && args.beatAlign !== false
+    ? resolveStaticBeatGrid(script.mood)
+    : null;
+  const staticDurationSec = staticGrid
+    ? readJson(path.join(BGM_DIR, 'beat_grid.json')).tracks?.[staticGrid.track]?.duration_s ?? null
+    : null;
+  const explicitPlan = explicitGridRequested
+    ? resolveFilmBeatGrid({
+        film,
+        script,
+        beatGridFlag: args.beatGrid,
+        beatGridFile: args.beatGridFile,
+        runDir,
+        deferCustom: true,
+      })
+    : null;
+  const beatTrack =
+    explicitPlan?.grid?.track ??
+    explicitPlan?.deferredAudio?.track ??
+    staticGrid?.track ??
+    (custom && path.basename(custom.path));
+  const beatGridSha = explicitPlan
+    ? explicitPlan.grid
+      ? sha256(JSON.stringify([explicitPlan.grid, explicitPlan.trackDurationSec, explicitPlan.offsetSec]))
+      : sha256(JSON.stringify([explicitPlan.deferredAudio.digest, fileDigest(customGridProducer), explicitPlan.offsetSec]))
+    : staticGrid
+      ? sha256(JSON.stringify(staticGrid))
+      : custom && sha256(JSON.stringify([fileDigest(custom.path), fileDigest(customGridProducer)]));
+  const overrides = {
+    ...(args.tts !== undefined && {tts: args.tts}),
+    ...(args.voiceFile !== undefined && {voiceFile}),
+    ...(args.beatAlign !== undefined && {beatAlign: args.beatAlign}),
+    ...(args.beatGrid !== undefined && {beatGrid: args.beatGrid}),
+    ...(args.beatGridFile !== undefined && {beatGridFile: checkedPath(args.beatGridFile)}),
+  };
   const identity = voiceIdentity(script.beats, process.env, {tts, voiceFile, lang: film.lang, beatTrack, beatGridSha});
   const {settings} = identity;
   const sig = Object.keys(overrides).length ? sha256(JSON.stringify([identity.sig, overrides])) : identity.sig;
@@ -218,11 +419,22 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
   const vp = fs.mkdtempSync(path.join(runDir, '.voice-'));
   try {
     const started = performance.now();
-    let beatGrid = staticGrid;
+    let beatGrid = explicitPlan?.grid ?? staticGrid;
+    let trackDurationSec = explicitPlan?.trackDurationSec ?? staticDurationSec;
+    const gridOffsetSec = explicitPlan?.offsetSec ?? 0;
     const gridFile = path.join(vp, 'beat_grid.json');
     if (custom) {
       execFileSync(python, [customGridProducer, '--audio', custom.path, '--out', gridFile], {stdio: 'inherit'});
-      beatGrid = gridRecord(readJson(gridFile), beatTrack);
+      const rawCustom = readJson(gridFile);
+      trackDurationSec = Number.isFinite(rawCustom.duration_s) ? rawCustom.duration_s : null;
+      beatGrid = gridRecord(rawCustom, beatTrack);
+    } else if (explicitPlan?.deferredAudio) {
+      execFileSync(python, [customGridProducer, '--audio', explicitPlan.deferredAudio.path, '--out', gridFile], {stdio: 'inherit'});
+      const rawCustom = readJson(gridFile);
+      trackDurationSec = Number.isFinite(rawCustom.duration_s) ? rawCustom.duration_s : null;
+      beatGrid = projectGridTimes(gridRecord(rawCustom, beatTrack), gridOffsetSec);
+      const {track: file, ...data} = beatGrid;
+      writeJson(gridFile, {file, ...data});
     } else if (beatGrid) {
       const {track: file, ...data} = beatGrid;
       writeJson(gridFile, {file, ...data});
@@ -231,8 +443,11 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
       ? alignVoice({runDir, vp, voiceFile, settings})
       : tts === 'none'
         ? synthesizeSilentVoice({script, vp, settings})
-        : synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile: beatGrid && gridFile, patch});
-    if (beatGrid) timeline.beatGrid = beatGrid;
+        : synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile: canUseGrid && beatGrid ? gridFile : undefined, patch});
+    if (beatGrid) {
+      const filmDurSec = timeline.totalFrames / (timeline.fps || 30);
+      timeline.beatGrid = extendBeatGridForDuration(beatGrid, trackDurationSec, filmDurSec, gridOffsetSec);
+    }
     const timelinePath = path.join(vp, 'timeline.json');
     writeJson(timelinePath, timeline);
     const meta = {

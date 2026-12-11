@@ -14,6 +14,7 @@ import {
 import {loadValidatedScript} from './check-script.mjs';
 import {checkReadability, isStylisticReadabilityViolation, measureMotion, MOTION_ACTIVE_RATIO, MOTION_BLANK_STD, MOTION_BLOCK_EPS, MOTION_DEAD_RUN_FRAMES, MOTION_LAG_FRAMES, MOTION_MAX_HOLD_FRAMES, MOTION_MAX_HOLDS, validateEvents, validateHolds} from './check.mjs';
 import {argumentValue} from './init.mjs';
+import {loadAssetsManifest} from './assets.mjs';
 import {bundleAndSelect, createTempPublicDir, remotionOptions, scanSourceHygiene, validateBeatRanges} from './remotion-host.mjs';
 
 const templateRequire = createRequire(path.join(TEMPLATE_DIR, 'package.json'));
@@ -177,6 +178,16 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
         violations.push(`film: ${filmFileRel} must export resolveProps (from defineFilm) or Scene + buildManifest`);
       } else {
         const contract = filmContractFromConfig(film, getStyleMeta(film.style));
+        const rawAssetsManifest = loadAssetsManifest(runDir);
+        const lintAssetsManifest = rawAssetsManifest.assets.length
+          ? {
+              ...rawAssetsManifest,
+              assets: rawAssetsManifest.assets.map((asset) => ({
+                ...asset,
+                publicPath: asset.publicPath ?? `user-assets/${path.basename(asset.path)}`,
+              })),
+            }
+          : rawAssetsManifest;
         const resolved = await resolver({
           style: film.style,
           slug: film.slug,
@@ -185,6 +196,7 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
           subtitleMode: contract.subtitleMode,
           contract,
           aspect: film.aspect ?? '16:9',
+          assetsManifest: lintAssetsManifest,
         });
         const {manifest} = resolved;
         const readRes = checkReadability(manifest.texts, 30, timeline.totalFrames, film.aspect ?? '16:9', {
@@ -225,7 +237,7 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
           } else {
             const entryPath = path.resolve(REPO_ROOT, film.entryFile ?? path.join(filmDir, 'entry.tsx'));
             const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-lint-motion-'));
-            const pubDir = createTempPublicDir(runDir, 'lint', Math.ceil(timeline.totalFrames / 30));
+            const {pubDir, assetsManifest} = createTempPublicDir(runDir, 'lint', Math.ceil(timeline.totalFrames / 30), {withAssets: true});
             let bundled;
             try {
               const inputProps = {
@@ -237,6 +249,7 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
                 subtitleMode: contract.subtitleMode,
                 contract,
                 audioSrc: 'audio.wav',
+                assetsManifest,
               };
               bundled = await bundleAndSelect({entryPath, pubDir, inputProps, ...remotionOptions(film.style)});
               const tmpMp4 = path.join(tmpOut, 'preview.mp4');
