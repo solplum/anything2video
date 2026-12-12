@@ -516,7 +516,7 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
           texts: [{id: 'title', text: 'Example', fontSize: 42, box: [10, 1490, 200, 1590],
             fromFrame: 1, toFrame: 240, writeEndFrame: 1}]}}};
     },
-    renderMedia: async ({frameRange, serveUrl, outputLocation, muted}) => {
+    renderMedia: async ({frameRange, serveUrl, outputLocation, muted, ffmpegOverride}) => {
       if (frameRange) {
         assert.equal(muted, true);
         rendered.push(frameRange);
@@ -524,10 +524,11 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
         ffmpeg('-f', 'lavfi', '-i', `color=${color}:s=1080x1920:r=30,split[bg][fg];[fg]crop=1080:420:0:0,lutyuv=y=val*0.85[bar];[bg][bar]overlay=0:'mod(n*24,1150)'`, '-frames:v', String(frameRange[1] - frameRange[0] + 1),
           '-c:v', 'libx264', '-preset', 'ultrafast', outputLocation);
       } else {
-        ffmpeg('-f', 'lavfi', '-i',
-          "color=red:s=1080x1920:r=30:d=8.033333333,drawbox=c=blue:t=fill:enable='between(n,60,149)',drawbox=c=green:t=fill:enable='gte(n,150)',split[bg][fg];[fg]crop=1080:420:0:0,lutyuv=y=val*0.85[bar];[bg][bar]overlay=0:'mod(n*24,1150)'",
+        const args = ['-f', 'lavfi', '-i',
+          "color=red:s=1080x1920:r=30:d=8.033333333,drawbox=c=blue:t=fill:enable='between(n,60,149)',drawbox=c=green:t=fill:enable='gte(n,150)',drawgrid=w=73:h=67:t=1:c=white@0.18,split[bg][fg];[fg]crop=1080:420:0:0,lutyuv=y=val*0.85[bar];[bg][bar]overlay=0:'mod(n*24,1150)'",
           '-i', path.join(serveUrl, 'public/audio.wav'), '-c:v', 'libx264', '-preset', 'ultrafast',
-          '-video_track_timescale', '90000', '-c:a', 'aac', outputLocation);
+          '-sc_threshold', '0', '-video_track_timescale', '90000', '-c:a', 'aac', outputLocation];
+        ffmpeg(...(ffmpegOverride ? ffmpegOverride({type: 'stitcher', args}) : args));
       }
     },
     renderStill: async ({frame, output}) => {
@@ -550,6 +551,9 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
   assert.deepEqual(readJson(p('storyboard.json')).beats, storyboard.beats);
   await runStoryboard([...args, '--approve']);
   const originalGeneration = await runRender([...args, '--no-subtitles']);
+  const decodedHash = (file, start) => ffmpeg('-i', file, '-map', '0:v:0', '-vf',
+    `trim=start_frame=${start}:end_frame=${start + 90}`, '-f', 'hash', '-hash', 'sha256', 'pipe:1').toString();
+  const originalBlue = decodedHash(originalGeneration.mp4Path, 60);
   writeJson(p('timeline.json'), timeline(['B2', 'B1', 'B3'], [90, 75, 76]));
   await assert.rejects(runRender([...args, '--beats', 'missing', '--approved']), /Unknown --beats id/);
   await assert.rejects(runRender([...args, '--beats', 'B1']), /Storyboard approval/);
@@ -559,6 +563,7 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
   assert.deepEqual(rendered, [[90, 164], [165, 240]]);
   assert.deepEqual(readJson(p('render.meta.json')).incremental, updated.incremental);
   assert.equal(updated.noSubtitles, true);
+  assert.equal(decodedHash(updated.mp4Path, 0), originalBlue, 'moving B2 must preserve all 90 decoded frames');
   const colors = ffmpeg('-i', updated.mp4Path, '-vf', "select='eq(n,0)+eq(n,89)+eq(n,90)+eq(n,164)+eq(n,165)+eq(n,240)',scale=2:2",
     '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1');
   assert.deepEqual(Array.from({length: 6}, (_, i) => [...colors.subarray(i * 12, i * 12 + 3)].map((v) => v > 210)),

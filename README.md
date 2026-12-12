@@ -23,7 +23,7 @@ v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全�
 - **科普与漫剧共用结构化叙事底座。** 内置时空编年章、实时成长/对抗数值 HUD、剧情简报条、里程碑卡与分幕情绪调色板；为 `silhouette-cinema`、`storybook-life`、`sci-fi-chronicle` 与 `popup-book` 提供共享视听张力原语（屏息 Ma、图形化正负反相冲击帧、前景遮挡与特写插镜）；除 `silhouette-cinema`、`sci-fi-chronicle`、`storybook-life` 三个纯代码叙事风格外，`epoch-gallery` 策展展廊默认以全屏无底部字幕带视觉叙事运行，支持跨画框门户实时变装 `PortalWindow`、坐标触发环境互动与分时代同动机配乐交叉淡化；`pixel-rpg` 新增人生模拟器/系统流模式，`popup-book` 独立呈现三维手工立体书剧场，`guofeng` 与 `archival-parallax` 支持水墨 2.5D 角色 PV 混合模式（仅在用户素材或 `--allow-ai-images` 授权下使用分层立绘）。
 - **每一帧都稳定一致。** 画面只由当前帧号和固定参数计算。无论从头顺序渲染，还是拖动时间轴跳到任意一帧，像素结果都完全一致，不会闪屏或跑偏。
 - **出片前自动过 9 项成品体检。** 渲染完成后运行 `node scripts/a2v.mjs check`，会自动核对实际导出的视频和音频，排查音画错位、音量爆音、黑屏静音、死帧停顿与空白闪帧，以及连续几秒一动不动的画面。它还会检查屏幕字号、停留可读时间、字幕区防遮挡、帧一致性、拟音落点和源码占位残留，并附带非阻断的视听张力诊断（`report.json.tension`）（阈值与口径见 `node scripts/a2v.mjs schema` 与 [scripts/lib/check.mjs](scripts/lib/check.mjs)）。
-- **能先审分镜，也能只改其中一段。** 开启分镜模式后，可在正式渲染前先看关键画面并确认。成片出来后若想改某一句旁白或某一段镜头，可以只修改并重渲改动段，不用整部片推倒重做。
+- **能先审分镜，也能只改其中一段。** 开启分镜模式后，可在正式渲染前先看关键画面并确认。改完镜头后，用 `node scripts/a2v.mjs render --film <runDir> --beats B01,B02` 指定所有受影响的段落。其余 ID 和帧数不变的段落直接复制原视频流，反复修改也不会累积压缩损失。旧片的切点若缺少独立关键帧，首次复用时仍需重编码，涉及的段落会列在 `render.meta.json` 的 `incremental.reencodedBeats` 中。
 - **不用先买 API Key 就能上手。** 试看全部示范片只需 Node.js。制作自己的视频时，默认走联网免费的 Edge TTS 配音，并搭配随库附带的 5 首按情绪匹配的 Mixkit 可商用背景音乐。需要 MiniMax、OpenAI、ElevenLabs 配音，或 AI 配图、自带干声对齐、Blender 写实底片时，再按需配置。
 
 ## 开始体验

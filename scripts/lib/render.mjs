@@ -121,20 +121,46 @@ function verifyIncrementalTiming(file, timeline) {
   }
 }
 
+function beatKeyframes(timeline) {
+  const starts = timeline.beats?.slice(1).map(({from}) => ((from - 1) / timeline.fps).toFixed(9));
+  if (!starts?.length) return;
+  return ({args}) => {
+    // Remotion can encode in either pass. Only the encoder can close the GOP at each beat.
+    if (!args.includes('libx264')) return args;
+    return [...args.slice(0, -1), '-force_key_frames', starts.join(','), '-forced-idr', '1', args.at(-1)];
+  };
+}
+
+function copyBoundaries(file, fps) {
+  const {packets} = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0',
+    '-show_entries', 'packet=pts_time,flags', '-of', 'json', file], {encoding: 'utf8', maxBuffer: 16 * 1024 * 1024}));
+  const cuts = new Set([packets.length]);
+  for (const packet of packets) {
+    if (packet.flags.includes('K')) cuts.add(Math.round(Number(packet.pts_time) * fps));
+  }
+  return cuts;
+}
+
 async function renderIncremental(plan, selected, mediaOptions, stage, mix, timeline) {
   const segmentsDir = fs.mkdtempSync(path.join(stage, '.segments-'));
   const rerenderedBeats = [], reusedBeats = [];
   let renderedFrames = 0, reusedFrames = 0;
   const concat = [];
+  const reencodedBeats = [];
+  const micros = (frame) => Math.round(frame * 1e6 / timeline.fps);
   try {
+    const cuts = plan.segments.some((s) => s.reuse) && copyBoundaries(plan.mp4, timeline.fps);
     for (const [i, segment] of plan.segments.entries()) {
       const name = `beat-${i}.mp4`;
       const output = path.join(segmentsDir, name);
       if (segment.reuse) {
         const {from, to} = segment.reuse;
-        ffmpegLog(['-y', '-i', plan.mp4, '-vf', `select='between(n,${from - 1},${to - 1})',settb=1/90000,setpts=N*3000`,
-          '-fps_mode', 'passthrough', '-enc_time_base:v', '1:30', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p',
-          '-video_track_timescale', '90000', '-an', output]);
+        // Earlier renders can have inter-frame dependencies across either end of a beat.
+        const copy = cuts.has(from - 1) && cuts.has(to);
+        const codec = copy ? ['-c:v', 'copy'] : ['-c:v', 'libx264', '-crf', '16'];
+        if (!copy) reencodedBeats.push(segment.id);
+        ffmpegLog(['-y', '-ss', ((from - 1) / timeline.fps).toFixed(9), '-i', plan.mp4, '-map', '0:v:0',
+          '-frames:v', String(segment.frames), ...codec, '-video_track_timescale', '90000', '-movie_timescale', '90000', output]);
         reusedFrames += segment.frames;
         reusedBeats.push(segment.id);
       } else {
@@ -147,19 +173,18 @@ async function renderIncremental(plan, selected, mediaOptions, stage, mix, timel
         renderedFrames += segment.frames;
         rerenderedBeats.push(segment.id);
       }
-      concat.push(`file '${name}'\nduration ${(segment.frames / timeline.fps).toFixed(9)}`);
+      // The concat demuxer counts microseconds. Round absolute boundaries so errors cannot accumulate.
+      concat.push(`file '${name}'\nduration ${micros(segment.to) - micros(segment.from - 1)}us`);
     }
     const list = path.join(segmentsDir, 'concat.txt');
     fs.writeFileSync(list, concat.join('\n') + '\n');
-    // The concat demuxer rounds segment durations to microseconds. Timestamp the joined frames on one exact clock.
     ffmpegLog(['-y', '-f', 'concat', '-safe', '1', '-i', list, '-i', mix,
-      '-map', '0:v:0', '-map', '1:a:0', '-vf', 'settb=1/90000,setpts=N*3000',
-      '-fps_mode', 'passthrough', '-enc_time_base:v', '1:30', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
+      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
       '-video_track_timescale', '90000', '-movie_timescale', '90000', '-c:a', 'aac', '-b:a', '192k',
       mediaOptions.outputLocation]);
     verifyIncrementalTiming(mediaOptions.outputLocation, timeline);
     return {baseGeneration: plan.baseGeneration, rerenderedBeats, reusedBeats, renderedFrames, reusedFrames,
-      totalFrames: timeline.totalFrames};
+      totalFrames: timeline.totalFrames, ...(reencodedBeats.length && {reencodedBeats})};
   } finally {
     fs.rmSync(segmentsDir, {recursive: true, force: true});
   }
@@ -257,7 +282,7 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     };
     let incremental;
     if (plan) incremental = await renderIncremental(plan, selected, mediaOptions, stage, wavPath, timeline);
-    else await selected.renderer.renderMedia(mediaOptions);
+    else await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline)});
     const elapsed = performance.now() - start;
     setPhase('render-speed');
     const {msPerFrame, speedWarning} = checkRenderSpeed(elapsed, timeline.totalFrames);
