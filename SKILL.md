@@ -29,4 +29,4 @@ metadata:
 1. 选角与初始化（省略 `--style` 或传 `auto` 自动选角）：
    `node scripts/a2v.mjs cast --topic "<主题>"` → `node scripts/a2v.mjs init --topic "<主题>" [--style <id>] [--aspect 16:9|9:16] [--tts auto|none|...] [--subtitle-mode band|none] [--music auto|beat-segments|none|<文件>]`
 2. 收集素材（`ingest` / `research`），撰写 `treatment.md` 与 `script.json`，执行 `node scripts/a2v.mjs check-script --film <runDir>`。
-3. 生成时间轴与音频（`voice`），按 `a2v schema` 与目标风格原语编写 `Film.tsx`，执行 `node scripts/a2v.mjs lint --film <runDir> [--motion] [--strict]` 预检，再运行 `render`（需先审分镜时先走 `storyboard`），并用 `node scripts/a2v.mjs check --film <runDir> [--strict]` 完成底线校验后，**必须通过 `stills` / `contact.jpg` / `poster.jpg` 或实片播放做肉眼效果验收**（以最终成片观感为准）。
+3. 生成时间轴与音频（`voice`），按 `a2v schema` 与目标风格原语编写 `Film.tsx`，执行 `node scripts/a2v.mjs lint --film <runDir> [--motion] [--strict]` 预检，再运行 `render`（需先审分镜时先走 `storyboard`。有段内切镜时在 `buildManifest` 用 `manifest.shotStarts(...plan.shots.map(shot => shot.fromFrame))` 登记各镜头首帧，从 1 开始。这里调用 `getMatchCutBoundaries` 会自动登记快切），并用 `node scripts/a2v.mjs check --film <runDir> [--strict]` 完成底线校验后，**必须通过 `stills` / `contact.jpg` / `poster.jpg` 或实片播放做肉眼效果验收**（以最终成片观感为准）。

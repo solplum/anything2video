@@ -20,6 +20,7 @@ import {
   PrismLockupCard,
   PrismStage,
   PrismSubtitles,
+  getMatchCutBoundaries,
   getMatchCutPolarity,
   type PrismPolarity,
 } from '../../styles/prism-sizzle';
@@ -97,7 +98,12 @@ export const DEFAULT_TIMELINE: Timeline = {
   ],
 };
 
-export const buildManifest = ({manifest, width, safeBottom}: BuildManifestContext) => {
+const SLAM_START = 50;
+
+export const buildManifest = ({manifest, time, width, safeBottom}: BuildManifestContext) => {
+  manifest.shotStarts(SLAM_START);
+  const burst = time.beat('B04');
+  getMatchCutBoundaries(burst.from, burst.to, undefined, time.beatGrid);
   manifest.event({type: 'camera_shutter', frame: 17});
   manifest.event({type: 'speed_whoosh', frame: 34});
   manifest.event({type: 'slam', frame: 52});
@@ -118,7 +124,7 @@ export const buildManifest = ({manifest, width, safeBottom}: BuildManifestContex
   manifest.text({
     id: 'slam-aether',
     text: 'AETHER ONE',
-    fromFrame: 50,
+    fromFrame: SLAM_START,
     writeEndFrame: 58,
     toFrame: 110,
     fontSize: 96,
@@ -181,7 +187,7 @@ export const Scene: React.FC = () => {
         reelLabel="AETHER ONE // LAUNCH REEL"
       >
         <ApertureIntroOverlay startFrame={1} endFrame={54} teaserLabel="BEYOND LIGHT" />
-        <ChromaticSlamTitle startFrame={50} endFrame={110} title="AETHER ONE" subtitle="OPTICAL LAUNCH // 2026" />
+        <ChromaticSlamTitle startFrame={SLAM_START} endFrame={110} title="AETHER ONE" subtitle="OPTICAL LAUNCH // 2026" />
         <AccordionSplitStage startFrame={111} endFrame={245} />
         <BentoPrismGrid startFrame={246} endFrame={385} />
         <MatchCutApertureBurst startFrame={386} endFrame={495} />

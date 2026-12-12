@@ -511,28 +511,31 @@ function getNoirTextLayouts(width: number, height: number) {
   };
 }
 
+const CUTS = {intertitle: 228, lens: 965, reverse: 1276, finale: 1588};
+
 function buildManifest({manifest, time, width, height}: BuildManifestContext) {
+  manifest.shotStarts(...Object.values(CUTS));
   const m = getMarks(time);
   const lay = getNoirTextLayouts(width, height);
 
   emitNoirMoveEvents(manifest, [
     {frame: 2, type: 'rain_ambience', pan: 0},
     {frame: m.mShoulders, type: 'shutter_snap', pan: 0},
-    {frame: 228, type: 'noir_sting', pan: 0},
+    {frame: CUTS.intertitle, type: 'noir_sting', pan: 0},
     {frame: m.b2.from, type: 'shutter_snap', pan: -0.15},
     {frame: m.mFillFrame, type: 'shutter_snap', pan: -0.2},
     {frame: m.mOneMeter, type: 'shutter_snap', pan: 0.25},
     {frame: m.b3.from, type: 'shutter_snap', pan: 0},
     {frame: m.mPushCart, type: 'rain_ambience', pan: 0},
     {frame: m.mCancelOut, type: 'noir_sting', pan: 0},
-    {frame: 965, type: 'shutter_snap', pan: 0.1},
+    {frame: CUTS.lens, type: 'shutter_snap', pan: 0.1},
     {frame: m.b4.from, type: 'noir_sting', pan: 0},
     {frame: m.b4.from + 6, type: 'rain_ambience', pan: 0},
-    {frame: 1276, type: 'shutter_snap', pan: 0},
+    {frame: CUTS.reverse, type: 'shutter_snap', pan: 0},
     {frame: m.mBgCrowds, type: 'noir_sting', pan: 0},
     {frame: m.b5.from, type: 'shutter_snap', pan: 0},
     {frame: m.mPinPerson, type: 'shutter_snap', pan: 0.2},
-    {frame: 1588, type: 'noir_sting', pan: 0},
+    {frame: CUTS.finale, type: 'noir_sting', pan: 0},
   ]);
 
   emitNoirTextEvents(manifest, {
@@ -1047,7 +1050,7 @@ const NoirCinemaFilm: React.FC = () => {
   );
 
   const beat1Scene = (
-    <MontageCutTransition mode="iris" startFrame={228} endFrame={242} outgoing={b1Corridor}>
+    <MontageCutTransition mode="iris" startFrame={CUTS.intertitle} endFrame={242} outgoing={b1Corridor}>
       {b1Intertitle}
     </MontageCutTransition>
   );
@@ -1103,7 +1106,7 @@ const NoirCinemaFilm: React.FC = () => {
   );
 
   const beat3Scene = (
-    <MontageCutTransition mode="shutter" startFrame={965} endFrame={977} outgoing={b3DualRig}>
+    <MontageCutTransition mode="shutter" startFrame={CUTS.lens} endFrame={977} outgoing={b3DualRig}>
       <LensRingsDiagramScene frame={frame} width={stageW} height={stageH} portrait={portrait} lay={lay} m={m} />
     </MontageCutTransition>
   );
@@ -1164,7 +1167,7 @@ const NoirCinemaFilm: React.FC = () => {
   );
 
   const beat4Scene = (
-    <MontageCutTransition mode="shutter" startFrame={1276} endFrame={1288} outgoing={b4PushScene}>
+    <MontageCutTransition mode="shutter" startFrame={CUTS.reverse} endFrame={1288} outgoing={b4PushScene}>
       {b4ReverseScene}
     </MontageCutTransition>
   );
@@ -1283,7 +1286,7 @@ const NoirCinemaFilm: React.FC = () => {
   );
 
   const beat5Scene = (
-    <MontageCutTransition mode="iris" startFrame={1588} endFrame={1604} outgoing={b5CompareScene}>
+    <MontageCutTransition mode="iris" startFrame={CUTS.finale} endFrame={1604} outgoing={b5CompareScene}>
       {b5FinaleScene}
     </MontageCutTransition>
   );

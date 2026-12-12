@@ -1384,6 +1384,7 @@ function buildPlan(time: BuildManifestContext['time']): PaperCutPlan {
 
 function buildManifest({manifest, time, width, height}: BuildManifestContext): void {
   const plan = buildPlan(time);
+  manifest.shotStarts(...plan.shots.map((shot) => shot.fromFrame));
   const zones = getNarrativeZones(width, height);
   for (const s of plan.stamps) registerStampText(manifest, s, zones);
 

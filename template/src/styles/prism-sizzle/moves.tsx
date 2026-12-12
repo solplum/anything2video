@@ -5,6 +5,7 @@ import {
   FONT_NUM,
   FONT_SANS,
   FONT_SERIF,
+  ManifestBuilder,
   SPRING,
   anticipateOvershoot,
   bentoLayoutInterpolate,
@@ -58,11 +59,13 @@ export function resolveBentoHitFrame(
 export function getMatchCutBoundaries(
   startFrame: number,
   endFrame: number,
-  count: number,
+  count = DEFAULT_MATCH_BEATS.length,
   beatGrid?: BeatGrid | null,
   kind: BeatCueKind | 'auto' = 'auto',
 ): number[] {
-  return [...pickBeatBoundaries(beatGrid, startFrame, endFrame, count, {kind}).boundaries];
+  const {boundaries} = pickBeatBoundaries(beatGrid, startFrame, endFrame, count, {kind});
+  ManifestBuilder.recordShotSequence(boundaries, endFrame);
+  return [...boundaries];
 }
 
 function regularPolygonRing(cx: number, cy: number, r: number, sides: number, rotDeg = -90): Vec2[] {

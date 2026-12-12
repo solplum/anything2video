@@ -1,24 +1,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {loadValidatedScript, spokenChunks} from './check-script.mjs';
-import {checkedPath, fileDigest, readJson, writeJson} from './files.mjs';
+import {checkedPath, fileDigest, readJson, treeDigest, writeJson} from './files.mjs';
 import {resolveFilmContext} from './catalog.mjs';
 import {argumentValue} from './init.mjs';
 import {lockDirectory} from './lock.mjs';
-import {validateBeatRanges} from './remotion-host.mjs';
-import {runStills} from './stills.mjs';
+import {resolveFilmInputs, validateBeatRanges} from './remotion-host.mjs';
+import {renderStills} from './stills.mjs';
 
 const META = 'storyboard.meta.json';
 
-function inputDigests(runDir) {
+function inputDigests(film, runDir) {
+  const {filmDir} = resolveFilmInputs(film, runDir);
   return {
+    sourceDigest: treeDigest(filmDir),
     scriptDigest: fileDigest(path.join(runDir, 'script.json')),
     timelineDigest: fileDigest(path.join(runDir, 'timeline.json')),
   };
 }
 
-function matchingInputs(meta, {scriptDigest, timelineDigest}) {
-  return meta?.scriptDigest === scriptDigest && meta?.timelineDigest === timelineDigest;
+function matchingInputs(meta, digests) {
+  return Object.entries(digests).every(([key, digest]) => meta?.[key] === digest);
 }
 
 export function assertStoryboardApproved(film, runDir, {approved = false} = {}) {
@@ -26,7 +28,7 @@ export function assertStoryboardApproved(film, runDir, {approved = false} = {}) 
   let valid = false;
   try {
     const meta = readJson(path.join(runDir, META));
-    valid = meta?.status === 'approved' && matchingInputs(meta, inputDigests(runDir));
+    valid = meta?.status === 'approved' && matchingInputs(meta, inputDigests(film, runDir));
   } catch (err) {
     if (err.code !== 'ENOENT' && !(err instanceof SyntaxError)) throw err;
   }
@@ -35,12 +37,26 @@ export function assertStoryboardApproved(film, runDir, {approved = false} = {}) 
   );
 }
 
-function storyboardFrames(timeline, times) {
-  if (times === undefined) return timeline.beats.map(({from, to}) => Math.floor((from + to) / 2) - 1);
+function manualFrames(timeline, times) {
   const frames = times.split(',').map((token) => token.trim() ? Math.round(Number(token) * timeline.fps) : NaN);
   if (frames.some((frame) => !Number.isInteger(frame) || frame < 0 || frame >= timeline.totalFrames))
     throw new Error('--times requires comma-separated seconds within the timeline');
-  return [...new Set(frames)];
+  return [...new Set(frames)].map((frame) => ({frame}));
+}
+
+export function storyboardShots(timeline, shotStarts = []) {
+  if (!Array.isArray(shotStarts)) throw new Error('Expected shotStarts to be an array of frames');
+  const starts = new Set(timeline.beats.map(({from}) => from));
+  for (const frame of shotStarts) {
+    if (!Number.isInteger(frame) || frame < 1 || frame > timeline.totalFrames)
+      throw new Error(`Shot start ${frame} outside the timeline`);
+    starts.add(frame);
+  }
+  const ordered = [...starts].sort((a, b) => a - b);
+  return ordered.map((from, i) => {
+    const to = (ordered[i + 1] ?? timeline.totalFrames + 1) - 1;
+    return {frame: Math.floor((from + to) / 2) - 1, shot: {from, to}};
+  });
 }
 
 export async function runStoryboard(argv) {
@@ -57,7 +73,7 @@ export async function runStoryboard(argv) {
   const unlock = lockDirectory(runDir);
   try {
     if (args.approve && !fs.existsSync(metaPath)) throw new Error('Generate and review the storyboard before approving it');
-    const digests = inputDigests(runDir);
+    const digests = inputDigests(film, runDir);
     if (args.approve) {
       const previous = readJson(metaPath);
       if (!['awaiting_approval', 'approved'].includes(previous?.status) || !matchingInputs(previous, digests))
@@ -71,8 +87,10 @@ export async function runStoryboard(argv) {
     const {script} = loadValidatedScript(film, runDir);
     const timeline = readJson(path.join(runDir, 'timeline.json'));
     const beats = validateBeatRanges(timeline);
-    if (beats.length !== script.beats.length || beats.some(({id}, index) => id !== script.beats[index].id) ||
-        !Array.isArray(timeline.sentences) || !timeline.sentences.length)
+    if (!Array.isArray(timeline.sentences) || beats.length !== script.beats.length || beats.some(({id, from, to}, i) => {
+      const beat = script.beats[i];
+      return id !== beat.id || (!beat.narration.length && to - from + 1 !== Math.round(beat.durationSec * timeline.fps));
+    }))
       throw new Error('Storyboard timeline disagrees with script; run a2v voice first');
     const expectedLines = script.beats.flatMap((beat) => beat.narration.map((line) => ({
       beatId: beat.id, text: spokenChunks(line).join(''),
@@ -84,16 +102,21 @@ export async function runStoryboard(argv) {
         !Number.isInteger(sentence.from) || !Number.isInteger(sentence.to) ||
         sentence.from < 1 || sentence.to < sentence.from || sentence.to > timeline.totalFrames || !Array.isArray(sentence.subs);
     })) throw new Error('Storyboard timeline disagrees with narration; run a2v voice first');
-    const frames = storyboardFrames(timeline, args.times);
+    const manual = args.times === undefined ? null : manualFrames(timeline, args.times);
     const stillsDir = checkedPath(path.join(runDir, 'storyboard'));
     const gridPath = checkedPath(path.join(runDir, 'storyboard_grid.jpg'));
     const storyboardPath = checkedPath(path.join(runDir, 'storyboard.json'));
     const stage = fs.mkdtempSync(path.join(runDir, '.storyboard-'));
     try {
-      const stills = await runStills(['--film', runDir, '--outdir', stage, '--prefix', 'beat',
-        '--times', frames.map((frame) => frame / timeline.fps).join(',')]);
-      if (!matchingInputs(digests, inputDigests(runDir))) throw new Error('Storyboard inputs changed while rendering');
-      const pictures = frames.map((frame, i) => ({frame, path: `storyboard/${path.basename(stills.outputs[i])}`}));
+      const stills = await renderStills({film, runDir}, {outDirArg: stage, prefix: 'beat'}, (composition) => {
+        if (composition.fps !== timeline.fps || composition.durationInFrames !== timeline.totalFrames)
+          throw new Error('Storyboard composition disagrees with timeline');
+        return manual ?? storyboardShots(timeline, composition.props.manifest.shotStarts);
+      });
+      if (!matchingInputs(digests, inputDigests(film, runDir))) throw new Error('Storyboard inputs changed while rendering');
+      const pictures = stills.samples.map((sample, i) => ({
+        ...sample, path: `storyboard/${path.basename(stills.outputs[i])}`,
+      }));
       const entries = beats.map(({id, from, to}, i) => ({
         id, from, to, visual: script.beats[i].visual,
         stills: pictures.filter(({frame}) => frame >= from - 1 && frame < to),

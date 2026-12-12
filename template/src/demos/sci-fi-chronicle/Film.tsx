@@ -1294,6 +1294,7 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
 
 function buildManifest({manifest, time, width, height}: BuildManifestContext): void {
   const plan = buildPlan(time);
+  manifest.shotStarts(...plan.shots.map((shot) => shot.fromFrame));
   const zones = getNarrativeZones(width, height);
 
   for (const c of plan.chapters) registerStampText(manifest, c, zones);

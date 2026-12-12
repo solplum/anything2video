@@ -26,7 +26,20 @@ export async function runStills(argv) {
   }
 
   component(prefix, 'prefix');
-  const {film, runDir} = resolveFilmContext(filmArg);
+  const times = timesArg
+    .split(',')
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isFinite(n) && n >= 0);
+  if (times.length === 0) throw new Error('--times must contain at least one valid timestamp in seconds');
+
+  return renderStills(resolveFilmContext(filmArg), {outDirArg, prefix, aspectArg}, (composition) => {
+    const fps = composition.fps || 30;
+    const maxFrame = Math.max(0, composition.durationInFrames - 1);
+    return times.map((sec) => ({sec, frame: Math.min(maxFrame, Math.round(sec * fps))}));
+  });
+}
+
+export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg}, selectFrames) {
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
   const contract = filmContractFromConfig(film, getStyleMeta(film.style));
   const {aspect, stillW, stillH} = getAspectSpec(aspectArg ?? film.aspect);
@@ -35,12 +48,6 @@ export async function runStills(argv) {
   if (hygieneIssues.length > 0) {
     throw new Error(`Stills refused due to source hygiene violations:\n- ${hygieneIssues.join('\n- ')}`);
   }
-
-  const times = timesArg
-    .split(',')
-    .map((s) => Number(s.trim()))
-    .filter((n) => Number.isFinite(n) && n >= 0);
-  if (times.length === 0) throw new Error('--times must contain at least one valid timestamp in seconds');
 
   const outDir = path.isAbsolute(outDirArg) ? outDirArg : path.join(runDir, outDirArg);
   disjoint(outDir, filmDir);
@@ -69,11 +76,8 @@ export async function runStills(argv) {
     });
     serveUrl = sel.serveUrl;
     const {composition, renderer, browserExecutable} = sel;
-    const fps = composition.fps || 30;
-    const maxFrame = Math.max(0, composition.durationInFrames - 1);
-
-    for (const sec of times) {
-      const frame = Math.min(maxFrame, Math.max(0, Math.round(sec * fps)));
+    const samples = selectFrames(composition);
+    for (const {frame, sec = frame / composition.fps} of samples) {
       const outPng = path.join(outDir, `${prefix}_${sec.toFixed(2).replace('.', '_')}s_f${frame}.png`);
       checkedPath(outPng);
       await renderer.renderStill({
@@ -98,7 +102,7 @@ export async function runStills(argv) {
     const inputArgs = outputs.flatMap((p) => ['-i', p]);
     const filterInputs = outputs.map((_, idx) => `[${idx}:v]scale=${stillW}:${stillH}[v${idx}]`).join(';');
     const stackRefs = outputs.map((_, idx) => `[v${idx}]`).join('');
-    const filter = `${filterInputs};${stackRefs}xstack=inputs=${outputs.length}:layout=${outputs
+    const filter = `${filterInputs};${stackRefs}xstack=inputs=${outputs.length}:fill=black:layout=${outputs
       .map((_, idx) => `${(idx % cols) * stillW}_${Math.floor(idx / cols) * stillH}`)
       .join('|')}[out]`;
 
@@ -111,7 +115,7 @@ export async function runStills(argv) {
     }
 
     console.log(`[stills] rendered ${outputs.length} PNG(s) + ${check480}`);
-    return {outputs, check480, outDir, rows, cols};
+    return {outputs, check480, outDir, rows, cols, samples};
   } finally {
     if (serveUrl) fs.rmSync(serveUrl, {recursive: true, force: true});
     fs.rmSync(pubDir, {recursive: true, force: true});

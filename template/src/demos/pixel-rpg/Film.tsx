@@ -647,6 +647,7 @@ function buildSchedule(time: TimeHelper): DemoSchedule {
 
 function buildManifest({time, manifest}: BuildManifestContext) {
   const s = buildSchedule(time);
+  manifest.shotStarts(s.b1.cutFrame, s.b5.victoryCut);
   for (const dlg of s.dialogues) emitPixelTextEvents(manifest, dlg);
   for (const item of s.items) emitPixelTextEvents(manifest, item);
   // Crisp key footstep accents for opening sprint, pivot, corner turn, and finale approach

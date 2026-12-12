@@ -1447,6 +1447,7 @@ function buildPlan(time: TimeHelper): PopUpPlan {
 
 function buildManifest({manifest, time}: BuildManifestContext): void {
   const plan = buildPlan(time);
+  manifest.shotStarts(...plan.shots.map((shot) => shot.fromFrame));
   for (const plate of plan.plates) {
     emitPopUpBookTextEvents(manifest, plate);
   }

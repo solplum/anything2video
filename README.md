@@ -127,6 +127,14 @@ node scripts/a2v.mjs doctor
 
 旧版或合并后的风格 ID `print`、`woodcut-print`、`archive-dossier`、`retro-crt`、`flat`、`sketch`、`dark-tech` 仍可作为调用别名使用；`sand`（沙画）已在 v9 下架。
 
+## 正式渲染前审分镜
+
+在 `voice` 完成且影片代码就绪后运行 `node scripts/a2v.mjs storyboard --film <runDir>`，查看 `storyboard_grid.jpg` 和 `storyboard/` 下的原图。确认后加 `--approve`。开启 `init --storyboard` 的项目在脚本、时间轴或影片源码目录变化后要重新审片。
+
+默认在每个段落和段内登记的每个镜头取中间帧。纯视觉片按 `durationSec` 校验时间轴。编写 `buildManifest` 时，用 `manifest.shotStarts(...plan.shots.map(shot => shot.fromFrame))` 登记机位表，也可以直接传入切换后的首帧，如 `manifest.shotStarts(45, 96)`。在此阶段调用 `getMatchCutBoundaries` 会自动登记快切。未登记段内切点的段落只取一张，不会从音效猜测切换位置。
+
+`storyboard.json` 中默认预览的 `shot.from` 和 `shot.to` 从 1 开始，含首尾两帧，`frame` 为从 0 开始的 Remotion 帧号。手动传 `--times 2,4.5,8` 时只按指定秒数取帧。
+
 ## 输出文件与机器规范
 
 默认输出目录为 `runs/<slug>/<style>/`，内含 `<slug>-<style>.mp4`、同名 `.srt` 字幕、`treatment.md`、`script.md`、`poster.jpg`、`contact.jpg`、`richness_strip.jpg` 和 `report.json`。

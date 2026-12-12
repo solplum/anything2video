@@ -27,6 +27,7 @@ test('prism-sizzle renders deterministically across 16:9 and 9:16 and supports n
     const resolved = await resolveProps({aspect, subtitleMode});
     assert.equal(resolved.aspect, aspect);
     assert.equal(resolved.subtitleMode, subtitleMode);
+    assert.deepEqual(resolved.manifest.shotStarts, [50, 386, 414, 441, 469, 496]);
     validateEvents(resolved.manifest.events, resolved.manifest.durationInFrames);
     const read = checkReadability(resolved.manifest.texts, 30, resolved.manifest.durationInFrames, aspect, {
       subtitleMode,
@@ -130,6 +131,7 @@ import {
   MatchCutApertureBurst,
   PrismLockupCard,
   PrismStage,
+  getMatchCutBoundaries,
   resolveBentoHitFrame,
   type MatchCutBeat,
 } from '../styles/prism-sizzle';
@@ -176,6 +178,7 @@ export const {FilmView, resolveProps} = defineFilm({
   defaultScript: SCRIPT,
   defaultTimeline: TIMELINE,
   buildManifest: ({manifest}) => {
+    getMatchCutBoundaries(421, 600, MATCH_BEATS.length, TIMELINE.beatGrid);
     manifest.event({type: 'slam', frame: HIT});
   },
   Component: ProbeScene,
@@ -198,6 +201,7 @@ export const {FilmView, resolveProps} = defineFilm({
       aspect: dims.width > dims.height ? '16:9' : '9:16',
       assetsManifest: manifestOverride,
     });
+    assert.deepEqual(resolved.manifest.shotStarts, [...boundaries, 601]);
     const provider = FilmView(resolved);
     return renderToStaticMarkup(React.cloneElement(provider, {}, provider.props.children[1].props.children));
   };

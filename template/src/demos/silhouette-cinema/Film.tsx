@@ -1562,6 +1562,7 @@ function buildBeatPlan(time: BuildManifestContext['time']): SilhouetteBeatPlan {
 
 function buildManifest({manifest, time, width, height}: BuildManifestContext): void {
   const plan = buildBeatPlan(time);
+  manifest.shotStarts(...plan.shots.map((shot) => shot.fromFrame));
   const zones = getNarrativeZones(width, height);
 
   for (const s of plan.stamps) registerStampText(manifest, s, zones);

@@ -1153,6 +1153,7 @@ function buildPlan(time: BuildManifestContext['time']): PixelPlan {
 
 function buildManifest({manifest, time, width, height}: BuildManifestContext): void {
   const plan = buildPlan(time);
+  manifest.shotStarts(...plan.shots.map((shot) => shot.fromFrame));
   const zones = getNarrativeZones(width, height);
 
   registerStatHudText(manifest, plan.hudSpec, zones);

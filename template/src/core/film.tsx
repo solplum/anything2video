@@ -97,7 +97,9 @@ export function defineFilm(options: DefineFilmOptions): {
     const {width, height, safeBottom} = getLayoutSpec(aspect, subtitleMode);
     const time = createTimeHelper(timeline);
     const builder = new ManifestBuilder();
-    buildManifest({script, timeline, time, fps: time.fps, width, height, subtitleMode, safeBottom, manifest: builder});
+    builder.collect(time.totalFrames, () =>
+      buildManifest({script, timeline, time, fps: time.fps, width, height, subtitleMode, safeBottom, manifest: builder})
+    );
     const meta = {style, slug: resolvedSlug, durationInFrames: time.totalFrames, width, height};
     const additional = collectHanziChars?.({script, timeline, time, manifest: builder.declaredManifest(meta)}) ?? [];
     const hanziData = await loadHanziChars(collectHanziFromStrings([...builder.handwritingTexts, ...additional]));

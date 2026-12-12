@@ -33,9 +33,35 @@ function checkedEvent(ev: SoundEvent): SoundEvent {
 }
 
 export class ManifestBuilder {
+  private static active?: {builder: ManifestBuilder; totalFrames: number};
   private readonly entries: (SoundEvent | DeclaredHandwriting)[] = [];
   private readonly texts: TextBlock[] = [];
   private readonly holds: DeclaredHold[] = [];
+  private readonly cuts = new Set<number>();
+
+  // Match-cut helpers run both in synchronous buildManifest and in the per-frame scene.
+  // Only the former may add metadata. Restore the outer scope even on a failed build.
+  collect(totalFrames: number, build: () => void): void {
+    const previous = ManifestBuilder.active;
+    ManifestBuilder.active = {builder: this, totalFrames};
+    try {
+      build();
+    } finally {
+      ManifestBuilder.active = previous;
+    }
+  }
+
+  static recordShotSequence(starts: readonly number[], endFrame: number): void {
+    if (!ManifestBuilder.active) return;
+    const {builder, totalFrames} = ManifestBuilder.active;
+    builder.shotStarts(...starts);
+    if (endFrame < totalFrames) builder.shotStarts(endFrame + 1);
+  }
+
+  shotStarts(...frames: number[]): this {
+    for (const frame of frames) this.cuts.add(frame);
+    return this;
+  }
 
   event(ev: SoundEvent): this {
     this.entries.push(checkedEvent(ev));
@@ -134,6 +160,10 @@ export class ManifestBuilder {
     if (!Number.isInteger(durationInFrames) || durationInFrames < 1)
       throw new Error(`Invalid durationInFrames: ${durationInFrames}`);
     if (meta.fps !== undefined && meta.fps !== 30) throw new Error('Manifest requires 30 fps');
+    for (const frame of this.cuts) {
+      if (!Number.isInteger(frame) || frame < 1 || frame > durationInFrames)
+        throw new Error(`Invalid shot start ${frame} for ${durationInFrames} frames`);
+    }
     for (const ev of events) {
       if (ev.frame > durationInFrames)
         throw new Error(`Event ${ev.type} at ${ev.frame} exceeds ${durationInFrames} frames`);
@@ -153,6 +183,7 @@ export class ManifestBuilder {
       height: meta.height ?? defaultSpec.height,
       events: events.sort((a, b) => a.frame - b.frame),
       texts: [...this.texts].sort((a, b) => a.fromFrame - b.fromFrame),
+      ...(this.cuts.size && {shotStarts: [...this.cuts].sort((a, b) => a - b)}),
       holds: [...this.holds].sort((a, b) => a.fromFrame - b.fromFrame),
     };
   }

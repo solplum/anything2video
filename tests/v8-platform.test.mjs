@@ -13,7 +13,7 @@ import {loadAssetsManifest, runAssets, stageAssetsToPublic} from '../scripts/lib
 import {BGM_DIR, MOOD_TO_BGM, REPO_ROOT, TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
 import {checkReadability, measureRichness, runCheck} from '../scripts/lib/check.mjs';
 import {validateScript} from '../scripts/lib/check-script.mjs';
-import {fileDigest, readJson, writeJson} from '../scripts/lib/files.mjs';
+import {fileDigest, readJson, treeDigest, writeJson} from '../scripts/lib/files.mjs';
 import {runGenerateAsset} from '../scripts/lib/image-gen.mjs';
 import {ingestSources, runIngest} from '../scripts/lib/ingest.mjs';
 import {parseInitArgs, runInit} from '../scripts/lib/init.mjs';
@@ -21,8 +21,9 @@ import {runPatchBeat} from '../scripts/lib/patch-beat.mjs';
 import {scanSourceHygiene} from '../scripts/lib/remotion-host.mjs';
 import {incrementalPlan, probeVideoFrames, runRender} from '../scripts/lib/render.mjs';
 import {gatherResearch} from '../scripts/lib/research.mjs';
-import {assertStoryboardApproved, runStoryboard} from '../scripts/lib/storyboard.mjs';
+import {assertStoryboardApproved, runStoryboard, storyboardShots} from '../scripts/lib/storyboard.mjs';
 import {resolveStaticBeatGrid, resolveTts, voiceIdentity} from '../scripts/lib/voice.mjs';
+import {loadTemplate} from './fixtures/load-template.mjs';
 import {parse} from './fixtures/style-render.mjs';
 
 function temporary(t) {
@@ -430,23 +431,55 @@ test('voice identities key pluggable settings, recording content and the chosen 
   }
 });
 
-test('an approved storyboard is tied to the exact script and timeline', async (t) => {
-  const dir = film(t, {storyboard: true});
+test('default storyboard samples every shot including single frames and repeated beat boundaries', () => {
+  const timeline = {totalFrames: 11, beats: [{from: 1, to: 6}, {from: 7, to: 11}]};
+  assert.deepEqual(storyboardShots(timeline, [11, 2, 1, 7, 2]), [
+    {frame: 0, shot: {from: 1, to: 1}},
+    {frame: 3, shot: {from: 2, to: 6}},
+    {frame: 7, shot: {from: 7, to: 10}},
+    {frame: 10, shot: {from: 11, to: 11}},
+  ]);
+  for (const frame of [0, 1.2, 12]) assert.throws(() => storyboardShots(timeline, [frame]), /Shot start/);
+});
+
+test('storyboards show both sides of in-beat camera cuts beyond the transition frames', async () => {
+  for (const [style, spans] of [
+    ['pixel-rpg', [[1, 151], [152, 304], [1154, 1385], [1386, 1518]]],
+    ['noir-cinema', [[1, 227], [242, 339], [661, 964], [977, 1090], [1105, 1275], [1288, 1390], [1403, 1587], [1604, 1742]]],
+  ]) {
+    const {timeline, manifest} = await loadTemplate(`demos/${style}/Film.tsx`).resolveProps();
+    const frames = storyboardShots(timeline, manifest.shotStarts).map(({frame}) => frame + 1);
+    for (const [from, to] of spans)
+      assert.ok(frames.some((f) => f >= from && f <= to), `${style} missed ${from}..${to}`);
+  }
+});
+
+test('an approved storyboard is tied to the exact script, timeline and film source', async (t) => {
+  const src = fs.mkdtempSync(path.join(TEMPLATE_DIR, 'src/films/test-storyboard-'));
+  t.after(() => fs.rmSync(src, {recursive: true, force: true}));
+  const entry = path.join(src, 'entry.tsx');
+  fs.writeFileSync(entry, 'export const cut = 12;');
+  const dir = film(t, {storyboard: true, filmDir: src, entryFile: entry});
+  const config = readJson(path.join(dir, 'film.json'));
   const args = ['--film', dir];
-  assert.throws(() => assertStoryboardApproved({storyboard: true}, dir), /storyboard.*--approve/);
+  assert.throws(() => assertStoryboardApproved(config, dir), /storyboard.*--approve/);
   await assert.rejects(runRender(args), /Storyboard approval/);
   await assert.rejects(runStoryboard([...args, '--approve']), /Generate and review/);
-  assert.doesNotThrow(() => assertStoryboardApproved({storyboard: true}, dir, {approved: true}));
+  assert.doesNotThrow(() => assertStoryboardApproved(config, dir, {approved: true}));
   for (const name of ['script.json', 'timeline.json']) writeJson(path.join(dir, name), {});
   const meta = path.join(dir, 'storyboard.meta.json');
-  writeJson(meta, {status: 'awaiting_approval', scriptDigest: fileDigest(path.join(dir, 'script.json')),
+  writeJson(meta, {status: 'awaiting_approval', sourceDigest: treeDigest(src), scriptDigest: fileDigest(path.join(dir, 'script.json')),
     timelineDigest: fileDigest(path.join(dir, 'timeline.json')), beats: [], gridPath: 'storyboard_grid.jpg'});
   const approved = await runStoryboard([...args, '--approve']);
   assert.equal(approved.status, 'approved');
   assert.ok(approved.approvedAt);
-  assert.doesNotThrow(() => assertStoryboardApproved({storyboard: true}, dir));
+  assert.doesNotThrow(() => assertStoryboardApproved(config, dir));
+  fs.writeFileSync(entry, 'export const cut = 13;');
+  assert.throws(() => assertStoryboardApproved(config, dir), /stale/);
+  await assert.rejects(runStoryboard([...args, '--approve']), /inputs changed/);
+  fs.writeFileSync(entry, 'export const cut = 12;');
   writeJson(path.join(dir, 'timeline.json'), {modified: true});
-  assert.throws(() => assertStoryboardApproved({storyboard: true}, dir), /stale/);
+  assert.throws(() => assertStoryboardApproved(config, dir), /stale/);
   await assert.rejects(runStoryboard([...args, '--approve']), /inputs changed/);
 });
 
@@ -495,7 +528,6 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
     });
     return {fps: 30, totalFrames: from - 1, beats, sentences};
   }
-  writeJson(p('timeline.json'), timeline(['B1', 'B2', 'B3'], [60, 90, 91]));
   ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=700:sample_rate=48000:duration=8.033333333', '-ac', '2',
     p('audio_narration.wav'));
   const rendererRequire = createRequire(import.meta.url);
@@ -544,6 +576,26 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
   };
 
   const args = ['--film', dir];
+  const visual = makeScript('', 3, 0);
+  for (const beat of visual.beats) beat.durationSec = 7;
+  writeJson(p('script.json'), visual);
+  writeJson(p('film.json'), {...config, contract: {narrationMode: 'visual-only', subtitleMode: 'none', scoreMode: 'none'}});
+  const silent = {...timeline(['B1', 'B2', 'B3'], [210, 210, 210]), sentences: []};
+  writeJson(p('timeline.json'), {...silent, totalFrames: 631,
+    beats: silent.beats.map((b, i) => i === 2 ? {...b, to: 631} : b)});
+  await assert.rejects(runStoryboard(args), /disagrees with script/);
+  writeJson(p('timeline.json'), silent);
+  const manual = await runStoryboard([...args, '--times', '7,0,7']);
+  assert.deepEqual(manual.beats.map((beat) => beat.stills.map(({frame}) => frame)), [[0], [210], []]);
+  assert.deepEqual(plannedStills.slice(-2), [210, 0]);
+  writeJson(p('film.json'), config);
+  writeJson(p('script.json'), script);
+  plannedStills.length = 0;
+
+  const spoken = timeline(['B1', 'B2', 'B3'], [60, 90, 91]);
+  writeJson(p('timeline.json'), {...spoken, sentences: []});
+  await assert.rejects(runStoryboard(args), /disagrees with narration/);
+  writeJson(p('timeline.json'), spoken);
   const storyboard = await runStoryboard(args);
   assert.equal(storyboard.status, 'awaiting_approval');
   assert.deepEqual(plannedStills, [29, 104, 195]);

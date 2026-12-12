@@ -114,6 +114,7 @@ export interface FilmManifest {
   events: SoundEvent[];
   texts: TextBlock[];
   holds?: DeclaredHold[];
+  shotStarts?: number[];
 }
 
 export interface HanziCharData {
