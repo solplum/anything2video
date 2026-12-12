@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -48,13 +49,78 @@ export function saveAssetsManifest(runDir, manifest) {
   return value;
 }
 
+export function probeVideoAsset(abs) {
+  let raw;
+  try {
+    raw = execFileSync(
+      'ffprobe',
+      ['-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration:format=duration', '-of', 'json', abs],
+      {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']},
+    );
+  } catch (err) {
+    throw new Error(`Invalid or unreadable video asset: ${abs}${err?.message ? ` (${err.message})` : ''}`);
+  }
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error(`Invalid ffprobe output for video asset: ${abs}`);
+  }
+  const streams = Array.isArray(data?.streams) ? data.streams : [];
+  const video = streams.find(
+    (s) =>
+      s?.codec_type === 'video' &&
+      Number.isInteger(s.width) &&
+      s.width > 0 &&
+      Number.isInteger(s.height) &&
+      s.height > 0,
+  );
+  if (!video) {
+    throw new Error(`Video asset has no valid video stream: ${abs}`);
+  }
+  const streamDur = Number(video.duration);
+  const formatDur = Number(data?.format?.duration);
+  const dur =
+    Number.isFinite(streamDur) && streamDur > 0
+      ? streamDur
+      : Number.isFinite(formatDur) && formatDur > 0
+        ? formatDur
+        : NaN;
+  if (!Number.isFinite(dur)) {
+    throw new Error(`Video asset has invalid duration: ${abs}`);
+  }
+  try {
+    execFileSync(
+      'ffmpeg',
+      ['-v', 'error', '-xerror', '-i', abs, '-map', '0:v:0', '-f', 'null', '-'],
+      {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']},
+    );
+  } catch (err) {
+    throw new Error(`Corrupt or undecodable video stream: ${abs}${err?.stderr ? ` (${err.stderr.trim()})` : ''}`);
+  }
+  return {
+    width: video.width,
+    height: video.height,
+    durationSec: Number(dur.toFixed(4)),
+    hasAudio: streams.some((s) => s?.codec_type === 'audio'),
+  };
+}
+
 export function assetRecord(file, {id, kind = assetKind(file), relPath, source, license = 'unknown', ...details}) {
   const abs = checkedPath(file);
   if (!kind) throw new Error(`Unsupported asset type: ${abs}`);
   if (!fs.statSync(abs, {throwIfNoEntry: false})?.isFile()) throw new Error(`Asset file not found: ${abs}`);
+  const videoMeta = kind === 'video' ? probeVideoAsset(abs) : {};
   return {
-    ...details, id: component(id, 'asset id'), kind, path: abs, relPath: relPath ?? path.basename(abs),
-    source: source ?? pathToFileURL(abs).href, license, sha256: fileDigest(abs),
+    ...details,
+    ...videoMeta,
+    id: component(id, 'asset id'),
+    kind,
+    path: abs,
+    relPath: relPath ?? path.basename(abs),
+    source: source ?? pathToFileURL(abs).href,
+    license,
+    sha256: fileDigest(abs),
   };
 }
 
@@ -84,7 +150,13 @@ export function stageAssetsToPublic(runDir, pubDir) {
     const dst = checkedPath(path.join(dir, name));
     fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL);
     if (fileDigest(dst) !== asset.sha256) throw new Error(`Asset digest mismatch: ${asset.id}; re-register the source asset`);
-    return {...asset, publicPath: `user-assets/${name}`};
+    const missingVideoMeta =
+      asset.kind === 'video' &&
+      (!Number.isFinite(asset.durationSec) ||
+        asset.durationSec <= 0 ||
+        typeof asset.hasAudio !== 'boolean');
+    const backfilled = missingVideoMeta ? probeVideoAsset(src) : {};
+    return {...asset, ...backfilled, publicPath: `user-assets/${name}`};
   })};
 }
 

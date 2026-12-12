@@ -36,7 +36,12 @@ import {
   type LayoutRect,
   type Vec2,
 } from '../../core';
-import {PrismMediaPlate, resolvePrismMedia, type PrismMediaSlot} from './media';
+import {
+  PrismMediaPlate,
+  assertUniqueAudibleVideoSlots,
+  resolvePrismMedia,
+  type PrismMediaSlot,
+} from './media';
 import {PRISM_COLORS, type PrismPolarity} from './palette';
 
 export function resolveBentoHitFrame(
@@ -93,8 +98,8 @@ export const ApertureIntroOverlay: React.FC<ApertureIntroOverlayProps> = ({
   logoMedia,
   beatSync = true,
 }) => {
-  const {frame, width, safeBottom, time, assetsManifest} = useFilm();
-  if (logoMedia) resolvePrismMedia(assetsManifest, logoMedia);
+  const {frame, fps, width, safeBottom, time, assetsManifest} = useFilm();
+  if (logoMedia) resolvePrismMedia(assetsManifest, logoMedia, fps);
   if (frame < startFrame || frame > endFrame) return null;
 
   const local = frame - startFrame;
@@ -149,6 +154,8 @@ export const ApertureIntroOverlay: React.FC<ApertureIntroOverlayProps> = ({
             height={logoSize}
             radius={logoSize * 0.5}
             zoomProgress={irisOpen}
+            startFrame={startFrame}
+            endFrame={endFrame}
           />
         </div>
       )}
@@ -260,8 +267,8 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
   slamFrame,
   beatSync = true,
 }) => {
-  const {frame, width, safeBottom, time, assetsManifest} = useFilm();
-  if (backdropMedia) resolvePrismMedia(assetsManifest, backdropMedia);
+  const {frame, fps, width, safeBottom, time, assetsManifest} = useFilm();
+  if (backdropMedia) resolvePrismMedia(assetsManifest, backdropMedia, fps);
   if (frame < startFrame || frame > endFrame) return null;
 
   const isPortrait = width < safeBottom;
@@ -306,6 +313,8 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
             radius={0}
             beatPulse={beatPulse}
             zoomProgress={seg(frame, startFrame, endFrame)}
+            startFrame={startFrame}
+            endFrame={endFrame}
           />
         </div>
       )}
@@ -339,7 +348,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
             }}
           >
             {isHead ? (
-              <div style={{position: 'relative', display: 'inline-block'}}>
+              <div style={{position: 'relative', display: 'inline-block', whiteSpace: 'nowrap'}}>
                 <span
                   style={{
                     position: 'absolute',
@@ -351,6 +360,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
                     letterSpacing: titleTracking,
                     color: PRISM_COLORS.magenta,
                     opacity: 0.72,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {title}
@@ -366,6 +376,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
                     letterSpacing: titleTracking,
                     color: PRISM_COLORS.lime,
                     opacity: 0.72,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {title}
@@ -378,6 +389,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
                     fontWeight: 900,
                     letterSpacing: titleTracking,
                     color: PRISM_COLORS.white,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {title}
@@ -391,6 +403,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
                   fontWeight: 900,
                   letterSpacing: titleTracking,
                   color: PRISM_COLORS.lime,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {title}
@@ -467,13 +480,11 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
   weightPresets = DEFAULT_ACCORDION_PRESETS,
   beatSync = true,
 }) => {
-  const {frame, width, safeBottom, aspect, time, assetsManifest} = useFilm();
+  const {frame, fps, width, safeBottom, aspect, time, assetsManifest} = useFilm();
   const pane0Media = paneMedia?.[0];
   const pane1Media = paneMedia?.[1];
   const pane2Media = paneMedia?.[2];
-  if (pane0Media) resolvePrismMedia(assetsManifest, pane0Media);
-  if (pane1Media) resolvePrismMedia(assetsManifest, pane1Media);
-  if (pane2Media) resolvePrismMedia(assetsManifest, pane2Media);
+  assertUniqueAudibleVideoSlots(assetsManifest, [pane0Media, pane1Media, pane2Media], fps);
   if (frame < startFrame || frame > endFrame) return null;
 
   const isPortrait = aspect === '9:16' || width < safeBottom;
@@ -604,6 +615,8 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
             beatPulse={beatPulse}
             zoomProgress={seg(local, 0, span)}
             accentColor={PRISM_COLORS.ink}
+            startFrame={startFrame}
+            endFrame={endFrame}
           />
         )}
 
@@ -669,6 +682,8 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
                 beatPulse={beatPulse}
                 zoomProgress={seg(local, 0, span)}
                 accentColor={PRISM_COLORS.lime}
+                startFrame={startFrame}
+                endFrame={endFrame}
               />
             </div>
           ) : null
@@ -846,6 +861,8 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
               beatPulse={beatPulse}
               zoomProgress={seg(local, 0, span)}
               accentColor={PRISM_COLORS.cobalt}
+              startFrame={startFrame}
+              endFrame={endFrame}
             />
           )}
 
@@ -939,10 +956,8 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
   tile2Media,
   beatSync = true,
 }) => {
-  const {frame, width, safeBottom, aspect, time, assetsManifest} = useFilm();
-  if (heroMedia) resolvePrismMedia(assetsManifest, heroMedia);
-  if (tile1Media) resolvePrismMedia(assetsManifest, tile1Media);
-  if (tile2Media) resolvePrismMedia(assetsManifest, tile2Media);
+  const {frame, fps, width, safeBottom, aspect, time, assetsManifest} = useFilm();
+  assertUniqueAudibleVideoSlots(assetsManifest, [heroMedia, tile1Media, tile2Media], fps);
   if (frame < startFrame || frame > endFrame) return null;
 
   const isPortrait = aspect === '9:16' || width < safeBottom;
@@ -1068,6 +1083,8 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
               beatPulse={beatPulse}
               zoomProgress={seg(local, 0, span)}
               accentColor={local >= hitAt ? PRISM_COLORS.orange : PRISM_COLORS.lime}
+              startFrame={startFrame}
+              endFrame={endFrame}
             />
             <svg
               width={Math.max(1, heroR.w)}
@@ -1267,6 +1284,8 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
                 height={Math.round(kpiR.h)}
                 radius={kpiR.r ?? 22}
                 beatPulse={beatPulse}
+                startFrame={startFrame}
+                endFrame={endFrame}
               />
             </div>
           )}
@@ -1349,6 +1368,8 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
                 beatPulse={beatPulse}
                 zoomProgress={seg(local, 0, span)}
                 accentColor={PRISM_COLORS.cobalt}
+                startFrame={startFrame}
+                endFrame={endFrame}
               />
             </div>
           ) : (
@@ -1493,9 +1514,9 @@ export const MatchCutApertureBurst: React.FC<MatchCutApertureBurstProps> = ({
   beatKind = 'auto',
   beatSync = true,
 }) => {
-  const {frame, width, safeBottom, time, assetsManifest} = useFilm();
+  const {frame, fps, width, safeBottom, time, assetsManifest} = useFilm();
   for (const beat of beats) {
-    if (beat.media) resolvePrismMedia(assetsManifest, beat.media);
+    if (beat.media) resolvePrismMedia(assetsManifest, beat.media, fps);
   }
   if (frame < startFrame || frame > endFrame) return null;
 
@@ -1504,6 +1525,8 @@ export const MatchCutApertureBurst: React.FC<MatchCutApertureBurstProps> = ({
   const idx = segState.index;
   const segLocal = segState.segmentLocal;
   const segLen = segState.segmentLength;
+  const segStart = frame - segLocal;
+  const segEnd = segStart + segLen - 1;
   const active = beats[idx];
 
   const cx = width * 0.5;
@@ -1545,6 +1568,8 @@ export const MatchCutApertureBurst: React.FC<MatchCutApertureBurstProps> = ({
             radius={0}
             beatPulse={beatPulse}
             zoomProgress={segState.segmentProgress}
+            startFrame={segStart}
+            endFrame={segEnd}
           />
         </div>
       )}
@@ -1677,9 +1702,8 @@ export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> =
   rightMedia,
   beatSync = true,
 }) => {
-  const {frame, width, safeBottom, aspect, time, assetsManifest} = useFilm();
-  if (leftMedia) resolvePrismMedia(assetsManifest, leftMedia);
-  if (rightMedia) resolvePrismMedia(assetsManifest, rightMedia);
+  const {frame, fps, width, safeBottom, aspect, time, assetsManifest} = useFilm();
+  assertUniqueAudibleVideoSlots(assetsManifest, [leftMedia, rightMedia], fps);
   if (frame < startFrame || frame > endFrame) return null;
 
   const isPortrait = aspect === '9:16' || width < safeBottom;
@@ -1750,6 +1774,8 @@ export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> =
             radius={14}
             zoomProgress={seg(local, 0, span)}
             accentColor="#566077"
+            startFrame={startFrame}
+            endFrame={endFrame}
           />
         )}
         <div style={{fontSize: isPortrait ? 20 : 24, color: PRISM_COLORS.mutedDark}}>{leftCaption}</div>
@@ -1815,6 +1841,8 @@ export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> =
             beatPulse={beatPulse}
             zoomProgress={seg(local, 0, span)}
             accentColor={PRISM_COLORS.cobalt}
+            startFrame={startFrame}
+            endFrame={endFrame}
           />
         )}
         <div
@@ -1865,8 +1893,8 @@ export const PrismLockupCard: React.FC<PrismLockupCardProps> = ({
   logoMedia,
   beatSync = true,
 }) => {
-  const {frame, width, safeBottom, time, assetsManifest} = useFilm();
-  if (logoMedia) resolvePrismMedia(assetsManifest, logoMedia);
+  const {frame, fps, width, safeBottom, time, assetsManifest} = useFilm();
+  if (logoMedia) resolvePrismMedia(assetsManifest, logoMedia, fps);
   if (frame < startFrame || frame > endFrame) return null;
 
   const isPortrait = width < safeBottom;
@@ -1913,6 +1941,8 @@ export const PrismLockupCard: React.FC<PrismLockupCardProps> = ({
             beatPulse={beatPulse}
             zoomProgress={expand}
             accentColor={PRISM_COLORS.goldHot}
+            startFrame={startFrame}
+            endFrame={endFrame}
           />
         </div>
       )}

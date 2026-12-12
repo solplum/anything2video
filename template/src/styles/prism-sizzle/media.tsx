@@ -1,17 +1,30 @@
 import React from 'react';
-import {Img, staticFile} from 'remotion';
+import {Img, OffthreadVideo, Sequence, staticFile} from 'remotion';
 import {
   FONT_MONO,
   clamp01,
-  resolveHybridPlate,
   useFilm,
+  type AssetRecord,
   type AssetsManifest,
-  type ResolvedHybridPlate,
 } from '../../core';
 import {PRISM_COLORS} from './palette';
 
 export type PrismMediaFit = 'cover' | 'contain';
 export type PrismMediaFrameKind = 'bleed' | 'browser' | 'device' | 'logo-plate';
+export type PrismMediaKind = 'image' | 'ai-image' | 'video';
+
+export type ResolvedPrismMedia = AssetRecord & {
+  readonly kind: PrismMediaKind;
+  readonly publicPath: string;
+};
+
+export interface ResolvedPrismVideoPlayback {
+  readonly trimBeforeFrames: number;
+  readonly muted: boolean;
+  readonly volume: number;
+  readonly playbackRate: number;
+  readonly objectPosition: string;
+}
 
 export interface PrismMediaSlot {
   readonly assetId: string;
@@ -21,6 +34,11 @@ export interface PrismMediaSlot {
   readonly scrim?: number;
   readonly punchZoom?: number;
   readonly matBg?: string;
+  readonly trimStartSec?: number;
+  readonly muted?: boolean;
+  readonly volume?: number;
+  readonly playbackRate?: number;
+  readonly objectPosition?: string;
 }
 
 export interface PrismMediaPlateProps {
@@ -32,13 +50,142 @@ export interface PrismMediaPlateProps {
   readonly zoomProgress?: number;
   readonly accentColor?: string;
   readonly style?: React.CSSProperties;
+  readonly startFrame?: number;
+  readonly endFrame?: number;
+}
+
+export function resolvePrismVideoPlayback(slot: PrismMediaSlot, fps = 30): ResolvedPrismVideoPlayback {
+  if (!Number.isFinite(fps) || fps <= 0) {
+    throw new Error(`Invalid fps for Prism video playback: ${fps}`);
+  }
+  if (
+    slot.trimStartSec !== undefined &&
+    (!Number.isFinite(slot.trimStartSec) || slot.trimStartSec < 0)
+  ) {
+    throw new Error(`Invalid trimStartSec for Prism media "${slot.assetId}": ${slot.trimStartSec}`);
+  }
+  if (
+    slot.volume !== undefined &&
+    (!Number.isFinite(slot.volume) || slot.volume < 0 || slot.volume > 1)
+  ) {
+    throw new Error(`Invalid volume for Prism media "${slot.assetId}": ${slot.volume}`);
+  }
+  if (
+    slot.playbackRate !== undefined &&
+    (!Number.isFinite(slot.playbackRate) || slot.playbackRate <= 0)
+  ) {
+    throw new Error(`Invalid playbackRate for Prism media "${slot.assetId}": ${slot.playbackRate}`);
+  }
+
+  const trimBeforeFrames = Math.round((slot.trimStartSec ?? 0) * fps);
+  const playbackRate = slot.playbackRate ?? 1;
+
+  let muted: boolean;
+  let volume: number;
+  if (slot.muted === true) {
+    muted = true;
+    volume = 0;
+  } else if (slot.muted === false) {
+    const v = slot.volume ?? 1;
+    muted = v === 0;
+    volume = v;
+  } else if (slot.volume !== undefined && slot.volume > 0) {
+    muted = false;
+    volume = slot.volume;
+  } else {
+    muted = true;
+    volume = 0;
+  }
+
+  const objectPosition = slot.objectPosition?.trim() || 'center center';
+  return {trimBeforeFrames, muted, volume, playbackRate, objectPosition};
 }
 
 export function resolvePrismMedia(
   assetsManifest: AssetsManifest | undefined,
   slot: PrismMediaSlot,
-): ResolvedHybridPlate {
-  return resolveHybridPlate(assetsManifest, slot.assetId, {allowedKinds: ['image', 'ai-image']});
+  fps = 30,
+): ResolvedPrismMedia {
+  const trimmed = slot.assetId.trim();
+  if (!trimmed) {
+    throw new Error('resolvePrismMedia() requires a non-empty assetId');
+  }
+  if (!assetsManifest || assetsManifest.policy === 'procedural') {
+    throw new Error(
+      `Prism media "${trimmed}" requires staged assets (--allow-real-assets, --assets-dir, or --allow-ai-images); procedural policy cannot render media plates`,
+    );
+  }
+  const asset = assetsManifest.assets.find((entry) => entry.id === trimmed);
+  if (!asset) {
+    throw new Error(`Prism media "${trimmed}" not found in assetsManifest`);
+  }
+  if (asset.kind !== 'image' && asset.kind !== 'ai-image' && asset.kind !== 'video') {
+    throw new Error(`Prism media "${trimmed}" must be image, ai-image, or video, received "${asset.kind}"`);
+  }
+  if (asset.kind === 'ai-image' && assetsManifest.policy !== 'ai-images' && assetsManifest.policy !== 'hybrid') {
+    throw new Error(
+      `AI Prism media "${trimmed}" requires policy "ai-images" or "hybrid" (got "${assetsManifest.policy}")`,
+    );
+  }
+  if (
+    (asset.kind === 'image' || asset.kind === 'video') &&
+    assetsManifest.policy !== 'real-assets' &&
+    assetsManifest.policy !== 'hybrid'
+  ) {
+    throw new Error(
+      `Real Prism media "${trimmed}" requires policy "real-assets" or "hybrid" (got "${assetsManifest.policy}")`,
+    );
+  }
+  if (!asset.publicPath || !asset.publicPath.trim()) {
+    throw new Error(`Prism media "${trimmed}" is missing staged publicPath`);
+  }
+  if (asset.kind === 'video') {
+    if (
+      asset.durationSec === undefined ||
+      !Number.isFinite(asset.durationSec) ||
+      asset.durationSec <= 0 ||
+      typeof asset.hasAudio !== 'boolean'
+    ) {
+      throw new Error(`Prism video "${trimmed}" is missing probed durationSec/hasAudio metadata; re-register the video asset`);
+    }
+    const playback = resolvePrismVideoPlayback(slot, fps);
+    const trimSec = slot.trimStartSec ?? 0;
+    const quantizedStartSec = playback.trimBeforeFrames / fps;
+    if (trimSec >= asset.durationSec || quantizedStartSec >= asset.durationSec) {
+      throw new Error(
+        `Prism video "${trimmed}" trimStartSec (${trimSec}s -> ${quantizedStartSec.toFixed(4)}s) exceeds video duration (${asset.durationSec}s)`,
+      );
+    }
+    if (asset.hasAudio === false && !playback.muted) {
+      throw new Error(`Prism video "${trimmed}" has no audio stream; set muted: true or omit volume`);
+    }
+  }
+  return {
+    ...asset,
+    kind: asset.kind,
+    publicPath: asset.publicPath,
+  };
+}
+
+export function assertUniqueAudibleVideoSlots(
+  assetsManifest: AssetsManifest | undefined,
+  slots: ReadonlyArray<PrismMediaSlot | undefined>,
+  fps = 30,
+): void {
+  const audibleIds = new Set<string>();
+  for (const slot of slots) {
+    if (!slot) continue;
+    const plate = resolvePrismMedia(assetsManifest, slot, fps);
+    if (plate.kind !== 'video') continue;
+    const playback = resolvePrismVideoPlayback(slot, fps);
+    if (playback.muted || playback.volume <= 0) continue;
+    if (audibleIds.has(plate.id)) {
+      throw new Error(
+        `Prism video "${plate.id}" cannot play unmuted audio in multiple concurrent slots; mute duplicates or use distinct clips`,
+      );
+    }
+    audibleIds.add(plate.id);
+  }
 }
 
 export const PrismMediaPlate: React.FC<PrismMediaPlateProps> = ({
@@ -50,9 +197,11 @@ export const PrismMediaPlate: React.FC<PrismMediaPlateProps> = ({
   zoomProgress = 0,
   accentColor = PRISM_COLORS.lime,
   style,
+  startFrame,
+  endFrame,
 }) => {
-  const {assetsManifest} = useFilm();
-  const plate = resolvePrismMedia(assetsManifest, slot);
+  const {assetsManifest, fps} = useFilm();
+  const plate = resolvePrismMedia(assetsManifest, slot, fps);
   if (width < 8 || height < 8) return null;
 
   const frameKind: PrismMediaFrameKind = slot.frame ?? 'bleed';
@@ -93,6 +242,11 @@ export const PrismMediaPlate: React.FC<PrismMediaPlateProps> = ({
           ? '1.5px solid rgba(255,255,255,0.2)'
           : undefined;
 
+  const playback = plate.kind === 'video' ? resolvePrismVideoPlayback(slot, fps) : null;
+  const clipStart = Math.max(1, Math.round(startFrame ?? 1));
+  const clipFrom = clipStart - 1;
+  const clipDuration = endFrame !== undefined ? Math.max(1, Math.round(endFrame) - clipStart + 1) : undefined;
+
   return (
     <div
       style={{
@@ -107,20 +261,22 @@ export const PrismMediaPlate: React.FC<PrismMediaPlateProps> = ({
         ...style,
       }}
     >
-      <Img
-        src={src}
-        alt=""
-        aria-hidden
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: 1,
-          height: 1,
-          opacity: 0.01,
-          pointerEvents: 'none',
-        }}
-      />
+      {plate.kind !== 'video' && (
+        <Img
+          src={src}
+          alt=""
+          aria-hidden
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: 1,
+            height: 1,
+            opacity: 0.01,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
 
       {frameKind === 'browser' && (
         <div
@@ -170,21 +326,43 @@ export const PrismMediaPlate: React.FC<PrismMediaPlateProps> = ({
           overflow: 'hidden',
         }}
       >
-        <svg
-          width={innerW}
-          height={innerH}
-          viewBox={`0 0 ${innerW} ${innerH}`}
-          style={{display: 'block'}}
-        >
-          <image
-            href={src}
-            x={imgX}
-            y={imgY}
-            width={imgW}
-            height={imgH}
-            preserveAspectRatio={fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'}
-          />
-        </svg>
+        {playback ? (
+          <Sequence from={clipFrom} durationInFrames={clipDuration} layout="none">
+            <OffthreadVideo
+              src={src}
+              trimBefore={playback.trimBeforeFrames > 0 ? playback.trimBeforeFrames : undefined}
+              muted={playback.muted}
+              volume={playback.volume}
+              playbackRate={playback.playbackRate}
+              style={{
+                position: 'absolute',
+                left: Math.round(imgX),
+                top: Math.round(imgY),
+                width: Math.max(4, Math.round(imgW)),
+                height: Math.max(4, Math.round(imgH)),
+                objectFit: fit,
+                objectPosition: playback.objectPosition,
+                display: 'block',
+              }}
+            />
+          </Sequence>
+        ) : (
+          <svg
+            width={innerW}
+            height={innerH}
+            viewBox={`0 0 ${innerW} ${innerH}`}
+            style={{display: 'block'}}
+          >
+            <image
+              href={src}
+              x={imgX}
+              y={imgY}
+              width={imgW}
+              height={imgH}
+              preserveAspectRatio={fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'}
+            />
+          </svg>
+        )}
       </div>
 
       {frameKind === 'device' && (

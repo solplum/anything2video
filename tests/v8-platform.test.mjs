@@ -257,6 +257,91 @@ test('ingest extracts article titles, Markdown, local Git trees, and unlocked as
   assert.equal(result.sources[0].title, 'README.md');
 });
 
+test('assets register probes real mp4/mov video clips, detects audio streams, stages sha256, and fails fast on corrupt files', (t) => {
+  const dir = film(t, {allowRealAssets: true});
+  const mediaDir = temporary(t);
+  const muxedMp4 = path.join(mediaDir, 'clip-muxed.mp4');
+  const silentMov = path.join(mediaDir, 'clip-silent.mov');
+  const corruptMp4 = path.join(mediaDir, 'corrupt.mp4');
+  const corruptMdatMp4 = path.join(mediaDir, 'corrupt-mdat.mp4');
+
+  ffmpeg(
+    '-f', 'lavfi', '-i', 'color=c=blue:s=320x180:r=30:d=1.5',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:d=1.5',
+    '-c:v', 'libx264', '-c:a', 'aac', '-shortest', muxedMp4,
+  );
+  ffmpeg(
+    '-f', 'lavfi', '-i', 'color=c=green:s=160x240:r=30:d=1.0',
+    '-an', '-c:v', 'libx264', silentMov,
+  );
+  ffmpeg(
+    '-f', 'lavfi', '-i', 'testsrc=s=320x180:r=30:d=1.0',
+    '-c:v', 'libx264', corruptMdatMp4,
+  );
+  fs.writeFileSync(corruptMp4, 'not-a-valid-mp4-container');
+  const mp4Bytes = Buffer.from(fs.readFileSync(corruptMdatMp4));
+  const mdatIdx = mp4Bytes.indexOf(Buffer.from('mdat'));
+  assert.ok(mdatIdx >= 0 && mdatIdx + 500 < mp4Bytes.length);
+  mp4Bytes.fill(0, mdatIdx + 4, mdatIdx + 500);
+  fs.writeFileSync(corruptMdatMp4, mp4Bytes);
+
+  const muxedAsset = runAssets(['--film', dir, '--add', muxedMp4, '--id', 'muxed-demo']);
+  assert.equal(muxedAsset.kind, 'video');
+  assert.equal(muxedAsset.width, 320);
+  assert.equal(muxedAsset.height, 180);
+  assert.ok(muxedAsset.durationSec > 1.0 && muxedAsset.durationSec < 2.0);
+  assert.equal(muxedAsset.hasAudio, true);
+  assert.equal(muxedAsset.sha256, fileDigest(muxedMp4));
+
+  const silentAsset = runAssets(['--film', dir, '--add', silentMov, '--id', 'silent-demo']);
+  assert.equal(silentAsset.kind, 'video');
+  assert.equal(silentAsset.width, 160);
+  assert.equal(silentAsset.height, 240);
+  assert.ok(silentAsset.durationSec > 0.5 && silentAsset.durationSec < 1.5);
+  assert.equal(silentAsset.hasAudio, false);
+  assert.equal(silentAsset.sha256, fileDigest(silentMov));
+
+  const pub = temporary(t);
+  const staged = stageAssetsToPublic(dir, pub);
+  assert.equal(staged.policy, 'real-assets');
+  assert.equal(staged.assets.length, 2);
+  for (const asset of staged.assets) {
+    assert.match(asset.publicPath, /^user-assets\//);
+    assert.equal(fileDigest(path.join(pub, asset.publicPath)), asset.sha256);
+  }
+
+  assert.throws(
+    () => runAssets(['--film', dir, '--add', corruptMp4, '--id', 'bad-video']),
+    /Invalid or unreadable video asset|no valid video stream/,
+  );
+  assert.throws(
+    () => runAssets(['--film', dir, '--add', corruptMdatMp4, '--id', 'bad-mdat-video']),
+    /Corrupt or undecodable video stream/,
+  );
+
+  const legacyDir = film(t, {allowRealAssets: true});
+  writeJson(path.join(legacyDir, 'assets_manifest.json'), {
+    version: 1,
+    assets: [
+      {
+        id: 'legacy-mov',
+        kind: 'video',
+        path: silentMov,
+        relPath: 'clip-silent.mov',
+        source: `file://${silentMov}`,
+        license: 'MIT',
+        sha256: fileDigest(silentMov),
+      },
+    ],
+  });
+  const legacyPub = temporary(t);
+  const legacyStaged = stageAssetsToPublic(legacyDir, legacyPub);
+  assert.equal(legacyStaged.assets[0].hasAudio, false);
+  assert.ok(legacyStaged.assets[0].durationSec > 0.5 && legacyStaged.assets[0].durationSec < 1.5);
+  assert.equal(legacyStaged.assets[0].width, 160);
+  assert.equal(legacyStaged.assets[0].height, 240);
+});
+
 test('GitHub ingest requests metadata, README and root contents and breaks on an HTTP error', async () => {
   const url = 'https://github.com/example/project';
   const calls = [];

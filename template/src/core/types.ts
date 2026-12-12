@@ -136,6 +136,8 @@ export interface AssetRecord {
   sha256?: string;
   width?: number;
   height?: number;
+  durationSec?: number;
+  hasAudio?: boolean;
 }
 
 export interface AssetsManifest {

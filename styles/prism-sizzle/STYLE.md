@@ -17,7 +17,7 @@
 
 ## 8. 核心动作原语
 
-- `PrismMediaPlate`：基于 `assets_manifest.json` 的确定性真实媒体板（支持 `bleed` / `browser` / `device` / `logo-plate` 外框、无 CSS transform `<img>` 预解码 + `<svg><image>` 渲染与鼓点脉冲缩放）。
+- `PrismMediaPlate`：基于 `assets_manifest.json` 的确定性真实媒体板（支持 `image` / `ai-image` 与 `kind="video"` `.mp4`/`.mov` 本地视频/录屏嵌入、`bleed` / `browser` / `device` / `logo-plate` 外框、`trimStartSec`、默认静音与受控 `volume`、`playbackRate`、`objectPosition`、16:9/9:16 自适应裁剪、无 CSS transform `<img>` 预解码 + `<svg><image>` 渲染与鼓点脉冲缩放）。
 - `ApertureIntroOverlay`：8 叶机械光圈两段开启（支持卡鼓点节奏与 `logoMedia` 品牌标识揭示）与香槟金边缘扫光。
 - `ChromaticSlamTitle`：快门残影与 RGB 色散砸屏标题（支持 `backdropMedia` 与鼓点对齐）。
 - `AccordionSplitStage`：三栏手风琴分屏（支持真实画面嵌入与 `evalAccordionWeights` 强拍权重跳变）。
@@ -26,7 +26,7 @@
 - `ArchitectureCompareSplit`：新旧架构双栏数据对比（支持 `leftMedia` / `rightMedia` 对比图嵌框）。
 - `PrismLockupCard`：骤停留白与棱镜地平线品牌定格（支持 `logoMedia` 徽标定格）。
 
-> **真实素材与音乐卡点**：使用 `--allow-real-assets --assets-dir <dir>` 与 `a2v assets` 注册素材生成 `assets_manifest.json`，并通过 `a2v voice --film <runDir> --beat-grid` 将 BGM 节拍网格写入 `timeline.beatGrid`，即可在无旁白商业快剪中全自动锁拍驱动切镜、权重跳变与顿帧。
+> **真实素材与音乐卡点**：使用 `--allow-real-assets --assets-dir <dir>` 与 `a2v assets` 注册图片或本地 `.mp4`/`.mov` 视频/录屏素材生成 `assets_manifest.json`（`kind="video"` 默认静音，支持 `trimStartSec`、受控 `volume` 及 16:9/9:16 自适应裁剪），并通过 `a2v voice --film <runDir> --beat-grid` 将 BGM 节拍网格写入 `timeline.beatGrid`，即可在无旁白商业快剪中全自动锁拍驱动切镜、权重跳变与顿帧。
 
 ## 9. 最小可编译示例
 
