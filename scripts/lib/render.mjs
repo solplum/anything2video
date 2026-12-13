@@ -108,16 +108,23 @@ export function probeVideoFrames(file) {
   return frames;
 }
 
-function verifyIncrementalTiming(file, timeline) {
+function muxScore(videoInput, mix, {outputLocation: file, colorSpace}, timeline) {
+  // Remotion's PNG encode converts to 709 but can leave both H.264 color fields unspecified.
+  const tags = colorSpace === 'bt709' ? ['-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1'] : [];
+  ffmpegLog(['-y', ...videoInput, '-i', mix, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...tags,
+    '-video_track_timescale', '90000', '-movie_timescale', '90000', '-c:a', 'aac', '-b:a', '192k', file]);
   const frames = probeVideoFrames(file);
-  if (frames !== timeline.totalFrames) throw new Error(`Incremental frame count ${frames} != ${timeline.totalFrames}`);
+  if (frames !== timeline.totalFrames) throw new Error(`Muxed frame count ${frames} != ${timeline.totalFrames}`);
   const {streams} = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries',
-    'stream=codec_type,start_pts,duration_ts,time_base', '-of', 'json', file], {encoding: 'utf8'}));
+    'stream=codec_type,start_pts,duration_ts,time_base,color_space,color_primaries,color_transfer', '-of', 'json', file], {encoding: 'utf8'}));
   for (const kind of ['video', 'audio']) {
     const stream = streams.find((s) => s.codec_type === kind);
     const [n, d] = (stream?.time_base ?? '').split('/').map(Number);
     if (stream?.start_pts !== 0 || stream.duration_ts * n * timeline.fps !== frames * d)
-      throw new Error(`Incremental ${kind} does not span exactly ${frames} frames from timestamp zero`);
+      throw new Error(`Muxed ${kind} does not span exactly ${frames} frames from timestamp zero`);
+    if (kind === 'video' && colorSpace === 'bt709' &&
+        [stream.color_space, stream.color_primaries, stream.color_transfer].some((value) => value !== colorSpace))
+      throw new Error('Missing BT.709 color information in muxed video');
   }
 }
 
@@ -178,11 +185,7 @@ async function renderIncremental(plan, selected, mediaOptions, stage, mix, timel
     }
     const list = path.join(segmentsDir, 'concat.txt');
     fs.writeFileSync(list, concat.join('\n') + '\n');
-    ffmpegLog(['-y', '-f', 'concat', '-safe', '1', '-i', list, '-i', mix,
-      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
-      '-video_track_timescale', '90000', '-movie_timescale', '90000', '-c:a', 'aac', '-b:a', '192k',
-      mediaOptions.outputLocation]);
-    verifyIncrementalTiming(mediaOptions.outputLocation, timeline);
+    muxScore(['-f', 'concat', '-safe', '1', '-i', list], mix, mediaOptions, timeline);
     return {baseGeneration: plan.baseGeneration, rerenderedBeats, reusedBeats, renderedFrames, reusedFrames,
       totalFrames: timeline.totalFrames, ...(reencodedBeats.length && {reencodedBeats})};
   } finally {
@@ -269,8 +272,11 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       srt = base + '.srt';
     setPhase('render-encode');
     const start = performance.now();
+    const particleEcho = film.style === 'particle-echo';
     const mediaOptions = {
       ...browserOptions,
+      // Keep fine glints off JPEG blocks and give players an explicit matrix for the gold against black.
+      ...(particleEcho ? {imageFormat: 'png', colorSpace: 'bt709', crf: 14} : {}),
       composition: selected.composition,
       serveUrl: finalBundle,
       inputProps: renderProps,
@@ -282,7 +288,13 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     };
     let incremental;
     if (plan) incremental = await renderIncremental(plan, selected, mediaOptions, stage, wavPath, timeline);
-    else await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline)});
+    else if (particleEcho) {
+      // Keep the wavefronts locked to the score. Remotion's intermediate AAC adds two silent packets.
+      const video = path.join(stage, 'picture.mp4');
+      await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline), muted: true, outputLocation: video});
+      muxScore(['-i', video], wavPath, mediaOptions, timeline);
+      fs.unlinkSync(video);
+    } else await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline)});
     const elapsed = performance.now() - start;
     setPhase('render-speed');
     const {msPerFrame, speedWarning} = checkRenderSpeed(elapsed, timeline.totalFrames);

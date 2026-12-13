@@ -2,7 +2,7 @@
 
 给一个主题、小说桥段、网页、PDF 或代码仓库，可指定或由系统自动匹配一种物理视觉风格。AI Agent 会先查阅资料或梳理故事分幕，撰写脚本，再用 Remotion 为这部片单独编写画面代码，导出带旁白、拟音、配乐和字幕的 30 fps MP4 视频。
 
-v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全套包含 8 个视觉世界共 22 种风格，覆盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影、历史兵推、策展展廊（`epoch-gallery`）、商业宣传片（`prism-sizzle`）与故事剧场。内置声明式 `StyleContract`（按风格原生媒介契约决定 `subtitleMode: 'band'|'none'` 全屏无字幕带、`narrationMode` 无旁白视觉节奏与 `scoreMode`）、共享叙事底座（时空编年章、成长/对抗数值 HUD、剧情简报条、分幕情绪调色板）、3 个纯代码故事漫剧风格、3 项既有风格叙事扩展、按选题自动选角（`a2v cast` 或省略 `--style`），以及物理动效内核与 9 项成品自动验收门禁。
+v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全套包含 8 个视觉世界共 23 种风格，覆盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影、历史兵推、策展展廊（`epoch-gallery`）、商业宣传片（`prism-sizzle`）与故事剧场。内置声明式 `StyleContract`（按风格原生媒介契约决定 `subtitleMode: 'band'|'none'` 全屏无字幕带、`narrationMode` 无旁白视觉节奏与 `scoreMode`）、共享叙事底座（时空编年章、成长/对抗数值 HUD、剧情简报条、分幕情绪调色板）、4 个纯代码故事漫剧风格、3 项既有风格叙事扩展、按选题自动选角（`a2v cast` 或省略 `--style`），以及物理动效内核与 9 项成品自动验收门禁。
 
 [风格展廊](samples/index.html) · [Skill 入口](SKILL.md) · [风格元数据](styles/catalog.json) · [Agent 指令](AGENTS.md) · `node scripts/a2v.mjs schema`
 
@@ -20,7 +20,7 @@ v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全�
 幻灯片工具容易千篇一律，文生视频常出现文字乱码、图形变形和画面闪烁。anything2video 用定制代码、共享叙事原语和自动验收解决这些问题。
 
 - **画面按脚本现写，字清图准。** 每部片都会单独编写 Remotion 场景代码，不为不同主题硬套同一套版式。板书、水墨按真实笔顺书写，历史地图按离线矢量投影绘制，图表、3D 模型与绘本角色按精确坐标运动，放大看也不糊不错字。
-- **科普与漫剧共用结构化叙事底座。** 内置时空编年章、实时成长/对抗数值 HUD、剧情简报条、里程碑卡与分幕情绪调色板；为 `silhouette-cinema`、`storybook-life`、`sci-fi-chronicle` 与 `popup-book` 提供共享视听张力原语（屏息 Ma、图形化正负反相冲击帧、前景遮挡与特写插镜）；除 `silhouette-cinema`、`sci-fi-chronicle`、`storybook-life` 三个纯代码叙事风格外，`epoch-gallery` 策展展廊默认以全屏无底部字幕带视觉叙事运行，支持跨画框门户实时变装 `PortalWindow`、坐标触发环境互动与分时代同动机配乐交叉淡化；`pixel-rpg` 新增人生模拟器/系统流模式，`popup-book` 独立呈现三维手工立体书剧场，`guofeng` 与 `archival-parallax` 支持水墨 2.5D 角色 PV 混合模式（仅在用户素材或 `--allow-ai-images` 授权下使用分层立绘）。
+- **科普与漫剧共用结构化叙事底座。** 内置时空编年章、实时成长/对抗数值 HUD、剧情简报条、里程碑卡与分幕情绪调色板；为 `silhouette-cinema`、`storybook-life`、`sci-fi-chronicle` 与 `popup-book` 提供共享视听张力原语（屏息 Ma、图形化正负反相冲击帧、前景遮挡与特写插镜）；除 `silhouette-cinema`、`sci-fi-chronicle`、`storybook-life` 和 `particle-echo` 四个纯代码叙事风格外，`epoch-gallery` 策展展廊默认以全屏无底部字幕带视觉叙事运行，支持跨画框门户实时变装 `PortalWindow`、坐标触发环境互动与分时代同动机配乐交叉淡化；`pixel-rpg` 新增人生模拟器/系统流模式，`popup-book` 独立呈现三维手工立体书剧场，`guofeng` 与 `archival-parallax` 支持水墨 2.5D 角色 PV 混合模式（仅在用户素材或 `--allow-ai-images` 授权下使用分层立绘）。
 - **每一帧都稳定一致。** 画面只由当前帧号和固定参数计算。无论从头顺序渲染，还是拖动时间轴跳到任意一帧，像素结果都完全一致，不会闪屏或跑偏。
 - **出片前自动过 9 项成品体检。** 渲染完成后运行 `node scripts/a2v.mjs check`，会自动核对实际导出的视频和音频，排查音画错位、音量爆音、黑屏静音、死帧停顿与空白闪帧，以及连续几秒一动不动的画面。它还会检查屏幕字号、停留可读时间、字幕区防遮挡、帧一致性、拟音落点和源码占位残留，并附带非阻断的视听张力诊断（`report.json.tension`）（阈值与口径见 `node scripts/a2v.mjs schema` 与 [scripts/lib/check.mjs](scripts/lib/check.mjs)）。
 - **能先审分镜，也能只改其中一段。** 开启分镜模式后，可在正式渲染前先看关键画面并确认。改完镜头后，用 `node scripts/a2v.mjs render --film <runDir> --beats B01,B02` 指定所有受影响的段落。其余 ID 和帧数不变的段落直接复制原视频流，反复修改也不会累积压缩损失。旧片的切点若缺少独立关键帧，首次复用时仍需重编码，涉及的段落会列在 `render.meta.json` 的 `incremental.reencodedBeats` 中。
@@ -28,14 +28,16 @@ v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全�
 
 ## 开始体验
 
-### 1. 免 API Key，在 Remotion Studio 试看 22 套示范片
+### 1. 免 API Key，在 Remotion Studio 试看 23 套示范片
 
-此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 22 部自带音频的示范片。
+此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 23 部自带音频的示范片。
 
 ```bash
 npm ci --prefix template
 npm --prefix template run studio
 ```
+
+选择 `particle-echo` 可观看 [粒子显影 · 深渊眨了一下眼](styles/particle-echo/DEMO.md)。鲸鸣点亮石笋，镜头拉远才看清它们是睫毛。这一风格适合怪谈、诡异自然现象和玄幻短片，默认使用全屏画面、拟音与配乐。参见 [创作方法与组件](styles/particle-echo/STYLE.md)。
 
 如果只想先浏览静态画面，用浏览器打开 [风格展廊](samples/index.html) 即可按 8 个视觉世界筛选海报。
 
@@ -59,7 +61,7 @@ node scripts/a2v.mjs doctor
 若需要命令行分步制作、输出 9:16 竖屏或长片、导入 PDF 与 GitHub 仓库或接入可选扩展，可运行 `node scripts/a2v.mjs doctor` 与 `node scripts/a2v.mjs <cmd> --help` 查看完整选项。
 
 <!-- style-catalog:start -->
-## 8 个视觉世界 · 22 种风格
+## 8 个视觉世界 · 23 种风格
 
 ### 手造物理介质（3 个）
 
@@ -115,13 +117,14 @@ node scripts/a2v.mjs doctor
 | <img src="samples/posters/archival-parallax.jpg" width="260" alt="史画视差 预览"> | **史画视差** | 2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景 | `archival-parallax` | [index.ts](template/src/styles/archival-parallax/index.ts) |
 | <img src="samples/posters/epoch-gallery.jpg" width="260" alt="策展展廊 预览"> | **策展展廊** | 博物馆连续展墙与跨时代门户长卷，主角过框实时变换媒介画风，位置触发环境互动与分时代配器变奏，终章总览墙拉远反转 | `epoch-gallery` | [index.ts](template/src/styles/epoch-gallery/index.ts) |
 
-### 故事剧场与漫剧叙事（3 个）
+### 故事剧场与漫剧叙事（4 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
 | <img src="samples/posters/silhouette-cinema.jpg" width="260" alt="光影剪影剧场 预览"> | **光影剪影剧场** | 暮色低多边形山脊与高反差背光人物剪影，暖金轮廓逆光边、景深火星光斑、分幕调色与诗意衬线时地戳 | `silhouette-cinema` | [index.ts](template/src/styles/silhouette-cinema/index.ts) |
 | <img src="samples/posters/sci-fi-chronicle.jpg" width="260" alt="星海文明推演 预览"> | **星海文明推演** | 深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD | `sci-fi-chronicle` | [index.ts](template/src/styles/sci-fi-chronicle/index.ts) |
 | <img src="samples/posters/storybook-life.jpg" width="260" alt="现实绘本故事 预览"> | **现实绘本故事** | 冷夜柔焦背景对比暖钨丝台灯光池，无线条二阶赛璐璐人物、倾斜证书手机实物拼贴与金色高亮字幕 | `storybook-life` | [index.ts](template/src/styles/storybook-life/index.ts) |
+| <img src="samples/posters/particle-echo.jpg" width="260" alt="粒子显影 预览"> | **粒子显影** | 银白微粒沿生物曲面游移，金色回声照出黑暗中的地貌，镜头拉远揭开巨物真身 | `particle-echo` | [index.ts](template/src/styles/particle-echo/index.ts) |
 
 <!-- style-catalog:end -->
 
@@ -131,7 +134,7 @@ node scripts/a2v.mjs doctor
 
 在 `voice` 完成且影片代码就绪后运行 `node scripts/a2v.mjs storyboard --film <runDir>`，查看 `storyboard_grid.jpg` 和 `storyboard/` 下的原图。确认后加 `--approve`。开启 `init --storyboard` 的项目在脚本、时间轴或影片源码目录变化后要重新审片。
 
-默认在每个段落和段内登记的每个镜头取中间帧。纯视觉片按 `durationSec` 校验时间轴。编写 `buildManifest` 时，用 `manifest.shotStarts(...plan.shots.map(shot => shot.fromFrame))` 登记机位表，也可以直接传入切换后的首帧，如 `manifest.shotStarts(45, 96)`。在此阶段调用 `getMatchCutBoundaries` 会自动登记快切。未登记段内切点的段落只取一张，不会从音效猜测切换位置。
+默认在每个段落和段内登记的每个镜头取中间帧。纯视觉片按 `durationSec` 校验时间轴。`init --duration short` 用于 4.5 到 20 秒的 `visual-only` 短片，至少三段，每段至少 1.5 秒。默认 `standard` 仍为 20 到 120 秒，`long` 为 60 到 360 秒。编写 `buildManifest` 时，用 `manifest.shotStarts(...plan.shots.map(shot => shot.fromFrame))` 登记机位表，也可以直接传入切换后的首帧，如 `manifest.shotStarts(45, 96)`。在此阶段调用 `getMatchCutBoundaries` 会自动登记快切。未登记段内切点的段落只取一张，不会从音效猜测切换位置。
 
 `storyboard.json` 中默认预览的 `shot.from` 和 `shot.to` 从 1 开始，含首尾两帧，`frame` 为从 0 开始的 Remotion 帧号。手动传 `--times 2,4.5,8` 时只按指定秒数取帧。
 

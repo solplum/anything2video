@@ -1,6 +1,6 @@
 {
   "version": 9,
-  "count": 22,
+  "count": 23,
   "worlds": [
     {
       "id": "handcraft",
@@ -40,7 +40,7 @@
     {
       "id": "story-drama",
       "name": "故事剧场与漫剧叙事",
-      "description": "高反差光影剪影剧场、硬科幻文明推演编年史与暖冷对比现实绘本故事"
+      "description": "高反差光影剪影剧场、硬科幻文明推演编年史、暖冷对比现实绘本与深海粒子怪谈"
     }
   ],
   "styles": [
@@ -546,6 +546,27 @@
       "summary": "冷夜柔焦背景对比暖钨丝台灯光池，无线条二阶赛璐璐人物、倾斜证书手机实物拼贴与金色高亮字幕",
       "engineDir": "template/src/styles/storybook-life",
       "poster": "posters/storybook-life.jpg",
+      "posterExists": true,
+      "implemented": true
+    },
+    {
+      "id": "particle-echo",
+      "name": "粒子显影",
+      "family": "story-drama",
+      "aliases": [
+        "粒子显影",
+        "回声显影",
+        "深渊回声",
+        "银粒幻境",
+        "粒子怪谈",
+        "particle echo",
+        "echo"
+      ],
+      "requires3D": true,
+      "supportsBlender": false,
+      "summary": "银白微粒沿生物曲面游移，金色回声照出黑暗中的地貌，镜头拉远揭开巨物真身",
+      "engineDir": "template/src/styles/particle-echo",
+      "poster": "posters/particle-echo.jpg",
       "posterExists": true,
       "implemented": true
     }

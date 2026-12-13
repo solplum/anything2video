@@ -42,7 +42,7 @@ const COMMANDS = {
 
 const SUBCOMMAND_HELP = {
   cast: 'node scripts/a2v.mjs cast --topic "<topic>" [--content <input>] [--aspect 16:9|9:16] [--json]',
-  init: 'node scripts/a2v.mjs init --topic "<topic>" [--style <id|auto>] [--slug <slug>] [--out <dir>] [--aspect 16:9|9:16] [--duration standard|long] [--lang <tag>] [--tts auto|minimax|edge|openai|elevenlabs|audio|none] [--subtitle-mode band|overlay|none] [--narration-mode spoken|silent-cards|visual-only] [--music auto|beat-segments|none|<file>] [--storyboard]',
+  init: 'node scripts/a2v.mjs init --topic "<topic>" [--style <id|auto>] [--slug <slug>] [--out <dir>] [--aspect 16:9|9:16] [--duration short|standard|long] [--lang <tag>] [--tts auto|minimax|edge|openai|elevenlabs|audio|none] [--subtitle-mode band|overlay|none] [--narration-mode spoken|silent-cards|visual-only] [--music auto|beat-segments|none|<file>] [--storyboard]',
   research: 'node scripts/a2v.mjs research --film <runDir> [--terms "a,b"] [--force]',
   ingest: 'node scripts/a2v.mjs ingest --film <runDir> --content <input> [--content <input2>] [--assets-dir <dir>]',
   assets: 'node scripts/a2v.mjs assets --film <runDir> [--add <file> --id <id> --license <lic>] | list --film <runDir>',

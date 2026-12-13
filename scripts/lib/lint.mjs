@@ -11,7 +11,7 @@ import {
   filmContractFromConfig,
   normalizeStyleContract,
 } from './contract.mjs';
-import {loadValidatedScript} from './check-script.mjs';
+import {loadValidatedScript, VISUAL_DURATION_SECONDS} from './check-script.mjs';
 import {checkReadability, isStylisticReadabilityViolation, measureMotion, MOTION_ACTIVE_RATIO, MOTION_BLANK_STD, MOTION_BLOCK_EPS, MOTION_DEAD_RUN_FRAMES, MOTION_LAG_FRAMES, MOTION_MAX_HOLD_FRAMES, MOTION_MAX_HOLDS, validateEvents, validateHolds} from './check.mjs';
 import {argumentValue} from './init.mjs';
 import {loadAssetsManifest} from './assets.mjs';
@@ -344,6 +344,7 @@ export function runSchema(argv) {
       forbiddenOpeningPrefixes: ['大家好', '今天我们来聊', '欢迎来到', '在这一期', '本期视频'],
       anchorRegex: '^[a-z][a-z0-9_-]{0,39}$',
       limits: {
+        visualOnlySeconds: VISUAL_DURATION_SECONDS,
         zh: {standard: {minBeats: 3, maxLine: 28, minChars: 200, maxChars: 420}, long: {minBeats: 5, maxLine: 28, minChars: 550, maxChars: 2000}},
         en: {standard: {minBeats: 3, maxLine: 72, minChars: 450, maxChars: 1200}, long: {minBeats: 5, maxLine: 72, minChars: 1200, maxChars: 4800}},
       },

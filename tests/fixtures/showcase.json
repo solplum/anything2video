@@ -236,5 +236,14 @@
     "inputsSha256": "8bcd9abb449344b7750981769f22d7a92231fb7f08a4e28a9e2c9c4bf770e169",
     "audioSha256": "401859c3c04e05bde818a01c3e3b79ab95c975f4b73245e841298d25bbd41252",
     "eventsSha256": "ebc74aa99564188053fc2e335e6b6abfa6dcaf9d3becb40fd24d09dc0e270c46"
+  },
+  "particle-echo": {
+    "title": "深渊眨了一下眼",
+    "frames": 420,
+    "events": 4,
+    "texts": 0,
+    "inputsSha256": "4e5839a717cd0e20c6ebd0822f2e1933ecc2e4c221c113d5f524a2aad1732d62",
+    "audioSha256": "105236502779d2535774c79dce2659de89d701f2b424a6f607848b71311460d9",
+    "eventsSha256": "9bafa820daadb5889d16414b3a9b2d600fe02ab17d8fe5d0ec8037dbf1b6de89"
   }
 }

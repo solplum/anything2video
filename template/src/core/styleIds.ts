@@ -22,6 +22,7 @@ export const VALID_STYLE_IDS = [
   'silhouette-cinema',
   'sci-fi-chronicle',
   'storybook-life',
+  'particle-echo',
 ] as const;
 
 export type StyleId = (typeof VALID_STYLE_IDS)[number];

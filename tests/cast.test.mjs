@@ -8,9 +8,9 @@ import {REPO_ROOT, STYLES} from '../scripts/lib/catalog.mjs';
 import {CAST_PROFILES, castStyle, scoreStylesForTopic} from '../scripts/lib/cast.mjs';
 import {parseInitArgs, runInit} from '../scripts/lib/init.mjs';
 
-test('CAST_PROFILES covers all 22 catalog styles completely', () => {
-  assert.equal(STYLES.length, 22);
-  assert.equal(Object.keys(CAST_PROFILES).length, 22);
+test('CAST_PROFILES covers all 23 catalog styles completely', () => {
+  assert.equal(STYLES.length, 23);
+  assert.equal(Object.keys(CAST_PROFILES).length, 23);
   for (const s of STYLES) {
     const p = CAST_PROFILES[s.id];
     assert.ok(p, `Missing CAST_PROFILES for ${s.id}`);
@@ -25,6 +25,9 @@ test('CAST_PROFILES covers all 22 catalog styles completely', () => {
 
 test('auto-casting matches diverse topics to authentic media and suppresses lazy defaults', () => {
   const cases = [
+    ['深渊眨了一下眼', 'particle-echo'],
+    ['深海怪谈，巨鲸唤醒了倒悬的山脉', 'particle-echo'],
+    ['古井里的回声比我先开口，山村志怪', 'particle-echo'],
     ['赤壁之战为什么曹操铁索连船会惨败', 'war-chronicle'],
     ['清明上河图里的汴京虹桥与古画考据', 'archival-parallax'],
     ['涡扇发动机压气机内部结构拆解与工作原理', 'anatomy'],
@@ -59,6 +62,12 @@ test('auto-casting matches diverse topics to authentic media and suppresses lazy
     assert.ok(families.size >= 2, `Expected >=2 worlds in top3 for "${topic}"`);
   }
 
+  for (const aspect of ['16:9', '9:16']) {
+    assert.equal(castStyle({topic: '雾里的山睁开了眼睛，山脊竟是睫毛', aspect}).selected.id, 'particle-echo');
+    for (const topic of ['声呐原理科普：为什么鲸鱼能靠回声定位', '粒子物理与暗物质', '中国山脉分布', '水母的繁殖周期']) {
+      assert.notEqual(castStyle({topic, aspect}).selected.id, 'particle-echo', topic);
+    }
+  }
   assert.notEqual(castStyle({topic: '城市轨道线路规划'}).selected.id, 'sci-fi-chronicle');
 
   // Verify war and story topics explicitly suppress lazy generic chalkboard/kinetic-type/math-field

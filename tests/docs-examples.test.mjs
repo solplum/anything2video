@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {REPO_ROOT, STYLES, TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
+import {normalizeStyleContract} from '../scripts/lib/contract.mjs';
+import {getStyleMeta, REPO_ROOT, STYLES, TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
 import {validateScript} from '../scripts/lib/check-script.mjs';
 import {checkReadability, validateEvents} from '../scripts/lib/check.mjs';
 import {loadTemplate, templateRequire} from './fixtures/load-template.mjs';
@@ -123,6 +124,7 @@ const expected = {
   'silhouette-cinema': [['sc-stamp', 'sc-quote'], 'ember_whoosh'],
   'sci-fi-chronicle': [['sf-chap', 'sf-brief'], 'radar_ping'],
   'storybook-life': [['sb-date'], 'lamp_click'],
+  'particle-echo': [[], 'heartbeat_pulse'],
 };
 
 test('any remaining style doc examples compile and produce readable manifests', async (t) => {
@@ -179,7 +181,8 @@ test('any remaining style doc examples compile and produce readable manifests', 
       const [ids, move] = expected[id];
       assert.deepEqual(manifest.texts.map(({id}) => id).sort(), [...ids].sort());
       assert.ok(manifest.texts.every((block) => !block.pass), 'All example labels must be readable');
-      const result = checkReadability(manifest.texts, manifest.fps, totalFrames);
+      const {subtitleMode, narrationMode} = normalizeStyleContract(getStyleMeta(id));
+      const result = checkReadability(manifest.texts, manifest.fps, totalFrames, '16:9', {subtitleMode, narrationMode});
       assert.ok(result.passed, result.violations.join('\n'));
       assert.ok(manifest.events.some(({type}) => type === move), 'Missing independent ' + move);
       validateEvents(manifest.events, totalFrames);

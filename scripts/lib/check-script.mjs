@@ -7,6 +7,7 @@ import {readJson} from './files.mjs';
 const FORBIDDEN_META_RE = /(资料|来源|文献|维基)/;
 const FORBIDDEN_LAYOUT_FIELDS = ['type', 'layout', 'scenes', 'style', 'card'];
 const GENERIC_HOOK_RE = /^(大家好|今天我们来聊|欢迎来到|在这一期|本期视频)/;
+export const VISUAL_DURATION_SECONDS = {short: [4.5, 20], standard: [20, 120], long: [60, 360]};
 const MOODS = new Set(['tech', 'upbeat', 'knowledge', 'epic', 'calm']);
 
 const charCount = (s) => [...String(s ?? '').trim()].length;
@@ -62,6 +63,8 @@ export function validateScript(script, researchSources = [], options = {}) {
   const long = options.duration === 'long';
   const narrationMode = options.contract?.narrationMode ?? 'spoken';
   const isSpoken = narrationMode === 'spoken';
+  const short = options.duration === 'short';
+  if (short && narrationMode !== 'visual-only') errors.push('short duration requires visual-only narration');
   const minBeats = long ? 5 : 3;
   const maxLine = lang === 'zh' ? 28 : 72;
   const [minChars, maxChars] = lang === 'zh' ? (long ? [550, 2000] : [200, 420]) : (long ? [1200, 4800] : [450, 1200]);
@@ -202,7 +205,7 @@ export function validateScript(script, researchSources = [], options = {}) {
       errors.push(`beats[0].narration[0] is a generic greeting instead of a hook: "${firstLine}"`);
     }
   } else {
-    const [minSec, maxSec] = long ? [60, 360] : [20, 120];
+    const [minSec, maxSec] = VISUAL_DURATION_SECONDS[long ? 'long' : short ? 'short' : 'standard'];
     if (totalVisualSec < minSec || totalVisualSec > maxSec) {
       errors.push(`total visual duration ${totalVisualSec.toFixed(1)}s must be within ${minSec}..${maxSec}s`);
     }

@@ -47,7 +47,7 @@ export function parseInitArgs(argv) {
   args.topic = args.topic.trim();
   getAspectSpec(args.aspect);
   for (const [key, allowed] of [
-    ['duration', ['standard', 'long']],
+    ['duration', ['short', 'standard', 'long']],
     ['tts', [null, ...TTS_ENGINES]],
     ['subtitleMode', [null, ...SUBTITLE_MODES]],
     ['narrationMode', [null, ...NARRATION_MODES]],
@@ -100,6 +100,8 @@ export function parseInitArgs(argv) {
     voiceFile: args.voiceFile,
     music: args.music,
   });
+  if (args.duration === 'short' && resolvedContract.contract.narrationMode !== 'visual-only')
+    throw new Error('--duration short requires --narration-mode visual-only');
   args.tts = resolvedContract.tts;
   args.music = resolvedContract.musicArg;
   args.contract = resolvedContract.contract;

@@ -47,7 +47,7 @@
     {
       "id": "story-drama",
       "name": "故事剧场与漫剧叙事",
-      "description": "高反差光影剪影剧场、硬科幻文明推演编年史与暖冷对比现实绘本故事"
+      "description": "高反差光影剪影剧场、硬科幻文明推演编年史、暖冷对比现实绘本与深海粒子怪谈"
     }
   ],
   "styles": [
@@ -400,6 +400,29 @@
       "demoDoc": "styles/storybook-life/DEMO.md",
       "engineDir": "template/src/styles/storybook-life",
       "demoDir": "template/src/demos/storybook-life"
+    },
+    {
+      "id": "particle-echo",
+      "name": "粒子显影",
+      "family": "story-drama",
+      "implemented": true,
+      "requires3D": true,
+      "summary": "银白微粒沿生物曲面游移，金色回声照出黑暗中的地貌，镜头拉远揭开巨物真身",
+      "aliases": ["粒子显影", "回声显影", "深渊回声", "银粒幻境", "粒子怪谈", "particle echo", "echo"],
+      "defaultMood": "epic",
+      "contract": {
+        "subtitleMode": "none",
+        "narrationMode": "visual-only",
+        "defaultTts": "none",
+        "defaultMusicMode": "beat-segments",
+        "supportedSubtitleModes": ["none", "band"],
+        "supportedNarrationModes": ["visual-only", "silent-cards", "spoken"]
+      },
+      "poster": "posters/particle-echo.jpg",
+      "styleDoc": "styles/particle-echo/STYLE.md",
+      "demoDoc": "styles/particle-echo/DEMO.md",
+      "engineDir": "template/src/styles/particle-echo",
+      "demoDir": "template/src/demos/particle-echo"
     }
   ]
 }

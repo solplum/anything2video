@@ -39,4 +39,12 @@ export const STYLE_CONTRACTS: Record<StyleId, StyleContract> = {
   'silhouette-cinema': CLASSIC_STYLE_CONTRACT,
   'sci-fi-chronicle': CLASSIC_STYLE_CONTRACT,
   'storybook-life': CLASSIC_STYLE_CONTRACT,
+  'particle-echo': {
+    subtitleMode: 'none',
+    narrationMode: 'visual-only',
+    defaultTts: 'none',
+    defaultMusicMode: 'beat-segments',
+    supportedSubtitleModes: ['none', 'band'],
+    supportedNarrationModes: ['visual-only', 'silent-cards', 'spoken'],
+  },
 };

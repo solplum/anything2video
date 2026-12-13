@@ -1,0 +1,53 @@
+{
+  "version": 3,
+  "topic": "深渊眨了一下眼",
+  "title": "深渊眨了一下眼",
+  "mood": "epic",
+  "sources": [],
+  "beats": [
+    {
+      "id": "B01",
+      "intent": "入渊",
+      "visual": "镜头贴近一头座头鲸的背鳍，顺着银色脊线绕到肩后。",
+      "narration": [],
+      "sourceIds": [],
+      "durationSec": 3,
+      "score": {
+        "track": "template/public/demo-audio/particle-echo.mp3",
+        "crossfadeSec": 0
+      }
+    },
+    {
+      "id": "B02",
+      "intent": "询问",
+      "visual": "三重琥珀色声弧越过鲸吻，陆续点亮石笋与鱼群。",
+      "narration": [],
+      "sourceIds": [],
+      "durationSec": 3
+    },
+    {
+      "id": "B03",
+      "intent": "回音中断",
+      "visual": "鲸收鳍减速，山脊却逆着水流相互靠近，夹住最后一粒光。",
+      "narration": [],
+      "sourceIds": [],
+      "durationSec": 2
+    },
+    {
+      "id": "B04",
+      "intent": "尺度倒转",
+      "visual": "沿缝隙急速后撤，刚才游过的石笋一根根翻成睫毛。",
+      "narration": [],
+      "sourceIds": [],
+      "durationSec": 3
+    },
+    {
+      "id": "B05",
+      "intent": "对视",
+      "visual": "巨眼睁开，瞳孔急缩锁住鲸，水中只剩银尘在漂。",
+      "narration": [],
+      "sourceIds": [],
+      "durationSec": 3
+    }
+  ]
+}

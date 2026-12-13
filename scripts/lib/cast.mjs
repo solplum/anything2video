@@ -267,6 +267,18 @@ export const CAST_PROFILES = {
     motionSignature: '冷背景暖光池呼吸 + SPRING.snappy 倾斜证书与手机微信气泡逐条弹出 + 金色高亮字幕',
     rationale: '以强烈冷暖对比和真实证书、手机、台历实物道具承载现实人物成长与温情纪实故事。',
   },
+  'particle-echo': {
+    archetype: '粒子显影。银白微粒勾勒生物，金色回声揭开黑暗中藏着的第二层空间。',
+    baseScore: 35,
+    strongSignals: ['粒子显影', '深渊', '怪谈', '诡异', '志怪', '玄幻', '异象', '灵异', '异闻', '巨物恐惧', '不可名状', '克苏鲁', '回声显影', 'eldritch', 'cosmic horror'],
+    mediumSignals: ['离奇', '深海', '巨鲸', '鲸鸣', '巨眼', '异兽', '倒悬', '古神', '梦魇', '幽灵', '回声', 'abyss'],
+    supportSignals: ['鲸', '水母', '蝙蝠', '粒子', '银白', '凝视', '苏醒', '睁开', '回望', '巨物', '惊悚', '眼瞳', '睫毛', '山脉', '迷雾', '倒影', '影子', '倒流', '海底', '敲门'],
+    antiSignals: ['原理', '科普', '算法', '公式', '产品发布', '教程', '硬科幻', '舰队', '物理', '生物学', '地理', '数据分析'],
+    aspectBonus: {'16:9': 4, '9:16': 4},
+    moodAffinity: ['epic'],
+    motionSignature: '曲面粒子随骨架运动，声波在不同深度依次显影，地貌弯曲变成睫毛，瞳孔追踪主体',
+    rationale: '适合把一个可信的自然现象逐步推向离奇的尺度反转，让观众先看见异动，再辨认出它的主人。',
+  },
 };
 
 function matchesToken(haystackLower, haystackRaw, token) {

@@ -22,6 +22,7 @@ import {Root as EpochGalleryDemoRoot} from './demos/epoch-gallery/Film';
 import {Root as SilhouetteCinemaDemoRoot} from './demos/silhouette-cinema/Film';
 import {Root as SciFiChronicleDemoRoot} from './demos/sci-fi-chronicle/Film';
 import {Root as StorybookLifeDemoRoot} from './demos/storybook-life/Film';
+import {Root as ParticleEchoDemoRoot} from './demos/particle-echo/Film';
 
 const demos: Record<string, React.FC<{compositionId?: string}>> = {
   chalkboard: ChalkboardDemoRoot,
@@ -46,6 +47,7 @@ const demos: Record<string, React.FC<{compositionId?: string}>> = {
   'silhouette-cinema': SilhouetteCinemaDemoRoot,
   'sci-fi-chronicle': SciFiChronicleDemoRoot,
   'storybook-life': StorybookLifeDemoRoot,
+  'particle-echo': ParticleEchoDemoRoot,
 };
 
 export const Root: React.FC = () => (
