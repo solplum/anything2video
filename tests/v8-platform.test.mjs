@@ -496,6 +496,7 @@ test('doctor passes core checks with all provider keys absent', () => {
   assert.match(output, /Core Prerequisites[\s\S]*On-Demand Capabilities/);
   assert.match(output, /\[OPT\]\s+MINIMAX_API_KEY: export MINIMAX_API_KEY/);
   assert.match(output, /\[OK\]\s+edge-tts \(zero-key\)/);
+  assert.match(output, /\[OK\]\s+Remotion Browser: .*\b149\./);
   assert.match(output, /All prerequisites ready/);
 });
 

@@ -2,7 +2,7 @@ import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {BGM_DIR, MOOD_TO_BGM, TEMPLATE_DIR, VENV_PYTHON} from './catalog.mjs';
-
+import {resolveBrowserExecutable} from './remotion-host.mjs';
 import {resolveStaticBeatGrid} from './voice.mjs';
 
 const python = VENV_PYTHON;
@@ -84,8 +84,8 @@ export async function runDoctor() {
     if (!Array.isArray(tian.strokes) || !Array.isArray(tian.medians)) {
       throw new Error('invalid hanzi-writer-data/天.json');
     }
-    const htPath = path.join(TEMPLATE_DIR, 'node_modules/hersheytext/hersheytext.min.json');
-    if (!fs.existsSync(htPath)) throw new Error('missing hersheytext/hersheytext.min.json');
+    const htPath = path.join(TEMPLATE_DIR, 'src/core/data/hersheytext.min.json');
+    if (!fs.existsSync(htPath)) throw new Error('missing src/core/data/hersheytext.min.json');
     const ht = JSON.parse(fs.readFileSync(htPath, 'utf8'));
     if (!ht?.futural?.chars?.length) throw new Error('invalid hersheytext.min.json');
     return `hanzi-writer-data (${tian.strokes.length} strokes for 天) + hersheytext (${Object.keys(ht).length} fonts)`;
@@ -111,17 +111,9 @@ export async function runDoctor() {
   });
 
   await check('Remotion Browser', async () => {
-    const out = execFileSync(
-      process.execPath,
-      [
-        '-e',
-        "const r = require('@remotion/renderer'); r.ensureBrowser({logLevel:'error'}).then(x => { console.log(JSON.stringify(x)); process.exit(0); }).catch(e => { console.error(e); process.exit(1); });",
-      ],
-      {cwd: TEMPLATE_DIR, encoding: 'utf8'}
-    ).trim();
-    const res = JSON.parse(out.split('\n').pop());
-    if (!res?.path || !fs.existsSync(res.path)) throw new Error('Remotion browser executable missing');
-    return `${res.type} (${path.basename(res.path)})`;
+    const browser = await resolveBrowserExecutable();
+    if (!fs.existsSync(browser)) throw new Error('Remotion browser executable missing');
+    return execFileSync(browser, ['--version'], {encoding: 'utf8', timeout: 10000}).trim();
   });
 
   console.log('\nOn-Demand Capabilities');
@@ -133,7 +125,7 @@ export async function runDoctor() {
     optional(key, Boolean(process.env[key]?.trim()), `export ${key}=<your-key>`);
   optional('@remotion/three + three', available(process.execPath, ['-e',
     "require.resolve('@remotion/three'); require.resolve('three')"], {cwd: TEMPLATE_DIR}),
-    'npm install --prefix template @remotion/three@4.0.507 three');
+    'npm ci --prefix template');
   optional('blender', available('blender', ['--version']), 'brew install --cask blender; add the blender binary to PATH');
   for (const module of ['whisperx', 'librosa']) optional(module, pythonModule(module), uvInstall(module));
   optional('PDF extractor (pdftotext / pypdf)', available('pdftotext', ['-v']) || pythonModule('pypdf'),

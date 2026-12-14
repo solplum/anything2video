@@ -9,6 +9,7 @@ import {once} from 'node:events';
 import {TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
 import {fileDigest, writeJson, readJson} from '../scripts/lib/files.mjs';
 import {buildRunsIndex} from '../scripts/lib/index-html.mjs';
+import {replayReference, verifyReplayFrames} from '../scripts/lib/provenance.mjs';
 import {runRender} from '../scripts/lib/render.mjs';
 import {runStills} from '../scripts/lib/stills.mjs';
 import {runCheck} from '../scripts/lib/check.mjs';
@@ -20,6 +21,36 @@ function temporary(t) {
   t.after(() => fs.rmSync(root, {recursive: true, force: true}));
   return root;
 }
+
+test('a patched renderer can replay only the reviewed lock and the certified generation and pixels', (t) => {
+  const archive = temporary(t);
+  const oldLock = 'c814471bd6fb5f9a0f91c6c258d89b68ff034cf5c3d5f74a8d1b15f57faea9aa';
+  const runtimeLock = fileDigest(path.join(TEMPLATE_DIR, 'package-lock.json'));
+  const meta = {generation: 'certified', digests: {dependencyLock: oldLock, bundle: 'original'}};
+  const metaPath = path.join(archive, 'render.meta.json');
+  const reportPath = path.join(archive, 'report.json');
+  writeJson(metaPath, meta);
+  const replay = {passed: true, frames: [0], hashes: {0: 'a'.repeat(64)}, mismatches: []};
+  const report = {...meta, passed: true, renderDigest: fileDigest(metaPath), determinism: replay};
+  const reference = () => replayReference(archive, meta, runtimeLock);
+
+  assert.equal(replayReference(archive, meta, oldLock), null);
+  assert.throws(() => replayReference(archive, meta, 'unknown'), /dependency lock differs/);
+  assert.throws(() => replayReference(archive, {...meta, digests: {dependencyLock: 'unknown'}}, runtimeLock),
+    /dependency lock differs/);
+  assert.throws(reference, /previously certified.*missing report.json/);
+  for (const invalid of [
+    {generation: 'other'}, {digests: {...meta.digests, bundle: 'other'}}, {renderDigest: 'other'},
+    {passed: false}, {determinism: {...replay, passed: false}}, {determinism: {passed: true}},
+  ]) {
+    writeJson(reportPath, {...report, ...invalid});
+    assert.throws(reference, /provenance mismatch|previously certified/);
+  }
+  writeJson(reportPath, report);
+  verifyReplayFrames(reference(), replay);
+  assert.throws(() => verifyReplayFrames(reference(), {...replay, frames: [1]}), /frame hashes differ/);
+  assert.throws(() => verifyReplayFrames(reference(), {...replay, hashes: {0: 'b'.repeat(64)}}), /frame hashes differ/);
+});
 
 test('process death releases canonical run lock, competing stages cannot touch certification', async (t) => {
   const root = temporary(t);

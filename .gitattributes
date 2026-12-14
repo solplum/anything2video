@@ -5,6 +5,8 @@
 *.py text eol=lf
 *.ts text eol=lf
 *.tsx text eol=lf
+# 旧片复验使用锁文件的原始字节计算 SHA-256。
+template/package-lock.json text eol=lf
 *.ttf binary
 *.mp4 binary
 *.gif binary

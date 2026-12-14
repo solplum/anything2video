@@ -1,5 +1,6 @@
 import {staticFile} from 'remotion';
-import hersheyRaw from 'hersheytext/hersheytext.min.json';
+// Unmodified glyphs from hersheytext 2.0.0 (LICENSE-THIRDPARTY/MIT-hersheytext.txt).
+import hersheyRaw from './data/hersheytext.min.json';
 import {isHanzi} from './hanzi';
 export {isHanzi} from './hanzi';
 import {emptyBounds, hanziInkBounds, include, type Bounds} from './strokeBounds';

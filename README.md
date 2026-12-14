@@ -18,7 +18,7 @@
 
 ### 在本地试看 23 部示范片
 
-安装 Git 和 Node.js 20 或更高版本。首次使用时运行以下命令，无需 API Key。已有仓库的读者可在仓库根目录直接运行最后两行。
+安装 Git 和 Node.js。建议使用 Node.js 22.12 或更高版本，使用 20.x 时请选择 20.19 或更高的小版本。首次使用时运行以下命令，无需 API Key。已有仓库的读者可在仓库根目录直接运行最后两行。
 
 ```bash
 git clone --depth 1 https://github.com/solplum/anything2video.git
@@ -164,6 +164,8 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口" --aspec
 ## 输出文件与机器规范
 
 默认输出目录为 `runs/<slug>/<style>/`。其中包括 MP4、同名 `.srt` 字幕、`poster.jpg`、`contact.jpg`、`richness_strip.jpg` 和 `report.json`，也可在此保存创作提纲 `treatment.md` 和脚本。
+
+**复验旧片时请保留完整制作目录，包括隐藏的 `.generations/`。** 更新依赖后运行 `npm ci --prefix template`，再执行 `node scripts/a2v.mjs check --film <runDir>`。从 Remotion 4.0.507 升至 4.0.540 后，可复验使用上一版锁文件且已通过验收的归档。复验会核对原始文件、合成设置和历史抽帧的 SHA-256。未验证过的锁文件组合、缺少原验收报告或抽帧不一致都会导致跨版本复验失败。
 
 在渲染前运行 `node scripts/a2v.mjs lint --film <runDir>` 预检。完整参数可用 `node scripts/a2v.mjs --help`、`node scripts/a2v.mjs <cmd> --help` 和 `node scripts/a2v.mjs schema` 查询。
 

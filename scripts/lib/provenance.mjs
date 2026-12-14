@@ -31,6 +31,39 @@ export function renderDigests(runDir, archive, film) {
   };
 }
 
+function verifyReportIdentity(dir, meta, report) {
+  if (
+    report.generation !== meta.generation ||
+    !isDeepStrictEqual(report.digests, meta.digests) ||
+    report.renderDigest !== fileDigest(path.join(dir, 'render.meta.json'))
+  )
+    throw new Error('Report provenance mismatch');
+}
+
+// Both releases speak Remotion bundle protocol 11. A lock change still requires
+// a previously certified generation and an exact replay of its original PNGs.
+const ORIGINAL_LOCK = 'c814471bd6fb5f9a0f91c6c258d89b68ff034cf5c3d5f74a8d1b15f57faea9aa';
+const PATCHED_LOCK = 'cf57424d1c0a7611e0fd8c70c62f12e03821251efb221cf46f208027c5224074';
+
+export function replayReference(archive, meta, runtimeLock) {
+  if (runtimeLock === meta.digests.dependencyLock) return null;
+  if (meta.digests.dependencyLock !== ORIGINAL_LOCK || runtimeLock !== PATCHED_LOCK)
+    throw new Error('Replay dependency lock differs from the render generation');
+
+  const reportFile = path.join(archive, 'report.json');
+  if (!fs.existsSync(reportFile)) throw new Error('Cross-lock replay requires a previously certified generation (missing report.json)');
+  const report = readJson(reportFile);
+  verifyReportIdentity(archive, meta, report);
+  if (report.passed !== true || report.determinism?.passed !== true || !report.determinism.hashes)
+    throw new Error('Cross-lock replay requires a previously certified generation');
+  return report.determinism;
+}
+
+export function verifyReplayFrames(reference, replay) {
+  if (!isDeepStrictEqual(reference.frames, replay.frames) || !isDeepStrictEqual(reference.hashes, replay.hashes))
+    throw new Error('Replay frame hashes differ from the certified generation');
+}
+
 export function verifyProvenance(runDir, film, report) {
   const meta = readJson(path.join(runDir, 'render.meta.json'));
   if (!meta.generation || !meta.digests || !meta.renderProps)
@@ -45,14 +78,8 @@ export function verifyProvenance(runDir, film, report) {
   if (fileDigest(path.join(archive, 'bundle/public/audio.wav')) !== actual.files['audio_mix.wav'])
     throw new Error('Replay audio differs from final mix');
   if (!isDeepStrictEqual(actual, meta.digests)) throw new Error('Render source or bundle digest mismatch');
-  if (
-    report &&
-    (report.generation !== meta.generation ||
-      !isDeepStrictEqual(report.digests, actual) ||
-      report.renderDigest !== fileDigest(path.join(runDir, 'render.meta.json')))
-  )
-    throw new Error('Report provenance mismatch');
   if (report) {
+    verifyReportIdentity(runDir, meta, report);
     for (const name of ['poster.jpg', 'contact.jpg', 'richness_strip.jpg']) {
       if (fileDigest(path.join(runDir, name)) !== report.images?.[name])
         throw new Error(`QA image digest mismatch: ${name}`);

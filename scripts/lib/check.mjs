@@ -9,7 +9,7 @@ import {filmContractFromConfig} from './contract.mjs';
 import {bundleAndSelect, scanSourceHygiene, selectBundle, verifySelection, remotionOptions} from './remotion-host.mjs';
 
 import {checkedPath, fileDigest, writeJson} from './files.mjs';
-import {verifyProvenance} from './provenance.mjs';
+import {replayReference, verifyProvenance, verifyReplayFrames} from './provenance.mjs';
 import {publishReport, withRunStage} from './run-state.mjs';
 import {ffmpegLog} from './ffmpeg.mjs';
 
@@ -666,9 +666,8 @@ async function checkDelivery({film, runDir, workDir, threshold, strict = false, 
   }
 
   setPhase('determinism');
-  if (fileDigest(path.join(TEMPLATE_DIR, 'package-lock.json')) !== renderMeta.digests.dependencyLock) {
-    throw new Error('Replay dependency lock differs from the render generation');
-  }
+  const runtimeLock = fileDigest(path.join(TEMPLATE_DIR, 'package-lock.json'));
+  const reference = replayReference(archive, renderMeta, runtimeLock);
   const detRes = await checkDeterminism({
     bundle: path.join(archive, 'bundle'),
     inputProps: renderMeta.renderProps,
@@ -676,6 +675,10 @@ async function checkDelivery({film, runDir, workDir, threshold, strict = false, 
     expectedSelection: renderMeta.selection,
     ...remotionOptions(film.style),
   });
+  if (reference) {
+    verifyReplayFrames(reference, detRes);
+    detRes.replayDependencyLock = runtimeLock;
+  }
   if (!detRes.passed) {
     violations.push(`determinism failed on frames ${detRes.mismatches.map((m) => m.frame).join(', ')}`);
   }

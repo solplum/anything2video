@@ -128,11 +128,20 @@ export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = 
 }
 
 export async function resolveBrowserExecutable() {
-  const renderer = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
+  const rendererDir = path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer');
+  const renderer = require(rendererDir);
   const prevCwd = process.cwd();
   try {
-    process.chdir(TEMPLATE_DIR);
-    const res = await renderer.ensureBrowser({logLevel: 'error'});
+    // Remotion 4.0.540 prefers a cached default browser even over an explicit
+    // version. Keep the film renderer's cache separate from Studio's.
+    process.chdir(rendererDir);
+    // Chrome for Testing has no Linux ARM64 build for 149. Remotion accepts
+    // the corresponding Playwright revision on that platform.
+    const version = process.platform === 'linux' && process.arch === 'arm64' ? '1228' : '149.0.7790.0';
+    const res = await renderer.ensureBrowser({
+      logLevel: 'error',
+      onBrowserDownload: () => ({version, onProgress() {}}),
+    });
     if (!res?.path) throw new Error('Remotion ensureBrowser returned no executable path');
     return res.path;
   } finally {
