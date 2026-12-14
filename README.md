@@ -2,17 +2,17 @@
 
 **用代码把一个故事、一篇文档或一段产品演示做成动画。** AI Agent 写脚本，用 Remotion 逐镜头编排画面和声音，导出 30 fps 的横屏或竖屏 MP4。
 
-[本地试看](#开始体验) · [浏览 23 种风格](#8-个视觉世界--23-种风格) · [审分镜与局部重渲](#正式渲染前审分镜) · [接入 AI Agent](SKILL.md)
+[本地试看](#开始体验) · [23 种风格](#8-个视觉世界--23-种风格) · [审分镜](#正式渲染前审分镜) · [Agent 用法](SKILL.md)
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4"><img src="samples/previews/particle-echo.webp" width="74%" alt="《深渊眨了一下眼》横屏动画。鲸鸣照亮海底石笋，黑暗中睁开一只巨眼。"></a>
-  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4"><img src="samples/previews/borrowed-moon.webp" width="23.4%" alt="《借月》竖屏动画。水母收拢伞盖，把一轮月亮吸进身体。"></a>
+  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4" title="下载横屏有声 MP4 · 14 秒"><img src="samples/previews/particle-echo.webp" width="74%" alt="《深渊眨了一下眼》横屏动画。鲸鸣照亮海底石笋，黑暗中睁开一只巨眼。"></a>
+  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4" title="下载竖屏有声 MP4 · 20 秒"><img src="samples/previews/borrowed-moon.webp" width="23.4%" alt="《借月》竖屏动画。水母收拢伞盖，把一轮月亮吸进身体。"></a>
 </p>
 <p align="center">
-  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4">《深渊眨了一下眼》14 秒</a> · <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4">《借月》20 秒</a> · 有声 MP4
+  下载有声版 · <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4" title="横屏 MP4 · 14 秒">《深渊眨了一下眼》</a>·<a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4" title="竖屏 MP4 · 20 秒">《借月》</a>
 </p>
 
-鲸鸣停下，海底的石笋开始合拢。水母收起伞盖，天上的月亮沿着金丝流进了它的身体。两部短片都用[粒子显影](styles/particle-echo/STYLE.md)逐帧绘制。鲸尾的摆动、水母触须的滞后和光线的传播都由代码控制。
+《深渊眨了一下眼》（14 秒）里，鲸鸣停下，海底的石笋开始合拢。《借月》（20 秒）里，水母收起伞盖，月亮沿着金丝流进它的身体。两部短片都用[粒子显影](styles/particle-echo/STYLE.md)逐帧绘制，鲸尾、触须和光线的运动由代码控制。
 
 ## 开始体验
 
