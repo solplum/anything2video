@@ -1,64 +1,84 @@
 # anything2video v9
 
-给一个主题、小说桥段、网页、PDF 或代码仓库，可指定或由系统自动匹配一种物理视觉风格。AI Agent 会先查阅资料或梳理故事分幕，撰写脚本，再用 Remotion 为这部片单独编写画面代码，导出带旁白、拟音、配乐和字幕的 30 fps MP4 视频。
+**用代码把一个故事、一篇文档或一段产品演示做成动画。** AI Agent 写脚本，用 Remotion 逐镜头编排画面和声音，导出 30 fps 的横屏或竖屏 MP4。
 
-v9 正式升级为 **「科普解释 + 故事/小说漫剧双引擎」**：全套包含 8 个视觉世界共 23 种风格，覆盖手造介质、东方美学、漫游动画、排版制图、3D 精密工程、真实电影、历史兵推、策展展廊（`epoch-gallery`）、商业宣传片（`prism-sizzle`）与故事剧场。内置声明式 `StyleContract`（按风格原生媒介契约决定 `subtitleMode: 'band'|'none'` 全屏无字幕带、`narrationMode` 无旁白视觉节奏与 `scoreMode`）、共享叙事底座（时空编年章、成长/对抗数值 HUD、剧情简报条、分幕情绪调色板）、4 个纯代码故事漫剧风格、3 项既有风格叙事扩展、按选题自动选角（`a2v cast` 或省略 `--style`），以及物理动效内核与 9 项成品自动验收门禁。
+[本地试看](#开始体验) · [浏览 23 种风格](#8-个视觉世界--23-种风格) · [审分镜与局部重渲](#正式渲染前审分镜) · [接入 AI Agent](SKILL.md)
 
-[风格展廊](samples/index.html) · [Skill 入口](SKILL.md) · [风格元数据](styles/catalog.json) · [Agent 指令](AGENTS.md) · `node scripts/a2v.mjs schema`
+<p align="center">
+  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4"><img src="samples/previews/particle-echo.webp" width="74%" alt="《深渊眨了一下眼》横屏动画。鲸鸣照亮海底石笋，黑暗中睁开一只巨眼。"></a>
+  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4"><img src="samples/previews/borrowed-moon.webp" width="23.4%" alt="《借月》竖屏动画。水母收拢伞盖，把一轮月亮吸进身体。"></a>
+</p>
+<p align="center">
+  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4">《深渊眨了一下眼》14 秒</a> · <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4">《借月》20 秒</a> · 有声 MP4
+</p>
 
-## 你丢给它什么，它产出什么
-
-你可以只给一句话直接出片，也可以把小说梗概、真实史料或技术文档交进来做深做透。
-
-- **双引擎创作题材。** 既支持原理拆解、源码导读、历史兵推与产品演示，也支持人物传记、硬科幻推演、现实成长叙事与系统流网文漫剧。省略 `--style` 时由 `a2v cast` 自动识别题材选角并匹配画风。
-- **输入内容。** 最简只需一个主题。需要依据现成资料创作时，可显式导入网页 URL、PDF、Markdown、GitHub 仓库、本地代码目录、真实截图、AI 分层立绘（`--allow-ai-images`）或自带配音干声。
-- **视频规格与音频模式。** 默认输出 1920×1080 的 16:9 横屏、45 到 60 秒中文成片，也可切换 1080×1920 的 9:16 竖屏、2 到 5 分钟长片及多语言。配音支持免费 Edge TTS、云端配音、`--voice-file` 自带干声及 `--tts none`（静默字幕或按风格契约自动适配的无旁白全屏视觉叙事）；背景音乐支持整曲自动适配、`--music <segments.json>` 显式分段以及按节拍 `beat-segments`（`script.beats[*].score`，支持 `synth:<era>` 同动机分时代配乐、`bgm:<mood>` 与外部音轨）交叉淡化混音。
-- **交付内容。** 成片包含原生分辨率 30 fps MP4、外挂 `.srt` 字幕、脚本、封面海报和抽帧预览图。音频部分同时混合旁白、贴合动作的拟音（含故事转场、雷达、雨滴等拟音族），以及在说话时自动压低音量的背景音乐。
-
-## 为什么比普通 AI 视频更靠谱
-
-幻灯片工具容易千篇一律，文生视频常出现文字乱码、图形变形和画面闪烁。anything2video 用定制代码、共享叙事原语和自动验收解决这些问题。
-
-- **画面按脚本现写，字清图准。** 每部片都会单独编写 Remotion 场景代码，不为不同主题硬套同一套版式。板书、水墨按真实笔顺书写，历史地图按离线矢量投影绘制，图表、3D 模型与绘本角色按精确坐标运动，放大看也不糊不错字。
-- **科普与漫剧共用结构化叙事底座。** 内置时空编年章、实时成长/对抗数值 HUD、剧情简报条、里程碑卡与分幕情绪调色板；为 `silhouette-cinema`、`storybook-life`、`sci-fi-chronicle` 与 `popup-book` 提供共享视听张力原语（屏息 Ma、图形化正负反相冲击帧、前景遮挡与特写插镜）；除 `silhouette-cinema`、`sci-fi-chronicle`、`storybook-life` 和 `particle-echo` 四个纯代码叙事风格外，`epoch-gallery` 策展展廊默认以全屏无底部字幕带视觉叙事运行，支持跨画框门户实时变装 `PortalWindow`、坐标触发环境互动与分时代同动机配乐交叉淡化；`pixel-rpg` 新增人生模拟器/系统流模式，`popup-book` 独立呈现三维手工立体书剧场，`guofeng` 与 `archival-parallax` 支持水墨 2.5D 角色 PV 混合模式（仅在用户素材或 `--allow-ai-images` 授权下使用分层立绘）。
-- **每一帧都稳定一致。** 画面只由当前帧号和固定参数计算。无论从头顺序渲染，还是拖动时间轴跳到任意一帧，像素结果都完全一致，不会闪屏或跑偏。
-- **出片前自动过 9 项成品体检。** 渲染完成后运行 `node scripts/a2v.mjs check`，会自动核对实际导出的视频和音频，排查音画错位、音量爆音、黑屏静音、死帧停顿与空白闪帧，以及连续几秒一动不动的画面。它还会检查屏幕字号、停留可读时间、字幕区防遮挡、帧一致性、拟音落点和源码占位残留，并附带非阻断的视听张力诊断（`report.json.tension`）（阈值与口径见 `node scripts/a2v.mjs schema` 与 [scripts/lib/check.mjs](scripts/lib/check.mjs)）。
-- **能先审分镜，也能只改其中一段。** 开启分镜模式后，可在正式渲染前先看关键画面并确认。改完镜头后，用 `node scripts/a2v.mjs render --film <runDir> --beats B01,B02` 指定所有受影响的段落。其余 ID 和帧数不变的段落直接复制原视频流，反复修改也不会累积压缩损失。旧片的切点若缺少独立关键帧，首次复用时仍需重编码，涉及的段落会列在 `render.meta.json` 的 `incremental.reencodedBeats` 中。
-- **不用先买 API Key 就能上手。** 试看全部示范片只需 Node.js。制作自己的视频时，默认走联网免费的 Edge TTS 配音，并搭配随库附带的 5 首按情绪匹配的 Mixkit 可商用背景音乐。需要 MiniMax、OpenAI、ElevenLabs 配音，或 AI 配图、自带干声对齐、Blender 写实底片时，再按需配置。
+鲸鸣停下，海底的石笋开始合拢。水母收起伞盖，天上的月亮沿着金丝流进了它的身体。两部短片都用[粒子显影](styles/particle-echo/STYLE.md)逐帧绘制。鲸尾的摆动、水母触须的滞后和光线的传播都由代码控制。
 
 ## 开始体验
 
-### 1. 免 API Key，在 Remotion Studio 试看 23 套示范片
+### 在本地试看 23 部示范片
 
-此步骤只需 Node.js 20 及以上版本。在仓库根目录运行下面两条命令，启动 Remotion Studio。在左侧列表按风格 ID 切换，即可播放和拖动全部 23 部自带音频的示范片。
+安装 Git 和 Node.js 20 或更高版本。首次使用时运行以下命令，无需 API Key。已有仓库的读者可在仓库根目录直接运行最后两行。
 
 ```bash
+git clone --depth 1 https://github.com/solplum/anything2video.git
+cd anything2video
 npm ci --prefix template
 npm --prefix template run studio
 ```
 
-选择 `particle-echo` 可观看 [粒子显影 · 深渊眨了一下眼](styles/particle-echo/DEMO.md)。鲸鸣点亮石笋，镜头拉远才看清它们是睫毛。这一风格适合怪谈、诡异自然现象和玄幻短片，默认使用全屏画面、拟音与配乐。参见 [创作方法与组件](styles/particle-echo/STYLE.md)。
+在 Remotion Studio 左侧选择风格 ID，播放或拖动时间轴。可以从这三部开始。
 
-如果只想先浏览静态画面，用浏览器打开 [风格展廊](samples/index.html) 即可按 8 个视觉世界筛选海报。
+| 想看什么 | 在 Studio 选择 | 看哪一刻 |
+| --- | --- | --- |
+| [深海怪谈](styles/particle-echo/DEMO.md) | `particle-echo` | 鲸鸣停下，镜头后撤，刚才的石笋翻成了睫毛。 |
+| [产品发布](styles/prism-sizzle/DEMO.md) | `prism-sizzle` | 机械光圈打开后，三栏画面跟着鼓点交替展开。 |
+| [穿画漫游](template/src/demos/epoch-gallery/Film.tsx) | `epoch-gallery` | 主角跨过画框，身上的笔触也随之改变。 |
 
-### 2. 用免费配音做你的第一部片
+《深渊眨了一下眼》是内置示范片，[可按步骤重渲](styles/particle-echo/DEMO.md)。《借月》是用同一套组件单独编排的竖屏短片，可在页首打开。粒子显影需要支持浮点渲染目标的 WebGL 2。
 
-先准备 Node.js 20 及以上版本、FFmpeg、ffprobe 和 uv。装好模板依赖后，同步 Python 环境并运行环境自检。
+### 制作自己的视频
+
+准备好 FFmpeg、ffprobe 和 uv，在仓库根目录同步 Python 环境并运行自检。
 
 ```bash
 uv sync --project template
 node scripts/a2v.mjs doctor
 ```
 
-核心检查通过后，在 AI Agent 中输入主题（可附带风格 ID，省略时自动选角），或使用 CLI `node scripts/a2v.mjs --help` 驱动制作流程。
+将 [SKILL.md](SKILL.md) 加载到支持技能的 AI Agent 后，可以给它一句话，也可以附上网页、PDF、Markdown、GitHub 仓库或本地代码目录。例如，指定黑板风格解释一个原理，或让 Agent 为怪谈挑选画风。
 
 ```text
 /anything2video 为什么天空是蓝色的 [chalkboard]
+/anything2video 古井里的回声总比我先开口，做成一支没有旁白的竖屏怪谈
 ```
 
-只提供主题和风格时，工具会按默认设置直接完成成片。未配置 `MINIMAX_API_KEY` 时，配音默认使用联网免费的 Edge TTS。配置了 `MINIMAX_API_KEY` 时，配音会自动切换到 MiniMax。
+只想看推荐结果时，在命令行运行下面的命令。`cast` 会给出推荐理由，这个例子会选中 `particle-echo`。制作新片时，Agent 会按题材另写脚本和 `Film.tsx`。
 
-若需要命令行分步制作、输出 9:16 竖屏或长片、导入 PDF 与 GitHub 仓库或接入可选扩展，可运行 `node scripts/a2v.mjs doctor` 与 `node scripts/a2v.mjs <cmd> --help` 查看完整选项。
+```bash
+node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口" --aspect 9:16
+```
+
+<details>
+<summary>画幅、配音、配乐和素材选项</summary>
+
+- **画幅与时长**　横屏为 1920 × 1080，竖屏为 1080 × 1920（`--aspect 9:16`）。标准口播通常为 45 到 60 秒，长片可选 `--duration long`。4.5 到 20 秒的纯视觉短片使用 `--duration short --narration-mode visual-only`。
+- **旁白与字幕**　支持多语言。口播可用联网的 Edge TTS、MiniMax、OpenAI、ElevenLabs 或 `--voice-file` 自带干声。自动选择配音时，配置了 `MINIMAX_API_KEY` 就优先使用 MiniMax，否则使用 Edge TTS。也可以用 `--tts none` 关闭配音，纯视觉片仍可保留音乐和拟音。
+- **配乐与拟音**　可按情绪从随库曲目中选曲，用 `--music <segments.json>` 指定分段，或通过 `beat-segments` 和 `script.beats[*].score` 让配乐跟随段落。支持 `synth:<era>`、`bgm:<mood>` 和外部音轨。口播时可压低背景音乐。
+- **自带素材**　截图、录屏等可用 `--allow-real-assets --assets-dir <dir>` 导入。[棱镜展映](styles/prism-sizzle/STYLE.md)支持视频片段和鼓点同步。水墨国风与史画视差可使用分层立绘，生成配图需显式开启 `--allow-ai-images`。
+
+</details>
+
+<details>
+<summary>编写镜头与检查成片</summary>
+
+- **镜头**　新片复用[风格组件](template/src/styles/)，按当前帧号计算动作。可直接参考[鲸的运动轨迹](template/src/demos/particle-echo/paths.ts)、[水母的伞盖和触须](template/src/styles/particle-echo/medusa.ts)以及[示范片镜头代码](template/src/demos/particle-echo/Film.tsx)。
+- **叙事**　[共用组件](template/src/core/narrative/)提供时地标记、剧情简报、分幕调色、遮挡转场和动作停顿。各风格的字幕、旁白及音乐默认值见 [StyleContract](template/src/core/styleContracts.ts)。
+- **验收**　`node scripts/a2v.mjs check --film <runDir>` 对导出的文件做 9 项检查，覆盖音画同步、响度、字幕可读性、画面停滞和抽帧一致性等。报告会区分错误和提示，`--strict` 会将提示也作为失败处理。最后仍需观看成片，确认角色动作和镜头节奏。
+
+更多入口见 [Agent 指令](AGENTS.md)、[风格目录](styles/catalog.json)、[检查逻辑](scripts/lib/check.mjs) 和 `node scripts/a2v.mjs schema`。也可在本地用浏览器打开 [samples/index.html](samples/index.html)，按视觉世界筛选海报。
+
+</details>
 
 <!-- style-catalog:start -->
 ## 8 个视觉世界 · 23 种风格
@@ -128,21 +148,24 @@ node scripts/a2v.mjs doctor
 
 <!-- style-catalog:end -->
 
-旧版或合并后的风格 ID `print`、`woodcut-print`、`archive-dossier`、`retro-crt`、`flat`、`sketch`、`dark-tech` 仍可作为调用别名使用；`sand`（沙画）已在 v9 下架。
+旧风格 ID `print`、`woodcut-print`、`archive-dossier`、`retro-crt`、`flat`、`sketch`、`dark-tech` 仍可作为别名使用。v9 已下架 `sand`（沙画）。
 
 ## 正式渲染前审分镜
 
-在 `voice` 完成且影片代码就绪后运行 `node scripts/a2v.mjs storyboard --film <runDir>`，查看 `storyboard_grid.jpg` 和 `storyboard/` 下的原图。确认后加 `--approve`。开启 `init --storyboard` 的项目在脚本、时间轴或影片源码目录变化后要重新审片。
+`voice` 完成且影片代码就绪后，运行 `node scripts/a2v.mjs storyboard --film <runDir>`，查看 `storyboard_grid.jpg` 和 `storyboard/` 下的原图。确认后在同一命令末尾加 `--approve`。用 `init --storyboard` 创建的影片在脚本、时间轴或影片源码变化后需要重新审片。
 
-默认在每个段落和段内登记的每个镜头取中间帧。纯视觉片按 `durationSec` 校验时间轴。`init --duration short` 用于 4.5 到 20 秒的 `visual-only` 短片，至少三段，每段至少 1.5 秒。默认 `standard` 仍为 20 到 120 秒，`long` 为 60 到 360 秒。编写 `buildManifest` 时，用 `manifest.shotStarts(...plan.shots.map(shot => shot.fromFrame))` 登记机位表，也可以直接传入切换后的首帧，如 `manifest.shotStarts(45, 96)`。在此阶段调用 `getMatchCutBoundaries` 会自动登记快切。未登记段内切点的段落只取一张，不会从音效猜测切换位置。
+每段默认取中间帧。如果一段有多个镜头，在 `buildManifest` 中用 `manifest.shotStarts(...plan.shots.map(shot => shot.fromFrame))` 登记每次切镜的首帧，也可直接写 `manifest.shotStarts(45, 96)`。工具会为每个已登记的镜头取中间帧。`getMatchCutBoundaries` 会自动登记快切，音效不会触发分镜取样。
 
-`storyboard.json` 中默认预览的 `shot.from` 和 `shot.to` 从 1 开始，含首尾两帧，`frame` 为从 0 开始的 Remotion 帧号。手动传 `--times 2,4.5,8` 时只按指定秒数取帧。
+- `storyboard.json` 中的 `shot.from` 和 `shot.to` 从 1 开始，含首尾两帧。`frame` 是从 0 开始的 Remotion 帧号。`--times 2,4.5,8` 可按指定秒数取帧。
+- 纯视觉片使用 `durationSec` 指定段长。`short` 为 4.5 到 20 秒，至少三段，每段至少 1.5 秒。`standard` 为 20 到 120 秒，`long` 为 60 到 360 秒。
+
+**只重渲改动的段落。** 例如，已完整渲染过的鲸片如果只改了第三段，运行 `node scripts/a2v.mjs render --film <runDir> --beats B03` 即可。若改动影响多段，列出全部相关 ID，如 `--beats B01,B02`。其他 ID 和帧数未变的段落可复用原视频流。旧片切点缺少独立关键帧时，首次复用需要重编码，具体段落记录在 `render.meta.json` 的 `incremental.reencodedBeats` 中。
 
 ## 输出文件与机器规范
 
-默认输出目录为 `runs/<slug>/<style>/`，内含 `<slug>-<style>.mp4`、同名 `.srt` 字幕、`treatment.md`、`script.md`、`poster.jpg`、`contact.jpg`、`richness_strip.jpg` 和 `report.json`。
+默认输出目录为 `runs/<slug>/<style>/`。其中包括 MP4、同名 `.srt` 字幕、`poster.jpg`、`contact.jpg`、`richness_strip.jpg` 和 `report.json`，也可在此保存创作提纲 `treatment.md` 和脚本。
 
-可通过 `node scripts/a2v.mjs schema`、`node scripts/a2v.mjs lint --film <runDir>` 与 `node scripts/a2v.mjs --help` 直接获取最新机器可读规范与预检。
+在渲染前运行 `node scripts/a2v.mjs lint --film <runDir>` 预检。完整参数可用 `node scripts/a2v.mjs --help`、`node scripts/a2v.mjs <cmd> --help` 和 `node scripts/a2v.mjs schema` 查询。
 
 ## 许可
 
