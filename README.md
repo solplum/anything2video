@@ -5,11 +5,12 @@
 [本地试看](#开始体验) · [23 种风格](#8-个视觉世界--23-种风格) · [审分镜](#正式渲染前审分镜) · [Agent 用法](SKILL.md)
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4" title="下载横屏有声 MP4 · 14 秒"><img src="samples/previews/particle-echo.webp" width="74%" alt="《深渊眨了一下眼》横屏动画。鲸鸣照亮海底石笋，黑暗中睁开一只巨眼。"></a>
-  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4" title="下载竖屏有声 MP4 · 20 秒"><img src="samples/previews/borrowed-moon.webp" width="23.4%" alt="《借月》竖屏动画。水母收拢伞盖，把一轮月亮吸进身体。"></a>
+  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4" title="下载 720p 有声预览 · 横屏 14 秒"><img src="samples/previews/particle-echo.webp" width="74%" alt="《深渊眨了一下眼》横屏动画。鲸鸣照亮海底石笋，黑暗中睁开一只巨眼。"></a>
+  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4" title="下载 720p 有声预览 · 竖屏 20 秒"><img src="samples/previews/borrowed-moon.webp" width="23.4%" alt="《借月》竖屏动画。水母收拢伞盖，把一轮月亮吸进身体。"></a>
 </p>
 <p align="center">
-  下载有声版 · <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4" title="横屏 MP4 · 14 秒">《深渊眨了一下眼》</a>·<a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4" title="竖屏 MP4 · 20 秒">《借月》</a>
+  <a href="https://github.com/solplum/anything2video/releases/tag/films-particle-echo" title="查看四份原片和 SHA-256 校验清单">1080p 原片</a> · <a href="https://github.com/solplum/anything2video/releases/download/films-particle-echo/particle-echo.mp4" title="下载引擎版横屏原片 · 14 秒 · 1920 × 1080">深渊眨了一下眼</a> · <a href="https://github.com/solplum/anything2video/releases/download/films-particle-echo/borrowed-moon.mp4" title="下载引擎版竖屏原片 · 20 秒 · 1080 × 1920">借月</a><br>
+  深渊眨了一下眼 C++ 版 · <a href="https://github.com/solplum/anything2video/releases/download/films-particle-echo/abyss-4k.mp4" title="下载独立渲染版 · 3840 × 2160">4K</a> · <a href="https://github.com/solplum/anything2video/releases/download/films-particle-echo/abyss.mp4" title="下载独立渲染版 · 1920 × 1080">1080p</a>
 </p>
 
 《深渊眨了一下眼》（14 秒）里，鲸鸣停下，海底的石笋开始合拢。《借月》（20 秒）里，水母收起伞盖，月亮沿着金丝流进它的身体。两部短片都用[粒子显影](styles/particle-echo/STYLE.md)逐帧绘制，鲸尾、触须和光线的运动由代码控制。
