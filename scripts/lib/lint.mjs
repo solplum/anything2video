@@ -230,7 +230,9 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
         if (motion) {
           const renderedMp4 = path.join(runDir, `${film.slug}-${film.style}.mp4`);
           if (fs.existsSync(renderedMp4)) {
-            const mRes = measureMotion(renderedMp4, manifest.holds ?? [], film.aspect ?? '16:9');
+            const mRes = measureMotion(renderedMp4, manifest.holds ?? [], film.aspect ?? '16:9', {
+              subtitleMode: contract.subtitleMode,
+            });
             if (!mRes.passed) {
               for (const v of mRes.violations) addHeuristic(`motion: ${v}`);
             }
@@ -264,7 +266,9 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
                 chromiumOptions: bundled.chromiumOptions,
                 logLevel: 'error',
               });
-              const mRes = measureMotion(tmpMp4, manifest.holds ?? [], film.aspect ?? '16:9');
+              const mRes = measureMotion(tmpMp4, manifest.holds ?? [], film.aspect ?? '16:9', {
+                subtitleMode: contract.subtitleMode,
+              });
               if (!mRes.passed) {
                 for (const v of mRes.violations) addHeuristic(`motion: ${v}`);
               }

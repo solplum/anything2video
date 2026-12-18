@@ -262,7 +262,7 @@ export function measureMotion(mp4Path, holds = [], aspect = '16:9', opts = {}) {
   const portrait = spec.height > spec.width;
   const w = portrait ? 108 : 192;
   const h = portrait ? 192 : 108;
-  const pyBin = path.join(TEMPLATE_DIR, '.venv/bin/python');
+  const pyBin = VENV_PYTHON;
   const script = `
 import json, subprocess, sys
 import numpy as np

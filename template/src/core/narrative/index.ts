@@ -115,3 +115,28 @@ export {
   type MatchCutIrisProps,
   type DiegeticCalligraphyOverlayProps,
 } from './cinemaTension';
+export {
+  powerIn,
+  powerOut,
+  rushCurve,
+  snapOutCurve,
+  impactKick,
+  energyPulse,
+  evalImpactImpulse,
+  composeImpact,
+  evalActionShot,
+  type ImpactImpulseSpec,
+  type ImpactImpulseState,
+  type ActionShotSpec,
+  type EvaluatedActionShot,
+} from './dynamics';
+export {
+  evalFlyby,
+  evalSweepWipe,
+  type FlybyDirection,
+  type FlybyPhase,
+  type FlybySpec,
+  type FlybyState,
+  type SweepWipeSpec,
+  type SweepWipeState,
+} from './occlusion';
