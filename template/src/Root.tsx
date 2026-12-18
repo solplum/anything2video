@@ -5,6 +5,7 @@ import {Root as PaperCollageDemoRoot} from './demos/paper-collage/Film';
 import {Root as PopUpBookDemoRoot} from './demos/popup-book/Film';
 import {Root as GuofengDemoRoot} from './demos/guofeng/Film';
 import {Root as ShadowPuppetDemoRoot} from './demos/shadow-puppet/Film';
+import {Root as MineralScrollDemoRoot} from './demos/mineral-scroll/Film';
 import {Root as JojoDemoRoot} from './demos/jojo/Film';
 import {Root as PixelRpgDemoRoot} from './demos/pixel-rpg/Film';
 import {Root as CelCartoonDemoRoot} from './demos/cel-cartoon/Film';
@@ -23,6 +24,7 @@ import {Root as SilhouetteCinemaDemoRoot} from './demos/silhouette-cinema/Film';
 import {Root as SciFiChronicleDemoRoot} from './demos/sci-fi-chronicle/Film';
 import {Root as StorybookLifeDemoRoot} from './demos/storybook-life/Film';
 import {Root as ParticleEchoDemoRoot} from './demos/particle-echo/Film';
+import {Root as EpicDonghuaDemoRoot} from './demos/epic-donghua/Film';
 
 const demos: Record<string, React.FC<{compositionId?: string}>> = {
   chalkboard: ChalkboardDemoRoot,
@@ -30,6 +32,7 @@ const demos: Record<string, React.FC<{compositionId?: string}>> = {
   'popup-book': PopUpBookDemoRoot,
   guofeng: GuofengDemoRoot,
   'shadow-puppet': ShadowPuppetDemoRoot,
+  'mineral-scroll': MineralScrollDemoRoot,
   jojo: JojoDemoRoot,
   'pixel-rpg': PixelRpgDemoRoot,
   'cel-cartoon': CelCartoonDemoRoot,
@@ -48,6 +51,7 @@ const demos: Record<string, React.FC<{compositionId?: string}>> = {
   'sci-fi-chronicle': SciFiChronicleDemoRoot,
   'storybook-life': StorybookLifeDemoRoot,
   'particle-echo': ParticleEchoDemoRoot,
+  'epic-donghua': EpicDonghuaDemoRoot,
 };
 
 export const Root: React.FC = () => (

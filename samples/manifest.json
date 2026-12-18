@@ -1,6 +1,6 @@
 {
   "version": 9,
-  "count": 23,
+  "count": 25,
   "worlds": [
     {
       "id": "handcraft",
@@ -10,7 +10,7 @@
     {
       "id": "eastern",
       "name": "东方美学与戏影",
-      "description": "宣纸笔墨长卷与暖黄油纸背光皮影戏台光影"
+      "description": "宣纸笔墨长卷、暖黄油纸背光皮影戏台光影与高张力青绿矿物重彩绘卷"
     },
     {
       "id": "toon-game",
@@ -40,7 +40,7 @@
     {
       "id": "story-drama",
       "name": "故事剧场与漫剧叙事",
-      "description": "高反差光影剪影剧场、硬科幻文明推演编年史、暖冷对比现实绘本与深海粒子怪谈"
+      "description": "高反差光影剪影剧场、硬科幻文明推演编年史、暖冷对比现实绘本、深海粒子怪谈与国漫史诗人物短片"
     }
   ],
   "styles": [
@@ -150,6 +150,27 @@
       "summary": "暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音",
       "engineDir": "template/src/styles/shadow-puppet",
       "poster": "posters/shadow-puppet.jpg",
+      "posterExists": true,
+      "implemented": true
+    },
+    {
+      "id": "mineral-scroll",
+      "name": "青绿重彩绘卷",
+      "family": "eastern",
+      "aliases": [
+        "青绿重彩",
+        "矿彩绘卷",
+        "矿物重彩",
+        "青绿绘卷",
+        "重彩动画",
+        "动势绘卷",
+        "mineral-scroll"
+      ],
+      "requires3D": false,
+      "supportsBlender": false,
+      "summary": "石青石绿与朱砂构成的东方矿物重彩绘卷，立体层叠山海、急加速俯冲与冲击震颤、前景掠过转场及跨时代匹配剪辑",
+      "engineDir": "template/src/styles/mineral-scroll",
+      "poster": "posters/mineral-scroll.jpg",
       "posterExists": true,
       "implemented": true
     },
@@ -567,6 +588,27 @@
       "summary": "银白微粒沿生物曲面游移，金色回声照出黑暗中的地貌，镜头拉远揭开巨物真身",
       "engineDir": "template/src/styles/particle-echo",
       "poster": "posters/particle-echo.jpg",
+      "posterExists": true,
+      "implemented": true
+    },
+    {
+      "id": "epic-donghua",
+      "name": "国漫史诗",
+      "family": "story-drama",
+      "aliases": [
+        "国漫史诗",
+        "国漫燃剪",
+        "国漫人物PV",
+        "东方史诗",
+        "燃系国漫",
+        "epic-donghua",
+        "donghua-pv"
+      ],
+      "requires3D": false,
+      "supportsBlender": false,
+      "summary": "从风雨中的见证者切入，借眨眼转场和瞳中倒影引出人物，再用冷暖交替的群像与动态题图收尾",
+      "engineDir": "template/src/styles/epic-donghua",
+      "poster": "posters/epic-donghua.jpg",
       "posterExists": true,
       "implemented": true
     }

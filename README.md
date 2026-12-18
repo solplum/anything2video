@@ -82,7 +82,7 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口" --aspec
 </details>
 
 <!-- style-catalog:start -->
-## 8 个视觉世界 · 23 种风格
+## 8 个视觉世界 · 25 种风格
 
 ### 手造物理介质（3 个）
 
@@ -92,12 +92,13 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口" --aspec
 | <img src="samples/posters/paper-collage.jpg" width="260" alt="纸艺拼贴 预览"> | **纸艺拼贴** | 多层视差撕边纸面、立体折页弹出与定格层叠，12fps 手工步进叠合 30fps 平滑镜头（内置版画套印皮肤） | `paper-collage` | [index.ts](template/src/styles/paper-collage/index.ts) |
 | <img src="samples/posters/popup-book.jpg" width="260" alt="手工立体书 预览"> | **手工立体书** | Remotion + Three.js 实拍级折叠立体书舞台，哑光纤维卡纸、物理折痕弹起、十字插接树、折纸亭台与暖色柔影移轴微距 | `popup-book` | [index.ts](template/src/styles/popup-book/index.ts) |
 
-### 东方美学与戏影（2 个）
+### 东方美学与戏影（3 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
 | <img src="samples/posters/guofeng.jpg" width="260" alt="水墨国风 预览"> | **水墨国风** | 宣纸留白长卷横移，毛笔按笔顺含湿边晕染、水墨云团与朱砂印章定论 | `guofeng` | [index.ts](template/src/styles/guofeng/index.ts) |
 | <img src="samples/posters/shadow-puppet.jpg" width="260" alt="皮影戏台 预览"> | **皮影戏台** | 暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音 | `shadow-puppet` | [index.ts](template/src/styles/shadow-puppet/index.ts) |
+| <img src="samples/posters/mineral-scroll.jpg" width="260" alt="青绿重彩绘卷 预览"> | **青绿重彩绘卷** | 石青石绿与朱砂构成的东方矿物重彩绘卷，立体层叠山海、急加速俯冲与冲击震颤、前景掠过转场及跨时代匹配剪辑 | `mineral-scroll` | [index.ts](template/src/styles/mineral-scroll/index.ts) |
 
 ### 漫画、动画与游戏世界（3 个）
 
@@ -138,7 +139,7 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口" --aspec
 | <img src="samples/posters/archival-parallax.jpg" width="260" alt="史画视差 预览"> | **史画视差** | 2.5D 多平面视差舞台、前景人物中景史料远景烟云推进、Ken Burns 慢推拉与红线证据墙场景 | `archival-parallax` | [index.ts](template/src/styles/archival-parallax/index.ts) |
 | <img src="samples/posters/epoch-gallery.jpg" width="260" alt="策展展廊 预览"> | **策展展廊** | 博物馆连续展墙与跨时代门户长卷，主角过框实时变换媒介画风，位置触发环境互动与分时代配器变奏，终章总览墙拉远反转 | `epoch-gallery` | [index.ts](template/src/styles/epoch-gallery/index.ts) |
 
-### 故事剧场与漫剧叙事（4 个）
+### 故事剧场与漫剧叙事（5 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
@@ -146,6 +147,7 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口" --aspec
 | <img src="samples/posters/sci-fi-chronicle.jpg" width="260" alt="星海文明推演 预览"> | **星海文明推演** | 深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD | `sci-fi-chronicle` | [index.ts](template/src/styles/sci-fi-chronicle/index.ts) |
 | <img src="samples/posters/storybook-life.jpg" width="260" alt="现实绘本故事 预览"> | **现实绘本故事** | 冷夜柔焦背景对比暖钨丝台灯光池，无线条二阶赛璐璐人物、倾斜证书手机实物拼贴与金色高亮字幕 | `storybook-life` | [index.ts](template/src/styles/storybook-life/index.ts) |
 | <img src="samples/posters/particle-echo.jpg" width="260" alt="粒子显影 预览"> | **粒子显影** | 银白微粒沿生物曲面游移，金色回声照出黑暗中的地貌，镜头拉远揭开巨物真身 | `particle-echo` | [index.ts](template/src/styles/particle-echo/index.ts) |
+| <img src="samples/posters/epic-donghua.jpg" width="260" alt="国漫史诗 预览"> | **国漫史诗** | 从风雨中的见证者切入，借眨眼转场和瞳中倒影引出人物，再用冷暖交替的群像与动态题图收尾 | `epic-donghua` | [index.ts](template/src/styles/epic-donghua/index.ts) |
 
 <!-- style-catalog:end -->
 

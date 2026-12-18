@@ -26,17 +26,17 @@ test('parseInitArgs fails fast on missing topic, unknown style, or unknown flags
   assert.throws(() => preflightMusicArg('/non/existent/bgm.mp3'), /Music file not found/);
 });
 
-test('resolveStyleId maps all 23 canonical IDs, names, merged aliases and rejects retired sand', () => {
+test('resolveStyleId maps all 25 canonical IDs, names, merged aliases and rejects retired sand', () => {
   const names = {
     chalkboard: '板书讲解', 'paper-collage': '纸艺拼贴', 'popup-book': '手工立体书',
-    guofeng: '水墨', 'shadow-puppet': '皮影戏',
+    guofeng: '水墨', 'shadow-puppet': '皮影戏', 'mineral-scroll': '青绿重彩绘卷',
     jojo: '硬派漫画', 'pixel-rpg': '像素风', 'cel-cartoon': '扁平图形',
     'kinetic-type': '大字排版', 'sketch-plotter': '线稿图解',
     anatomy: '精密结构拆解', 'math-field': '暗色科技', diorama: '微缩沙盘',
     'glass-product': '产品实演', 'noir-cinema': '黑白电影', 'prism-sizzle': '棱镜展映',
     'war-chronicle': '史图兵推', 'archival-parallax': '史画视差', 'epoch-gallery': '策展展廊',
     'silhouette-cinema': '光影剪影剧场', 'sci-fi-chronicle': '星海文明推演', 'storybook-life': '现实绘本故事',
-    'particle-echo': '粒子显影',
+    'particle-echo': '粒子显影', 'epic-donghua': '国漫史诗',
   };
   for (const [id, name] of Object.entries(names)) {
     assert.equal(resolveStyleId(id), id);
@@ -48,6 +48,8 @@ test('resolveStyleId maps all 23 canonical IDs, names, merged aliases and reject
     'retro-crt': 'glass-product', '复古电子': 'glass-product',
     '回声显影': 'particle-echo', 'particle echo': 'particle-echo',
     flat: 'cel-cartoon', sketch: 'sketch-plotter', 'dark-tech': 'math-field',
+    '国漫燃剪': 'epic-donghua', '国漫人物PV': 'epic-donghua', '东方史诗': 'epic-donghua', '燃系国漫': 'epic-donghua',
+    '青绿重彩': 'mineral-scroll', '矿彩绘卷': 'mineral-scroll', '动势绘卷': 'mineral-scroll',
   })) {
     assert.equal(resolveStyleId(alias), id);
     assert.equal(parseInitArgs(['--topic', 'Alias test', '--style', alias]).style, id);

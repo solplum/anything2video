@@ -63,6 +63,18 @@ export const CAST_PROFILES = {
     motionSignature: 'fbm1 油灯暖光呼吸 + 透雕水袖与弯曲竹签滞后跟随 + SPRING.gentle 扫灯投影',
     rationale: '透光染皮与杆偶关节天然契合杠杆联动机制、民间戏曲剧目及传统光学投影叙事。',
   },
+  'mineral-scroll': {
+    archetype: '青绿重彩绘卷：石青石绿矿物绘景、朱砂焦点、高速俯冲冲击与跨时代匹配剪辑',
+    baseScore: 36,
+    strongSignals: ['青绿重彩', '矿物重彩', '矿彩绘卷', '青绿绘卷', '重彩动画', '石青石绿', '青绿山水动画', '动势绘卷', 'mineral-scroll'],
+    mediumSignals: ['精卫填海', '神话穿越', '山海奇观', '跨海大桥', '山海经动画', '文明奇观', '朱砂点睛', '时代蒙太奇'],
+    supportSignals: ['俯冲', '巨浪', '振翅', '穿越', '神话', '海洋', '工程', '史诗'],
+    antiSignals: ['淡墨', '留白写意', '宣纸水墨', '国漫人物PV', '瞳孔特写', '剪影剧场', '美术馆展廊', 'API', '微积分', '傅里叶'],
+    aspectBonus: {'16:9': 4, '9:16': 3},
+    moodAffinity: ['epic'],
+    motionSignature: '非对称急加速俯冲 + 1.05x 冲击脉冲震颤 + 前景高速掠过/浪墙擦除 + 2.5D 透视走廊与水面倒影',
+    rationale: '以石青石绿矿物绘景配高速动作与跨时代匹配剪辑，适合神话传说、山海奇观与超级工程史诗穿越。',
+  },
   jojo: {
     archetype: '硬派漫画分镜：斜切撕裂构图、粗黑速度线、砸屏拟声词与反色戏剧冻结',
     baseScore: 37,
@@ -278,6 +290,18 @@ export const CAST_PROFILES = {
     moodAffinity: ['epic'],
     motionSignature: '曲面粒子随骨架运动，声波在不同深度依次显影，地貌弯曲变成睫毛，瞳孔追踪主体',
     rationale: '适合把一个可信的自然现象逐步推向离奇的尺度反转，让观众先看见异动，再辨认出它的主人。',
+  },
+  'epic-donghua': {
+    archetype: '国漫史诗人物 PV：青黑风雨见证者视角、眨眼启幕、瞳中金光、群像回应、誓言定格与动态衣袂',
+    baseScore: 36,
+    strongSignals: ['国漫', '国漫史诗', '国漫燃剪', '国漫人物PV', '东方史诗', '燃系国漫', '眨眼启幕', '瞳中金光', '群像誓言', '引灯人', 'guoman', 'donghua', 'donghua-pv'],
+    mediumSignals: ['燃剪', '英雄登场', '誓言', '群像', '镜头反转', '东方幻想', '国创动画', '史诗人物'],
+    supportSignals: ['风雨', '见证者', '金光', '衣袂', '守护', '觉醒'],
+    antiSignals: ['剪影', '传记', 'api', 'react', '微积分', '傅里叶', '涡扇'],
+    aspectBonus: {'16:9': 4, '9:16': 4},
+    moodAffinity: ['epic'],
+    motionSignature: '青黑风雨慢推 + 眨眼启幕与瞳中金光匹配剪辑 + 群像接力横移 + 衣袂随风摆动 + 片尾金光亮相',
+    rationale: '适合国漫燃剪、东方史诗和国创人物 PV。先从见证者的处境切入，再用眼神特写和群像回应呈现人物的抉择。',
   },
 };
 

@@ -163,17 +163,17 @@ test('catalog gallery publishes eight filterable worlds, Studio instructions and
   assert.deepEqual(buttons.map((el) => el.attribs['data-world-filter']), worldFilters);
   assert.deepEqual(buttons.filter((el) => el.attribs['aria-pressed'] === 'true'), [buttons[0]]);
   const expectedCounts = {
-    handcraft: 3, eastern: 2, 'toon-game': 3, 'typo-retro': 2,
-    'engineering-3d': 3, 'real-cinema': 3, 'history-geo': 3, 'story-drama': 4,
+    handcraft: 3, eastern: 3, 'toon-game': 3, 'typo-retro': 2,
+    'engineering-3d': 3, 'real-cinema': 3, 'history-geo': 3, 'story-drama': 5,
   };
   for (const world of worldFilters.slice(1)) {
     assert.equal($(`.card[data-world="${world}"]`).length, expectedCounts[world], world);
   }
   assert.match($('.studio').text(), /零密钥.*Studio/);
   assert.equal($('.studio code').text(), 'npm --prefix template run studio');
-  assert.equal($('.card').length, 23);
-  assert.equal($('.card img').length, 23);
-  assert.equal($('.card a').length, 23);
+  assert.equal($('.card').length, 25);
+  assert.equal($('.card img').length, 25);
+  assert.equal($('.card a').length, 25);
   assert.match($('.card').has('code:contains("paper-collage")').find('.aliases').text(), /\bprint\b/);
   const diorama = $('.card').has('a[href="../template/src/styles/diorama/index.ts"]');
   assert.match(diorama.find('.badges').text(), /3D.*Blender/);
@@ -198,7 +198,7 @@ test('catalog gallery publishes eight filterable worlds, Studio instructions and
     const {worldFilter} = selected.dataset;
     click({target: {closest: () => selected}});
     const visible = cards.filter((card) => !card.hidden);
-    const expectedCount = worldFilter === 'all' ? 23 : $(`.card[data-world="${worldFilter}"]`).length;
+    const expectedCount = worldFilter === 'all' ? 25 : $(`.card[data-world="${worldFilter}"]`).length;
     assert.equal(visible.length, expectedCount, worldFilter);
     assert.ok(visible.every((card) => worldFilter === 'all' || card.dataset.world === worldFilter));
     assert.deepEqual(filterButtons.filter((button) => button['aria-pressed'] === 'true'), [selected]);
