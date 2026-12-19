@@ -5,20 +5,22 @@ import {
   EchoSubtitles,
   curve,
   ease,
+  onSurface,
+  echoPulse,
+  marineSnow,
+  risingSilt,
+  type ParticleShot,
+} from '../../styles/particle-echo';
+import {
   humpback,
   mineralRidge,
-  onSurface,
   abyssEye,
   wetRim,
   type Gaze,
   whaleMouth,
-  echoPulse,
   shoal,
-  marineSnow,
-  risingSilt,
-  type ParticleShot,
   type WhalePose,
-} from '../../styles/particle-echo';
+} from './subjects';
 import {paths} from './paths';
 
 import script from './script.json';

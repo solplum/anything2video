@@ -111,3 +111,12 @@ test('rays and terrain elevations invert each other even with a rolled lens', ()
   assert.ok(Math.abs(960 + (x * Math.cos(angle) - y * Math.sin(angle)) * f - 1470) < 1e-6);
   assert.ok(Math.abs(540 + (x * Math.sin(angle) + y * Math.cos(angle)) * f - 317) < 1e-6);
 });
+
+test('style barrel exposes only reusable engine primitives and medusa preset without demo-specific subjects', () => {
+  for (const name of ['ParticleStage', 'particleCloud', 'curve', 'ease', 'onSurface', 'echoPulse', 'marineSnow', 'medusa']) {
+    assert.equal(typeof style[name], 'function', `Missing reusable export ${name}`);
+  }
+  for (const leaked of ['humpback', 'whaleMouth', 'abyssEye', 'wetRim', 'mineralRidge', 'shoal']) {
+    assert.equal(leaked in style, false, `Demo-specific subject ${leaked} must not leak from styles/particle-echo`);
+  }
+});

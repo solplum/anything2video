@@ -1,5 +1,5 @@
 import React, {useLayoutEffect, useRef} from 'react';
-import {Subtitles, useFilm} from '../../core';
+import {Subtitles, useFilm} from '../../../core';
 import {fullScreen, grainFragment, light, seeds} from './light';
 
 type Values = number | readonly number[];

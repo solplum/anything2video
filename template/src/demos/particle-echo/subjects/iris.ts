@@ -1,7 +1,14 @@
+import {
+  fullScreen,
+  mineral,
+  particleCloud,
+  surface,
+  surfaceData,
+  type ParticleLayer,
+  type Point,
+  type ReliefPose,
+} from '../../../styles/particle-echo';
 import {cornea} from './cornea';
-import {fullScreen, mineral} from './light';
-import {particleCloud, type ParticleLayer} from './stage';
-import {surface, surfaceData, type Point, type ReliefPose} from './surface';
 
 export interface Gaze {
   time: number;

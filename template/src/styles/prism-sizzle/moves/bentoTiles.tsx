@@ -1,0 +1,301 @@
+import React from 'react';
+import {
+  FONT_MONO,
+  FONT_NUM,
+  clamp01,
+  seg,
+  wavefrontCascade,
+  type LayoutRect,
+} from '../../../core';
+import {PrismMediaPlate, resolvePrismMedia, type PrismMediaSlot} from '../media';
+import {PRISM_COLORS} from '../palette';
+
+export interface BentoKpiTileProps {
+  rect: LayoutRect;
+  isPortrait: boolean;
+  kpiLabel: string;
+  kpiValue: number;
+  kpiRoll: number;
+  kpiUnit: string;
+  kpiCaption: string;
+  media?: PrismMediaSlot;
+  beatPulse: number;
+  local: number;
+  span: number;
+  startFrame: number;
+  endFrame: number;
+}
+
+export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
+  rect: kpiR,
+  isPortrait,
+  kpiLabel,
+  kpiValue,
+  kpiRoll,
+  kpiUnit,
+  kpiCaption,
+  media: tile1Media,
+  beatPulse,
+  local,
+  span,
+  startFrame,
+  endFrame,
+}) => (
+  <>
+      {/* Tile 1: International Signal Orange KPI */}
+      {kpiR.w > 24 && kpiR.h > 24 && (
+        <div
+          style={{
+            position: 'absolute',
+            left: kpiR.x,
+            top: kpiR.y,
+            width: kpiR.w,
+            height: kpiR.h,
+            borderRadius: kpiR.r,
+            backgroundColor: PRISM_COLORS.orange,
+            padding: isPortrait ? '20px 22px' : '24px 30px',
+            boxSizing: 'border-box',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            overflow: 'hidden',
+          }}
+        >
+          {tile1Media && (
+            <div style={{position: 'absolute', inset: 0, opacity: 0.28}}>
+              <PrismMediaPlate
+                slot={{...tile1Media, scrim: tile1Media.scrim ?? 0.55}}
+                width={Math.round(kpiR.w)}
+                height={Math.round(kpiR.h)}
+                radius={kpiR.r ?? 22}
+                beatPulse={beatPulse}
+                startFrame={startFrame}
+                endFrame={endFrame}
+              />
+            </div>
+          )}
+          <div style={{position: 'relative', fontFamily: FONT_MONO, fontSize: 14, fontWeight: 700, color: 'rgba(255,255,255,0.94)'}}>
+            {kpiLabel}
+          </div>
+          <div
+            style={{
+              position: 'relative',
+              fontFamily: FONT_NUM,
+              fontSize: isPortrait ? 58 : 74,
+              fontWeight: 900,
+              color: PRISM_COLORS.white,
+              lineHeight: 0.95,
+            }}
+          >
+            {Number.isInteger(kpiValue) ? Math.round(kpiRoll) : kpiRoll.toFixed(1)}
+            {kpiUnit}
+          </div>
+          <div style={{position: 'relative', fontSize: isPortrait ? 16 : 18, fontWeight: 700, color: PRISM_COLORS.white}}>
+            {kpiCaption}
+          </div>
+        </div>
+      )}
+  </>
+);
+
+export interface BentoTelemetryTileProps {
+  rect: LayoutRect;
+  isPortrait: boolean;
+  telemetryLabel: string;
+  telemetryValue: string;
+  toggleOn: number;
+  media?: PrismMediaSlot;
+  beatPulse: number;
+  wf: number;
+  local: number;
+  span: number;
+  startFrame: number;
+  endFrame: number;
+}
+
+export const BentoTelemetryTile: React.FC<BentoTelemetryTileProps> = ({
+  rect: teleR,
+  isPortrait,
+  telemetryLabel,
+  telemetryValue,
+  toggleOn,
+  media: tile2Media,
+  beatPulse,
+  wf,
+  local,
+  span,
+  startFrame,
+  endFrame,
+}) => (
+  <>
+      {/* Tile 2: Ceramic Telemetry or Framed Real Asset */}
+      {teleR.w > 24 && teleR.h > 24 && (
+        <div
+          style={{
+            position: 'absolute',
+            left: teleR.x,
+            top: teleR.y,
+            width: teleR.w,
+            height: teleR.h,
+            borderRadius: teleR.r,
+            backgroundColor: PRISM_COLORS.white,
+            border: `1.5px solid ${PRISM_COLORS.hairlineLight}`,
+            padding: isPortrait ? '18px 20px' : '22px 26px',
+            boxSizing: 'border-box',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: 10,
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+            <span style={{fontFamily: FONT_MONO, fontSize: 14, color: PRISM_COLORS.mutedLight, fontWeight: 700}}>
+              {telemetryLabel}
+            </span>
+            <div
+              style={{
+                width: 62,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: toggleOn > 0.5 ? PRISM_COLORS.cobalt : '#cfd6e2',
+                padding: 4,
+                boxSizing: 'border-box',
+              }}
+            >
+              <div
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  backgroundColor: PRISM_COLORS.white,
+                  transform: `translateX(${(clamp01(toggleOn) * 30).toFixed(1)}px)`,
+                }}
+              />
+            </div>
+          </div>
+
+          {tile2Media ? (
+            <div style={{display: 'flex', justifyContent: 'center'}}>
+              <PrismMediaPlate
+                slot={{...tile2Media, frame: tile2Media.frame ?? 'device'}}
+                width={Math.max(40, Math.round(teleR.w - (isPortrait ? 40 : 52)))}
+                height={Math.max(36, Math.round(teleR.h - (isPortrait ? 116 : 132)))}
+                radius={14}
+                beatPulse={beatPulse}
+                zoomProgress={seg(local, 0, span)}
+                accentColor={PRISM_COLORS.cobalt}
+                startFrame={startFrame}
+                endFrame={endFrame}
+              />
+            </div>
+          ) : (
+            <svg width="100%" height={isPortrait ? 64 : 84} viewBox="0 0 420 84" preserveAspectRatio="none">
+              <path
+                d={(() => {
+                  const pts: string[] = [];
+                  for (let x = 0; x <= 420; x += 14) {
+                    const env = Math.exp(-Math.pow((x - 240) / 110, 2));
+                    const y = 62 - (10 + 38 * env) * (0.55 + 0.45 * Math.sin(x * 0.055 - wf * 0.25));
+                    pts.push(`${x === 0 ? 'M' : 'L'}${x} ${y.toFixed(1)}`);
+                  }
+                  return pts.join(' ');
+                })()}
+                fill="none"
+                stroke={PRISM_COLORS.cobalt}
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+            </svg>
+          )}
+
+          <div style={{fontFamily: FONT_NUM, fontSize: isPortrait ? 28 : 34, fontWeight: 800, color: PRISM_COLORS.ink}}>
+            {telemetryValue}
+          </div>
+        </div>
+      )}
+  </>
+);
+
+export interface BentoChipRibbonProps {
+  rect: LayoutRect;
+  isPortrait: boolean;
+  local: number;
+  chips: ReadonlyArray<{code: string; title: string; sub: string}>;
+}
+
+export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
+  rect: ribR,
+  isPortrait,
+  local,
+  chips,
+}) => (
+  <>
+      {/* Tile 3: Spec Ribbon (4-col in 16:9, 2x2 grid in 9:16) */}
+      {ribR.w > 24 && ribR.h > 24 && (
+        <div
+          style={{
+            position: 'absolute',
+            left: ribR.x,
+            top: ribR.y,
+            width: ribR.w,
+            height: ribR.h,
+            borderRadius: ribR.r,
+            backgroundColor: PRISM_COLORS.white,
+            border: `1.5px solid ${PRISM_COLORS.hairlineLight}`,
+            padding: isPortrait ? 14 : '16px 22px',
+            boxSizing: 'border-box',
+            display: 'grid',
+            gridTemplateColumns: isPortrait ? '1fr 1fr' : 'repeat(4, 1fr)',
+            gap: isPortrait ? 12 : 16,
+            overflow: 'hidden',
+          }}
+        >
+          {chips.map((chip, idx) => {
+            const wfItem = wavefrontCascade(local, idx, {startFrame: 16, speedCellsPerFrame: 0.26, settleFrames: 12});
+            return (
+              <div
+                key={chip.code}
+                style={{
+                  borderRadius: 14,
+                  backgroundColor: PRISM_COLORS.ceramic,
+                  border: `1px solid ${PRISM_COLORS.hairlineLight}`,
+                  padding: isPortrait ? '12px 14px' : '12px 18px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center',
+                  opacity: wfItem.progress,
+                  transform: `translateY(${((1 - wfItem.progress) * 18).toFixed(1)}px)`,
+                }}
+              >
+                <div
+                  style={{
+                    fontFamily: FONT_MONO,
+                    fontSize: 12,
+                    color: idx === 1 ? PRISM_COLORS.orange : PRISM_COLORS.cobalt,
+                    fontWeight: 700,
+                  }}
+                >
+                  0{idx + 1} // {chip.code}
+                </div>
+                <div
+                  style={{
+                    fontFamily: FONT_NUM,
+                    fontSize: isPortrait ? 22 : 26,
+                    fontWeight: 800,
+                    color: PRISM_COLORS.ink,
+                    marginTop: 2,
+                  }}
+                >
+                  {chip.title}
+                </div>
+                <div style={{fontFamily: FONT_MONO, fontSize: 11, color: PRISM_COLORS.mutedLight, marginTop: 2}}>
+                  {chip.sub}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+  </>
+);

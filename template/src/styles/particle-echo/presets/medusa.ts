@@ -1,5 +1,4 @@
-import {particleCloud, type ParticleLayer} from './stage';
-import type {Point} from './surface';
+import {particleCloud, type ParticleLayer, type Point} from '../engine';
 
 export interface MedusaPose {
   /** Center of the bell cavity and resting radius in stage units. */

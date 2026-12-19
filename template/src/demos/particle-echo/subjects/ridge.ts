@@ -1,7 +1,12 @@
-import {mineral} from './light';
-import {project} from './motion';
-import {particleCloud, type ParticleLayer} from './stage';
-import {surface, surfaceData, type ReliefPose} from './surface';
+import {
+  mineral,
+  particleCloud,
+  project,
+  surface,
+  surfaceData,
+  type ParticleLayer,
+  type ReliefPose,
+} from '../../../styles/particle-echo';
 
 export interface RidgeMotion {
   time: number;

@@ -15,7 +15,7 @@
 
 ## 如何搭一个新镜头
 
-[组件入口](../../template/src/styles/particle-echo/index.ts) 导出舞台、曲线、角色、环境、回声和眼睛。[完整范例](../../template/src/demos/particle-echo/Film.tsx) 展示同一时间轴如何调度它们。下面的独立镜头演示水母收伞、浮起，触须在水流中滞后。示例时间轴为 120 帧。
+[组件入口](../../template/src/styles/particle-echo/index.ts) 只导出可复用的风格引擎原语（舞台、曲线、切平面、回声/雪雾/泥沙）及轻示例水母预设（`presets/medusa.ts`）。深渊[完整范例](../../template/src/demos/particle-echo/Film.tsx)中的专属角色与地貌位于 `template/src/demos/particle-echo/subjects/`，作为自定义粒子主体参考实现。下面的独立镜头演示水母收伞、浮起，触须在水流中滞后。示例时间轴为 120 帧。
 
 ```tsx
 import {useFilm, type BuildManifestContext} from '../../core';
@@ -53,11 +53,11 @@ export function Scene() {
 | --- | --- |
 | `ParticleStage` | `shot(frame)` 接受从 1 开始的连续帧号。相机为 `[中心 x, 中心 y, 缩放, 旋转弧度]`。世界坐标向右、向下为正，深度越小越靠近镜头。用 `safeBottom` 留出可选字幕区。 |
 | `curve`、`ease` | 用时间严格递增的关键帧控制角度、距离和身体姿态。每次求值都从帧号计算，允许跳播、倒放和多次采样。 |
-| `humpback`、`whaleMouth` | 以肩部为支点，单独编排转向、尾拍、制动、胸鳍展开与咽喉膨胀。声源沿相同脊柱求值。 |
-| `medusa` | 伞盖、放射管、裙缘、口腕与触须共享推进相位。通过 `beat` 调节收伞节奏，`current` 决定横流，`glow` 控制体内暖光。 |
+| `humpback`、`whaleMouth`（`demos/particle-echo/subjects/`） | 深渊示范片专属主体参考：以肩部为支点，单独编排转向、尾拍、制动、胸鳍展开与咽喉膨胀。声源沿相同脊柱求值。 |
+| `medusa`（风格预设） | 伞盖、放射管、裙缘、口腕与触须共享推进相位。通过 `beat` 调节收伞节奏，`current` 决定横流，`glow` 控制体内暖光。 |
 | `pointSource`、`echoPulse` | 声源可固定或绑定在运动物体上。用发射后的秒数、速度、朝向、能量与种子生成一束三维波前。 |
-| `mineralRidge`、`shoal`、`risingSilt` | 共用地表坐标。分别驱动岩柱弯折、鱼群掉头和泥沙脱落。同一石柱在翻转过程中保留编号及表面纹理。 |
-| `abyssEye`、`wetRim`、`onSurface` | 在同一个切平面上计算眼睑和球面虹膜。用 `onSurface(relief, 目标位置)` 求出眼睛注视的坐标。湿润高光置于岩柱上层。 |
+| `risingSilt`、`mineralRidge`、`shoal` | 共用地表坐标。`risingSilt` 由风格引擎导出；`mineralRidge`、`shoal` 位于 `demos/particle-echo/subjects/`，分别驱动岩柱弯折与鱼群掉头。同一石柱在翻转过程中保留编号及表面纹理。 |
+| `onSurface`、`abyssEye`、`wetRim` | 在同一个切平面上计算眼睑和球面虹膜。用引擎导出的 `onSurface(relief, 目标位置)` 求出眼睛注视的坐标；`abyssEye`、`wetRim` 位于 `demos/particle-echo/subjects/`，湿润高光置于岩柱上层。 |
 | `particleCloud`、`ParticleLayer` | 自定义粒子轨迹可在 GLSL 中以固定种子和 `gl_VertexID` 生成位置，再调用 `emitGrain(vec3(x,y,z), radius, linearRGB)`。自定义网格使用 `grid` 和 `instances`。 |
 
 ## 看成片时重点检查

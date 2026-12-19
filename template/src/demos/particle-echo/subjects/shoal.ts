@@ -1,6 +1,4 @@
-import {profile, project} from './motion';
-import {type ParticleLayer} from './stage';
-import {surface, surfaceData, type ReliefPose} from './surface';
+import {profile, project, surface, surfaceData, type ParticleLayer, type ReliefPose} from '../../../styles/particle-echo';
 
 const body = profile('fishHeight', [
   [0, 0.009],

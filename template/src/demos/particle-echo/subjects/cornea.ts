@@ -1,4 +1,4 @@
-import {particleCloud, type ParticleLayer} from './stage';
+import {particleCloud, type ParticleLayer} from '../../../styles/particle-echo';
 
 /** The cornea glides over the moving iris. Highlights and the tear film follow the lids. */
 const reflection = `
