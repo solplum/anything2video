@@ -145,7 +145,7 @@
         "shadow",
         "puppet"
       ],
-      "requires3D": false,
+      "requires3D": true,
       "supportsBlender": false,
       "summary": "暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音",
       "engineDir": "template/src/styles/shadow-puppet",

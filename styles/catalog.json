@@ -176,7 +176,7 @@
       "name": "皮影戏台",
       "family": "eastern",
       "implemented": true,
-      "requires3D": false,
+      "requires3D": true,
       "summary": "暖黄油纸背光幕布与镂空彩绘关节剪影，点光源投影偏移、竹签操控配锣鼓梆子拟音",
       "aliases": [
         "皮影",

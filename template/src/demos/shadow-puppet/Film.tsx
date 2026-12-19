@@ -499,16 +499,131 @@ const OpenworkMountainRidge: React.FC<{shiftX: number; opacity?: number}> = ({sh
   </svg>
 );
 
+const subscribeNoop = () => () => {};
+
+type WarBannerFlag = {
+  x: number;
+  y: number;
+  h: number;
+  color: string;
+  phase: number;
+};
+
+function drawWarBanners(
+  ctx: CanvasRenderingContext2D,
+  flags: WarBannerFlag[],
+  frame: number,
+  shiftX: number,
+  opacity: number,
+) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, 1920, 910);
+  ctx.save();
+  ctx.translate(Number(shiftX.toFixed(1)), 0);
+  for (let idx = 0; idx < flags.length; idx++) {
+    const f = flags[idx];
+    const gust = fbm1(`banner-${idx}`, frame / 11, 3);
+    const flutter = Math.sin(frame * 0.22 + f.phase) * 14 + gust * 14;
+    const sway = Number((fbm1(`flag-sway-${idx}`, frame / 20, 2) * 7).toFixed(2));
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.translate(0, f.h);
+    ctx.rotate((sway * Math.PI) / 180);
+    ctx.translate(0, -f.h);
+
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    ctx.globalAlpha = opacity;
+    ctx.strokeStyle = SHADOW_COLORS.ink;
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -38);
+    ctx.lineTo(0, f.h);
+    ctx.stroke();
+
+    // Spearhead finial & filled crimson horsehair tassel ("红缨")
+    ctx.fillStyle = SHADOW_COLORS.ink;
+    ctx.fill(new Path2D('M-7 -34 L0 -74 L7 -34 L0 -18 Z'));
+
+    ctx.save();
+    ctx.globalAlpha = opacity * 0.92;
+    ctx.fillStyle = SHADOW_COLORS.crimson;
+    ctx.fill(new Path2D('M-4 -22 L-13 6 L-6 12 L0 -6 L6 12 L13 6 L4 -22 Z'));
+    ctx.restore();
+
+    ctx.fillStyle = SHADOW_COLORS.brass;
+    ctx.beginPath();
+    ctx.arc(0, -21, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Serrated swallowtail opera pennant ("牙旗") with carved openwork medallion
+    const pennant = new Path2D(
+      `M3 6 Q${72} ${-10 + flutter * 0.5} ${148} ${10 + flutter}
+       L${116} ${44 + flutter * 0.65} L${146} ${76 + flutter * 0.85}
+       L${114} ${104 + flutter * 0.6} L${140} ${132 + flutter}
+       Q${72} ${142 + flutter * 0.4} 3 122 Z
+       M38 42 L62 30 L88 56 L62 84 Z`,
+    );
+    ctx.save();
+    ctx.globalAlpha = opacity * 0.82;
+    ctx.fillStyle = f.color;
+    ctx.fill(pennant, 'evenodd');
+    ctx.restore();
+
+    ctx.strokeStyle = SHADOW_COLORS.ink;
+    ctx.lineWidth = 2.4;
+    ctx.stroke(pennant);
+
+    ctx.save();
+    ctx.globalAlpha = opacity * 0.75;
+    ctx.strokeStyle = SHADOW_COLORS.brassHighlight;
+    ctx.lineWidth = 2;
+    ctx.stroke(new Path2D(`M12 18 Q${66} ${6 + flutter * 0.45} ${118} ${20 + flutter * 0.8}`));
+    ctx.restore();
+
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+const WarBannersCanvas: React.FC<{
+  flags: WarBannerFlag[];
+  frame: number;
+  shiftX: number;
+  opacity: number;
+}> = ({flags, frame, shiftX, opacity}) => {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ctx = el.getContext('2d', {willReadFrequently: true});
+    if (ctx) drawWarBanners(ctx, flags, frame, shiftX, opacity);
+  });
+  return (
+    <canvas
+      ref={ref}
+      width={1920}
+      height={910}
+      aria-hidden="true"
+      style={{position: 'absolute', inset: 0, width: 1920, height: 910, pointerEvents: 'none'}}
+    />
+  );
+};
+
 const WarBannersLayer: React.FC<{
   frame: number; shiftX: number; opacity: number; goldFlagDrop?: number;
 }> = ({frame, shiftX, opacity, goldFlagDrop = 0}) => {
+  const server = React.useSyncExternalStore(subscribeNoop, () => false, () => true);
   if (opacity <= 0.01) return null;
-  const flags = [
+  const flags: WarBannerFlag[] = [
     {x: 340, y: 165, h: 465, color: SHADOW_COLORS.crimson, phase: 0},
     {x: 780, y: 138, h: 492, color: SHADOW_COLORS.turquoise, phase: 1.4},
     {x: 1240, y: 162, h: 472, color: SHADOW_COLORS.crimson, phase: 2.8},
     {x: 1580, y: 152 + goldFlagDrop, h: 462 - goldFlagDrop, color: SHADOW_COLORS.gold, phase: 4.1},
   ];
+  if (!server) {
+    return <WarBannersCanvas flags={flags} frame={frame} shiftX={shiftX} opacity={opacity} />;
+  }
   return (
     <svg width={1920} height={910} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
       <g transform={`translate(${shiftX.toFixed(1)} 0)`}>
@@ -876,7 +991,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
             const stride = Math.sin(frame * 0.34 + w.ph);
             return (
               <ArticulatedPuppet
-                key={`b1-m-${idx}-${frame}`}
+                key={`b1-m-${idx}`}
                 x={marchX}
                 y={w.y}
                 scale={w.scale}
@@ -902,7 +1017,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
           {/* Lead general stepping under the lamp */}
           {leadEnter > 0.01 && (
             <ArticulatedPuppet
-              key={`b1-lead-${frame}`}
+              key="b1-lead"
               x={380 + leadEnter * 760}
               y={350}
               scale={1.73}
@@ -941,7 +1056,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
       {b2Active && (
         <>
           <ArticulatedPuppet
-            key={`b2-gen-${frame}`}
+            key="b2-gen"
             {...B2_GENERAL}
             facing="right"
             distance={18}
@@ -998,7 +1113,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
       {b3Active && (
         <>
           <ArticulatedPuppet
-            key={`b3-gen-${frame}`}
+            key="b3-gen"
             x={735}
             y={350}
             scale={1.66}
@@ -1050,7 +1165,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
         <>
           <OpticalBenchDiagram distanceNorm={distNorm} frame={frame} />
           <ArticulatedPuppet
-            key={`b4-gen-${frame}`}
+            key="b4-gen"
             x={b4PuppetX}
             y={350}
             scale={b4Scale}
@@ -1106,7 +1221,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
             const st = Math.sin(frame * 0.36 + idx * 1.4);
             return (
               <ArticulatedPuppet
-                key={`far-${idx}-${frame}`}
+                key={`far-${idx}`}
                 x={fx}
                 y={305 + (idx % 2) * 18}
                 scale={1.08 * farEnter}
@@ -1131,7 +1246,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
             const st = Math.sin(frame * 0.4 + idx * 2.1);
             return (
               <ArticulatedPuppet
-                key={`mid-${idx}-${frame}`}
+                key={`mid-${idx}`}
                 x={mx}
                 y={365 + idx * 14}
                 scale={1.54}
@@ -1157,7 +1272,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
             const st = Math.sin(frame * 0.42);
             return (
               <ArticulatedPuppet
-                key={`vanguard-${frame}`}
+                key="vanguard"
                 x={vx}
                 y={348}
                 scale={1.27}
