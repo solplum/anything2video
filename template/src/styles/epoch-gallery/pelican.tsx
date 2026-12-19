@@ -1,4 +1,5 @@
 import React from 'react';
+import {TUNABLES} from './tunables';
 import {GALLERY_PALETTE} from './palette';
 
 export type GalleryEraId =
@@ -139,7 +140,7 @@ export const PelicanRider: React.FC<PelicanRiderProps> = ({
   wingFlap = 0,
 }) => {
   const s = getEraStyle(era);
-  const wheelR = 26;
+  const wheelR = TUNABLES.rider.wheel;
   const rearX = -38;
   const frontX = 40;
   const wheelY = 0;
@@ -209,6 +210,12 @@ export const PelicanRider: React.FC<PelicanRiderProps> = ({
         </g>
       )}
 
+      {era === 'noir-stairs' && <g transform="translate(0 27) skewX(48) scale(1 -0.7) translate(0 -27)" opacity=".53">
+        <path d="M-46 7L-26 -38L-40 -68L-6 -71L-5 -108L58 -96L10 -88L6 -41L41 6L23 8L-10 -24Z"/>
+        {[-38,40].map(cx => <circle key={cx} cx={cx} r="26" fill="none" stroke="black" strokeWidth="6"/>)}
+      </g>}
+      {era === 'vector-code' && [-38,40].map(cx => <circle key={cx} cx={cx} r="26"
+        stroke={s.wheelColor} fill="none" strokeWidth="10" opacity=".12"/>)}
       {/* Rear and front wheels */}
       {[rearX, frontX].map((wx, idx) => (
         <g key={idx} transform={`translate(${wx} ${wheelY})`}>
@@ -269,6 +276,13 @@ export const PelicanRider: React.FC<PelicanRiderProps> = ({
         strokeWidth={s.strokeWidth * 0.85}
       />
 
+      {s.puppetRods && <g stroke="#331705" fill="#ffd87d">
+        <circle cx="-14" cy="-56" r="4"/>
+        {[-28,-21,-14,-7,0].map(cx => <circle key={cx} cx={cx} cy="-49" r="2"/>)}
+        <path d="M-29 -58L-23 -65L-18 -58Z"/>
+      </g>}
+      {!s.puppetRods && <path d="M-11 -59 Q-25 -71 -45 -55 L-36 -55 L-41 -51 Q-22 -44 -11 -56"
+        fill={s.bodyFill} stroke={s.bodyStroke} strokeWidth="2.3" strokeLinejoin="round"/>}
       {/* Wing reaching toward handlebars */}
       <path
         d={`M -16 -62 Q 4 ${(-56 + wingFlap * 6).toFixed(1)} 22 -46`}
@@ -280,7 +294,7 @@ export const PelicanRider: React.FC<PelicanRiderProps> = ({
 
       {/* S-curved neck and head */}
       <path
-        d="M -2 -64 C 4 -80, 12 -92, 6 -104 C 1 -110, -8 -105, -4 -95"
+        d="M -21 -69 C -7 -79, -12 -97, 2 -101 L 9 -93 C 0 -87, 9 -70, 1 -61"
         fill={s.bodyFill}
         stroke={s.bodyStroke}
         strokeWidth={s.strokeWidth * 0.85}
@@ -297,14 +311,14 @@ export const PelicanRider: React.FC<PelicanRiderProps> = ({
 
       {/* Signature long pelican beak + gular pouch */}
       <path
-        d="M 11 -103 L 58 -96 L 11 -94 Z"
+        d="M 11 -103 Q 36 -104 58 -96 L 56 -92 L 52 -95 L 11 -94 Z"
         fill={s.beakFill}
         stroke={s.bodyStroke}
         strokeWidth={2.2}
         strokeLinejoin="round"
       />
       <path
-        d="M 11 -94 Q 34 -80 54 -95 Z"
+        d="M 11 -94 Q 21 -72 53 -94 Z"
         fill={s.pouchFill}
         stroke={s.bodyStroke}
         strokeWidth={2.2}

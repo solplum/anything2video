@@ -480,7 +480,7 @@
         "gallery",
         "epoch-gallery"
       ],
-      "requires3D": false,
+      "requires3D": true,
       "supportsBlender": false,
       "summary": "博物馆连续展墙与跨时代门户长卷，主角过框实时变换媒介画风，位置触发环境互动与分时代配器变奏，终章总览墙拉远反转",
       "engineDir": "template/src/styles/epoch-gallery",
