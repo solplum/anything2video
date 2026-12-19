@@ -156,7 +156,7 @@
       "name": "水墨国风",
       "family": "eastern",
       "implemented": true,
-      "requires3D": false,
+      "requires3D": true,
       "summary": "宣纸留白长卷横移，毛笔按笔顺含湿边晕染、水墨云团与朱砂印章定论",
       "aliases": [
         "国风",

@@ -127,7 +127,7 @@
         "宣纸水墨",
         "中国风"
       ],
-      "requires3D": false,
+      "requires3D": true,
       "supportsBlender": false,
       "summary": "宣纸留白长卷横移，毛笔按笔顺含湿边晕染、水墨云团与朱砂印章定论",
       "engineDir": "template/src/styles/guofeng",

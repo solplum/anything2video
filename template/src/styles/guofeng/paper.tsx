@@ -1,7 +1,9 @@
 import React from 'react';
-import {staticFile} from 'remotion';
-import {EASE, hashSeed, mulberry32, seg, useFilm, usePreloadTexture, type CameraState} from '../../core';
+import {EASE, seg, useFilm, type CameraState} from '../../core';
 import {GUOFENG_COLORS} from './palette';
+import {scrollCamera, scrollLayout} from './layout';
+import {TUNABLES} from './tunables';
+import {XuanPaperCanvas} from './webgl/XuanPaperCanvas';
 
 export const WuSiLanColumns: React.FC<{
   x: number;
@@ -24,6 +26,7 @@ export const WuSiLanColumns: React.FC<{
     return 0.78 * r + 0.22 * EASE.standard(r);
   };
 
+  const {mainWidth, secondaryWidth, capWidth} = TUNABLES.columns;
   const lines: React.ReactNode[] = [];
   for (let i = 0; i <= cols; i++) {
     const lx = x + i * colWidth;
@@ -36,13 +39,18 @@ export const WuSiLanColumns: React.FC<{
         y1={y}
         x2={lx}
         y2={y + height}
-        stroke={GUOFENG_COLORS.silkTrim}
-        strokeWidth={1.8}
+        stroke={GUOFENG_COLORS.inkMid}
+        strokeWidth={mainWidth}
         strokeDasharray={height + 8}
         strokeDashoffset={(height + 8) * (1 - p)}
-        opacity={opacity}
+        opacity={opacity * (i === 0 || i === cols ? 0.85 : 0.54)}
       />
     );
+    if (i === 0 || i === cols) {
+      const side = lx + (i === 0 ? -5 : 5);
+      lines.push(<line key={`edge-${i}`} x1={side} x2={side} y1={y} y2={y + height * p}
+        stroke={GUOFENG_COLORS.inkMid} strokeWidth={secondaryWidth} opacity={opacity * 0.75} />);
+    }
   }
   const topP = prog(cols, cols + 2);
   const botP = prog(cols + 1, cols + 2);
@@ -50,11 +58,11 @@ export const WuSiLanColumns: React.FC<{
   return (
     <g>
       {topP > 0 && (
-        <line x1={x} y1={y} x2={x + totalW} y2={y} stroke={GUOFENG_COLORS.silkTrim} strokeWidth={2.5}
+        <line x1={x} y1={y} x2={x + totalW} y2={y} stroke={GUOFENG_COLORS.inkMid} strokeWidth={capWidth}
           strokeDasharray={totalW + 8} strokeDashoffset={(totalW + 8) * (1 - topP)} opacity={opacity} />
       )}
       {botP > 0 && (
-        <line x1={x} y1={y + height} x2={x + totalW} y2={y + height} stroke={GUOFENG_COLORS.silkTrim} strokeWidth={2.5}
+        <line x1={x} y1={y + height} x2={x + totalW} y2={y + height} stroke={GUOFENG_COLORS.inkMid} strokeWidth={capWidth}
           strokeDasharray={totalW + 8} strokeDashoffset={(totalW + 8) * (1 - botP)} opacity={opacity} />
       )}
       {lines}
@@ -62,180 +70,68 @@ export const WuSiLanColumns: React.FC<{
   );
 };
 
+const subscribe = () => () => {};
+
 export const XuanScrollStage: React.FC<{
   cam: CameraState;
   worldWidth?: number;
   deskColor?: string;
   children: React.ReactNode;
 }> = ({cam, worldWidth = 5400, deskColor = '#e2d5bc', children}) => {
-  usePreloadTexture('textures/rice_paper.png');
-  const {width, height, safeBottom = 910} = useFilm();
-  const stageId = React.useId().replace(/:/g, '');
-  const mottleIds = [`${stageId}-m0`, `${stageId}-m1`, `${stageId}-m2`];
-  const edgeShadeId = `${stageId}-edge`;
-  const sheenId = `${stageId}-sheen`;
-
-  const paperDetails = React.useMemo(() => {
-    const rng = mulberry32(hashSeed('xuan-v2', worldWidth));
-    const mottleCount = Math.max(36, Math.round(worldWidth / 85));
-    const mottles = Array.from({length: mottleCount}, () => {
-      const cx = rng() * worldWidth;
-      const cy = 60 + rng() * Math.max(200, height - 140);
-      const rx = 180 + rng() * 280;
-      const ry = rx * (0.45 + rng() * 0.38);
-      const rot = (rng() - 0.5) * 140;
-      const gradIdx = Math.floor(rng() * 3);
-      const op = 0.22 + rng() * 0.18;
-      return {cx, cy, rx, ry, rot, gradIdx, op};
-    });
-
-    const fleckCount = Math.max(70, Math.round(worldWidth / 38));
-    const goldFlecks = Array.from({length: fleckCount}, () => {
-      const fx = 60 + rng() * (worldWidth - 120);
-      const fy = 68 + rng() * Math.max(200, safeBottom - 130);
-      const w = 3 + rng() * 6.5;
-      const h = 2 + rng() * 4.5;
-      const rot = (rng() - 0.5) * 180;
-      const op = 0.2 + rng() * 0.28;
-      return {fx, fy, w, h, rot, op};
-    });
-
-    return {mottles, goldFlecks};
-  }, [worldWidth, height, safeBottom]);
-
-  const rot = cam.rot ? ` rotate(${cam.rot.toFixed(4)})` : '';
-  const svgCamTransform = `translate(${(width / 2).toFixed(2)} ${(height / 2).toFixed(2)})${rot} scale(${cam.zoom}) translate(${(-cam.cx).toFixed(2)} ${(-cam.cy).toFixed(2)})`;
+  const {width, height, safeBottom, frame} = useFilm();
+  const client = React.useSyncExternalStore(subscribe, () => true, () => false);
+  const camera = scrollCamera(cam, width, height);
+  const layout = scrollLayout(safeBottom);
+  const {top, bottom, outer, seam} = layout;
+  const {outerStroke, innerStroke, weaveOpacity} = TUNABLES.mounting;
+  const uid = React.useId().replace(/:/g, '');
+  const silk = `silk-${uid}`;
+  const c = GUOFENG_COLORS;
+  const margin = 90;
+  const edge = layout.safeBottom - outer;
+  const outerPath = `M-${margin} ${outer} H${worldWidth + margin} V${edge} H-${margin}Z`;
+  const opening = `M0 ${top} H${worldWidth} V${bottom} H0Z`;
+  // Enclose the visible world and the entire aperture even when the camera leaves the scroll.
+  const reach = Math.hypot(width, height) / (2 * cam.zoom) + 2;
+  const left = Math.min(-margin, camera.cx - reach);
+  const right = Math.max(worldWidth + margin, camera.cx + reach);
+  const desk = `M${left} ${Math.min(0, camera.cy - reach)} H${right} V${Math.max(edge, camera.cy + reach)} H${left}Z`;
+  const style: React.CSSProperties & {'--guofeng-desk': string} = {
+    position: 'absolute', inset: 0, isolation: 'isolate', overflow: 'hidden',
+    backgroundColor: deskColor, '--guofeng-desk': deskColor,
+  };
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        backgroundColor: deskColor,
-        overflow: 'hidden',
-      }}
-    >
-      <svg
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-        style={{position: 'absolute', inset: 0, display: 'block'}}
-      >
+    <div style={style}>
+      {client && <XuanPaperCanvas {...{width, height, frame, worldWidth, camera, layout}} />}
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}
+        style={{position: 'absolute', inset: 0, display: 'block'}}>
         <defs>
-          <radialGradient id={mottleIds[0]} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#dfd0b0" stopOpacity="0.8" />
-            <stop offset="65%" stopColor="#e5d7ba" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#f2ead9" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={mottleIds[1]} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#e6d9be" stopOpacity="0.7" />
-            <stop offset="65%" stopColor="#ece0c7" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#f2ead9" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={mottleIds[2]} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#d7c49e" stopOpacity="0.7" />
-            <stop offset="65%" stopColor="#e1d1b1" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#f2ead9" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id={edgeShadeId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#cbb996" stopOpacity="0.48" />
-            <stop offset="14%" stopColor="#f2ead9" stopOpacity="0" />
-            <stop offset="82%" stopColor="#f2ead9" stopOpacity="0" />
-            <stop offset="100%" stopColor="#c5b28e" stopOpacity="0.45" />
-          </linearGradient>
-          <linearGradient id={sheenId} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#e8dbc0" stopOpacity="0.3" />
-            <stop offset="28%" stopColor="#f5eedf" stopOpacity="0" />
-            <stop offset="56%" stopColor="#e6d7b9" stopOpacity="0.24" />
-            <stop offset="82%" stopColor="#f5eedf" stopOpacity="0" />
-            <stop offset="100%" stopColor="#e5d5b5" stopOpacity="0.28" />
-          </linearGradient>
+          <pattern id={silk} patternUnits="userSpaceOnUse" width="28" height="18">
+            <rect width="28" height="18" fill={c.brocade} />
+            <path d="M0 9L14 0 28 9 14 18Z M8 9L14 5 20 9 14 13Z M0 0L28 18M0 18L28 0"
+              fill="none" stroke={c.woodRoller} strokeWidth="0.8" opacity={weaveOpacity} />
+            <path d="M0 3H28M0 9H28M0 15H28" stroke={c.paperWarm} opacity="0.35" />
+          </pattern>
         </defs>
-
-        <rect x={0} y={0} width={width} height={height} fill={deskColor} />
-
-        <g transform={svgCamTransform}>
-          {/* Desk surface outside scroll bounds */}
-          <rect x={-600} y={-260} width={worldWidth + 1200} height={height + 520} fill={deskColor} />
-
-          {/* Brocade scroll margins + main antique Xuan paper surface */}
-          <rect x={-90} y={16} width={worldWidth + 180} height={height - 32} rx={4} fill={GUOFENG_COLORS.brocade} stroke={GUOFENG_COLORS.silkTrim} strokeWidth={3} />
-          <rect x={0} y={32} width={worldWidth} height={height - 64} fill={GUOFENG_COLORS.paper} />
-          <rect x={0} y={32} width={worldWidth} height={height - 64} fill={`url(#${sheenId})`} />
-
-          <g aria-hidden="true">
-            {paperDetails.mottles.map((m, i) => (
-              <ellipse
-                key={`m-${i}`}
-                cx={m.cx.toFixed(1)}
-                cy={m.cy.toFixed(1)}
-                rx={m.rx.toFixed(1)}
-                ry={m.ry.toFixed(1)}
-                transform={`rotate(${m.rot.toFixed(1)} ${m.cx.toFixed(1)} ${m.cy.toFixed(1)})`}
-                fill={`url(#${mottleIds[m.gradIdx]})`}
-                opacity={m.op.toFixed(2)}
-              />
-            ))}
-            {paperDetails.goldFlecks.map((g, i) => (
-              <rect
-                key={`gf-${i}`}
-                x={g.fx.toFixed(1)}
-                y={g.fy.toFixed(1)}
-                width={g.w.toFixed(1)}
-                height={g.h.toFixed(1)}
-                rx={0.8}
-                transform={`rotate(${g.rot.toFixed(1)} ${g.fx.toFixed(1)} ${g.fy.toFixed(1)})`}
-                fill={GUOFENG_COLORS.goldBright}
-                opacity={g.op.toFixed(2)}
-              />
-            ))}
+        <g transform={camera.svg}>
+          <g aria-hidden="true" pointerEvents="none">
+            <path d={desk + outerPath} fill={deskColor} fillRule="evenodd" />
+            {!client && <path d={opening} fill={c.paper} />}
+            <path d={outerPath + opening} fill={`url(#${silk})`} fillRule="evenodd"
+              stroke={c.silkTrim} strokeWidth={outerStroke} />
+            {[top, bottom].map((y, i) => {
+              const sign = i === 0 ? 1 : -1;
+              return <g key={y} transform={`translate(0 ${y}) scale(1 ${sign})`}>
+                <path d={`M0 -9H${worldWidth}M0 -12H${worldWidth}`} stroke={c.goldOchre} opacity="0.6" />
+                <path d={`M0 2H${worldWidth}`} stroke={c.paperWarm} strokeWidth="2" />
+                <path d={`M0 ${seam}H${worldWidth}`} stroke={c.silkTrim} strokeWidth={innerStroke} opacity="0.74" />
+              </g>;
+            })}
           </g>
-
-          {/* Song-dynasty brocade header & footer border mounting ("天头地脚双丝边") */}
-          <rect x={0} y={32} width={worldWidth} height={44} fill={GUOFENG_COLORS.silkBorder} opacity={0.78} />
-          <rect x={0} y={842} width={worldWidth} height={46} fill={GUOFENG_COLORS.silkBorder} opacity={0.78} />
-          <line x1={80} y1={76} x2={worldWidth - 80} y2={76} stroke={GUOFENG_COLORS.silkTrim} strokeWidth={2.5} opacity={0.76} />
-          <line x1={80} y1={84} x2={worldWidth - 80} y2={84} stroke={GUOFENG_COLORS.silkTrim} strokeWidth={1.2} opacity={0.56} />
-          <line x1={80} y1={834} x2={worldWidth - 80} y2={834} stroke={GUOFENG_COLORS.silkTrim} strokeWidth={1.2} opacity={0.56} />
-          <line x1={80} y1={842} x2={worldWidth - 80} y2={842} stroke={GUOFENG_COLORS.silkTrim} strokeWidth={2.5} opacity={0.76} />
-
-          <rect x={0} y={32} width={worldWidth} height={height - 64} fill={`url(#${edgeShadeId})`} />
-
           {children}
         </g>
       </svg>
-
-      {/* Authentic tileable Xuan paper fiber tooth + soft classical scroll reading light */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width,
-          height: safeBottom,
-          backgroundImage: `url("${staticFile('textures/rice_paper.png')}")`,
-          backgroundSize: '460px 460px',
-          opacity: 0.62,
-          mixBlendMode: 'multiply',
-          pointerEvents: 'none',
-        }}
-      />
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width,
-          height: safeBottom,
-          background: [
-            'radial-gradient(ellipse 68% 60% at 50% 42%, rgba(255, 250, 238, 0.22) 0%, rgba(242, 234, 217, 0) 70%)',
-            'radial-gradient(ellipse 84% 78% at 50% 48%, rgba(0, 0, 0, 0) 56%, rgba(120, 98, 66, 0.24) 100%)',
-          ].join(', '),
-          pointerEvents: 'none',
-        }}
-      />
     </div>
   );
 };

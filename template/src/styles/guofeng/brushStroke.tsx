@@ -129,7 +129,7 @@ export const InkBrushText: React.FC<InkBrushTextProps> = ({
   bleed = 1,
 }) => {
   const {frame, hanziData} = useFilm();
-  const instanceId = React.useId();
+  const instanceId = React.useId().replace(/:/g, '');
   if (frame < startFrame) return null;
 
   const inkColor = resolveInkColor(tone);
