@@ -358,15 +358,25 @@ function ClayPedestrian({
 function CornerGroceryShop() {
   return (
     <group>
-      <ClaySlab size={[1.38, 0.92, 1.05]} position={[0, 0.46, 0]} color={DIORAMA.terracotta} />
+      <ClaySlab size={[1.44, 0.09, 1.11]} position={[0, 0.045, 0]} color={DIORAMA.mortar} bevel={0.015} roughness={0.96} />
+      <ClaySlab size={[1.38, 0.92, 1.05]} position={[0, 0.46, 0]} color={DIORAMA.terracotta} surface="plaster" />
       <ClaySlab size={[1.48, 0.12, 1.16]} position={[0, 0.96, 0]} color={DIORAMA.slate} bevel={0.03} />
+      <ClaySlab size={[1.52, 0.045, 1.2]} position={[0, 1.03, 0]} color={DIORAMA.cream} bevel={0.012} roughness={0.92} />
+      {/* Recessed shopfront windows flanking entrance */}
+      {[-0.44, 0.44].map((x) => (
+        <group key={x} position={[x, 0.3, 0.53]}>
+          <ClaySlab size={[0.3, 0.32, 0.032]} color={DIORAMA.cream} bevel={0.006} roughness={0.92} />
+          <ClaySlab size={[0.22, 0.24, 0.014]} position={[0, 0.005, 0.016]} color={DIORAMA.slate} bevel={0.002} roughness={0.32} />
+          <ClaySlab size={[0.34, 0.032, 0.06]} position={[0, -0.165, 0.014]} color={DIORAMA.mortar} bevel={0.005} roughness={0.95} />
+        </group>
+      ))}
       {/* Striped clay awning facing intersection */}
-      <mesh position={[0, 0.56, 0.66]} rotation={[0.35, 0, 0]}>
+      <mesh position={[0, 0.56, 0.66]} rotation={[0.35, 0, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.18, 0.06, 0.36]} />
         <meshStandardMaterial color={DIORAMA.cream} roughness={0.84} />
       </mesh>
       {[-0.4, 0, 0.4].map((x) => (
-        <mesh key={x} position={[x, 0.57, 0.66]} rotation={[0.35, 0, 0]}>
+        <mesh key={x} position={[x, 0.57, 0.66]} rotation={[0.35, 0, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.2, 0.065, 0.37]} />
           <meshStandardMaterial color={DIORAMA.sage} roughness={0.84} />
         </mesh>

@@ -1,9 +1,11 @@
 import {useLayoutEffect, type ReactNode} from 'react';
 import {useThree} from '@react-three/fiber';
 import {Img, OffthreadVideo, staticFile} from 'remotion';
-import {DataTexture, RGBAFormat, type OrthographicCamera, type Vector3Tuple} from 'three';
+import type {OrthographicCamera, Vector3Tuple} from 'three';
 import {EASE, fbm1, seg, useFilm} from '../../core';
 import {DeterministicThreeCanvas, orbitPosition} from '../../core/three';
+import {FloatingDust} from './atmosphere';
+import {StudioLights} from './lighting';
 import {DIORAMA} from './palette';
 import {TiltShiftFocusBand, type FocusBandProps} from './typography';
 
@@ -24,31 +26,6 @@ function MiniatureCamera({position, target, zoom}: {position: Vector3Tuple; targ
     invalidate();
   }, [camera, invalidate, position, target, zoom]);
   return null;
-}
-
-const shadowSize = 64;
-const rgba = new Uint8Array(shadowSize * shadowSize * 4);
-for (let y = 0; y < shadowSize; y++) {
-  for (let x = 0; x < shadowSize; x++) {
-    const r = Math.hypot((x + 0.5) / shadowSize * 2 - 1, (y + 0.5) / shadowSize * 2 - 1);
-    const alpha = Math.max(0, 1 - r * r) ** 3;
-    rgba.set([255, 255, 255, Math.round(255 * alpha)], (y * shadowSize + x) * 4);
-  }
-}
-const contactShadow = new DataTexture(rgba, shadowSize, shadowSize, RGBAFormat);
-contactShadow.needsUpdate = true;
-
-function StudioTable() {
-  return <>
-    <mesh position={[0, -0.94, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[60, 60]} />
-      <meshStandardMaterial color={DIORAMA.cyclorama} roughness={0.96} />
-    </mesh>
-    <mesh position={[0, -0.936, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[13.6, 10.6]} />
-      <meshBasicMaterial color={DIORAMA.shadow} map={contactShadow} transparent opacity={0.34} depthWrite={false} />
-    </mesh>
-  </>;
 }
 
 export type DioramaEngine = 'three' | 'blender';
@@ -116,12 +93,10 @@ export function DioramaThreeStage(props: StageProps) {
 
   return (
     <div data-diorama-stage="webgl" style={background}>
-      <DeterministicThreeCanvas orthographic camera={{near: 0.1, far: 90}}>
+      <DeterministicThreeCanvas shadows="percentage" orthographic camera={{near: 0.1, far: 90}}>
         <MiniatureCamera {...{position, target, zoom}} />
-        <hemisphereLight args={['#fff5dc', '#ae9580', 1.78]} />
-        <directionalLight position={[-4, 8, 3]} intensity={1.88} color="#fff0d7" />
-        <directionalLight position={[5, 6, -3]} intensity={0.75} color="#fffaf2" />
-        <StudioTable />
+        <StudioLights />
+        <FloatingDust frame={frame} />
         {props.children}
       </DeterministicThreeCanvas>
       {props.focus !== false && <TiltShiftFocusBand {...props.focus} />}
