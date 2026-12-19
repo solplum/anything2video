@@ -1667,37 +1667,69 @@ const SilhouetteCinemaScene: React.FC = () => {
         )}
 
         {act3Weight > 0.01 && (() => {
-          const sway = fbm1('sc-fire-sway', frame / 11, 2) * 22;
-          const lick = fbm1('sc-fire-lick', frame / 7, 2) * 15;
+          const sway = fbm1('sc-fire-sway', frame / 10, 2) * 26;
+          const lick = fbm1('sc-fire-lick', frame / 6.5, 2) * 18;
+          const drift = fbm1('sc-fire-drift', frame / 15, 2) * 14;
+          const glowPulse = 0.86 + fbm1('sc-fire-pulse', frame / 8, 2) * 0.14;
           return (
-            <g opacity={act3Weight * 0.82}>
+            <g opacity={act3Weight}>
+              <defs>
+                <radialGradient id="sc-campfire-ground" cx="0.5" cy="0.72" r="0.58">
+                  <stop offset="0%" stopColor="#FF9638" stopOpacity="0.46" />
+                  <stop offset="42%" stopColor="#C93A18" stopOpacity="0.24" />
+                  <stop offset="100%" stopColor="#52100E" stopOpacity="0" />
+                </radialGradient>
+                <radialGradient id="sc-campfire-core" cx="0.5" cy="0.78" r="0.55">
+                  <stop offset="0%" stopColor="#FFE8A6" stopOpacity="0.92" />
+                  <stop offset="48%" stopColor="#FF7A24" stopOpacity="0.58" />
+                  <stop offset="100%" stopColor="#A61D12" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              <ellipse cx={846 + sway * 0.2} cy={792} rx={210 * glowPulse} ry={138 * glowPulse} fill="url(#sc-campfire-ground)" />
+              <ellipse cx={846} cy={832} rx={152 * glowPulse} ry={28} fill="#FF7B2B" opacity={0.22 * glowPulse} />
               <path
-                d={`M 735 828 Q ${758 + sway * 0.35} 715 ${786 + sway * 0.7} 640 Q ${812 - sway * 0.25} 710 834 768 Q ${864 + lick * 0.8} 650 892 595 Q ${914 - lick * 0.4} 688 932 745 L 948 828 Z`}
-                fill="#A82414"
-                opacity={0.68}
+                d={`M 730 834 C 722 778 ${748 + sway * 0.4} 702 ${772 + sway * 0.8} 632 C 788 688 ${804 - lick * 0.3} 670 ${820 + drift * 0.5} 588 C 844 654 ${862 + sway * 0.6} 636 ${876 + lick * 0.9} 556 C 896 638 ${916 + drift * 0.4} 672 ${928 + sway * 0.5} 628 C 948 696 966 772 958 834 Z`}
+                fill="#7D1812"
+                opacity={0.58}
               />
               <path
-                d={`M 756 828 Q ${780 + lick * 0.7} 735 ${806 + sway * 0.5} 682 Q ${828 - sway * 0.3} 748 854 780 Q ${878 + sway * 0.4} 678 902 638 Q ${922 + lick * 0.4} 732 940 828 Z`}
-                fill="#E85A1E"
-                opacity={0.76}
+                d={`M 748 834 C 742 786 ${766 + sway * 0.35} 724 ${790 + lick * 0.6} 668 C 804 714 ${822 - sway * 0.25} 692 ${838 + sway * 0.55} 618 C 856 676 ${876 + lick * 0.5} 658 ${890 + sway * 0.7} 604 C 908 668 ${926 - lick * 0.3} 706 ${936 + drift * 0.4} 678 C 948 730 952 788 944 834 Z`}
+                fill="#D9481A"
+                opacity={0.78}
               />
               <path
-                d={`M 778 828 Q ${804 + sway * 0.4} 775 826 742 Q ${848 + lick * 0.4} 780 870 798 Q ${894 - sway * 0.3} 728 916 708 Q ${928 + lick * 0.5} 772 936 828 Z`}
-                fill="#FFB64A"
-                opacity={0.62}
+                d={`M 776 834 C 774 794 ${796 + lick * 0.45} 752 ${818 + sway * 0.4} 708 C 832 746 ${848 + sway * 0.3} 720 ${864 + lick * 0.5} 664 C 882 716 ${900 - sway * 0.2} 748 ${916 + drift * 0.35} 726 C 924 766 926 802 918 834 Z`}
+                fill="url(#sc-campfire-core)"
               />
+              {[0, 1, 2, 3, 4].map((i) => {
+                const ph = (frame * 0.045 + i * 0.21) % 1;
+                const sx = 795 + i * 24 + Math.sin(frame * 0.11 + i * 1.9) * 18 + sway * ph * 0.65;
+                const sy = 760 - ph * 220;
+                return (
+                  <circle
+                    key={i}
+                    cx={sx.toFixed(1)}
+                    cy={sy.toFixed(1)}
+                    r={(3.6 * (1 - ph * 0.65)).toFixed(2)}
+                    fill={i % 2 === 0 ? '#FFE299' : '#FF8F3D'}
+                    opacity={(Math.sin(ph * Math.PI) * 0.85).toFixed(2)}
+                  />
+                );
+              })}
             </g>
           );
         })()}
 
-        <TatteredWarBanner
-          x={inB5 || inB4 ? 975 : 1248}
-          y={inB5 || inB4 ? 842 : 824}
-          height={370}
-          tiltDeg={6}
-          bannerColor={inB3 ? '#1B0D14' : '#142630'}
-          rimColor={inB3 ? '#FF824A' : SILHOUETTE_COLORS.rimGold}
-        />
+        {!inB2 && (
+          <TatteredWarBanner
+            x={inB5 || inB4 ? 975 : 1248}
+            y={inB5 || inB4 ? 842 : 824}
+            height={370}
+            tiltDeg={6}
+            bannerColor={inB3 ? '#1B0D14' : '#142630'}
+            rimColor={inB3 ? '#FF824A' : SILHOUETTE_COLORS.rimGold}
+          />
+        )}
 
         {inB2 && (
           <>

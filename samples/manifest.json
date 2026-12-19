@@ -500,7 +500,7 @@
         "silhouette",
         "pv"
       ],
-      "requires3D": false,
+      "requires3D": true,
       "supportsBlender": false,
       "summary": "暮色低多边形山脊与高反差背光人物剪影，暖金轮廓逆光边、景深火星光斑、分幕调色与诗意衬线时地戳",
       "engineDir": "template/src/styles/silhouette-cinema",
