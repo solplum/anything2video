@@ -65,6 +65,7 @@ export const CrtMonitorStage: React.FC<{
       style={{
         position: 'absolute',
         inset: 0,
+        isolation: 'isolate',
         backgroundColor: CRT_COLORS.casing,
         overflow: 'hidden',
       }}

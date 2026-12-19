@@ -805,14 +805,15 @@ const GlassProductFilm: React.FC = () => {
           </>
         }
       >
-        {/* Ambient luminous studio backdrop accents to ensure high visual contrast across all frames */}
+        {/* Ambient luminous studio backdrop accents sized generously so camera pan/zoom never clips edges */}
         <div
           aria-hidden="true"
           style={{
             position: 'absolute',
-            inset: 0,
+            inset: '-20%',
             background:
-              'radial-gradient(circle at 26% 34%, rgba(108,232,246,0.16), transparent 46%), radial-gradient(circle at 76% 62%, rgba(172,182,255,0.18), transparent 48%)',
+              'radial-gradient(circle at 30% 36%, rgba(108,232,246,0.16), transparent 44%), radial-gradient(circle at 72% 60%, rgba(172,182,255,0.18), transparent 46%)',
+            pointerEvents: 'none',
           }}
         />
 

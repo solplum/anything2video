@@ -389,7 +389,7 @@
       "name": "产品实演",
       "family": "real-cinema",
       "implemented": true,
-      "requires3D": false,
+      "requires3D": true,
       "summary": "光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤",
       "aliases": [
         "产品",
