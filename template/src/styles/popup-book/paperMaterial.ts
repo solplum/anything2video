@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import {POPUP_LIGHT_PRESETS, type PopUpLightPreset} from './palette';
 import {createPaperNormalCanvas, createPaperSheetCanvas} from './paperPrint';
+import {TUNABLES} from './tunables';
+
+const stock = TUNABLES.paper;
 
 const LAMBERT_PAPER_PARS = /* glsl */ `
 varying vec3 vViewPosition;
@@ -19,6 +22,8 @@ void RE_Direct_Lambert( const in IncidentLight directLight, const in vec3 geomet
   vec3 irradiance = front * directLight.color * mix( uPaperLeak, vec3( 1.0 ), gPaperShadow );
   float back = saturate( ( - nl + 0.12 ) / 1.12 );
   irradiance += back * uPaperTrans * uPaperTransTint * directLight.color * gPaperShadow;
+  float grazing = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
+  irradiance *= 1.0 + ${stock.sheen} * grazing * grazing * front * gPaperShadow;
   reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
   gPaperShadow = 1.0;
 }
@@ -58,9 +63,9 @@ const SHARED_TEX_CACHE = new Map<string, SharedPaperTextureBundle>();
 export function createSharedPaperTextures({
   seed = 'base-sheet',
   color = '#f3ead9',
-  unitsPerTile = 4.5,
-  normalStrength = 2.4,
-  fibres = 1,
+  unitsPerTile = stock.unitsPerTile,
+  normalStrength = stock.normalStrength,
+  fibres = stock.fibres,
   mottle = 0.07,
 }: {
   seed?: string | number;
@@ -74,7 +79,8 @@ export function createSharedPaperTextures({
   const cached = SHARED_TEX_CACHE.get(key);
   if (cached) return cached;
 
-  const sheet = createPaperSheetCanvas({color, seed, fibres, mottle});
+  const pulp = {seed, fibres, mottle, direction: stock.direction};
+  const sheet = createPaperSheetCanvas({...pulp, color});
   if (!sheet) {
     const tex = new THREE.DataTexture(new Uint8Array([243, 234, 217, 255]), 1, 1);
     tex.needsUpdate = true;
@@ -87,17 +93,19 @@ export function createSharedPaperTextures({
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = stock.anisotropy;
   map.repeat.set(1 / unitsPerTile, 1 / unitsPerTile);
   map.needsUpdate = true;
 
-  const normalCanvas = createPaperNormalCanvas(sheet, normalStrength);
+  // Use unprinted, mid-tone pulp to retain raised fibres even on pale stock.
+  const relief = createPaperSheetCanvas({...pulp, color: '#909090', grain: 0.03, tooth: 0.09})!;
+  const normalCanvas = createPaperNormalCanvas(relief, normalStrength);
   let normalMap: THREE.Texture | null = null;
   if (normalCanvas) {
     normalMap = new THREE.CanvasTexture(normalCanvas);
     normalMap.wrapS = THREE.RepeatWrapping;
     normalMap.wrapT = THREE.RepeatWrapping;
-    normalMap.anisotropy = 4;
+    normalMap.anisotropy = stock.anisotropy;
     normalMap.repeat.set(1 / unitsPerTile, 1 / unitsPerTile);
     normalMap.needsUpdate = true;
   }
@@ -125,7 +133,7 @@ export function createPaperMaterial({
   color = '#ffffff',
   map = null,
   normalMap = null,
-  normalScale = 0.55,
+  normalScale = stock.normalScale.card,
   lightPreset = 'golden-hour',
   side = THREE.FrontSide,
   emissive,
@@ -160,7 +168,7 @@ export function createPaperMaterial({
         .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PAPER_PARS)
         .replace('#include <lights_fragment_begin>', patchedLights);
     };
-    mat.customProgramCacheKey = () => `popup-book-paper-${lightPreset}`;
+    mat.customProgramCacheKey = () => `popup-book-fibre-v2-${lightPreset}`;
   }
   return mat;
 }

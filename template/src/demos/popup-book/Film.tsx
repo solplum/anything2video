@@ -1516,8 +1516,8 @@ export const Scene: React.FC = () => {
         <PopUpPineTree position={[5.4, -1.35, -2.4]} scale={1.22} enterFrame={135} seed="pine-ne" />
         <PopUpPineTree position={[-5.9, -1.35, 1.25]} scale={1.08} enterFrame={165} seed="pine-sw" />
         <PopUpPineTree position={[5.9, -1.35, 1.25]} scale={1.12} enterFrame={190} seed="pine-se" />
-        <PopUpLanternPost position={[-2.4, -1.35, 1.15]} scale={0.92} enterFrame={88} seed="lantern-w" />
-        <PopUpLanternPost position={[2.4, -1.35, 1.15]} scale={0.92} enterFrame={106} seed="lantern-e" />
+        <PopUpLanternPost position={[-3.85, -1.35, 1.15]} scale={0.92} enterFrame={88} seed="lantern-w" />
+        <PopUpLanternPost position={[3.85, -1.35, 1.15]} scale={0.92} enterFrame={106} seed="lantern-e" />
 
         {/* Folded 3D paper pavilions unfolding on hinges */}
         {frame >= plan.b2Start - 16 && (

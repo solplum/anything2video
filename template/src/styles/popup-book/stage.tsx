@@ -3,7 +3,12 @@ import {useThree} from '@react-three/fiber';
 import * as THREE from 'three';
 import {clamp01, useFilm, type CameraState} from '../../core';
 import {DeterministicThreeCanvas, orbitPosition} from '../../core/three';
-import {POPUP_LIGHT_PRESETS, type PopUpLightPreset} from './palette';
+import type {PopUpLightPreset} from './palette';
+import {MacroFocus} from './studio/MacroFocus';
+import {StudioLights} from './studio/StudioLights';
+import {TUNABLES} from './tunables';
+
+const {lens, studio} = TUNABLES;
 
 function PopUpMacroCamera({
   azimuth,
@@ -46,38 +51,28 @@ export interface PopUpFocusBandOptions {
 }
 
 export const MacroTiltShiftLens: React.FC<PopUpFocusBandOptions> = ({
-  center = 0.5,
-  halfWidth = 0.25,
-  blurPx = 3.2,
-  vignetteStrength = 0.34,
+  center = lens.center,
+  halfWidth = lens.halfWidth,
+  blurPx = lens.blurPx,
+  vignetteStrength = lens.vignetteStrength,
 }) => {
-  const topPct = (clamp01(center - halfWidth) * 100).toFixed(1);
-  const botPct = (clamp01(center + halfWidth) * 100).toFixed(1);
-  const topFeather = (clamp01(center - halfWidth * 1.45) * 100).toFixed(1);
-  const botFeather = (clamp01(center + halfWidth * 1.45) * 100).toFixed(1);
-  const softAlpha = Math.min(0.45, Math.max(0.08, blurPx * 0.085)).toFixed(2);
-  const softEdge = Math.min(0.28, Math.max(0.04, blurPx * 0.045)).toFixed(2);
-  const focusBandOverlay = `linear-gradient(to bottom, rgba(36,22,12,${softAlpha}) 0%, rgba(36,22,12,${softEdge}) ${topFeather}%, rgba(36,22,12,0) ${topPct}%, rgba(36,22,12,0) ${botPct}%, rgba(36,22,12,${softEdge}) ${botFeather}%, rgba(36,22,12,${softAlpha}) 100%)`;
-
+  const top = clamp01(center - halfWidth) * 100;
+  const bottom = clamp01(center + halfWidth) * 100;
+  const edge = Math.min(0.12, Math.max(0, blurPx * 0.023));
+  const shade = `rgba(40, 27, 34, ${edge})`;
   return (
-    <div aria-hidden style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
-      {blurPx > 0.1 && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background: focusBandOverlay,
-          }}
-        />
-      )}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background: `radial-gradient(ellipse at 50% 48%, transparent 56%, rgba(28, 17, 10, ${vignetteStrength.toFixed(2)}) 100%)`,
-        }}
-      />
-    </div>
+    <div
+      aria-hidden
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        background: [
+          `radial-gradient(ellipse at 50% ${center * 100}%, transparent 48%, rgba(34, 20, 22, ${vignetteStrength}) 100%)`,
+          `linear-gradient(to bottom, ${shade}, transparent ${top}%, transparent ${bottom}%, ${shade})`,
+        ].join(', '),
+      }}
+    />
   );
 };
 
@@ -96,7 +91,7 @@ export interface PopUpBookStageProps {
 export const PopUpBookStage: React.FC<PopUpBookStageProps> = ({
   azimuth,
   elevation,
-  distance = 22.5,
+  distance = lens.distance,
   zoom,
   target,
   camera,
@@ -105,7 +100,7 @@ export const PopUpBookStage: React.FC<PopUpBookStageProps> = ({
   children,
 }) => {
   const {frame, width, height} = useFilm();
-  const light = POPUP_LIGHT_PRESETS[lightPreset];
+  const light = studio.presets[lightPreset];
 
   const autoAz =
     azimuth ??
@@ -136,10 +131,7 @@ export const PopUpBookStage: React.FC<PopUpBookStageProps> = ({
 
   return (
     <div data-popup-book-stage="webgl" style={backdropStyle}>
-      <DeterministicThreeCanvas
-        shadows
-        camera={{fov: 26, near: 0.5, far: 120}}
-      >
+      <DeterministicThreeCanvas shadows="percentage" camera={lens.camera}>
         <PopUpMacroCamera
           azimuth={autoAz}
           elevation={autoEl}
@@ -148,25 +140,11 @@ export const PopUpBookStage: React.FC<PopUpBookStageProps> = ({
           target={resolvedTarget}
           rollDeg={rollDeg}
         />
-        <hemisphereLight args={[light.hemiSky, light.hemiGround, light.hemiIntensity]} />
-        <directionalLight
-          position={[-9.5, 11.5, 7.5]}
-          intensity={light.keyIntensity}
-          color={light.key}
-          castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-15}
-          shadow-camera-right={15}
-          shadow-camera-top={13}
-          shadow-camera-bottom={-13}
-          shadow-camera-near={1}
-          shadow-camera-far={42}
-          shadow-bias={-0.0005}
-          shadow-normalBias={0.025}
-          shadow-radius={3.5}
-        />
-        <directionalLight position={[7, 5.5, 10]} intensity={light.fillIntensity} color={light.fill} />
+        <StudioLights preset={lightPreset} />
         {children}
+        {focusBand !== false && (focusBand?.blurPx ?? lens.blurPx) > 0 && (
+          <MacroFocus {...focusBand} distance={distance} />
+        )}
       </DeterministicThreeCanvas>
       {focusBand !== false && <MacroTiltShiftLens {...focusBand} />}
     </div>
