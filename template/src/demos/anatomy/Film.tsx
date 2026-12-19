@@ -362,16 +362,16 @@ function FacetedRubyPallet({
 
   return (
     <group position={position} rotation={rotation}>
-      <mesh position={[0.015, 0.005, 0]}>
-        <boxGeometry args={[0.132, 0.092, 0.096]} />
+      <mesh position={[0.02, 0.004, 0]}>
+        <boxGeometry args={[0.175, 0.096, 0.108]} />
         <meshStandardMaterial {...MACHINED.goldChaton} />
       </mesh>
       <mesh position={[0, -0.056, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <extrudeGeometry args={[stoneShape, stoneOpts]} />
         <meshPhysicalMaterial
           {...MACHINED.ruby}
-          emissive={glow > 0 ? ANATOMY.rubyGlow : '#54061a'}
-          emissiveIntensity={0.08 + glow * 0.28}
+          emissive={glow > 0 ? ANATOMY.rubyGlow : '#941436'}
+          emissiveIntensity={0.28 + glow * 0.38}
         />
       </mesh>
     </group>
@@ -394,28 +394,28 @@ function PalletForkAssembly({
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
       <RubyJewelChaton radius={0.056} position={[0, 0.115, 0]} glow={0.2 + Math.max(entryGlow, exitGlow) * 0.25} />
-      <mesh position={[-0.24, 0, -0.26]} rotation={[0, 0.52, 0]}>
-        <boxGeometry args={[0.54, 0.088, 0.084]} />
+      <mesh position={[-0.24, 0, -0.18]} rotation={[0, Math.atan2(0.36, -0.48), 0]}>
+        <boxGeometry args={[0.62, 0.088, 0.092]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      <mesh position={[-0.24, 0, 0.26]} rotation={[0, -0.52, 0]}>
-        <boxGeometry args={[0.54, 0.088, 0.084]} />
+      <mesh position={[-0.24, 0, 0.18]} rotation={[0, Math.atan2(-0.36, -0.48), 0]}>
+        <boxGeometry args={[0.62, 0.088, 0.092]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      <mesh position={[0.38, 0, -0.22]} rotation={[0, 0.52, 0]}>
-        <boxGeometry args={[0.72, 0.075, 0.086]} />
+      <mesh position={[0.32, 0, -0.18]} rotation={[0, Math.atan2(0.36, 0.64), 0]}>
+        <boxGeometry args={[0.74, 0.075, 0.088]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      <mesh position={[0.7, 0, -0.46]} rotation={[0, 0.85, 0]}>
-        <boxGeometry args={[0.16, 0.088, 0.048]} />
+      <mesh position={[0.68, 0, -0.42]} rotation={[0, 0.92, 0]}>
+        <boxGeometry args={[0.17, 0.088, 0.05]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      <mesh position={[0.64, 0, -0.32]} rotation={[0, 0.2, 0]}>
-        <boxGeometry args={[0.16, 0.088, 0.048]} />
+      <mesh position={[0.62, 0, -0.28]} rotation={[0, 0.22, 0]}>
+        <boxGeometry args={[0.17, 0.088, 0.05]} />
         <meshStandardMaterial {...MACHINED.steel} />
       </mesh>
-      <FacetedRubyPallet position={[-0.48, 0.02, -0.36]} rotation={[0, 0.32, 0]} glow={entryGlow} />
-      <FacetedRubyPallet position={[-0.48, 0.02, 0.36]} rotation={[0, -0.32, 0]} glow={exitGlow} />
+      <FacetedRubyPallet position={[-0.48, 0.01, -0.36]} rotation={[0, 0.32, 0]} glow={entryGlow} />
+      <FacetedRubyPallet position={[-0.48, 0.01, 0.36]} rotation={[0, -0.32, 0]} glow={exitGlow} />
     </group>
   );
 }
@@ -488,7 +488,7 @@ function MainspringBarrel({angle, glow = 0}: {angle: number; glow?: number}) {
       {[0.24, 0.38, 0.52, 0.64].map((r, i) => (
         <mesh key={i} position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <torusGeometry args={[r, 0.022, 10, 48]} />
-          <meshStandardMaterial {...MACHINED.bluedSteel} emissiveIntensity={0.22 + glow * 0.8} />
+          <meshStandardMaterial {...MACHINED.bluedSteel} emissiveIntensity={0.14 + glow * 0.55} />
         </mesh>
       ))}
       <mesh position={[0, 0.08, 0]}>
@@ -608,7 +608,7 @@ function buildSchedule(time: TimeHelper): AnatomySchedule {
   const labels: LeaderLabel[] = [
     {
       id: 'b1-fork', text: '红宝石叉瓦', x: 1380, y: 112, width: 420, size: 44,
-      worldAnchor: [1.30, 0.30, 0.56], camera: cameras.B01, tone: 'amber',
+      worldAnchor: [0.82, 0.30, 0.20], camera: cameras.B01, tone: 'amber',
       startFrame: forkMark - 30, endFrame: b1.to - 4,
     },
     {

@@ -1,6 +1,7 @@
 import type {Vector3Tuple} from 'three';
 import {FONT_MONO, EASE, clamp01, seg, SPRING, springTo, useFilm, type ManifestBuilder} from '../../core';
 import {ANATOMY} from './palette';
+import {TUNABLES} from './tunables';
 import {projectAnatomyPoint, type AnatomyCamera} from './stage';
 
 export interface AnatomyText {
@@ -23,15 +24,39 @@ export interface CaliperLabel extends Omit<AnatomyText, 'text'> {
   unit?: string;
   lockFrame?: number;
 }
-const titleStyle = {fontFamily: FONT_MONO, fontWeight: 700, lineHeight: 1.2, whiteSpace: 'nowrap'} as const;
-const caliperScaleHeight = 68;
+const {hud} = TUNABLES;
+const titleStyle = {
+  position: 'absolute', isolation: 'isolate', pointerEvents: 'none',
+  fontFamily: FONT_MONO, fontWeight: 700, fontVariantNumeric: 'tabular-nums',
+  lineHeight: 1.2, whiteSpace: 'nowrap', background: ANATOMY.labelSolid,
+} as const;
+
+function layout(props: LeaderLabel | CaliperLabel) {
+  const {x, y, width, size = 44} = props;
+  const caliper = 'value' in props;
+  const offset = caliper ? hud.caliperHeight : hud.paddingY;
+  const height = Math.ceil(size * 1.2);
+  const box: [number, number, number, number] = [x + hud.paddingX, y + offset, x + width - 12, y + offset + height];
+  return {box, offset, height: offset + height + (caliper ? 8 : hud.paddingY)};
+}
+
+function panel(props: LeaderLabel | CaliperLabel, frame: number, screenWidth: number, safeBottom: number) {
+  const {x, y, width, size = 44, startFrame, endFrame} = props;
+  const {height, offset} = layout(props);
+  if (x < 0 || y < 0 || x + width > screenWidth || y + height > safeBottom) {
+    throw new Error(`Anatomy label ${props.id} exceeds the safe area`);
+  }
+  const opacity = clamp01(seg(frame, startFrame, startFrame + 5)) *
+    (endFrame - startFrame > 20 ? clamp01((endFrame - frame) / 5) : 1);
+  return {height, offset, opacity, style: {...titleStyle, left: x, top: y, width, height, fontSize: size}};
+}
 
 const caliperText = ({value, unit = 'mm'}: CaliperLabel) => `${value.toFixed(1)} ${unit}`;
 
 export function emitAnatomyTextEvents(manifest: ManifestBuilder, props: LeaderLabel | CaliperLabel) {
-  const {id, x, y, width, size = 44, startFrame, endFrame} = props;
+  const {id, size = 44, startFrame, endFrame} = props;
   const caliper = 'value' in props;
-  const top = y + (caliper ? caliperScaleHeight : 10);
+  const {box} = layout(props);
   const writeEndFrame = caliper ? props.lockFrame ?? startFrame : startFrame;
   const text = caliper ? caliperText(props) : props.text;
   manifest.text({
@@ -41,7 +66,7 @@ export function emitAnatomyTextEvents(manifest: ManifestBuilder, props: LeaderLa
     toFrame: endFrame,
     writeEndFrame,
     fontSize: size,
-    box: [x + 14, top, x + width - 12, top + Math.ceil(size * 1.2)],
+    box,
   });
   manifest.event({
     type: caliper ? 'caliper_lock' : 'metal_click',
@@ -51,97 +76,37 @@ export function emitAnatomyTextEvents(manifest: ManifestBuilder, props: LeaderLa
 }
 
 export function AnatomyLeaderCallout(props: LeaderLabel) {
-  const {frame, width: screenWidth, height} = useFilm();
+  const {frame, width: screenWidth, height, safeBottom} = useFilm();
   const {x, y, width, text, size = 44, tone = 'cyan', startFrame, endFrame} = props;
   if (frame < startFrame || frame > endFrame) return null;
   const [ax, ay] =
     'anchor' in props
       ? props.anchor
       : projectAnatomyPoint(props.worldAnchor, frame, screenWidth, height, props.camera);
-  const color = ANATOMY[tone];
-  const headY = y + 10 + size * 0.6;
+  const {style, opacity, offset} = panel(props, frame, screenWidth, safeBottom);
+  const color = hud[tone];
+  const headY = y + offset + size * 0.6;
   const onRight = ax > x + width / 2;
   const headX = onRight ? x + width : x;
-  const elbowX = headX + (onRight ? 28 : -28);
+  const elbowX = headX + (onRight ? hud.elbow : -hud.elbow);
   const pop = springTo(frame, startFrame, 0, 1, SPRING.snappy);
-  const op =
-    clamp01(seg(frame, startFrame, startFrame + 5)) *
-    (endFrame - startFrame > 20 ? clamp01((endFrame - frame) / 5) : 1);
-
+  const points = `${headX},${headY} ${elbowX},${headY} ${ax.toFixed(2)},${ay.toFixed(2)}`;
   return (
-    <div style={{opacity: op}}>
-      <svg
-        width={screenWidth}
-        height={height}
-        viewBox={`0 0 ${screenWidth} ${height}`}
-        aria-hidden="true"
-        style={{position: 'absolute', left: 0, top: 0, pointerEvents: 'none'}}
-      >
-        <polyline
-          points={`${headX.toFixed(2)},${headY.toFixed(2)} ${elbowX.toFixed(2)},${headY.toFixed(2)} ${ax.toFixed(2)},${ay.toFixed(2)}`}
-          fill="none"
-          stroke={ANATOMY.night}
-          strokeWidth={4.5}
-          strokeLinejoin="round"
-          opacity={0.7}
-        />
-        <polyline
-          points={`${headX.toFixed(2)},${headY.toFixed(2)} ${elbowX.toFixed(2)},${headY.toFixed(2)} ${ax.toFixed(2)},${ay.toFixed(2)}`}
-          fill="none"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinejoin="round"
-        />
-        <circle
-          cx={ax.toFixed(2)}
-          cy={ay.toFixed(2)}
-          r={11 * pop}
-          fill="none"
-          stroke={color}
-          strokeWidth={1.6}
-          opacity={0.65}
-        />
-        <circle
-          cx={ax.toFixed(2)}
-          cy={ay.toFixed(2)}
-          r={4.5 * pop}
-          fill={color}
-          stroke={ANATOMY.night}
-          strokeWidth={2}
-        />
+    <div style={{opacity, isolation: 'isolate', position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+      <svg width={screenWidth} height={safeBottom} aria-hidden="true"
+        style={{position: 'absolute', left: 0, top: 0, overflow: 'hidden'}}>
+        <polyline points={points} fill="none" stroke={ANATOMY.night} strokeWidth={hud.outlineWidth} opacity={0.78} />
+        <polyline points={points} fill="none" stroke={color} strokeWidth={hud.lineWidth} />
+        <circle cx={ax} cy={ay} r={hud.focusRadius * pop} fill="none" stroke={color} strokeWidth={1.6} />
+        <circle cx={ax} cy={ay} r={hud.anchorRadius * pop} fill={color} stroke={ANATOMY.night} strokeWidth={2} />
       </svg>
-      <div
-        style={{
-          ...titleStyle,
-          position: 'absolute',
-          left: x,
-          top: y,
-          width,
-          boxSizing: 'border-box',
-          padding: '10px 14px',
-          transform: `translateY(${((1 - pop) * 10).toFixed(1)}px) scale(${(0.95 + 0.05 * pop).toFixed(4)})`,
-          background: ANATOMY.label,
-          border: `1px solid ${ANATOMY.gridAxis}`,
-          borderLeft: `4px solid ${color}`,
-          boxShadow: '0 8px 24px rgba(4, 8, 16, 0.55)',
-          color: ANATOMY.ink,
-          fontSize: size,
-        }}
-      >
-        <div
-          aria-hidden
-          style={{
-            position: 'absolute',
-            right: 6,
-            top: 6,
-            width: 8,
-            height: 8,
-            borderTop: `1.5px solid ${ANATOMY.goldChaton}`,
-            borderRight: `1.5px solid ${ANATOMY.goldChaton}`,
-            opacity: 0.72,
-          }}
-        />
-        {text}
+      <div style={{...style, color: ANATOMY.ink}}>
+        <svg width={width} height={style.height} aria-hidden style={{position: 'absolute', inset: 0}}>
+          <rect x={0.5} y={0.5} width={width - 1} height={style.height - 1} fill="none" stroke={ANATOMY.gridAxis} />
+          <rect x={onRight ? width - 4 : 0} width={4} height={style.height} fill={color} />
+          <path d={`M${width - 19} 7 h11 v11`} stroke={TUNABLES.gold.color} fill="none" />
+        </svg>
+        <span style={{position: 'absolute', left: hud.paddingX, top: offset}}>{text}</span>
       </div>
     </div>
   );
@@ -151,76 +116,45 @@ export function VernierScaleOverlay({width, fraction}: {width: number; fraction:
   const step = (width - 32) / 15;
   const zero = 16 + clamp01(fraction) * step * 6;
   return (
-    <div aria-hidden style={{height: caliperScaleHeight, position: 'relative', overflow: 'hidden'}}>
-      <div style={{position: 'absolute', left: 16, right: 16, top: 32, height: 1, background: ANATOMY.edge}} />
-      {Array.from({length: 16}, (_, i) => (
-        <div
-          key={i}
-          style={{
-            position: 'absolute',
-            left: 16 + i * step,
-            top: i % 5 === 0 ? 9 : 19,
-            width: 1,
-            height: i % 5 === 0 ? 23 : 13,
-            background: i % 5 === 0 ? ANATOMY.ink : ANATOMY.edge,
-          }}
-        />
-      ))}
-      <div style={{position: 'absolute', left: zero, top: 36, width: step * 9, height: 2, background: ANATOMY.cyan}} />
-      {Array.from({length: 11}, (_, i) => (
-        <div
-          key={i}
-          style={{
-            position: 'absolute',
-            left: zero + i * step * 0.9,
-            top: 36,
-            width: i === 0 ? 2 : 1,
-            height: i % 5 === 0 ? 18 : 11,
-            background: i === 0 ? ANATOMY.cyan : ANATOMY.edge,
-          }}
-        />
-      ))}
-    </div>
+    <svg aria-hidden width={width} height={hud.caliperHeight} style={{display: 'block'}}>
+      <path d={`M16 32.5 H${width - 16}`} stroke={ANATOMY.edge} />
+      {Array.from({length: 16}, (_, i) => {
+        const x = Math.round(16 + i * step) + 0.5;
+        const major = i % 5 === 0;
+        return <line key={i} x1={x} x2={x} y1={major ? 9 : 19} y2={33} stroke={major ? ANATOMY.ink : ANATOMY.edge} />;
+      })}
+      <path d={`M${zero} 37 h${step * 9}`} stroke={hud.cyan} strokeWidth={2} />
+      {Array.from({length: 11}, (_, i) => {
+        const x = zero + i * step * 0.9;
+        return <line key={i} x1={x} x2={x} y1={37} y2={i % 5 === 0 ? 55 : 48}
+          strokeWidth={i === 0 ? 2 : 1} stroke={i === 0 ? hud.cyan : ANATOMY.edge} />;
+      })}
+    </svg>
   );
 }
 
 export function VernierCaliperBar(props: CaliperLabel) {
-  const {frame} = useFilm();
-  const {x, y, width, value, min = 0, max = 6, size = 44, startFrame, endFrame, lockFrame = startFrame} = props;
+  const {frame, width: screenWidth, safeBottom} = useFilm();
+  const {width, value, min = 0, max = 6, startFrame, endFrame, lockFrame = startFrame} = props;
   if (!(max > min && value >= min && value <= max && lockFrame >= startFrame && lockFrame <= endFrame)) {
     throw new Error('VernierCaliperBar requires an in-range reading and lock frame');
   }
   if (frame < startFrame || frame > endFrame) return null;
   const locked = frame >= lockFrame;
-  const rawFrac = seg(frame, startFrame, lockFrame);
+  const rawFrac = locked ? 1 : seg(frame, startFrame, lockFrame);
   const easedFrac = 0.72 * rawFrac + 0.28 * EASE.standard(rawFrac);
   const fraction = ((value - min) / (max - min)) * easedFrac;
   const displayValue = locked ? value : min + (value - min) * easedFrac;
-  const pop = springTo(frame, startFrame, 0, 1, SPRING.snappy);
-  const op =
-    clamp01(seg(frame, startFrame, startFrame + 5)) *
-    (endFrame - startFrame > 20 ? clamp01((endFrame - frame) / 5) : 1);
+  const {style, opacity, offset} = panel(props, frame, screenWidth, safeBottom);
+  const color = locked ? ANATOMY.ink : hud.cyan;
   return (
-    <div
-      style={{
-        ...titleStyle,
-        position: 'absolute',
-        left: x,
-        top: y,
-        width,
-        boxSizing: 'border-box',
-        opacity: op,
-        transform: `translateY(${((1 - pop) * 10).toFixed(1)}px) scale(${(0.95 + 0.05 * pop).toFixed(4)})`,
-        background: ANATOMY.label,
-        border: `1px solid ${ANATOMY.gridAxis}`,
-        borderTop: `2px solid ${ANATOMY.cyan}`,
-        boxShadow: '0 8px 24px rgba(4, 8, 16, 0.55)',
-        color: locked ? ANATOMY.ink : ANATOMY.cyan,
-        fontSize: size,
-      }}
-    >
+    <div style={{...style, opacity, color}}>
+      <div aria-hidden style={{position: 'absolute', inset: 0, border: `1px solid ${ANATOMY.gridAxis}`,
+        borderTop: `2px solid ${color}`}} />
       <VernierScaleOverlay width={width} fraction={fraction} />
-      <div style={{padding: '0 14px 8px'}}>{caliperText({...props, value: displayValue})}</div>
+      <span style={{position: 'absolute', left: hud.paddingX, top: offset}}>
+        {caliperText({...props, value: displayValue})}
+      </span>
     </div>
   );
 }
