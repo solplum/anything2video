@@ -30,7 +30,11 @@ export const SciFiChapterHeader: React.FC<{
 
 export const SciFiVersusHUD: React.FC<{
   readonly spec: Extract<LiveStatHudSpec, {variant: 'versus-bars'}>;
-}> = ({spec}) => <LiveStatHUD spec={spec} />;
+}> = ({spec}) => (
+  <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', isolation: 'isolate'}}>
+    <LiveStatHUD spec={spec} />
+  </div>
+);
 
 export const SciFiBriefing: React.FC<{
   readonly id: string;

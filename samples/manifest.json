@@ -521,7 +521,7 @@
         "scifi",
         "sci-fi"
       ],
-      "requires3D": false,
+      "requires3D": true,
       "supportsBlender": false,
       "summary": "深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD",
       "engineDir": "template/src/styles/sci-fi-chronicle",
