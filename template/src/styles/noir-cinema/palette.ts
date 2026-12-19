@@ -1,13 +1,13 @@
 export const NOIR_COLORS = {
-  black: '#09090b',
-  silver: '#f1efe9',
-  ivory: '#f4f0e7',
-  warmMid: '#b5b1a8',
-  mid: '#9ca3af',
-  shade: '#35373d',
-  charcoal: '#191a20',
-  matte: '#050506',
-  obsidian: '#060608',
+  black: '#0b0b0c',
+  silver: '#e8e7e3',
+  ivory: '#f5f3ee',
+  warmMid: '#b7b5b0',
+  mid: '#858585',
+  shade: '#373738',
+  charcoal: '#1b1b1c',
+  matte: '#030303',
+  obsidian: '#060607',
 } as const;
 
 export const NOIR_TINTS = {

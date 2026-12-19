@@ -432,7 +432,7 @@
       "name": "胶片电影",
       "family": "real-cinema",
       "implemented": true,
-      "requires3D": false,
+      "requires3D": true,
       "summary": "高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑",
       "aliases": [
         "电影",

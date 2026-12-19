@@ -374,7 +374,7 @@
         "cinema",
         "film"
       ],
-      "requires3D": false,
+      "requires3D": true,
       "supportsBlender": false,
       "summary": "高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑",
       "engineDir": "template/src/styles/noir-cinema",
