@@ -1,14 +1,10 @@
 import React from 'react';
 import {
-  EASE,
-  SPRING,
-  clamp01,
-  easeOutCubic,
+  easeInOutCubic,
   laggedWave,
   pathArcPoint,
   seg,
   smoothBump,
-  springStep,
   useFilm,
   velocityStretch,
   type ManifestBuilder,
@@ -16,6 +12,9 @@ import {
 } from '../../core';
 import {MATH_COLORS, MATH_FONT, type MathTone} from './palette';
 import {emitMathMoveEvent} from './moves';
+import {TUNABLES} from './tunables';
+
+const motion = TUNABLES.formula;
 
 export interface FormulaTerm {
   id: string;
@@ -47,7 +46,7 @@ export const FormulaMorph: React.FC<FormulaTiming & {
   y?: number;
   size?: number;
 }> = ({steps, settleFrames = 14, toFrame, x, y, size}) => {
-  const {frame, fps, width, safeBottom, timeline} = useFilm();
+  const {frame, width, safeBottom, timeline} = useFilm();
   const first = steps[0]?.frame ?? Infinity;
   const last = toFrame ?? timeline.totalFrames;
   if (frame < first || frame > last) return null;
@@ -66,6 +65,7 @@ export const FormulaMorph: React.FC<FormulaTiming & {
     <div style={{
       position: 'absolute', left: x ?? width * 0.09, top: y ?? safeBottom * 0.09,
       fontFamily: MATH_FONT, fontSize, fontVariantNumeric: 'lining-nums',
+      isolation: 'isolate', textShadow: `0 1px 2px #020712bf, 0 0 10px rgba(94,196,242,${motion.glow})`,
       lineHeight: 1.2, whiteSpace: 'pre', pointerEvents: 'none',
     }}>
       {ids.map((id, termIdx) => {
@@ -73,62 +73,45 @@ export const FormulaMorph: React.FC<FormulaTiming & {
         const next = current.get(id);
         const target = next ?? old;
         if (!target) return null;
-        const p = before && transitionDur > 0
-          ? laggedWave(frame, now.frame, termIdx, ids.length, transitionDur, 0.2, EASE.emphasizedDecel)
-          : 1;
-        const prevP = before && transitionDur > 0
-          ? laggedWave(frame - 1, now.frame, termIdx, ids.length, transitionDur, 0.2, EASE.emphasizedDecel)
-          : 1;
-        if ((!next && p >= 0.99) || (!old && p <= 0.01)) return null;
+        const progress = (f: number) => transitionDur === 0 || f >= now.frame + transitionDur
+          ? 1
+          : laggedWave(f, now.frame, termIdx, ids.length, transitionDur, motion.stagger, easeInOutCubic);
+        const p = progress(frame);
+        if ((!next && p === 1) || (!old && p === 0)) return null;
 
         const a = old ?? target;
         const b = next ?? target;
         const fromColor = a.tone ? MATH_COLORS[a.tone] : MATH_COLORS.text;
         const toColor = b.tone ? MATH_COLORS[b.tone] : MATH_COLORS.text;
-        const localWrite = !old && next
-          ? clamp01(easeOutCubic(seg(frame, now.frame + termIdx, now.frame + termIdx + Math.max(5, Math.round(settleFrames * 0.45)))))
-          : p;
-        const sp = !old && next
-          ? springStep(Math.max(0, frame - (now.frame + termIdx)) / fps, SPRING.snappy)
-          : p;
-        const arcRad = old && next ? (termIdx % 2 === 0 ? -0.58 : 0.58) : 0.28;
-        const fromPos: Vec2 = [a.x, a.y ?? 0];
-        const toPos: Vec2 = [b.x, b.y ?? 0];
-        const [arcX, arcY] = old && next ? pathArcPoint(fromPos, toPos, p, arcRad) : [b.x, b.y ?? 0];
-        const [prevArcX, prevArcY] = old && next ? pathArcPoint(fromPos, toPos, prevP, arcRad) : [b.x, b.y ?? 0];
-        const left = old && next ? arcX : b.x;
-        const top = old && next
-          ? arcY
-          : next
-            ? (b.y ?? 0) + (1 - sp) * 0.24
-            : (a.y ?? 0) - p * 0.22;
-        const settlePop = old && next && p > 0.72 ? 1 + 0.1 * smoothBump(seg(p, 0.72, 1)) : 1;
-        const baseScale = old && next
-          ? (a.scale ?? 1) + ((b.scale ?? 1) - (a.scale ?? 1)) * p
-          : next
-            ? 0.86 + 0.14 * sp
-            : 1 - 0.18 * p;
-        const stretch = old && next
-          ? velocityStretch((arcX - prevArcX) * fontSize, (arcY - prevArcY) * fontSize, {gain: 0.012, maxStretch: 1.24, threshold: 3})
-          : {angleDeg: 0, sx: 1, sy: 1};
-        const tiltBlend = clamp01((stretch.sx - 1) / 0.1);
-        const tiltDeg = stretch.angleDeg * 0.22 * tiltBlend;
+        const start: Vec2 = [a.x, (a.y ?? 0) + (old ? 0 : motion.enterOffset)];
+        const end: Vec2 = [b.x, (b.y ?? 0) - (next ? 0 : motion.exitOffset)];
+        const arc = old && next ? (termIdx % 2 ? motion.arc : -motion.arc) : 0;
+        const [left, top] = p === 1 ? end : pathArcPoint(start, end, p, arc);
+        const [prevX, prevY] = pathArcPoint(start, end, progress(frame - 1), arc);
+        const stretch = old && next && p < 1
+          ? velocityStretch((left - prevX) * fontSize, (top - prevY) * fontSize,
+            {gain: 0.012, maxStretch: motion.maxStretch, threshold: 3})
+          : {sx: 1, sy: 1};
+        const declared = (a.scale ?? 1) * (1 - p) + (b.scale ?? 1) * p;
+        const enter = old ? 1 : motion.enterScale + (1 - motion.enterScale) * p;
+        const pop = old && next && p < 1 ? motion.pop * smoothBump(seg(p, 0.68, 1)) : 0;
+        const scale = declared * (enter + pop);
         const swapping = old && next && (old.text !== next.text || old.italic !== next.italic);
-        const clipPct = !old && next ? ((1 - localWrite) * 100).toFixed(1) : '0';
+        const blend = easeInOutCubic(seg(p, 0.23, 0.77));
         return (
           <span key={id} style={{
             position: 'absolute', left: `${left}em`, top: `${top}em`, transformOrigin: 'left center',
-            transform: `rotate(${tiltDeg.toFixed(2)}deg) scale(${(baseScale * settlePop * stretch.sx).toFixed(4)}, ${(baseScale * settlePop * stretch.sy).toFixed(4)})`,
-            opacity: old && next ? 1 : next ? clamp01(0.25 + 0.75 * localWrite) : 1 - p,
-            clipPath: !old && next && localWrite < 0.99 ? `inset(-8% ${clipPct}% -8% 0)` : undefined,
-            color: fromColor === toColor ? toColor : `color-mix(in srgb, ${fromColor} ${(1 - p) * 100}%, ${toColor})`,
+            transform: scale === 1 && stretch.sx === 1 ? undefined : `scale(${scale * stretch.sx}, ${scale * stretch.sy})`,
+            opacity: old && next ? 1 : next ? 0.25 + 0.75 * p : 1 - p,
+            clipPath: !old && p < 1 ? `inset(-15% ${(1 - p) * 100}% -15% -5%)` : undefined,
+            color: fromColor === toColor || p === 1 ? toColor : `color-mix(in srgb, ${fromColor} ${(1 - p) * 100}%, ${toColor})`,
           }}>
-            {swapping && p < 1 && (
-              <span style={{position: 'absolute', left: 0, opacity: 1 - p, fontStyle: old.italic ? 'italic' : undefined}}>
+            {swapping && blend < 1 && (
+              <span style={{position: 'absolute', left: 0, opacity: 1 - blend, fontStyle: old.italic ? 'italic' : undefined}}>
                 {old.text}
               </span>
             )}
-            <span style={{opacity: swapping ? p : 1, fontStyle: target.italic ? 'italic' : undefined}}>
+            <span style={{opacity: swapping ? blend : 1, fontStyle: target.italic ? 'italic' : undefined}}>
               {target.text}
             </span>
           </span>

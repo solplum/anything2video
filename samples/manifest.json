@@ -300,7 +300,7 @@
         "暗色",
         "darktech"
       ],
-      "requires3D": false,
+      "requires3D": true,
       "supportsBlender": false,
       "summary": "极净深空画布上的坐标网格形变、公式项平滑迁移与向量场、波形和概率分布实时演化",
       "engineDir": "template/src/styles/math-field",

@@ -447,20 +447,6 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
   };
 }
 
-const ObservatoryBackdrop: React.FC = () => (
-  <div
-    aria-hidden="true"
-    style={{
-      position: 'absolute', left: 0, top: 0, width: 1920, height: 910, pointerEvents: 'none',
-      backgroundImage: [
-        'radial-gradient(circle at 24px 24px, rgba(88, 109, 143, 0.34) 1px, transparent 1.6px)',
-        'radial-gradient(ellipse at 48% 46%, rgba(44, 72, 134, 0.42) 0%, rgba(22, 36, 74, 0.36) 54%, rgba(7, 10, 21, 0.28) 100%)',
-      ].join(', '),
-      backgroundSize: '56px 56px, 100% 100%',
-    }}
-  />
-);
-
 const PillBadge: React.FC<{
   text: string;
   x: number;
@@ -596,9 +582,6 @@ const MathFieldDemoScene: React.FC = () => {
   const {frame, fps, time, width, height} = useFilm();
   const plan = React.useMemo(() => buildPlan(time), [time]);
   const cam = cameraPath(frame, plan.camKeys, fps);
-  const portrait = height > width;
-  const stageScale = portrait ? width / 1920 : 1;
-  const stageTop = portrait ? Math.round((height * 0.84 - 1080 * stageScale) / 2) : 0;
 
   // B01 animated values (larger hero circle >= 1/3 frame height)
   const b1LeftReveal = easeInOutCubic(seg(frame, plan.mLeft - 10, plan.mLeft + 26));
@@ -638,20 +621,7 @@ const MathFieldDemoScene: React.FC = () => {
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden', background: MATH_COLORS.void}}>
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: stageTop,
-          width: 1920,
-          height: 1080,
-          transformOrigin: '0 0',
-          transform: stageScale !== 1 ? `scale(${stageScale.toFixed(6)})` : undefined,
-        }}
-      >
       <MathFieldStage cam={cam}>
-        <ObservatoryBackdrop />
-
         {/* BEAT 01: Mysterious Complex Wave Meets One Rotating Circle */}
         {frame <= plan.b1.to + 8 && (
           <div style={{position: 'absolute', inset: 0, opacity: frame > plan.b1.to ? 1 - easeOutCubic(seg(frame, plan.b1.to, plan.b1.to + 8)) : 1}}>
@@ -914,7 +884,6 @@ const MathFieldDemoScene: React.FC = () => {
           </div>
         )}
       </MathFieldStage>
-      </div>
 
       <MathSubtitles
         highlights={[
