@@ -1,6 +1,9 @@
 import React from 'react';
 import {clamp01, EASE, FONT_MONO, FONT_SERIF, seg, SPRING, springTo, useFilm, type ManifestBuilder, type TextBlock} from '../../core';
 import {CHRONICLE_COLORS as C} from './palette';
+import {TUNABLES} from './tunables';
+
+const T = TUNABLES.typography;
 
 export type ChronicleLabelProps = {
   text: string;
@@ -27,7 +30,7 @@ export function emitChronicleTextEvents(manifest: ManifestBuilder, block: Chroni
 const anchors = {left: '0', center: '-50%', right: '-100%'};
 
 export const ChronicleLabel: React.FC<ChronicleLabelProps> = ({
-  text, x, y, fontSize = 48, face = 'serif', variant = 'parchment', anchor = 'left',
+  text, x, y, fontSize = T.defaultSize, face = 'serif', variant = 'parchment', anchor = 'left',
   reveal = 'clip', startFrame = 1, endFrame = startFrame, toFrame = Infinity,
 }) => {
   const {frame} = useFilm();
@@ -44,17 +47,21 @@ export const ChronicleLabel: React.FC<ChronicleLabelProps> = ({
     transform: `translateX(${anchors[anchor]}) translateY(${(1 - settle) * 9}px) scale(${0.93 + 0.07 * settle})`,
     transformOrigin: `${anchor === 'right' ? 'right' : anchor === 'center' ? 'center' : 'left'} center`,
     display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap',
-    boxSizing: 'border-box', padding: '6px 17px', gap: 10, lineHeight: 1.17,
-    fontFamily: face === 'mono' ? FONT_MONO : FONT_SERIF, fontWeight: 700, fontSize: Math.max(40, fontSize),
+    boxSizing: 'border-box', padding: `6px ${T.labelPadding}px`, gap: 10, lineHeight: 1.17,
+    fontFamily: face === 'mono' ? FONT_MONO : FONT_SERIF, fontWeight: 700, fontSize: Math.max(1, fontSize),
+    fontVariantNumeric: 'tabular-nums',
+    WebkitTextStroke: lacquer ? undefined : `${T.paperHaloWidth}px ${C.paper}`,
+    paintOrder: 'stroke fill',
     color: lacquer ? C.paper : C.ink,
-    background: lacquer ? 'linear-gradient(155deg, #842d28, #541f1c)' : `linear-gradient(115deg, #f4ecda, ${C.lowland})`,
+    background: lacquer ? 'linear-gradient(155deg, #9d3929, #561f1a)' : `linear-gradient(115deg, #fbefcf, #e7d5adf2)`,
     border: `1.5px solid ${lacquer ? C.bronze : C.ridgeInk}`,
     boxShadow: `inset 0 0 0 3px ${lacquer ? '#b886354e' : '#ae99735c'}, 2px 2px 0 #261e1747`,
     clipPath: reveal === 'clip' ? revealClip : undefined,
     opacity: (reveal === 'fade' ? clamp01(p * 1.25) : 1) * exitRatio, pointerEvents: 'none',
   }}>
     <span aria-hidden="true" style={{
-      width: 7, height: 7, background: lacquer ? C.bronze : C.crimson, transform: 'rotate(45deg)', flexShrink: 0,
+      width: 7, height: 7, outline: `1px solid ${lacquer ? C.bronze : C.ridgeInk}`, outlineOffset: 2,
+      background: lacquer ? C.paper : C.crimson, transform: 'rotate(45deg)', flexShrink: 0,
     }} />
     {text}
   </div>;

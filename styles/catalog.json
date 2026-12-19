@@ -502,7 +502,7 @@
       "name": "史图兵推",
       "family": "history-geo",
       "implemented": true,
-      "requires3D": false,
+      "requires3D": true,
       "summary": "离线矢量分层晕渲历史地图、对数抛物线飞掠镜头、Minard 兵力流向箭、战线推移与兵棋碰撞推演",
       "aliases": [
         "史图",
