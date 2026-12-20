@@ -5,6 +5,7 @@ export const VALID_STYLE_IDS = [
   'popup-book',
   'guofeng',
   'shadow-puppet',
+  'mineral-scroll',
   'jojo',
   'pixel-rpg',
   'cel-cartoon',
@@ -23,6 +24,7 @@ export const VALID_STYLE_IDS = [
   'sci-fi-chronicle',
   'storybook-life',
   'particle-echo',
+  'epic-donghua',
 ] as const;
 
 export type StyleId = (typeof VALID_STYLE_IDS)[number];

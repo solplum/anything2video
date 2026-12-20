@@ -8,6 +8,7 @@ export const STYLE_CONTRACTS: Record<StyleId, StyleContract> = {
   'popup-book': CLASSIC_STYLE_CONTRACT,
   guofeng: CLASSIC_STYLE_CONTRACT,
   'shadow-puppet': CLASSIC_STYLE_CONTRACT,
+  'mineral-scroll': CLASSIC_STYLE_CONTRACT,
   jojo: CLASSIC_STYLE_CONTRACT,
   'pixel-rpg': CLASSIC_STYLE_CONTRACT,
   'cel-cartoon': CLASSIC_STYLE_CONTRACT,
@@ -47,4 +48,5 @@ export const STYLE_CONTRACTS: Record<StyleId, StyleContract> = {
     supportedSubtitleModes: ['none', 'band'],
     supportedNarrationModes: ['visual-only', 'silent-cards', 'spoken'],
   },
+  'epic-donghua': CLASSIC_STYLE_CONTRACT,
 };

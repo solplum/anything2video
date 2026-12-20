@@ -24,7 +24,7 @@
     {
       "id": "eastern",
       "name": "东方美学与戏影",
-      "description": "宣纸笔墨长卷与暖黄油纸背光皮影戏台光影"
+      "description": "宣纸笔墨长卷、暖黄油纸背光皮影戏台光影与高张力青绿矿物重彩绘卷"
     },
     {
       "id": "toon-game",
@@ -54,7 +54,7 @@
     {
       "id": "story-drama",
       "name": "故事剧场与漫剧叙事",
-      "description": "高反差光影剪影剧场、硬科幻文明推演编年史、暖冷对比现实绘本与深海粒子怪谈"
+      "description": "高反差光影剪影剧场、硬科幻文明推演编年史、暖冷对比现实绘本、深海粒子怪谈与国漫史诗人物短片"
     }
   ],
   "styles": [
@@ -190,6 +190,21 @@
       "demoDoc": "styles/shadow-puppet/DEMO.md",
       "engineDir": "template/src/styles/shadow-puppet",
       "demoDir": "template/src/demos/shadow-puppet"
+    },
+    {
+      "id": "mineral-scroll",
+      "name": "青绿重彩绘卷",
+      "family": "eastern",
+      "implemented": true,
+      "requires3D": false,
+      "summary": "石青石绿与朱砂构成的东方矿物重彩绘卷，立体层叠山海、急加速俯冲与冲击震颤、前景掠过转场及跨时代匹配剪辑",
+      "aliases": ["青绿重彩", "矿彩绘卷", "矿物重彩", "青绿绘卷", "重彩动画", "动势绘卷", "mineral-scroll"],
+      "defaultMood": "epic",
+      "poster": "posters/mineral-scroll.jpg",
+      "styleDoc": "styles/mineral-scroll/STYLE.md",
+      "demoDoc": "styles/mineral-scroll/DEMO.md",
+      "engineDir": "template/src/styles/mineral-scroll",
+      "demoDir": "template/src/demos/mineral-scroll"
     },
     {
       "id": "jojo",
@@ -710,6 +725,21 @@
       "demoDoc": "styles/particle-echo/DEMO.md",
       "engineDir": "template/src/styles/particle-echo",
       "demoDir": "template/src/demos/particle-echo"
+    },
+    {
+      "id": "epic-donghua",
+      "name": "国漫史诗",
+      "family": "story-drama",
+      "implemented": true,
+      "requires3D": false,
+      "summary": "从风雨中的见证者切入，借眨眼转场和瞳中倒影引出人物，再用冷暖交替的群像与动态题图收尾",
+      "aliases": ["国漫史诗", "国漫燃剪", "国漫人物PV", "东方史诗", "燃系国漫", "epic-donghua", "donghua-pv"],
+      "defaultMood": "epic",
+      "poster": "posters/epic-donghua.jpg",
+      "styleDoc": "styles/epic-donghua/STYLE.md",
+      "demoDoc": "styles/epic-donghua/DEMO.md",
+      "engineDir": "template/src/styles/epic-donghua",
+      "demoDir": "template/src/demos/epic-donghua"
     }
   ]
 }

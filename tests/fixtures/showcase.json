@@ -54,6 +54,15 @@
     "audioSha256": "a4e54d7ac182f2fec3ba714b9b75e66d41d43a1141b6c970bed6fc52a41e3598",
     "eventsSha256": "aad2d20c54624c3fe1293c67932747ee18379d60682a6253369f752212ff570c"
   },
+  "mineral-scroll": {
+    "title": "沧海飞渡",
+    "frames": 960,
+    "events": 24,
+    "texts": 5,
+    "inputsSha256": "d54412fce128dbc88f339b98eb4aa8a0e1807b03c7132ab5c05b3cde89a8d34e",
+    "audioSha256": "1fd4fa07885177b31b26c802639ac28ea6210167d4bcaf4a8fbdbd0a99ac742a",
+    "eventsSha256": "a0ce34386d2cb565ab452db56803c3e5a67e49f83f5d0f80e56af1e61dda749f"
+  },
   "jojo": {
     "title": "背叛才是必胜解？",
     "frames": 1474,
@@ -245,5 +254,14 @@
     "inputsSha256": "4e5839a717cd0e20c6ebd0822f2e1933ecc2e4c221c113d5f524a2aad1732d62",
     "audioSha256": "105236502779d2535774c79dce2659de89d701f2b424a6f607848b71311460d9",
     "eventsSha256": "9bafa820daadb5889d16414b3a9b2d600fe02ab17d8fe5d0ec8037dbf1b6de89"
+  },
+  "epic-donghua": {
+    "title": "引灯人",
+    "frames": 780,
+    "events": 11,
+    "texts": 1,
+    "inputsSha256": "e182401f4ce79c2cad31895538d28b9ec88afe8266dd69e3c2032a1083ae1474",
+    "audioSha256": "4639ab72a89f936e6550956858716aa52b79699235d69fa0c229fdbfb2bf0fe5",
+    "eventsSha256": "8b9e994cfa9f0c53d24ec560fa546b12ed2530e46ada3d24c18d2f6ca92f9c92"
   }
 }

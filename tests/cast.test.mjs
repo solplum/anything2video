@@ -8,9 +8,9 @@ import {REPO_ROOT, STYLES} from '../scripts/lib/catalog.mjs';
 import {CAST_PROFILES, castStyle, scoreStylesForTopic} from '../scripts/lib/cast.mjs';
 import {parseInitArgs, runInit} from '../scripts/lib/init.mjs';
 
-test('CAST_PROFILES covers all 23 catalog styles completely', () => {
-  assert.equal(STYLES.length, 23);
-  assert.equal(Object.keys(CAST_PROFILES).length, 23);
+test('CAST_PROFILES covers all 25 catalog styles completely', () => {
+  assert.equal(STYLES.length, 25);
+  assert.equal(Object.keys(CAST_PROFILES).length, 25);
   for (const s of STYLES) {
     const p = CAST_PROFILES[s.id];
     assert.ok(p, `Missing CAST_PROFILES for ${s.id}`);
@@ -42,12 +42,15 @@ test('auto-casting matches diverse topics to authentic media and suppresses lazy
     ['人物传记：弯刀之役后孤勇守关的将军背影与剪影独白', 'silhouette-cinema'],
     ['硬科幻推演：假如吞食者舰队来到地球，人类如何建方舟反攻', 'sci-fi-chronicle'],
     ['现实成长故事：凌晨图书馆的台灯与考研倒计时25天的坚持', 'storybook-life'],
+    ['国漫史诗燃剪：风雨里的见证者眨眼，瞳中金光照亮群像誓言', 'epic-donghua'],
     ['系统流网文人生模拟器：每天比昨天强万分之一，力量倍率破百', 'pixel-rpg'],
     ['珍贵文物揭示玛雅文明的历法', 'archival-parallax'],
     ['手工立体书里的折纸戏台：三十六层纸艺万剑阵', 'popup-book'],
     ['城市规划微缩沙盘：收窄三米路口为何更顺畅', 'diorama'],
     ['跨越6000年的鹈鹕骑车艺术展与媒介演变史', 'epoch-gallery'],
     ['2026旗舰AI产品发布会品牌宣传片与高燃快剪预告片', 'prism-sizzle'],
+    ['青绿重彩绘卷：精卫俯冲穿过巨浪与跨海大桥奇观', 'mineral-scroll'],
+    ['石青石绿的矿物重彩动画：神鸟从古代飞向现代', 'mineral-scroll'],
   ];
 
   for (const [topic, expected] of cases) {
@@ -69,6 +72,14 @@ test('auto-casting matches diverse topics to authentic media and suppresses lazy
     }
   }
   assert.notEqual(castStyle({topic: '城市轨道线路规划'}).selected.id, 'sci-fi-chronicle');
+  for (const topic of ['国漫史诗', '国漫燃剪', '国漫人物PV', '东方史诗', '燃系国漫']) {
+    assert.equal(castStyle({topic}).selected.id, 'epic-donghua', topic);
+  }
+  assert.equal(castStyle({topic: '人物PV：孤将守关的背影与剪影独白'}).selected.id, 'silhouette-cinema');
+  assert.equal(castStyle({topic: '中国桥梁发展史，美术馆展廊'}).selected.id, 'epoch-gallery');
+  assert.equal(castStyle({topic: '水墨留白，王维山水诗'}).selected.id, 'guofeng');
+  assert.notEqual(castStyle({topic: '一把椅子'}).selected.id, 'epic-donghua');
+  assert.notEqual(castStyle({topic: '一把椅子'}).selected.id, 'mineral-scroll');
 
   // Verify war and story topics explicitly suppress lazy generic chalkboard/kinetic-type/math-field
   for (const antiTopic of [
