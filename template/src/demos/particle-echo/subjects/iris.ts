@@ -29,12 +29,10 @@ const sphere =
   `
 const float R=884., outerRadius=397.;
 uniform vec2 focus;
+uniform vec3 basis0, basis1, basis2;
 uniform float clock, pupil, twist, contraction, skin, glint, advance, flash;
 mat3 eyeBasis(){
-  vec3 front=vec3(focus/R,sqrt(1.-dot(focus/R,focus/R)));
-  vec3 right=normalize(cross(vec3(0.,1.,0.),front));
-  vec3 down=cross(front,right);
-  return mat3(right*cos(twist)+down*sin(twist),down*cos(twist)-right*sin(twist),front);
+  return mat3(basis0, basis1, basis2);
 }
 float shadow(vec2 p){
   float d=min(p.y-lid(p.x,-1.),lid(p.x,1.)-p.y);
@@ -52,6 +50,28 @@ float sector(float a){
   return .168+1.291*ease(.113,.82,strand);
 }
 `;
+
+function basisUniforms(focus: Point, twist: number) {
+  const fx = focus[0] / 884;
+  const fy = focus[1] / 884;
+  const fz = Math.sqrt(1 - (fx * fx + fy * fy));
+  // cross([0, 1, 0], front) = [fz, 0, -fx]
+  const rLen = Math.hypot(fz, fx) || 1;
+  const rx = fz / rLen;
+  const ry = 0;
+  const rz = -fx / rLen;
+  // down = cross(front, right)
+  const dx = fy * rz - fz * ry;
+  const dy = fz * rx - fx * rz;
+  const dz = fx * ry - fy * rx;
+  const c = Math.cos(twist);
+  const s = Math.sin(twist);
+  return {
+    basis0: [rx * c + dx * s, ry * c + dy * s, rz * c + dz * s] as const,
+    basis1: [dx * c - rx * s, dy * c - ry * s, dz * c - rz * s] as const,
+    basis2: [fx, fy, fz] as const,
+  };
+}
 
 const globe =
   mineral +
@@ -97,9 +117,11 @@ vec3 pupilLight(vec2 p){
     c+=silver*ease(354.,468.,r)*(.00023+.00317*sq(1.+f)*(.48+stri)+.0079*sq(veins)*sat(stri+.52))*ease(867.,413.,r);
   }
   vec2 h=p-vec2(.78,.6)*focus+vec2(173.,164.);
-  float n=fb(h*vec2(.04,.051)+vec2(0.,.31*clock));
-  c+=silver*bell(.0083*h.x)*bell(.0141*h.y)*(.002+.008*sq(.92+n));
-  c+=ivory*bell((h.x+.047*sq(h.y))/20.)*bell(h.y/5.)*(.058+.73*sq(n+.32));
+  if(abs(h.y)<156. && abs(h.x)<265.){
+    float n=fb(h*vec2(.04,.051)+vec2(0.,.31*clock));
+    c+=silver*bell(.0083*h.x)*bell(.0141*h.y)*(.002+.008*sq(.92+n));
+    c+=ivory*bell((h.x+.047*sq(h.y))/20.)*bell(h.y/5.)*(.058+.73*sq(n+.32));
+  }
   return max(c,vec3(0.))*shadow(p);
 }
 vec3 folds(vec2 p,float y,float side){
@@ -112,21 +134,26 @@ vec3 folds(vec2 p,float y,float side){
   float ripple=thread(.083*reliefNoise+.34*noise1(.011*x),.022);
   float grain=grains(vec2(x*.36+.88*n,reliefNoise*.34),.212);
   float web=sq(.62+fb(vec2(x*.0065,y*.025)))*(.0033+.0067*ripple+.046*grain);
-  float m=bell((x-mix(31.,171.,advance))/(17.+86.*advance))*glint;
-  float edge=bell((y-2.1-.97*noise1(.024*x))/1.6);
-  float cap=bell((y-9.+1.36*noise1(.037*x))/3.1);
-  float fire=m*bell(y/18.)*(.16+grain);
   vec3 white=mix(frost,ivory,.59);
   vec3 c=white*web*ease(530.,35.,y)*(.69+.52*width);
-  c+=mix(white,gold,.25+.75*m)*border*((edge+.31*cap)*(.08+.58*grain)*(.4+width)+fire);
-  c+=gold*(.019*bell(y/21.)+1.3*edge)*border*m;
+  if(y<47.){
+    float m=bell((x-mix(31.,171.,advance))/(17.+86.*advance))*glint;
+    float edge=bell((y-2.1-.97*noise1(.024*x))/1.6);
+    float cap=bell((y-9.+1.36*noise1(.037*x))/3.1);
+    float fire=m*bell(y/18.)*(.16+grain);
+    c+=mix(white,gold,.25+.75*m)*border*((edge+.31*cap)*(.08+.58*grain)*(.4+width)+fire);
+    c+=gold*(.019*bell(y/21.)+1.3*edge)*border*m;
+  }
   return c*skin*ease(1.22,.91,a)*sheen;
 }
 void main(){
   vec2 p=ground(toWorld(uv));
   float upper=lid(p.x,-1.), lower=lid(p.x,1.);
   float y=max(upper-p.y,p.y-lower);
-  vec3 c=folds(p,max(0.,y),p.y>lower?1.:-1.)*ease(-2.,.8,y);
+  vec3 c=vec3(0.);
+  if(skin>0. && y>-2. && y<530. && abs(p.x)<1.22*extent){
+    c=folds(p,max(0.,y),p.y>lower?1.:-1.)*ease(-2.,.8,y);
+  }
   if(y<1. && opening>.002 && abs(p.x)<extent) c+=pupilLight(p);
   color=vec4(c,1.);
 }
@@ -194,7 +221,7 @@ void main(){
 
 export function abyssEye(p: ReliefPose, gaze: Gaze): ParticleLayer[] {
   const {time, tear, ...values} = gaze;
-  const uniforms = {...surfaceData(p), clock: time, ...values};
+  const uniforms = {...surfaceData(p), clock: time, ...values, ...basisUniforms(gaze.focus, gaze.twist)};
   const layers: ParticleLayer[] = [{vertex: fullScreen, fragment: globe, uniforms}];
   if (p.opening > 0.002) layers.push(particleCloud(3520 * 276, filaments, uniforms), ...cornea(sphere, uniforms, tear));
   if (gaze.skin > 0) layers.push(particleCloud(704 * 2800, eyelid, uniforms));
@@ -232,6 +259,7 @@ void main(){
 export function wetRim(p: ReliefPose, gaze: Gaze) {
   return particleCloud(104 * 3560, tearLine, {
     ...surfaceData(p),
+    ...basisUniforms(gaze.focus, gaze.twist),
     clock: gaze.time,
     skin: gaze.skin,
     glint: gaze.glint,

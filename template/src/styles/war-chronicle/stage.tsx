@@ -57,7 +57,8 @@ export const ChronicleMapStage: React.FC<ChronicleMapStageProps> = ({
       {!print && <ParchmentCanvas width={width} height={safeBottom} frame={frame} camera={camera} terrain={terrain} />}
       <svg width={width} height={safeBottom} style={{position: 'absolute', inset: 0, display: 'block'}}>
         <g transform={transform}>
-          <AtlasInk terrain={terrain} paths={paths} borders={showCountryBorders} print={print} />
+          <AtlasInk terrain={terrain} paths={paths} borders={showCountryBorders} print={print}
+            camera={camera} viewportWidth={width} viewportHeight={safeBottom} />
           {cityMarkers.map((marker, i) => <CitySeal key={i} {...marker} />)}
           {children}
         </g>

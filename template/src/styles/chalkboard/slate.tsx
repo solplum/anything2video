@@ -1,6 +1,8 @@
 import React from 'react';
 import {staticFile} from 'remotion';
-import {breathe, cameraCssTransform, drift, useFilm, usePreloadTexture, type CameraState} from '../../core';
+import {breathe, drift, svgCameraTransform, useFilm, usePreloadTexture, type CameraState} from '../../core';
+
+export const ChalkCameraContext = React.createContext<{cam: CameraState; width: number; height: number} | null>(null);
 
 export const CHALK_COLORS = {
   slate: '#14261c',
@@ -61,25 +63,18 @@ export const ChalkEraserClouds: React.FC<{
     <ellipse cx={x + width * 0.24} cy={y + height * 0.34} rx={width * 0.22} ry={height * 0.22} fill="url(#chalk-eraser-haze)" opacity={0.34} />
     <ellipse cx={x + width * 0.56} cy={y + height * 0.52} rx={width * 0.28} ry={height * 0.24} fill="url(#chalk-eraser-haze)" opacity={0.3} />
     <ellipse cx={x + width * 0.78} cy={y + height * 0.36} rx={width * 0.18} ry={height * 0.2} fill="url(#chalk-eraser-haze)" opacity={0.28} />
-    {/* Soft diagonal felt-eraser sweep arcs */}
-    <path
-      d={`M ${x + width * 0.14} ${y + height * 0.44} Q ${x + width * 0.32} ${y + height * 0.24} ${x + width * 0.52} ${y + height * 0.46}`}
-      fill="none"
-      stroke="#dce6dd"
-      strokeWidth={74}
-      strokeLinecap="round"
-      opacity={0.045}
-      filter="url(#chalk-wipe-blur)"
-    />
-    <path
-      d={`M ${x + width * 0.46} ${y + height * 0.62} Q ${x + width * 0.68} ${y + height * 0.38} ${x + width * 0.88} ${y + height * 0.58}`}
-      fill="none"
-      stroke="#dce6dd"
-      strokeWidth={86}
-      strokeLinecap="round"
-      opacity={0.042}
-      filter="url(#chalk-wipe-blur)"
-    />
+    {/* Soft diagonal felt-eraser sweep arcs (layered strokes replace 30M-px SVG blur) */}
+    {[
+      [124, 0.011],
+      [92, 0.014],
+      [64, 0.016],
+      [38, 0.013],
+    ].map(([sw, op], idx) => (
+      <g key={idx} fill="none" stroke="#dce6dd" strokeWidth={sw} strokeLinecap="round" opacity={op}>
+        <path d={`M ${x + width * 0.14} ${y + height * 0.44} Q ${x + width * 0.32} ${y + height * 0.24} ${x + width * 0.52} ${y + height * 0.46}`} />
+        <path d={`M ${x + width * 0.46} ${y + height * 0.62} Q ${x + width * 0.68} ${y + height * 0.38} ${x + width * 0.88} ${y + height * 0.58}`} />
+      </g>
+    ))}
     {/* Faint ghosted grid & erased math remnants */}
     <g opacity={0.055} stroke="#edf1ec" fill="none" strokeLinecap="round">
       <line x1={x + width * 0.12} y1={y + height * 0.26} x2={x + width * 0.4} y2={y + height * 0.26} strokeWidth={2} strokeDasharray="12 16" />
@@ -213,6 +208,7 @@ export const ChalkboardStage: React.FC<{
   const beamBreath = breathe('chalk-beam', frame, 0.35, 0.28);
   const mote1 = drift('chalk-mote-1', frame, {amp: 24, freq: 0.22});
   const mote2 = drift('chalk-mote-2', frame, {amp: 30, freq: 0.17});
+  const camCtx = React.useMemo(() => ({cam, width, height}), [cam, width, height]);
   return (
     <div
       style={{
@@ -222,22 +218,12 @@ export const ChalkboardStage: React.FC<{
         overflow: 'hidden',
       }}
     >
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          width: 4800,
-          height: 1700,
-          transformOrigin: '0 0',
-          transform: cameraCssTransform(cam, width, height),
-        }}
-      >
+      <div style={{position: 'absolute', left: 0, top: 0, width, height: safeBottom, overflow: 'hidden'}}>
         <svg
-          width={8400}
-          height={3600}
-          viewBox="-1800 -950 8400 3600"
-          style={{position: 'absolute', left: -1800, top: -950, overflow: 'visible'}}
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          style={{position: 'absolute', left: 0, top: 0, display: 'block'}}
         >
           <defs>
             <radialGradient id="chalk-wear-light" cx="50%" cy="50%" r="50%">
@@ -287,19 +273,18 @@ export const ChalkboardStage: React.FC<{
               <stop offset="55%" stopColor="#fff7e2" stopOpacity="0.1" />
               <stop offset="100%" stopColor="#000000" stopOpacity="0.35" />
             </linearGradient>
-            <filter id="chalk-wipe-blur" filterUnits="userSpaceOnUse" x="-1800" y="-950" width="8400" height="3600">
-              <feGaussianBlur stdDeviation="24" />
-            </filter>
           </defs>
-          <ClassroomBackdrop clockHour={clockHour} clockMinute={clockMinute} />
-          <g pointerEvents="none" opacity={0.2 * beamBreath}>
-            <polygon points="0,0 1350,0 2050,1700 300,1700" fill="url(#chalk-window-light)" />
-          </g>
-          {children}
-          <g pointerEvents="none" opacity={0.36}>
-            <circle cx={680 + mote1.dx} cy={360 + mote1.dy} r={3.2} fill={CHALK_COLORS.second} opacity={0.45} />
-            <circle cx={1420 + mote2.dx} cy={620 + mote2.dy} r={2.6} fill={CHALK_COLORS.white} opacity={0.38} />
-            <circle cx={2980 - mote1.dx * 0.8} cy={440 + mote2.dy} r={3} fill={CHALK_COLORS.white} opacity={0.35} />
+          <g transform={svgCameraTransform(cam, width, height)}>
+            <ClassroomBackdrop clockHour={clockHour} clockMinute={clockMinute} />
+            <g pointerEvents="none" opacity={0.2 * beamBreath}>
+              <polygon points="0,0 1350,0 2050,1700 300,1700" fill="url(#chalk-window-light)" />
+            </g>
+            <ChalkCameraContext.Provider value={camCtx}>{children}</ChalkCameraContext.Provider>
+            <g pointerEvents="none" opacity={0.36}>
+              <circle cx={680 + mote1.dx} cy={360 + mote1.dy} r={3.2} fill={CHALK_COLORS.second} opacity={0.45} />
+              <circle cx={1420 + mote2.dx} cy={620 + mote2.dy} r={2.6} fill={CHALK_COLORS.white} opacity={0.38} />
+              <circle cx={2980 - mote1.dx * 0.8} cy={440 + mote2.dy} r={3} fill={CHALK_COLORS.white} opacity={0.35} />
+            </g>
           </g>
         </svg>
       </div>

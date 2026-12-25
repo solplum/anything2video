@@ -1,7 +1,7 @@
 import React from 'react';
 import {EASE, SPRING, seg, springTo, useFilm} from '../../core';
 import {ChalkPath, ChalkText, makeHandCirclePath, makeHandRectPath} from './chalkStroke';
-import {CHALK_COLORS, resolveChalkColor, type ChalkColorKey} from './slate';
+import {CHALK_COLORS, ChalkCameraContext, resolveChalkColor, type ChalkColorKey} from './slate';
 
 /** Native move 1: Write wrong claim -> single felt wipe leaving faint haze -> rewrite truth in place */
 export const WriteWipeRewrite: React.FC<{
@@ -48,6 +48,7 @@ export const WriteWipeRewrite: React.FC<{
   const easedWipe = EASE.glide(wipeP);
   const boxX = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
   const clipId = `wipe-clip-${safeId}`;
+  const hazeId = `wipe-haze-${safeId}`;
   const wipeX = boxX + (width + 120) * easedWipe - 60;
 
   return (
@@ -61,6 +62,11 @@ export const WriteWipeRewrite: React.FC<{
             height={height + 80}
           />
         </clipPath>
+        <radialGradient id={hazeId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#d9e4db" stopOpacity="0.18" />
+          <stop offset="52%" stopColor="#c7d5c9" stopOpacity="0.08" />
+          <stop offset="100%" stopColor="#14261c" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
       {/* Wrong claim clipped cleanly away by felt eraser pass */}
@@ -85,25 +91,29 @@ export const WriteWipeRewrite: React.FC<{
         <ellipse
           cx={boxX + width * 0.48}
           cy={y + height * 0.45}
-          rx={width * 0.46 * Math.min(1, easedWipe * 1.1)}
-          ry={height * 0.42}
-          fill={CHALK_COLORS.white}
-          opacity={0.055 * (1 - seg(frame, rewriteStart, rewriteEnd) * 0.45)}
-          filter="url(#chalk-wipe-blur)"
+          rx={width * 0.48 * Math.min(1, easedWipe * 1.1)}
+          ry={height * 0.45}
+          fill={`url(#${hazeId})`}
+          opacity={0.45 * (1 - seg(frame, rewriteStart, rewriteEnd) * 0.45)}
         />
       ) : null}
 
       {/* Curved eraser swipe visual during the wipe */}
       {frame >= wipeStart && frame <= wipeEnd ? (
-        <path
-          d={`M ${wipeX - 18} ${y - 20} Q ${wipeX + 18} ${y + height * 0.5} ${wipeX - 12} ${y + height + 20}`}
-          fill="none"
-          stroke={CHALK_COLORS.slate}
-          strokeWidth={110}
-          strokeLinecap="round"
-          opacity={0.72}
-          filter="url(#chalk-wipe-blur)"
-        />
+        <g fill="none" stroke={CHALK_COLORS.slate} strokeLinecap="round">
+          {[
+            [148, 0.16],
+            [114, 0.26],
+            [80, 0.34],
+          ].map(([sw, op], idx) => (
+            <path
+              key={idx}
+              d={`M ${wipeX - 18} ${y - 20} Q ${wipeX + 18} ${y + height * 0.5} ${wipeX - 12} ${y + height + 20}`}
+              strokeWidth={sw}
+              opacity={op}
+            />
+          ))}
+        </g>
       ) : null}
 
       {/* Truth rewritten in the exact same coordinates */}
@@ -165,6 +175,7 @@ export const SlidingPanel: React.FC<{
   frontContent,
 }) => {
   const {frame} = useFilm();
+  const view = React.useContext(ChalkCameraContext);
   const safeId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const rawSlide = seg(frame, slideStart, slideEnd);
   const baseP = rawSlide <= 0 ? 0 : rawSlide >= 1 ? 1 : EASE.glide(rawSlide);
@@ -175,6 +186,10 @@ export const SlidingPanel: React.FC<{
       : 0;
   const offset = (baseP + settle * 0.014) * slideDistance;
   const stageClipId = `slide-stage-clip-${safeId}`;
+  const shiftedView = React.useMemo(
+    () => (view ? {...view, cam: {...view.cam, cx: view.cam.cx - offset}} : null),
+    [view, offset]
+  );
 
   return (
     <g>
@@ -216,7 +231,7 @@ export const SlidingPanel: React.FC<{
           />
           <rect x={panelX} y={0} width={22} height={1700} fill={CHALK_COLORS.wood} stroke={CHALK_COLORS.woodDark} strokeWidth={3} />
           <rect x={panelX + panelWidth - 48} y={770} width={12} height={160} rx={4} fill={CHALK_COLORS.woodLight} />
-          {frontContent}
+          <ChalkCameraContext.Provider value={shiftedView}>{frontContent}</ChalkCameraContext.Provider>
         </g>
       </g>
     </g>
@@ -262,22 +277,31 @@ export const WetStreak: React.FC<{
   dryEnd: number;
 }> = ({x, y, width, height, dryStart, dryEnd}) => {
   const {frame} = useFilm();
+  const safeId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const dryP = EASE.glide(seg(frame, dryStart, dryEnd));
   if (dryP >= 0.995) return null;
   const scale = 1 - dryP * 0.45;
-  const opacity = 0.52 * (1 - dryP);
+  const opacity = 0.56 * (1 - dryP);
   const cx = x + width / 2;
   const cy = y + height / 2;
+  const gradId = `wet-streak-${safeId}`;
 
   return (
-    <g opacity={opacity} filter="url(#chalk-wipe-blur)">
-      <ellipse cx={cx} cy={cy} rx={(width * 0.48) * scale} ry={(height * 0.42) * scale} fill="#050b07" />
+    <g opacity={opacity}>
+      <defs>
+        <radialGradient id={gradId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#040906" stopOpacity="1" />
+          <stop offset="62%" stopColor="#050b07" stopOpacity="0.65" />
+          <stop offset="100%" stopColor="#050b07" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx={cx} cy={cy} rx={(width * 0.52) * scale} ry={(height * 0.46) * scale} fill={`url(#${gradId})`} />
       <ellipse
         cx={cx - width * 0.14 * scale}
         cy={cy - height * 0.08 * scale}
-        rx={width * 0.34 * scale}
-        ry={height * 0.28 * scale}
-        fill="#040906"
+        rx={width * 0.36 * scale}
+        ry={height * 0.3 * scale}
+        fill={`url(#${gradId})`}
       />
     </g>
   );

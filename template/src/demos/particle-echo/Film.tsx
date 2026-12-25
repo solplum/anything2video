@@ -195,7 +195,7 @@ const Scene: React.FC = () => {
   const t = storyTime(timeline, frame);
   const fast = (t > 8.12 && t < 9.99) || (t > 10.81 && t < 11.82) || (t > 12.59 && t < 13.24);
   const rush = (t >= 8.71 && t < 9.35) || (t > 11.04 && t < 11.48) || (t > 12.66 && t < 13.05);
-  const samples = rush ? 11 : fast ? 7 : t > 2.86 && t < 5.8 ? 5 : 3;
+  const samples = rush ? 5 : fast ? 3 : t > 2.86 && t < 5.8 ? 3 : 2;
   return (
     <>
       <ParticleStage

@@ -101,7 +101,7 @@ function getRidgeStrip(
   const cached = ridgeCache.get(key);
   if (cached) return cached;
 
-  if (ridgeCache.size > 28) ridgeCache.clear();
+  if (ridgeCache.size > 128) ridgeCache.clear();
   const canvas = createOffscreenCanvas(stripW, stripH);
   const ctx = canvas.getContext('2d')!;
   const rng = mulberry32(14361 + seed);
@@ -139,7 +139,9 @@ function getRidgeStrip(
 
   if (detail) {
     ctx.save();
-    ctx.clip();
+    // Fresh offscreen canvas has alpha=0 above the ridge and alpha=1 inside the filled mountain polygon,
+    // so source-atop masks identically to ctx.clip() without triangulating 3,000+ clipped draw calls.
+    ctx.globalCompositeOperation = 'source-atop';
     const light = mixHex(col, '#FFDB92', 0.45);
     const facetCount = serrated ? 160 : 65;
     for (let j = 0; j < facetCount; j++) {
@@ -171,13 +173,18 @@ function getRidgeStrip(
         ctx.stroke();
       }
     }
-    // Mineral granulation speckles
-    for (let j = 0; j < 2200; j++) {
-      const x = rng() * stripW;
-      const y = ridgeY(x) + Math.pow(rng(), 2) * amp * 0.58;
-      ctx.fillStyle = hexRgba(light, 0.2);
+    // Mineral granulation speckles batched into 4 fills (exact same RNG sequence)
+    ctx.fillStyle = hexRgba(light, 0.2);
+    for (let b = 0; b < 4; b++) {
       ctx.beginPath();
-      ctx.ellipse(x, y, 0.6 + rng() * 2.5, 0.8 + rng() * 2.1, 0, 0, Math.PI * 2);
+      for (let k = 0; k < 550; k++) {
+        const x = rng() * stripW;
+        const y = ridgeY(x) + Math.pow(rng(), 2) * amp * 0.58;
+        const rx = 0.6 + rng() * 2.5;
+        const ry = 0.8 + rng() * 2.1;
+        ctx.moveTo(x + rx, y);
+        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      }
       ctx.fill();
     }
     ctx.restore();
@@ -276,7 +283,7 @@ function getCloudStrip(
   const key = `${seed}|${darkCol}|${lightCol}|${rimCol}|${stripW}x${stripH}`;
   const cached = cloudCache.get(key);
   if (cached) return cached;
-  if (cloudCache.size > 14) cloudCache.clear();
+  if (cloudCache.size > 64) cloudCache.clear();
 
   const c = createOffscreenCanvas(stripW, stripH);
   const sctx = c.getContext('2d')!;
@@ -327,7 +334,7 @@ export function drawMineralBackdrop(
 
   let skyPlate = backdropCache.get(staticKey);
   if (!skyPlate) {
-    if (backdropCache.size > 20) backdropCache.clear();
+    if (backdropCache.size > 64) backdropCache.clear();
     skyPlate = createOffscreenCanvas(plateW, plateH);
     const sctx = skyPlate.getContext('2d')!;
     const skyGrad = sctx.createLinearGradient(0, pad, 0, pad + height * 0.92);

@@ -7,6 +7,20 @@ const rgb = (hex: string) => {
   return `vec3(${channels.join(', ')})`;
 };
 
+const fib1Rad = (p.fiberAngle * Math.PI) / 180;
+const fib2Rad = (p.crossAngle * Math.PI) / 180;
+const fib1Dir = `vec2(${Math.cos(fib1Rad).toFixed(7)}, ${Math.sin(fib1Rad).toFixed(7)})`;
+const fib2Dir = `vec2(${Math.cos(fib2Rad).toFixed(7)}, ${Math.sin(fib2Rad).toFixed(7)})`;
+
+const fiberFn = `float fiber(vec2 pos, vec2 dir, float lengthScale) {
+  vec2 q = vec2(dot(pos,dir), dot(pos,vec2(-dir.y, dir.x)));
+  q /= vec2(lengthScale, ${p.fiberWidth});
+  float gain = 1.0 - smoothstep(0.7, 2.0, fwidth(q.y));
+  if (gain <= 0.0) return 0.0;
+  float strand = noise2(q);
+  return gain * strand * smoothstep(0.11, 0.4, abs(strand));
+}`;
+
 export const vertexSource = `#version 300 es
 void main() {
   vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
@@ -41,14 +55,7 @@ float noise2(vec2 pos) {
   return mix(a,b,u.y) - 0.5;
 }
 
-float fiber(vec2 pos, float angle, float lengthScale) {
-  vec2 dir = vec2(cos(angle), sin(angle));
-  vec2 q = vec2(dot(pos,dir), dot(pos,vec2(-dir.y, dir.x)));
-  q /= vec2(lengthScale, ${p.fiberWidth});
-  float gain = 1.0 - smoothstep(0.7, 2.0, fwidth(q.y));
-  float strand = noise2(q);
-  return gain * strand * smoothstep(0.11, 0.4, abs(strand));
-}
+${fiberFn}
 
 float band(float distancePx, float widthPx) {
   float q = distancePx / widthPx;
@@ -83,13 +90,18 @@ float mountains(vec2 pos, float v, float pulp, float tooth, float strands) {
 void main() {
   vec2 screen = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y);
   vec2 pos = center + inverseCamera*(screen-0.5*resolution);
+  if (pos.x < -4.0 || pos.x > paperBounds.x + 4.0 || pos.y < paperBounds.y - 4.0 || pos.y > paperBounds.z + 4.0) {
+    color = vec4(${rgb(colors.paper)}, 1.0);
+    return;
+  }
   float v = (pos.y-paperBounds.y)/(paperBounds.z-paperBounds.y);
   vec2 warp = vec2(noise2(pos/71.0),noise2(pos/48.0+19.0));
   float pulp = noise2((pos+warp*27.0)/${p.pulpScale.toFixed(1)}) + 0.46*warp.x;
   vec2 bent = pos + warp*5.2 + pulp*2.7;
-  float strands = fiber(bent, radians(${p.fiberAngle.toFixed(1)}), ${p.fiberLength.toFixed(1)})
-                + ${p.crossStrength}*fiber(bent, radians(${p.crossAngle.toFixed(1)}), ${(p.fiberLength*0.65).toFixed(1)});
-  float tooth = noise2(pos/${p.toothScale}) * (1.0-smoothstep(1.2,2.8,fwidth(pos.x)));
+  float strands = fiber(bent, ${fib1Dir}, ${p.fiberLength.toFixed(1)})
+                + ${p.crossStrength}*fiber(bent, ${fib2Dir}, ${(p.fiberLength*0.65).toFixed(1)});
+  float toothFade = 1.0-smoothstep(1.2,2.8,fwidth(pos.x));
+  float tooth = toothFade > 0.0 ? noise2(pos/${p.toothScale}) * toothFade : 0.0;
   float edge = min(min(pos.x,paperBounds.x-pos.x), min(pos.y-paperBounds.y,paperBounds.z-pos.y));
   float patina = ${p.edgeAging} * exp(-max(0.0,edge)/38.0) + 0.23*smoothstep(0.15,0.63,pulp);
   vec3 sheet = mix(${rgb(colors.paper)}, ${rgb(colors.paperShadow)}, patina);

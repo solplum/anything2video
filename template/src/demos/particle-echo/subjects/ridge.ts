@@ -25,9 +25,62 @@ export interface RidgeMotion {
 const shaftsPerLid = 129 + 211 + 93 + 113;
 const micaSamples = 159;
 
+const shaftLutFragment =
+  surface +
+  `
+uniform float clock, bend, lift, kick, charge, returnWave, moonlight, ember, spill;
+const int shaftsPerLid=${shaftsPerLid};
+out vec4 outVal;
+void main(){
+  int col=int(gl_FragCoord.x);
+  int rowOut=int(gl_FragCoord.y);
+  float side=col<shaftsPerLid?-1.:1.;
+  int index=col<shaftsPerLid?col:col-shaftsPerLid;
+  int row=index<129?0:index<340?1:index<433?2:3;
+  int i=index-(row==0?0:row==1?129:row==2?340:433);
+  float count=row==0?129.:row==1?211.:row==2?93.:113.;
+  float layer=float(row);
+  uint id=hash(uint(index)+(side<0.?47u:4673u));
+  float u=2.*(float(i)+.09+.82*rand(id))/count-1.;
+  float x=extent*u;
+  float height=rand(id+1u), sh=2.*rand(id+2u)-1.,skew=2.*rand(id+3u)-1.;
+  if(rowOut==0){ outVal=vec4(x,u,height,sh); return; }
+  float life=(.43+.51*(1.-u*u))*(side<0.?1.:.8);
+  float delay=(x+165.)*.00086+.14*(rand(id+4u)-rand(id+5u));
+  float b=ease(0.,1.,bend-.5*delay), h=ease(0.,1.,lift-.35*delay);
+  float breath=sin(1.84*clock+x*.024+layer*.874);
+  if(rowOut==1){ outVal=vec4(skew,b,h,breath); return; }
+  float reach=life*(75.+160.*height+12.*breath)*(row==0?1.:row==1?.93:row==2?.68:.51);
+  float root=145.+layer*41.+51.*sh;
+  float z0=-47.+layer*39.+26.*rand(id+6u)-13.;
+  float foot=3.+4.7*layer+5.*sh;
+  float rise=mix(root,foot,h);
+  if(rowOut==2){ outVal=vec4(reach,root,z0,rise); return; }
+  float ridge=93.+layer*23.+46.*noise1(x*.014+58.*side+2.*layer)+24.*sh-34.*height;
+  ridge+=side<0.?58.+43.*noise1(x*.008+51.)+34.*noise1(x*.023+114.):-17.+37.*noise1(x*.012+92.);
+  ridge+=12.*noise1(x*.22+12.+side*8.);
+  float initial=mix(ridge,ridge*.61+5.,b)-37.*b;
+  float head=rise+mix(initial-root,reach-foot,.5-.5*cos(PI*h));
+  float sweep=sin(PI*h)*mix(root-initial,reach,h);
+  float impulse=bell((kick-1.1-.14*sh)*4.);
+  float hook=.21+.28*ease(0.,1.,kick-delay*.17)+.117*skew+.202*impulse;
+  if(rowOut==3){ outVal=vec4(head,sweep,impulse,hook); return; }
+  float grit=108.*rand(id+7u);
+  float shear=9.*skew+6.*noise1(x*.022+7.)+.07*u*reach;
+  float curl=(35.+47.*height)*b*(1.-h);
+  float spread=reach*(1.065*u+.085*sh+.125*skew+.187*noise1(x*.016+23.)-.062);
+  if(rowOut==4){ outVal=vec4(grit,shear,curl,spread); return; }
+  float worn=.021+.259*rand(id+8u);
+  float r0=(.22+1.13*rand(id+9u))*extent*1.78/count;
+  float radiance=(.23+1.33*sq(rand(id+10u)))*(1.-.095*layer);
+  outVal=vec4(lid(x,side),r0,radiance,worn);
+}
+`;
+
 const columns =
   surface +
   `
+uniform sampler2D shaftLut;
 uniform float clock, echoAge, bend, lift, kick, charge, returnWave, moonlight, ember, spill;
 const int shaftsPerLid=${shaftsPerLid}, keeper=129+109;
 struct Shaft {
@@ -39,42 +92,26 @@ struct Shaft {
   float light;
   float remnant;
 };
-// Each cylinder keeps its meridian, apex and seed throughout the half-turn.
+// Read v-invariant shaft terms from the per-shot RGBA32F GPU LUT and evaluate only the v-dependent curve.
 Shaft shaft(int index,float side,float v){
-  int row=index<129?0:index<340?1:index<433?2:3;
-  int i=index-(row==0?0:row==1?129:row==2?340:433);
-  float count=row==0?129.:row==1?211.:row==2?93.:113.;
-  float layer=float(row);
-  uint id=hash(uint(index)+(side<0.?47u:4673u));
-  float u=2.*(float(i)+.09+.82*rand(id))/count-1.;
-  float x=extent*u;
-  float height=rand(id+1u), sh=2.*rand(id+2u)-1.,skew=2.*rand(id+3u)-1.;
-  float life=(.43+.51*(1.-u*u))*(side<0.?1.:.8);
-  float delay=(x+165.)*.00086+.14*(rand(id+4u)-rand(id+5u));
-  float b=ease(0.,1.,bend-.5*delay), h=ease(0.,1.,lift-.35*delay);
-  float breath=sin(1.84*clock+x*.024+layer*.874);
-  float reach=life*(75.+160.*height+12.*breath)*(row==0?1.:row==1?.93:row==2?.68:.51);
-  float root=145.+layer*41.+51.*sh;
-  float ridge=93.+layer*23.+46.*noise1(x*.014+58.*side+2.*layer)+24.*sh-34.*height;
-  ridge+=side<0.?58.+43.*noise1(x*.008+51.)+34.*noise1(x*.023+114.):-17.+37.*noise1(x*.012+92.);
-  ridge+=12.*noise1(x*.22+12.+side*8.);
-  float initial=mix(ridge,ridge*.61+5.,b)-37.*b;
-  float z0=-47.+layer*39.+26.*rand(id+6u)-13.;
-  float foot=3.+4.7*layer+5.*sh;
-  float rise=mix(root,foot,h);
-  float head=rise+mix(initial-root,reach-foot,.5-.5*cos(PI*h));
-  float sweep=sin(PI*h)*mix(root-initial,reach,h);
-  float impulse=bell((kick-1.1-.14*sh)*4.);
-  float hook=.21+.28*ease(0.,1.,kick-delay*.17)+.117*skew+.202*impulse;
-  float grit=108.*rand(id+7u);
-  float shear=9.*skew+6.*noise1(x*.022+7.)+.07*u*reach;
-  float curl=(35.+47.*height)*b*(1.-h);
-  float spread=reach*(1.065*u+.085*sh+.125*skew+.187*noise1(x*.016+23.)-.062);
+  int col=index+(side<0.?0:shaftsPerLid);
+  vec4 d0=texelFetch(shaftLut,ivec2(col,0),0);
+  vec4 d1=texelFetch(shaftLut,ivec2(col,1),0);
+  vec4 d2=texelFetch(shaftLut,ivec2(col,2),0);
+  vec4 d3=texelFetch(shaftLut,ivec2(col,3),0);
+  vec4 d4=texelFetch(shaftLut,ivec2(col,4),0);
+  vec4 d5=texelFetch(shaftLut,ivec2(col,5),0);
+  float x=d0.x, u=d0.y, height=d0.z, sh=d0.w;
+  float skew=d1.x, b=d1.y, h=d1.z, breath=d1.w;
+  float reach=d2.x, z0=d2.z, rise=d2.w;
+  float head=d3.x, sweep=d3.y, impulse=d3.z, hook=d3.w;
+  float grit=d4.x, shear=d4.y, curl=d4.z, spread=d4.w;
+  float lidY=d5.x, r0=d5.y, radiance=d5.z, worn=d5.w;
   float drift=1.9*noise1(3.*v+grit)+1.77*noise1(9.*v+grit)+.86*noise1(19.*v+grit)+.52*noise1(43.*v+grit);
   float arc=sin(PI*v);
   float xs=x+.147*sweep*v+mix(shear*v+curl*v*v+drift+.64*breath*v,
     spread*v*(1.063*v-.063)+v*v*(12.*breath+29.*impulse)+.079*reach*arc*(.57+sh)+.16*drift,h);
-  float ys=lid(x,side)+side*(mix(rise,head,v)+(1.-h)*17.*b*arc-reach*hook*v*(1.-v)*1.74*h+.249*sweep*arc);
+  float ys=lidY+side*(mix(rise,head,v)+(1.-h)*17.*b*arc-reach*hook*v*(1.-v)*1.74*h+.249*sweep*arc);
   float zs=mix(z0,9.+.58*z0,h)+sweep*v*.82+
     mix((19.+21.*height)*v+16.*b*arc,reach*(.51+.13*sh)*v*(1.-.56*v)+.156*drift,h);
   float residue=0.;
@@ -83,13 +120,10 @@ Shaft shaft(int index,float side,float v){
     float passing=bell((v-.934+.9*returnWave+.014*drift)*9.4);
     residue=charge*(.159+.49*bell((v-.893)*4.76)+.973*passing);
   }
-  float worn=.021+.259*rand(id+8u);
   float taper=(1.-.19*v-.12*ease(0.,.2,v))*(.62+.38*ease(1.,1.-worn,v))*ease(1.,.952+.036*height,v);
   taper*=1.+.23*bell((v-.72+.283*skew)*24.);
   taper=mix(taper,.142*(1.-v*v)+.076*sq(1.-v),h);
-  float r0=(.22+1.13*rand(id+9u))*extent*1.78/count;
   float width=r0*(taper*(1.+.113*noise1(9.*v+grit)+.065*noise1(29.*v-grit))+.0017);
-  float radiance=(.23+1.33*sq(rand(id+10u)))*(1.-.095*layer);
   return Shaft(vec3(xs,ys,zs),width,u*.21+.14*sh,h,grit,radiance,residue);
 }
 `;
@@ -128,8 +162,9 @@ void main(){
 
 const fragment =
   mineral +
-  columns +
   `
+uniform vec4 relief;
+uniform float opening, echoAge, moonlight, ember;
 in vec2 tex;
 in vec3 place;
 in vec4 facets;
@@ -223,8 +258,12 @@ export function mineralRidge(relief: ReliefPose, motion: RidgeMotion): ParticleL
   const {time, ...values} = motion;
   const uniforms = {...surfaceData(relief), clock: time, ...values};
   const instances = 2 * shaftsPerLid;
-  const stone: ParticleLayer = {vertex, fragment, uniforms, grid: [18, 54], instances};
-  const layers = [stone, particleCloud(instances * 6 * micaSamples, mica, uniforms)];
-  if (motion.spill > 0 && motion.spill < 1.2) layers.push(particleCloud(685, sparks, uniforms));
+  const lut = {width: instances, height: 6, fragment: shaftLutFragment, uniforms};
+  const stone: ParticleLayer = {vertex, fragment, uniforms, grid: [18, 36], instances, lut, lutSampler: 'shaftLut'};
+  const micaLayer: ParticleLayer = {...particleCloud(instances * 6 * micaSamples, mica, uniforms), lut, lutSampler: 'shaftLut'};
+  const layers = [stone, micaLayer];
+  if (motion.spill > 0 && motion.spill < 1.2) {
+    layers.push({...particleCloud(685, sparks, uniforms), lut, lutSampler: 'shaftLut'});
+  }
   return layers;
 }

@@ -1603,15 +1603,14 @@ function ReliefEngraving() {
       <pattern id={pattern} width="5.2" height="5.2" patternUnits="userSpaceOnUse" patternTransform="rotate(31)">
         <path d="M0 1h5.2M2 4h1" stroke={C.ridgeInk} strokeWidth=".42" opacity=".7" />
       </pattern>
-      <mask id={coast} x="415" y="95" width="630" height="460" maskUnits="userSpaceOnUse">
-        <rect x="415" y="95" width="630" height="460" fill="white" />
-        <path d={geography.paths.landPath} fill="black" />
-      </mask>
+      <clipPath id={coast}>
+        <path clipRule="evenodd" d={`M415 95H1045V555H415Z ${geography.paths.landPath}`} />
+      </clipPath>
       <pattern id={soundings} width="23" height="16" patternUnits="userSpaceOnUse">
         <path d="M2 4q3-1.4 6 0m6 6q3-1.4 6 0" fill="none" stroke="#607b7e" strokeWidth=".45" opacity=".43" />
       </pattern>
     </defs>
-    <g mask={`url(#${coast})`}>
+    <g clipPath={`url(#${coast})`}>
       <rect x="415" y="95" width="630" height="460" fill="#90a5a4" opacity=".46" />
       <rect x="415" y="95" width="630" height="460" fill={`url(#${soundings})`} />
     </g>

@@ -5,6 +5,13 @@ import {fullScreen, grainFragment, light, seeds} from './light';
 type Values = number | readonly number[];
 type Uniforms = Record<string, Values>;
 type Grid = readonly [columns: number, rows: number];
+export interface ParticleLut {
+  width: number;
+  height: number;
+  fragment: string;
+  uniforms: Uniforms;
+}
+
 export interface ParticleLayer {
   vertex: string;
   fragment: string;
@@ -12,6 +19,8 @@ export interface ParticleLayer {
   grid?: Grid;
   instances?: number;
   grains?: number;
+  lut?: ParticleLut;
+  lutSampler?: string;
 }
 
 export function particleCloud(count: number, body: string, uniforms: Uniforms): ParticleLayer {
@@ -52,6 +61,11 @@ void main(){
 }
 `;
 
+interface CompiledProgram {
+  handle: WebGLProgram;
+  locations: Map<string, WebGLUniformLocation | null>;
+}
+
 function createLens(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', {antialias: false, alpha: false, preserveDrawingBuffer: true});
   if (!gl || !gl.getExtension('EXT_color_buffer_float')) {
@@ -60,8 +74,9 @@ function createLens(canvas: HTMLCanvasElement) {
   const {width, height} = canvas;
   gl.viewport(0, 0, width, height);
   gl.disable(gl.DITHER);
-  const programs = new Map<string, WebGLProgram>();
+  const programs = new Map<string, CompiledProgram>();
   const meshes = new Map<string, WebGLBuffer>();
+  const luts = new Map<string, {image: WebGLTexture; frame: WebGLFramebuffer; width: number; height: number}>();
   const allocate = (levels: number, depth = false) => {
     const image = gl.createTexture();
     const frame = gl.createFramebuffer();
@@ -85,11 +100,32 @@ function createLens(canvas: HTMLCanvasElement) {
   const sample = allocate(1, true);
   const film = allocate(6);
 
+  const ensureLut = (lut: ParticleLut) => {
+    const key = `${lut.width}x${lut.height}:${lut.fragment}`;
+    const existing = luts.get(key);
+    if (existing) return {key, target: existing};
+    const image = gl.createTexture()!;
+    const frame = gl.createFramebuffer()!;
+    gl.bindTexture(gl.TEXTURE_2D, image);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, lut.width, lut.height);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw new Error('Incomplete particle-echo LUT framebuffer');
+    const target = {image, frame, width: lut.width, height: lut.height};
+    luts.set(key, target);
+    return {key, target};
+  };
+
   const program = (vertex: string, fragment: string) => {
     const key = vertex + '\n' + fragment;
     const cached = programs.get(key);
     if (cached) return cached;
-    const result = gl.createProgram()!;
+    const handle = gl.createProgram()!;
     for (const [type, src] of [
       [gl.VERTEX_SHADER, vertex],
       [gl.FRAGMENT_SHADER, fragment],
@@ -100,14 +136,36 @@ function createLens(canvas: HTMLCanvasElement) {
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
         throw new Error('particle-echo shader: ' + gl.getShaderInfoLog(shader));
       }
-      gl.attachShader(result, shader);
+      gl.attachShader(handle, shader);
       gl.deleteShader(shader);
     }
-    gl.linkProgram(result);
-    if (!gl.getProgramParameter(result, gl.LINK_STATUS))
-      throw new Error('particle-echo link: ' + gl.getProgramInfoLog(result));
-    programs.set(key, result);
-    return result;
+    gl.linkProgram(handle);
+    if (!gl.getProgramParameter(handle, gl.LINK_STATUS))
+      throw new Error('particle-echo link: ' + gl.getProgramInfoLog(handle));
+    const compiled = {handle, locations: new Map<string, WebGLUniformLocation | null>()};
+    programs.set(key, compiled);
+    return compiled;
+  };
+
+  const loc = (p: CompiledProgram, name: string) => {
+    let hit = p.locations.get(name);
+    if (hit === undefined) {
+      hit = gl.getUniformLocation(p.handle, name);
+      p.locations.set(name, hit);
+    }
+    return hit;
+  };
+
+  const uploadUniforms = (p: CompiledProgram, uniforms: Uniforms) => {
+    for (const [key, value] of Object.entries(uniforms)) {
+      const location = loc(p, key);
+      if (location === null) continue;
+      if (typeof value === 'number') gl.uniform1f(location, value);
+      else if (value.length === 2) gl.uniform2f(location, value[0], value[1]);
+      else if (value.length === 3) gl.uniform3f(location, value[0], value[1], value[2]);
+      else if (value.length === 4) gl.uniform4f(location, value[0], value[1], value[2], value[3]);
+      else throw new Error('Invalid particle-echo uniform ' + key);
+    }
   };
 
   const bindGrid = ([x, y]: Grid) => {
@@ -133,21 +191,45 @@ function createLens(canvas: HTMLCanvasElement) {
     meshes.set(key, buffer);
   };
 
-  const render = ({vertex, fragment, uniforms, grid, instances = 1, grains}: ParticleLayer) => {
+  const render = (
+    {vertex, fragment, uniforms, grid, instances = 1, grains, lut, lutSampler}: ParticleLayer,
+    shotLuts?: Map<string, WebGLTexture>,
+  ) => {
+    let lutTex: WebGLTexture | undefined;
+    if (lut) {
+      const {key, target} = ensureLut(lut);
+      if (shotLuts?.has(key)) {
+        lutTex = shotLuts.get(key);
+      } else {
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
+        gl.viewport(0, 0, target.width, target.height);
+        const lp = program(fullScreen, lut.fragment);
+        gl.useProgram(lp.handle);
+        gl.uniform2f(loc(lp, 'size'), target.width, target.height);
+        uploadUniforms(lp, lut.uniforms);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, sample.frame);
+        gl.viewport(0, 0, width, height);
+        gl.enable(gl.DEPTH_TEST);
+        lutTex = target.image;
+        shotLuts?.set(key, lutTex);
+      }
+    }
     const p = program(vertex, fragment);
-    gl.useProgram(p);
-    gl.uniform2f(gl.getUniformLocation(p, 'size'), width, height);
-    for (const [key, value] of Object.entries(uniforms)) {
-      const location = gl.getUniformLocation(p, key);
-      if (typeof value === 'number') gl.uniform1f(location, value);
-      else if (value.length === 2) gl.uniform2f(location, value[0], value[1]);
-      else if (value.length === 3) gl.uniform3f(location, value[0], value[1], value[2]);
-      else if (value.length === 4) gl.uniform4f(location, value[0], value[1], value[2], value[3]);
-      else throw new Error('Invalid particle-echo uniform ' + key);
+    gl.useProgram(p.handle);
+    gl.uniform2f(loc(p, 'size'), width, height);
+    uploadUniforms(p, uniforms);
+    if (lutTex && lutSampler) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, lutTex);
+      gl.uniform1i(loc(p, lutSampler), 1);
+      gl.activeTexture(gl.TEXTURE0);
     }
     if (grid) {
       bindGrid(grid);
-      gl.uniform2i(gl.getUniformLocation(p, 'grid'), grid[0], grid[1]);
+      gl.uniform2i(loc(p, 'grid'), grid[0], grid[1]);
       gl.drawElementsInstanced(gl.TRIANGLES, grid[0] * grid[1] * 6, gl.UNSIGNED_INT, 0, instances);
     } else if (grains !== undefined) {
       gl.enable(gl.BLEND);
@@ -163,23 +245,27 @@ function createLens(canvas: HTMLCanvasElement) {
   gl.blendFunc(gl.ONE, gl.ONE);
   return {
     draw(shots: ParticleShot[]) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, film.frame);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      for (const shot of shots) {
+      const weight = 1 / shots.length;
+      for (let s = 0; s < shots.length; s++) {
+        const shot = shots[s];
         const [x, y, zoom, roll] = shot.camera;
         const lens = [x, y, zoom * Math.cos(roll), zoom * Math.sin(roll)];
+        const shotLuts = new Map<string, WebGLTexture>();
         gl.bindFramebuffer(gl.FRAMEBUFFER, sample.frame);
         gl.enable(gl.DEPTH_TEST);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        for (const layer of shot.layers) render({...layer, uniforms: {...layer.uniforms, lens}});
+        for (const layer of shot.layers) render({...layer, uniforms: {...layer.uniforms, lens}}, shotLuts);
         gl.disable(gl.DEPTH_TEST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, film.frame);
+        gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, sample.image);
-        gl.enable(gl.BLEND);
-        render({vertex: fullScreen, fragment: integrate, uniforms: {weight: 1 / shots.length}});
+        if (s > 0) gl.enable(gl.BLEND);
+        else gl.disable(gl.BLEND);
+        render({vertex: fullScreen, fragment: integrate, uniforms: {weight}});
         gl.disable(gl.BLEND);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, film.image);
       gl.generateMipmap(gl.TEXTURE_2D);
       render({vertex: fullScreen, fragment: develop, uniforms: {}});
@@ -187,8 +273,12 @@ function createLens(canvas: HTMLCanvasElement) {
       if (error !== gl.NO_ERROR) throw new Error('particle-echo draw failed, WebGL error ' + error);
     },
     dispose() {
-      for (const p of programs.values()) gl.deleteProgram(p);
+      for (const p of programs.values()) gl.deleteProgram(p.handle);
       for (const b of meshes.values()) gl.deleteBuffer(b);
+      for (const {image, frame} of luts.values()) {
+        gl.deleteTexture(image);
+        gl.deleteFramebuffer(frame);
+      }
       for (const {z, image, frame} of [sample, film]) {
         gl.deleteTexture(image);
         gl.deleteFramebuffer(frame);
