@@ -343,7 +343,6 @@ const MangaBanner: React.FC<{
         color: accent ? colors.ink : colors.light,
         border: `6px solid ${colors.ink}`,
         boxShadow: `-9px 9px 0 ${accent ? colors.counter : colors.accent}`,
-        clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -352,7 +351,6 @@ const MangaBanner: React.FC<{
         fontWeight: 900,
         letterSpacing: '0.02em',
         whiteSpace: 'nowrap',
-        overflow: 'hidden',
       }}
     >
       <div
@@ -442,19 +440,17 @@ const VerdictCard: React.FC<{
         top: y,
         width,
         height,
-        transform: `translate(${sway.dx.toFixed(1)}px, ${sway.dy.toFixed(1)}px) rotate(${(tilt + sway.rot).toFixed(2)}deg) scale(${pop.toFixed(4)})`,
+        transform: `translate(${sway.dx.toFixed(1)}px, ${sway.dy.toFixed(1)}px) rotate(${(tilt + sway.rot).toFixed(2)}deg) skewX(-2deg) scale(${pop.toFixed(4)})`,
         background: highlight
           ? `linear-gradient(150deg, ${colors.accent} 58%, ${colors.counter} 125%)`
           : `linear-gradient(158deg, ${colors.light} 66%, #e7d9bf 100%)`,
         color: colors.ink,
         border: `10px solid ${colors.ink}`,
         boxShadow: `-15px 15px 0 ${highlight ? colors.counter : colors.ink}`,
-        clipPath: 'polygon(3% 0, 100% 0, 97% 100%, 0 100%)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        overflow: 'hidden',
       }}
     >
       <div
@@ -611,7 +607,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -628,7 +624,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -647,7 +643,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.2,
@@ -665,7 +661,6 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           color: colors.ink, fontFamily: FONT_SANS,
           transform: `rotate(-1.4deg) scale(${(animated ? breathe(41, frame, 0.03, 1.35) * springTo(frame, plan.b4.from + 14, 0.82, 1.0, SPRING.bouncy) : 1).toFixed(4)})`,
-          overflow: 'hidden',
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -780,7 +775,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -797,7 +792,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -816,7 +811,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.2,
@@ -834,7 +829,6 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           color: colors.ink, fontFamily: FONT_SANS,
           transform: `rotate(-1.4deg) scale(${(animated ? breathe(41, frame, 0.03, 1.35) * springTo(frame, plan.b4.from + 14, 0.82, 1.0, SPRING.bouncy) : 1).toFixed(4)})`,
-          overflow: 'hidden',
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,

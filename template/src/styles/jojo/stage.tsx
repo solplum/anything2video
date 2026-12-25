@@ -1,6 +1,5 @@
 import React from 'react';
-import {staticFile} from 'remotion';
-import {breathe, useFilm, usePreloadTexture} from '../../core';
+import {breathe, useFilm} from '../../core';
 import {MANGA_PALETTES, SCREENTONE, type MangaPaletteName} from './palette';
 
 export const MangaFrame = React.createContext<number | null>(null);
@@ -22,7 +21,6 @@ export const MangaPageStage: React.FC<{
   palette?: MangaPaletteName;
   paletteCuts?: readonly MangaPaletteCut[];
 }> = ({children, palette = 'clash', paletteCuts}) => {
-  usePreloadTexture('textures/newsprint.png');
   const frame = useMangaFrame();
   const {width, height, safeBottom} = useFilm();
   const selected = paletteCuts?.reduce<MangaPaletteCut | undefined>(
@@ -67,19 +65,25 @@ export const MangaPageStage: React.FC<{
             <path d={rails} stroke={colors.ink} strokeWidth={18} fill="none" />
             <path d={rails} stroke={colors.light} strokeWidth={5} fill="none" />
           </svg>
-          {children}
           <div
             aria-hidden="true"
             style={{
               position: 'absolute',
               inset: 0,
-              backgroundImage: `url("${staticFile('textures/newsprint.png')}")`,
-              backgroundSize: '420px 420px',
-              opacity: 0.11,
-              boxShadow: `inset 0 0 0 3px ${colors.ink}, inset 0 0 42px rgba(8, 4, 15, 0.24)`,
+              backgroundImage: 'radial-gradient(rgba(8, 4, 15, 0.16) 0.75px, transparent 0.75px)',
+              backgroundSize: '12px 12px',
               pointerEvents: 'none',
             }}
           />
+          {children}
+          <svg
+            width={width}
+            height={safeBottom}
+            aria-hidden="true"
+            style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}
+          >
+            <rect x={1.5} y={1.5} width={width - 3} height={safeBottom - 3} fill="none" stroke={colors.ink} strokeWidth={3} />
+          </svg>
         </div>
       </div>
     </Palette.Provider>

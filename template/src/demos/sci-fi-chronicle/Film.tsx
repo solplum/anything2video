@@ -1541,6 +1541,7 @@ const SciFiChronicleScene: React.FC = () => {
           subline={b.subline}
           fromFrame={b.fromFrame}
           toFrame={b.toFrame}
+          placement={b.placement}
         />
       ))}
 
