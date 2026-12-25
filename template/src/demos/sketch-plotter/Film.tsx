@@ -399,7 +399,7 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
     b2: {id: 'b2-title', text: '直轴对比', x: 2150, y: 100, size: 72, startFrame: b2.from + 10, endFrame: b2.from + 54, toFrame: b2.to},
     b3: {id: 'b3-title', text: '等角投影', x: 4030, y: 100, size: 72, startFrame: b3.from + 12, endFrame: b3.from + 58, toFrame: b3.to},
     b4: {id: 'b4-title', text: '微步逼近', x: 2202, y: 1312, size: 72, startFrame: b4.from + 12, endFrame: b4.from + 58, toFrame: b4.to},
-    b5: {id: 'b5-title', text: '步进成星空', x: 235, y: 1255, size: 72, startFrame: b5.from + 10, endFrame: b5.from + 64, toFrame: b5.to},
+    b5: {id: 'b5-title', text: '步进成星空', x: 376, y: 1246, size: 72, startFrame: b5.from + 10, endFrame: b5.from + 64, toFrame: b5.to},
   } as const;
 
   const pins = {
@@ -468,10 +468,17 @@ const PlotterMotorBlock: React.FC<{x: number; y: number; angleDeg: number}> = ({
   </g>
 );
 
+const plotterCamFor = (f: number, camKeys: CameraKeyframe[], width: number, height: number, safeBottom: number) => {
+  const base = cameraAt(f, camKeys);
+  if (height <= width) return base;
+  const zoom = base.zoom * (width / 1920);
+  return {...base, zoom, cy: base.cy + (height - safeBottom) / (2 * zoom)};
+};
+
 const SketchPlotterDemoScene: React.FC = () => {
-  const {frame, safeBottom, time} = useFilm();
+  const {frame, width, height, safeBottom, time} = useFilm();
   const plan = React.useMemo(() => buildPlan(time), [time]);
-  const cam = cameraAt(frame, plan.camKeys);
+  const cam = plotterCamFor(frame, plan.camKeys, width, height, safeBottom);
 
   // Live B01 stepper shaft rotation proportional to arc progress
   const b1P = seg(frame, 1, plan.b1.to - 16);
@@ -500,7 +507,7 @@ const SketchPlotterDemoScene: React.FC = () => {
   const b5OrbitAlpha = easeOutCubic(seg(frame, plan.mOrbits + 12, plan.mOrbits + 34));
 
   return (
-    <div className="sketch-plotter-demo" style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
+    <div className="sketch-plotter-demo" style={{position: 'relative', width, height, overflow: 'hidden'}}>
       <style>{`
         .sketch-plotter-demo pattern[id^="plotter-grid-"] > path:first-child { stroke-width: 1.05; }
         .sketch-plotter-demo pattern[id^="plotter-grid-"] > path:last-child { stroke-width: 1.9; }
@@ -1060,7 +1067,7 @@ const SketchPlotterDemoScene: React.FC = () => {
         {/* ZONE 5 (B05): Full Circle Closure & Orbital Star Chart */}
         <g>
           <PlotterSheetFrame x={160} y={1224} width={1620} height={796} dwgNo="DWG-05" titleAscii="ORBITAL CLOSURE" />
-          <HighlighterSweep x={224} y={1270} width={396} height={58} tone="yellow" startFrame={plan.titles.b5.startFrame} endFrame={plan.b5.from + 26} />
+          <HighlighterSweep x={364} y={1260} width={396} height={58} tone="yellow" startFrame={plan.titles.b5.startFrame} endFrame={plan.b5.from + 26} />
           <PlotterStrokeLine {...plan.titles.b5} strokeWidth={3.5} />
 
           {/* Celestial axis crosshairs & pre-inked quarter arc callback */}
@@ -1167,16 +1174,16 @@ const SketchPlotterDemoScene: React.FC = () => {
   );
 };
 
-function buildManifest({time, manifest}: BuildManifestContext) {
+function buildManifest({time, manifest, width, height, safeBottom}: BuildManifestContext) {
   const plan = buildPlan(time);
-  const camAt = (f: number) => cameraAt(f, plan.camKeys);
+  const camAt = (f: number) => plotterCamFor(f, plan.camKeys, width, height, safeBottom);
 
   // Stroke titles (emitPlotterLineEvents emits pen_stroke on each glyph onset + text block)
-  emitPlotterLineEvents(manifest, {...plan.titles.b1, cam: camAt(plan.titles.b1.endFrame)});
-  emitPlotterLineEvents(manifest, {...plan.titles.b2, cam: camAt(plan.titles.b2.endFrame)});
-  emitPlotterLineEvents(manifest, {...plan.titles.b3, cam: camAt(plan.titles.b3.endFrame)});
-  emitPlotterLineEvents(manifest, {...plan.titles.b4, cam: camAt(plan.titles.b4.endFrame)});
-  emitPlotterLineEvents(manifest, {...plan.titles.b5, cam: camAt(plan.titles.b5.endFrame)});
+  emitPlotterLineEvents(manifest, {...plan.titles.b1, cam: camAt(plan.titles.b1.endFrame), screenWidth: width, screenHeight: height});
+  emitPlotterLineEvents(manifest, {...plan.titles.b2, cam: camAt(plan.titles.b2.endFrame), screenWidth: width, screenHeight: height});
+  emitPlotterLineEvents(manifest, {...plan.titles.b3, cam: camAt(plan.titles.b3.endFrame), screenWidth: width, screenHeight: height});
+  emitPlotterLineEvents(manifest, {...plan.titles.b4, cam: camAt(plan.titles.b4.endFrame), screenWidth: width, screenHeight: height});
+  emitPlotterLineEvents(manifest, {...plan.titles.b5, cam: camAt(plan.titles.b5.endFrame), screenWidth: width, screenHeight: height});
 
   // Static callout pins
   const registerPin = (
@@ -1187,6 +1194,8 @@ function buildManifest({time, manifest}: BuildManifestContext) {
       ...pin,
       box: [pin.x, pin.y, pin.x + pin.width, pin.y + pin.height],
       cam: camAt(evalFrame),
+      screenWidth: width,
+      screenHeight: height,
     });
   };
   registerPin(plan.pins.b1Cross, Math.min(plan.b1.to, plan.pins.b1Cross.startFrame + 20));

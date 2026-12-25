@@ -1177,7 +1177,7 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
       subline: '专打海岸根部切断补给',
       fromFrame: b2Start + 6,
       toFrame: b3Start - 10,
-      placement: 'top-center',
+      placement: 'upper-left',
       variant: 'tactical-stripe',
       accentColor: '#DF3838',
     },

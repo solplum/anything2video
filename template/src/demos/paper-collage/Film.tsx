@@ -272,9 +272,16 @@ function tornPoly(x: number, y: number, w: number, h: number, seed: number, toot
   return pts.join(' ');
 }
 
+const collageCamFor = (f: number, width: number, height: number, safeBottom: number) => {
+  const base = cameraAt(f, CAM_KEYS);
+  if (height <= width) return base;
+  const zoom = base.zoom * (width / 1920);
+  return {...base, zoom, cy: base.cy + (height - safeBottom) / (2 * zoom)};
+};
+
 const PaperCollageDemoScene: React.FC = () => {
-  const {frame} = useFilm();
-  const cam = withHandheld(cameraAt(frame, CAM_KEYS), 'collage-cam', frame, {amp: 4.5, rotDeg: 0.16, freq: 0.44});
+  const {frame, width, height, safeBottom} = useFilm();
+  const cam = withHandheld(collageCamFor(frame, width, height, safeBottom), 'collage-cam', frame, {amp: 4.5, rotDeg: 0.16, freq: 0.44});
   const sf = step12(frame);
 
   // 12fps stepped piston squeeze + live thermal pressure vibration after peak in Station 3
@@ -312,7 +319,7 @@ const PaperCollageDemoScene: React.FC = () => {
   );
 
   return (
-    <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
+    <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
       <LayeredParallaxStage cam={cam} worldWidth={WORLD_WIDTH} worldHeight={WORLD_HEIGHT} farLayer={farBackdrop}>
         {/* ================= STATION 1 (B01): COLD INSIDE vs HOT BACK ================= */}
         {frame <= 290 ? (
@@ -854,8 +861,8 @@ export const {Root} = defineFilm({
   defaultAudioSrc: 'demo-audio/paper-collage.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
-  buildManifest: ({timeline, manifest}) => {
-    const camAt = (f: number) => cameraAt(f, CAM_KEYS);
+  buildManifest: ({timeline, manifest, width, height, safeBottom}) => {
+    const camAt = (f: number) => collageCamFor(f, width, height, safeBottom);
 
     // Station 1
     manifest.event({frame: 4, type: 'paper_tear', gain: 0.72, pan: -0.35});
@@ -874,6 +881,8 @@ export const {Root} = defineFilm({
       pan: -0.35,
       sound: 'thud',
       cam: camAt(30),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitCollageTextEvents(manifest, {
       id: 's1-hot',
@@ -887,6 +896,8 @@ export const {Root} = defineFilm({
       pan: 0.35,
       sound: 'thud',
       cam: camAt(95),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitCollageTextEvents(manifest, {
       id: 's1-mover',
@@ -900,6 +911,8 @@ export const {Root} = defineFilm({
       align: 'center',
       sound: 'paper_tear',
       cam: camAt(175),
+      screenWidth: width,
+      screenHeight: height,
     });
 
     // Station 2
@@ -917,6 +930,8 @@ export const {Root} = defineFilm({
       pan: 0.2,
       sound: 'paper_tear',
       cam: camAt(365),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitCollageTextEvents(manifest, {
       id: 's2-evap',
@@ -930,6 +945,8 @@ export const {Root} = defineFilm({
       pan: 0.2,
       sound: 'click',
       cam: camAt(455),
+      screenWidth: width,
+      screenHeight: height,
     });
 
     // Station 3
@@ -947,6 +964,8 @@ export const {Root} = defineFilm({
       pan: -0.2,
       sound: 'thud',
       cam: camAt(645),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitCollageTextEvents(manifest, {
       id: 's3-temp',
@@ -961,6 +980,8 @@ export const {Root} = defineFilm({
       pan: 0.2,
       sound: 'paper_tear',
       cam: camAt(685),
+      screenWidth: width,
+      screenHeight: height,
     });
 
     // Station 4
@@ -978,6 +999,8 @@ export const {Root} = defineFilm({
       pan: -0.2,
       sound: 'paper_tear',
       cam: camAt(855),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitCollageTextEvents(manifest, {
       id: 's4-cond',
@@ -991,6 +1014,8 @@ export const {Root} = defineFilm({
       pan: -0.2,
       sound: 'click',
       cam: camAt(925),
+      screenWidth: width,
+      screenHeight: height,
     });
 
     // Station 5
@@ -1003,6 +1028,7 @@ export const {Root} = defineFilm({
         x: 9880 + labelX, y: 115 + baseline - 48, size: 48,
         startFrame: 1075, endFrame: 1075, toFrame: 1388,
         align: anchor === 'start' ? 'left' : 'right', sound: 'none', cam: camAt(1075),
+        screenWidth: width, screenHeight: height,
       });
     }
     emitCollageTextEvents(manifest, {
@@ -1017,6 +1043,8 @@ export const {Root} = defineFilm({
       align: 'center',
       sound: 'thud',
       cam: camAt(1270),
+      screenWidth: width,
+      screenHeight: height,
     });
   },
   Component: PaperCollageDemoScene,

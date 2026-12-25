@@ -20,7 +20,7 @@ export const CelStage: React.FC<{
   const wh = worldHeight ?? stageH;
 
   return (
-    <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background}}>
+    <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background, isolation: 'isolate'}}>
       {/* Painted animation-table studio wash & horizon depth (preserve explicit custom background prop) */}
       {background === colors.paper && (
         <div

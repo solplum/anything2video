@@ -75,13 +75,14 @@ const subscribe = () => () => {};
 export const XuanScrollStage: React.FC<{
   cam: CameraState;
   worldWidth?: number;
+  scrollHeight?: number;
   deskColor?: string;
   children: React.ReactNode;
-}> = ({cam, worldWidth = 5400, deskColor = '#e2d5bc', children}) => {
+}> = ({cam, worldWidth = 5400, scrollHeight, deskColor = '#e2d5bc', children}) => {
   const {width, height, safeBottom, frame} = useFilm();
   const client = React.useSyncExternalStore(subscribe, () => true, () => false);
   const camera = scrollCamera(cam, width, height);
-  const layout = scrollLayout(safeBottom);
+  const layout = scrollLayout(scrollHeight ?? safeBottom);
   const {top, bottom, outer, seam} = layout;
   const {outerStroke, innerStroke, weaveOpacity} = TUNABLES.mounting;
   const uid = React.useId().replace(/:/g, '');

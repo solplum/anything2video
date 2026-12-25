@@ -900,7 +900,10 @@ const OpticalBenchDiagram: React.FC<{
 const B2_GENERAL = {x: 820, y: 350, scale: 1.75};
 
 const ShadowPuppetDemoScene: React.FC = () => {
-  const {frame, fps = 30, time} = useFilm();
+  const {frame, fps = 30, time, width, height, safeBottom} = useFilm();
+  const portrait = height > width;
+  const stageScale = portrait ? width / 1920 : 1;
+  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
   const cues = React.useMemo(() => computeCues(time), [time]);
   const {b1, b2, b3, b4, b5, m, vanguardSweepEnd} = cues;
   const lamp = lampForFrame(frame, cues);
@@ -1216,7 +1219,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
           {/* Far horizon rank (small, crisp, lined up) */}
           {[0, 1, 2, 3].map((idx) => {
             const farEnter = easeOutCubic(seg(frame, m.farLine - 24 + idx * 10, m.farLine + 14 + idx * 10));
-            const fx = 420 + idx * 270 - b5ChargeT * 28 - retreatP * 920;
+            const fx = 360 + idx * 290 - b5ChargeT * 28 - retreatP * 920;
             if (farEnter <= 0.01 || fx < -160) return null;
             const st = Math.sin(frame * 0.36 + idx * 1.4);
             return (
@@ -1241,7 +1244,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
           {/* Mid-rank generals charging from left curtain */}
           {[0, 1].map((idx) => {
             const enter = easeOutCubic(seg(frame, b5.from + 12 + idx * 24, b5.from + 58 + idx * 24));
-            const mx = 140 + enter * (520 + idx * 420) + Math.sin(b5ChargeT * 2.1 + idx) * 28 - retreatP * 1400;
+            const mx = 130 + enter * (470 + idx * 470) + Math.sin(b5ChargeT * 2.1 + idx) * 28 - retreatP * 1400;
             if (mx < -260) return null;
             const st = Math.sin(frame * 0.4 + idx * 2.1);
             return (
@@ -1331,9 +1334,27 @@ const ShadowPuppetDemoScene: React.FC = () => {
     </>
   );
 
+  const stageContent = portrait ? (
+    <div
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: stageTop,
+        width: 1920,
+        height: 910,
+        transformOrigin: '0 0',
+        transform: `scale(${stageScale})`,
+      }}
+    >
+      {content}
+    </div>
+  ) : (
+    content
+  );
+
   // Use LampShiftTransition natively during Beat 4's optical lamp sweep, PuppetScreenStage elsewhere
   return (
-    <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
+    <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
       {b4Active ? (
         <LampShiftTransition
           startFrame={m.moveToLamp - 6}
@@ -1341,10 +1362,10 @@ const ShadowPuppetDemoScene: React.FC = () => {
           from={{x: 0.34, y: 0.44, intensity: 1.04}}
           to={{x: 0.72, y: 0.36, intensity: 0.96}}
         >
-          {content}
+          {stageContent}
         </LampShiftTransition>
       ) : (
-        <PuppetScreenStage lamp={lamp}>{content}</PuppetScreenStage>
+        <PuppetScreenStage lamp={lamp}>{stageContent}</PuppetScreenStage>
       )}
 
       <ShadowSubtitles
@@ -1362,8 +1383,11 @@ const ShadowPuppetDemoScene: React.FC = () => {
   );
 };
 
-function buildManifest({time, timeline, manifest}: BuildManifestContext) {
+function buildManifest({time, timeline, manifest, width, height, safeBottom}: BuildManifestContext) {
   const {b1, b2, b3, b4, b5, m, vanguardSweepEnd} = computeCues(time);
+  const portrait = height > width;
+  const stageScale = portrait ? width / 1920 : 1;
+  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
 
   // B01 foley & plaque
   emitShadowMoveEvent(manifest, 'drum_roll', m.army, 0.25);
@@ -1383,6 +1407,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: b1.to - 4,
     sound: 'wood_clack',
     pan: -0.4,
+    stageScale,
+    stageTop,
   });
 
   // B02 foley & plaques
@@ -1401,6 +1427,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: b2.to - 4,
     sound: 'wood_clack',
     pan: 0.35,
+    stageScale,
+    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b2-push',
@@ -1412,6 +1440,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: b2.to - 4,
     sound: 'wood_clack',
     pan: 0.35,
+    stageScale,
+    stageTop,
   });
 
   // B03 foley & plaques
@@ -1428,6 +1458,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: b3.to - 4,
     sound: 'wood_clack',
     pan: -0.35,
+    stageScale,
+    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b3-pushpull',
@@ -1439,6 +1471,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: b3.to - 4,
     sound: 'wood_clack',
     pan: 0.35,
+    stageScale,
+    stageTop,
   });
 
   // B04 foley & plaques
@@ -1454,6 +1488,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: m.moveToLamp + 55,
     sound: 'wood_clack',
     pan: -0.35,
+    stageScale,
+    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b4-magnify',
@@ -1465,6 +1501,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: b4.to - 4,
     sound: 'wood_clack',
     pan: -0.35,
+    stageScale,
+    stageTop,
   });
 
   // B05 foley & plaques
@@ -1483,6 +1521,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: m.nearSweep + 4,
     sound: 'wood_clack',
     pan: -0.35,
+    stageScale,
+    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b5-finale',
@@ -1494,6 +1534,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: timeline.totalFrames,
     sound: 'wood_clack',
     pan: 0,
+    stageScale,
+    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b5-seal',
@@ -1506,6 +1548,8 @@ function buildManifest({time, timeline, manifest}: BuildManifestContext) {
     toFrame: timeline.totalFrames,
     sound: 'none',
     pan: 0.4,
+    stageScale,
+    stageTop,
   });
 }
 

@@ -6,12 +6,13 @@ import {GUOFENG_COLORS as c} from '../palette';
 /** Native move 1: Handscroll carved rosewood dowel, jade finial & brocade unrolling */
 export const ScrollUnroll: React.FC<{
   worldWidth?: number;
+  scrollHeight?: number;
   openStart: number;
   openEnd: number;
   closeStart?: number;
   closeEnd?: number;
   children: React.ReactNode;
-}> = ({worldWidth = 5400, openStart, openEnd, closeStart, closeEnd, children}) => {
+}> = ({worldWidth = 5400, scrollHeight, openStart, openEnd, closeStart, closeEnd, children}) => {
   const {frame, safeBottom} = useFilm();
   const instanceId = React.useId().replace(/:/g, '');
   const openRaw = seg(frame, openStart, openEnd);
@@ -22,7 +23,7 @@ export const ScrollUnroll: React.FC<{
   const spanW = worldWidth * visibleFactor;
   const leftEdge = Math.max(0, 80 * (1 - openP));
   const rightEdge = Math.min(worldWidth, leftEdge + spanW);
-  const {top, bottom, outer, safeBottom: end} = scrollLayout(safeBottom);
+  const {top, bottom, outer, safeBottom: end} = scrollLayout(scrollHeight ?? safeBottom);
   const wood = `wood-${instanceId}`;
   const fold = `fold-${instanceId}`;
   const capY = end - outer - 23;

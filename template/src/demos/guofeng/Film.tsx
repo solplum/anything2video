@@ -268,13 +268,16 @@ const CAM_KEYS: CameraPathKey[] = [
   {frame: 1428, cx: 4835, cy: 520, zoom: 0.87, rot: 0.25},
 ];
 
-function scrollCamAt(frame: number) {
-  return withHandheld(cameraPath(frame, CAM_KEYS), 17, frame, {amp: 5.5, rotDeg: 0.35, freq: 0.42});
+function scrollCamFor(frame: number, width = 1920, height = 1080, safeBottom = 910) {
+  const base = withHandheld(cameraPath(frame, CAM_KEYS), 17, frame, {amp: 5.5, rotDeg: 0.35, freq: 0.42});
+  if (height <= width) return base;
+  const zoom = base.zoom * 0.68;
+  return {...base, zoom, cy: base.cy + (height - safeBottom) / (2 * zoom)};
 }
 
 const GuofengDemoScene: React.FC = () => {
-  const {frame} = useFilm();
-  const cam = scrollCamAt(frame);
+  const {frame, width, height, safeBottom} = useFilm();
+  const cam = scrollCamFor(frame, width, height, safeBottom);
   const eclipticTicks = 24;
   const solarRaw = seg(frame, 945, 1025);
   const solarAngle = 360 * (0.76 * solarRaw + 0.24 * EASE.standard(solarRaw));
@@ -282,9 +285,9 @@ const GuofengDemoScene: React.FC = () => {
   const gnomonShadowP = 0.78 * seg(frame, 735, 865) + 0.22 * EASE.standard(seg(frame, 735, 865));
 
   return (
-    <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
-      <XuanScrollStage cam={cam} worldWidth={WORLD_WIDTH}>
-        <ScrollUnroll worldWidth={WORLD_WIDTH} openStart={1} openEnd={42}>
+    <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
+      <XuanScrollStage cam={cam} worldWidth={WORLD_WIDTH} scrollHeight={910}>
+        <ScrollUnroll worldWidth={WORLD_WIDTH} scrollHeight={910} openStart={1} openEnd={42}>
           {/* Classical Song scroll horizon: layered ink-wash distant mountains + cloud ribbons */}
           <InkMountainRange worldWidth={WORLD_WIDTH} baseY={834} />
           <ClassicalCloudRibbon x={240} y={710} width={380} tone="light" opacity={0.22} />
@@ -489,8 +492,8 @@ export const {Root} = defineFilm({
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   collectHanziChars: ({manifest}) => [...manifest.texts.map((line) => line.text), '阳历定气', '无中置闰'],
-  buildManifest: ({timeline, manifest}) => {
-    const camAt = (f: number) => scrollCamAt(f);
+  buildManifest: ({timeline, manifest, width, height, safeBottom}) => {
+    const camAt = (f: number) => scrollCamFor(f, width, height, safeBottom);
 
     manifest.event({frame: 1, type: 'scroll_unroll', gain: 0.72, duration: 1.25, pan: -0.15});
     emitBrushLineEvents(manifest, {
@@ -505,6 +508,8 @@ export const {Root} = defineFilm({
       toFrame: 265,
       pan: 0.15,
       cam: camAt(90),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitBrushLineEvents(manifest, {
       id: 'b1-lunar-q',
@@ -518,6 +523,8 @@ export const {Root} = defineFilm({
       align: 'center',
       pan: -0.3,
       cam: camAt(165),
+      screenWidth: width,
+      screenHeight: height,
     });
     manifest.event({frame: 192, type: 'ink_bloom', gain: 0.75, duration: 1.0, pan: -0.25});
 
@@ -534,6 +541,8 @@ export const {Root} = defineFilm({
       align: 'center',
       pan: -0.2,
       cam: camAt(415),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitBrushLineEvents(manifest, {
       id: 'b2-solar',
@@ -547,6 +556,8 @@ export const {Root} = defineFilm({
       align: 'center',
       pan: 0.2,
       cam: camAt(528),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitBrushLineEvents(manifest, {
       id: 'b2-gap',
@@ -560,6 +571,8 @@ export const {Root} = defineFilm({
       align: 'center',
       pan: 0.25,
       cam: camAt(600),
+      screenWidth: width,
+      screenHeight: height,
     });
     manifest.event({frame: 620, type: 'brush_stroke', gain: 0.75, duration: 0.7, pan: 0.15});
 
@@ -576,6 +589,8 @@ export const {Root} = defineFilm({
       toFrame: 873,
       pan: 0.15,
       cam: camAt(760),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitBrushLineEvents(manifest, {
       id: 'b3-no-moon',
@@ -589,6 +604,8 @@ export const {Root} = defineFilm({
       align: 'center',
       pan: -0.15,
       cam: camAt(820),
+      screenWidth: width,
+      screenHeight: height,
     });
     manifest.event({frame: 842, type: 'ink_bloom', gain: 0.72, duration: 0.9, pan: 0});
 
@@ -605,6 +622,8 @@ export const {Root} = defineFilm({
       align: 'center',
       pan: 0,
       cam: camAt(970),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitBrushLineEvents(manifest, {
       id: 'b4-15deg',
@@ -618,6 +637,8 @@ export const {Root} = defineFilm({
       align: 'center',
       pan: 0.1,
       cam: camAt(1080),
+      screenWidth: width,
+      screenHeight: height,
     });
     manifest.event({frame: 1112, type: 'brush_stroke', gain: 0.78, duration: 0.75, pan: 0.2});
 
@@ -634,6 +655,8 @@ export const {Root} = defineFilm({
       align: 'center',
       pan: 0,
       cam: camAt(1235),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitBrushLineEvents(manifest, {
       id: 'b5-lunisolar',
@@ -647,6 +670,8 @@ export const {Root} = defineFilm({
       align: 'center',
       pan: 0,
       cam: camAt(1310),
+      screenWidth: width,
+      screenHeight: height,
     });
     manifest.event({frame: 1312, type: 'stamp', gain: 0.9, duration: 0.18, pan: -0.2});
     manifest.event({frame: 1348, type: 'stamp', gain: 0.92, duration: 0.18, pan: 0.2});

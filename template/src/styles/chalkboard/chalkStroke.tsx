@@ -91,6 +91,8 @@ export function emitChalkLineEvents(
     pass?: boolean;
     registerText?: boolean;
     cam?: CameraState;
+    screenWidth?: number;
+    screenHeight?: number;
   }
 ): void {
   const {
@@ -107,6 +109,8 @@ export function emitChalkLineEvents(
     pass = false,
     registerText = true,
     cam,
+    screenWidth = 1920,
+    screenHeight = 1080,
   } = opts;
 
   manifest.handwriting(opts, (idx, span) => ({
@@ -135,7 +139,7 @@ export function emitChalkLineEvents(
     const wy0 = y;
     const wx1 = wx0 + w;
     const wy1 = wy0 + size;
-    const box = projectRectToScreen([wx0, wy0, wx1, wy1], cam);
+    const box = projectRectToScreen([wx0, wy0, wx1, wy1], cam, screenWidth, screenHeight);
     const screenSize = cam ? size * cam.zoom : size;
     manifest.text({
       id,

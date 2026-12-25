@@ -2326,7 +2326,7 @@ function ArchivalParallaxFilm() {
         <MistCity frame={frame} />
       </DepthPlane>
       {tall && (
-        <DepthPlane depth={.82} opacity={0.85}>
+        <DepthPlane depth={0} opacity={0.92}>
           <div style={{
             position: 'absolute', left: 54, top: safeBottom * 0.64, right: 54, height: safeBottom * 0.24,
             border: '2px solid #c99b4977', padding: 22, boxSizing: 'border-box',

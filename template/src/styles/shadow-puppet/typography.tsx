@@ -131,6 +131,8 @@ export function emitShadowTextEvents(
     id: string;
     sound?: 'wood_clack' | 'gong_hit' | 'none';
     pan?: number;
+    stageScale?: number;
+    stageTop?: number;
   }
 ): void {
   const {
@@ -145,6 +147,8 @@ export function emitShadowTextEvents(
     enterFrames = 10,
     sound = 'wood_clack',
     pan,
+    stageScale = 1,
+    stageTop = 0,
   } = options;
   const {width, height} = plaqueSize(text, size, direction);
   const seated = Math.min(toFrame, startFrame + enterFrames);
@@ -154,8 +158,13 @@ export function emitShadowTextEvents(
     fromFrame: startFrame,
     writeEndFrame: seated,
     toFrame,
-    fontSize: size,
-    box: [x, y, x + width, y + height],
+    fontSize: stageScale === 1 ? size : Math.round(size * stageScale),
+    box: [
+      x * stageScale,
+      stageTop + y * stageScale,
+      (x + width) * stageScale,
+      stageTop + (y + height) * stageScale,
+    ],
   });
   if (sound !== 'none') emitShadowMoveEvent(manifest, sound, seated, pan);
 }

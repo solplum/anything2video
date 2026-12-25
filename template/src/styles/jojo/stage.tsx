@@ -44,7 +44,7 @@ export const MangaPageStage: React.FC<{
   return (
     <Palette.Provider value={colors}>
       <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: colors.ink}}>
-        <div style={{position: 'absolute', inset: 0, height: safeBottom, background: colors.field}}>
+        <div style={{position: 'absolute', inset: 0, height: safeBottom, background: colors.field, isolation: 'isolate', overflow: 'hidden'}}>
           <div style={{position: 'absolute', inset: 0, clipPath: stripe, backgroundColor: colors.counter}} />
           <div
             style={{
@@ -75,8 +75,8 @@ export const MangaPageStage: React.FC<{
               inset: 0,
               backgroundImage: `url("${staticFile('textures/newsprint.png')}")`,
               backgroundSize: '420px 420px',
-              opacity: 0.15,
-              mixBlendMode: 'multiply',
+              opacity: 0.11,
+              boxShadow: `inset 0 0 0 3px ${colors.ink}, inset 0 0 42px rgba(8, 4, 15, 0.24)`,
               pointerEvents: 'none',
             }}
           />
