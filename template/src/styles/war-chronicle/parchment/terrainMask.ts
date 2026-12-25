@@ -77,7 +77,7 @@ function intersects(b: BBox, wx0: number, wy0: number, wx1: number, wy1: number)
 export function rasterize(terrain: Terrain, bounds: ReturnType<typeof maskBounds>) {
   const {width, height, x, y, scale} = bounds;
   const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext('2d', {alpha: false});
+  const ctx = canvas.getContext('2d', {alpha: false, willReadFrequently: true});
   if (!ctx) throw new Error('Chronicle terrain mask requires a 2D canvas context');
   ctx.setTransform(scale, 0, 0, scale, -x, -y);
   ctx.lineJoin = ctx.lineCap = 'round';

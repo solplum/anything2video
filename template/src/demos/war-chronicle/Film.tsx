@@ -1920,9 +1920,9 @@ function Weather({frame, width, safeBottom, t}: {frame: number; width: number; s
   const intro = 1 - easeOutCubic(seg(frame, t.b1.from, t.cross - 47));
   return <>
     <div aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none',
-      background: 'radial-gradient(ellipse at 52% 49%, transparent 35%, #3c291a4d 86%, #3b281b91)'}} />
+      boxShadow: 'inset 0 0 210px 44px rgba(59, 40, 27, 0.46)'}} />
     {intro > 0 && <div aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none',
-      opacity: intro, background: 'radial-gradient(ellipse at 48% 48%, transparent 9%, #33261896 68%, #261b13e3)'}} />}
+      opacity: intro, boxShadow: 'inset 0 0 360px 140px rgba(38, 27, 19, 0.85)'}} />}
     {heat > 0 && <div aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none', opacity: heat,
       background: 'linear-gradient(12deg, #a6512897, #bc71383b 49%, transparent 76%)', mixBlendMode: 'multiply'}} />}
     {smoke > 0 && <div aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none', opacity: smoke,

@@ -96,6 +96,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform4f(lighting, ...lamp.center, lamp.intensity + lamp.flickerAmplitude * flicker, lamp.vignette);
       gl.uniform2f(haze, frame / 680, lamp.haze);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.finish();
       const error = gl.getError();
       if (error !== gl.NO_ERROR || gl.isContextLost()) {
         throw new Error(`Chronicle WebGL2 draw failed at frame ${frame} (GL ${error})`);

@@ -23,7 +23,6 @@ export const PrismSubtitles: React.FC<PrismSubtitlesProps> = ({polarity = 'obsid
           backgroundImage: `url("${staticFile('textures/dust.png')}")`,
           backgroundSize: '420px 420px',
           opacity: 0.08,
-          mixBlendMode: 'screen',
           pointerEvents: 'none',
         }}
       />

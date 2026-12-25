@@ -35,5 +35,5 @@ metadata:
 ## 渲染性能与双画幅（16:9 / 9:16）准则
 
 - **单次打包与按需汉字**：渲染与静帧流程复用单一 Webpack bundle 和共享浏览器实例，仅暂存脚本与清单实际绘制的汉字子集，避免无谓的资产复制与冷启动开销。
-- **零画质损耗优化**：大画布 SVG 优先按视口尺寸裁剪折线/图元并使用独立 `<g opacity>`，避免超大 `<feGaussianBlur>`、非必要 `mixBlendMode` 与全屏 `willReadFrequently`；同时避免在旋转/斜切卡片上叠加 `overflow: 'hidden'` 包裹 `clipPath: polygon(...)` 与 `radial-gradient` 网点（会触发 ANGLE/`swangle` 下 Skia Ganesh 瓦片损坏）；所有 WebGL/Canvas 纹理与路径按输入缓存并复用。
+- **零画质损耗优化**：大画布 SVG 优先按视口尺寸裁剪折线/图元并使用独立 `<g opacity>`，避免超大 `<feGaussianBlur>`、非必要 `mixBlendMode` 与全屏 `willReadFrequently`；同时避免在旋转/斜切卡片上叠加 `overflow: 'hidden'` 包裹 `clipPath: polygon(...)` 与 `radial-gradient` 网点（会触发 ANGLE/`swangle` 下 Skia Ganesh 瓦片损坏）；3D/`swangle` 场景下全屏暗角优先使用 `inset box-shadow` 替代 CSS/SVG `radial-gradient`（避免顺序暖帧瓦片回绕），Three.js `<group>` 节点优先通过 `visible` / `scale={0}` 保持常驻挂载而非条件返回 `null`（确保透明子节点绘制顺序确定）；所有 WebGL/Canvas 纹理与路径按输入缓存并复用。
 - **双画幅原生构图**：`Film.tsx` 根容器使用 `useFilm()` 返回的 `width` / `height`；`9:16` 竖屏需按 `safeBottom` 调整镜头缩放与垂直中心，并在 `buildManifest` 中传入真实视口尺寸（`screenWidth` / `screenHeight` 或等效舞台变换），确保文字可读性与构图居中不裁切。

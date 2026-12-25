@@ -1347,7 +1347,7 @@ const SciFiChronicleScene: React.FC = () => {
   const devX = 1435 + (devourerClash.active ? devourerClash.offsetX : 0);
 
   return (
-    <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
+    <div key={frame} style={{position: 'relative', width, height, overflow: 'hidden'}}>
       <CosmicStage acts={plan.acts} showViewfinder driftSpeed={inB5 ? 2.4 : inB4 ? 1.8 : 1.4} camera={evaluated.camera}>
         {inB1 && (
           <g>

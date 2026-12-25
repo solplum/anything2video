@@ -146,10 +146,9 @@ export const PrismStage: React.FC<PrismStageProps> = ({
         style={{
           position: 'absolute',
           inset: 0,
-          opacity: isLightBg ? 0.04 : 0.08,
+          opacity: isLightBg ? 0.03 : 0.08,
           backgroundImage: `url("${staticFile('textures/dust.png')}")`,
           backgroundSize: '512px 512px',
-          mixBlendMode: isLightBg ? 'multiply' : 'screen',
           pointerEvents: 'none',
         }}
       />

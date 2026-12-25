@@ -3,7 +3,7 @@ import {staticFile} from 'remotion';
 import {useFilm} from '../../core/film';
 import {mulberry32} from '../../core/rand';
 import {NarrativeSubtitles} from '../../core/narrative/NarrativeSubtitles';
-import {Vignette} from '../../core/post';
+import {Vignette, usePreloadTexture} from '../../core/post';
 import {epicMoment, type EpicCut, type EpicMoment} from './direction';
 
 const seeds = (() => {
@@ -58,13 +58,14 @@ export interface EpicStageProps {
 
 /** Full bleed on both axes. The child arranges its actors around the 960,540 optical centre. */
 export const EpicStage: React.FC<EpicStageProps> = ({cuts, children, highlights}) => {
+  usePreloadTexture('textures/dust.png');
   const {width, height, frame, aspect} = useFilm();
   const m = epicMoment(frame, cuts);
   const portrait = aspect === '9:16';
   const h = m.aperture * 830;
   return (
     <div data-epic={m.phase} style={{position: 'absolute', inset: 0, background: '#030e14', overflow: 'hidden'}}>
-      <svg width={width} height={height} viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+      <svg key={frame} width={width} height={height} viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
         {children(m, portrait)}
         <EpicWeather moment={m} />
         {m.aperture < 1 && (
