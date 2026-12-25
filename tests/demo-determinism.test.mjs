@@ -25,16 +25,9 @@ test('every implemented demo film renders deterministically across cold stills a
     assert.equal(det.passed, true, `Determinism failed for ${s.id}: ${JSON.stringify(det.mismatches)}`);
   };
 
-  await runOne(implemented[0]);
-  const rest = implemented.slice(1);
-  let nextIdx = 0;
-  const workerCount = Math.min(2, rest.length);
-  const runWorker = async () => {
-    while (nextIdx < rest.length) {
-      await runOne(rest[nextIdx++]);
-    }
-  };
-  await Promise.all(Array.from({length: workerCount}, runWorker));
+  for (const s of implemented) {
+    await runOne(s);
+  }
 });
 
 test('warm frames advance on one page and expose previous-frame-dependent pixels', async () => {

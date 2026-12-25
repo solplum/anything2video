@@ -82,7 +82,7 @@ export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg
       const selectedSamples = selectFrames(composition);
       const rendered = new Array(selectedSamples.length);
       let nextIdx = 0;
-      const workerCount = Math.min(3, selectedSamples.length);
+      const workerCount = Math.min(2, selectedSamples.length);
       const runWorker = async () => {
         while (nextIdx < selectedSamples.length) {
           const i = nextIdx++;
@@ -101,6 +101,7 @@ export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg
             ...(browser ? {puppeteerInstance: browser} : {}),
             overwrite: true,
             logLevel: 'error',
+            timeoutInMilliseconds: 90000,
           });
           rendered[i] = outPng;
         }

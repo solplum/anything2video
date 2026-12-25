@@ -432,14 +432,13 @@ export async function compareFrames({composition, renderer, serveUrl, browserExe
       inputProps,
       imageFormat: 'png',
       logLevel: 'error',
+      timeoutInMilliseconds: 90000,
       ...(browser ? {puppeteerInstance: browser} : {}),
     };
-    await Promise.all(
-      frames.map(async (frame) => {
-        const {buffer} = await renderer.renderStill({...opts, frame});
-        hashes[frame] = digest(buffer);
-      })
-    );
+    for (const frame of frames) {
+      const {buffer} = await renderer.renderStill({...opts, frame});
+      hashes[frame] = digest(buffer);
+    }
     await renderer.renderFrames({
       ...opts,
       concurrency,
