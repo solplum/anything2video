@@ -15,18 +15,6 @@ export function getNarrativeZones(width: number, height: number, safeBottom?: nu
   const spec = aspectFromDimensions(width, height);
   const sb = safeBottom ?? spec.safeBottom;
 
-  if (spec.aspect === '9:16') {
-    return {
-      topLeft: [48, 56, 520, 290],
-      topRight: [528, 56, 1032, 340],
-      topCenter: [60, 352, 1020, 480],
-      midLeft: [64, 488, 1016, 650],
-      milestoneLeft: [56, 488, 680, 720],
-      stage: [0, 0, width, sb],
-      subtitle: [spec.subtitlePaddingX, spec.subtitleTop + 10, width - spec.subtitlePaddingX, height - 24],
-    };
-  }
-
   return {
     topLeft: [64, 56, 620, 290],
     topCenter: [640, 140, 1270, 275],
@@ -38,8 +26,7 @@ export function getNarrativeZones(width: number, height: number, safeBottom?: nu
   };
 }
 
-export function getStampLayout(spec: ChronicleStampSpec, width: number) {
-  const compact = width < 1200;
+export function getStampLayout(spec: ChronicleStampSpec, _width: number) {
   const enterLag = 12;
   const exitLag = spec.toFrame - spec.fromFrame > 18 ? 8 : 0;
   const readableToFrame = Math.max(spec.fromFrame, spec.toFrame - exitLag);
@@ -50,7 +37,7 @@ export function getStampLayout(spec: ChronicleStampSpec, width: number) {
     return {fontSize, minFontSize: fontSize, fullText: spec.text, writeEndFrame, readableToFrame};
   }
   if (spec.variant === 'date-countdown') {
-    const dateSize = compact ? 62 : 76;
+    const dateSize = 76;
     const subSize = 44;
     return {
       dateSize,
@@ -61,7 +48,7 @@ export function getStampLayout(spec: ChronicleStampSpec, width: number) {
       readableToFrame,
     };
   }
-  const chapterSize = compact ? 54 : 66;
+  const chapterSize = 66;
   const eraSize = 40;
   const disclaimerSize = 24;
   return {
@@ -75,14 +62,13 @@ export function getStampLayout(spec: ChronicleStampSpec, width: number) {
   };
 }
 
-export function getBriefingLayout(spec: BriefingBarSpec, width: number) {
-  const compact = width < 1200;
+export function getBriefingLayout(spec: BriefingBarSpec, _width: number) {
   const enterLag = 12;
   const exitLag = spec.toFrame - spec.fromFrame > 18 ? 8 : 0;
   const readableToFrame = Math.max(spec.fromFrame, spec.toFrame - exitLag);
   const writeEndFrame = Math.min(readableToFrame, spec.fromFrame + enterLag);
 
-  const headlineSize = spec.variant === 'poetic-serif' ? (compact ? 52 : 64) : 42;
+  const headlineSize = spec.variant === 'poetic-serif' ? 64 : 42;
   const sublineSize = 40;
   const fullText = spec.subline ? `${spec.headline} ${spec.subline}` : spec.headline;
   return {
@@ -95,14 +81,13 @@ export function getBriefingLayout(spec: BriefingBarSpec, width: number) {
   };
 }
 
-export function getMilestoneLayout(spec: MilestoneCardSpec, width: number) {
-  const compact = width < 1200;
+export function getMilestoneLayout(spec: MilestoneCardSpec, _width: number) {
   const enterLag = 10;
   const exitLag = spec.toFrame - spec.fromFrame > 18 ? 8 : 0;
   const readableToFrame = Math.max(spec.fromFrame, spec.toFrame - exitLag);
   const writeEndFrame = Math.min(readableToFrame, spec.fromFrame + enterLag);
 
-  const headlineSize = spec.variant === 'artifact-banner' ? 44 : compact ? 54 : 64;
+  const headlineSize = spec.variant === 'artifact-banner' ? 44 : 64;
   const badgeSize = 40;
   const rightSize = 40;
   const subtitleSize = 40;

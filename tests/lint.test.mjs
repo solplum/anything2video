@@ -57,7 +57,7 @@ test('a2v schema and subcommand --help return valid machine-readable output', ()
   assert.match(helpRes.stdout, /Usage: node scripts\/a2v\.mjs lint/);
 });
 
-test('a2v lint --film --no-typecheck validates a complete 9:16 film and catches unsafe box', (t) => {
+test('a2v lint --film --no-typecheck validates a complete 16:9 film and catches unsafe box', (t) => {
   const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-lint-run-'));
   const slug = `lint-test-${Date.now()}`;
   const filmDir = path.join(REPO_ROOT, 'template/src/films', `${slug}__silhouette-cinema`);
@@ -73,7 +73,7 @@ test('a2v lint --film --no-typecheck validates a complete 9:16 film and catches 
       version: 3,
       slug,
       style: 'silhouette-cinema',
-      aspect: '9:16',
+      aspect: '16:9',
       filmDir: `template/src/films/${slug}__silhouette-cinema`,
       filmFile: `template/src/films/${slug}__silhouette-cinema/Film.tsx`,
     })
@@ -151,11 +151,10 @@ import {defineFilm} from '../../core';
 export const {Root, resolveProps} = defineFilm({
   style: 'silhouette-cinema',
   slug: ${JSON.stringify(slug)},
-  defaultAspect: '9:16',
   defaultScript: {version: 3, topic: 'x', title: 'x', mood: 'epic', sources: [], beats: []},
   defaultTimeline: {fps: 30, totalFrames: 180, beats: [], sentences: []},
   buildManifest: ({manifest}) => {
-    manifest.text({id: 't1', text: '关外', fromFrame: 1, writeEndFrame: 10, toFrame: 120, fontSize: 56, box: [80, 1400, 300, 1580]});
+    manifest.text({id: 't1', text: '关外', fromFrame: 1, writeEndFrame: 10, toFrame: 120, fontSize: 56, box: [80, 720, 300, 890]});
     manifest.event({type: 'ember_whoosh', frame: 5});
   },
   Component: () => <div />,
@@ -169,10 +168,10 @@ export const {Root, resolveProps} = defineFilm({
   });
   assert.equal(okRes.status, 0, okRes.stderr + okRes.stdout);
 
-  // Break safeBottom (> 1600 in 9:16) and check fast failure.
+  // Break safeBottom (> 910 in 16:9) and check fast failure.
   fs.writeFileSync(
     path.join(filmDir, 'Film.tsx'),
-    fs.readFileSync(path.join(filmDir, 'Film.tsx'), 'utf8').replace('1580', '1650')
+    fs.readFileSync(path.join(filmDir, 'Film.tsx'), 'utf8').replace('890', '960')
   );
   const badRes = spawnSync(process.execPath, ['scripts/a2v.mjs', 'lint', '--film', runDir, '--no-typecheck'], {
     cwd: REPO_ROOT,
@@ -182,7 +181,7 @@ export const {Root, resolveProps} = defineFilm({
   assert.match(badRes.stderr, /safe area/);
 });
 
-test('R4: scanSourceHygiene rejects inverse 1.777x scale hacks, a2v schema motion exposes Gate 9 bounds, and SilhouetteStage supports nativeCoords', () => {
+test('R4: scanSourceHygiene rejects inverse 1.777x scale hacks, a2v schema motion exposes Gate 9 bounds, and SilhouetteStage uses 16:9 landscape viewBox', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-inv-scale-'));
   try {
     fs.writeFileSync(path.join(dir, 'Film.tsx'), 'export const X = () => <svg><g transform="scale(1.77777778)" /></svg>;');
@@ -204,18 +203,17 @@ test('R4: scanSourceHygiene rejects inverse 1.777x scale hacks, a2v schema motio
   const stubCtx = {
     frame: 10,
     fps: 30,
-    width: 1080,
-    height: 1920,
-    safeBottom: 1600,
+    width: 1920,
+    height: 1080,
+    safeBottom: 910,
     time: {totalFrames: 120, cueAt: () => null, beat: () => ({from: 1, to: 120}), sentence: () => ({from: 1, to: 120}), mark: () => 1},
     script: {version: 3, topic: 't', title: 't', mood: 'epic', sources: [], beats: []},
     hanziData: {},
     noSubtitles: true,
   };
   const {SilhouetteStage} = loadTemplate('styles/silhouette-cinema/stage.tsx', {react: {...React, useContext: () => stubCtx}});
-  const slotHtml = renderToStaticMarkup(React.createElement(SilhouetteStage, {showArmy: false}));
-  assert.ok(slotHtml.includes('data-stage-fit="portrait-fit"'));
-  const nativeHtml = renderToStaticMarkup(React.createElement(SilhouetteStage, {showArmy: false, nativeCoords: true}));
-  assert.ok(nativeHtml.includes('data-stage-fit="portrait-native"'));
-  assert.ok(!nativeHtml.includes('scale(0.5625)'));
+  const html = renderToStaticMarkup(React.createElement(SilhouetteStage, {showArmy: false}));
+  assert.ok(html.includes('viewBox="0 0 1920 1080"'));
+  assert.ok(html.includes('data-stage-fit="landscape"'));
+  assert.ok(!html.includes('scale(0.5625)'));
 });

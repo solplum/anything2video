@@ -45,7 +45,7 @@ test('asymmetric power curves, impactKick, and energyPulse deliver concentrated 
   assert.ok(energyPulse(60, 50, 4) < 0.01);
 });
 
-test('evalImpactImpulse peaks at frame 0, decays below 10% within 12 frames, and scales safely to 9:16', () => {
+test('evalImpactImpulse peaks at frame 0 and decays below 10% within 12 frames', () => {
   const hit16 = evalImpactImpulse(100, {impactFrame: 100, viewportWidth: 1920, viewportHeight: 1080});
   assert.equal(hit16.active, true);
   assert.ok(hit16.zoomFactor > 1.045);
@@ -53,9 +53,6 @@ test('evalImpactImpulse peaks at frame 0, decays below 10% within 12 frames, and
 
   const tail = evalImpactImpulse(112, {impactFrame: 100, viewportWidth: 1920, viewportHeight: 1080});
   assert.ok(tail.intensity < 0.08, `expected fast decay <= 0.08 at +12f, got ${tail.intensity}`);
-
-  const hit9 = evalImpactImpulse(100, {impactFrame: 100, viewportWidth: 1080, viewportHeight: 1920});
-  assert.ok(Math.abs(hit9.dy) <= Math.abs(hit16.dy) * 1.15);
 
   const composed = composeImpact({cx: 960, cy: 540, zoom: 1.2, rot: 2}, hit16);
   assert.ok(composed.zoom > 1.24);

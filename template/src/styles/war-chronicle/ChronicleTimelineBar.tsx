@@ -34,12 +34,11 @@ export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
   const marks = milestones.map((mark) => ({...mark, at: yearIndex(mark.year)}))
     .sort((a, b) => b.at - a.at);
   const active = marks.find((mark) => mark.at <= year);
-  const narrow = width < 1200;
-  const margin = narrow ? T.timelineMarginNarrow : T.timelineMarginWide;
-  const railLeft = narrow ? 254 : 310;
-  const railRight = marks.length ? (narrow ? 252 : 348) : 26;
+  const margin = T.timelineMarginWide;
+  const railLeft = 310;
+  const railRight = marks.length ? 348 : 26;
   const railWidth = width - 2 * margin - railLeft - railRight;
-  const tickCount = narrow ? 14 : 24;
+  const tickCount = 24;
   const top = Math.max(0, Math.min(y, safeBottom - T.timelineHeight));
   const cursor = leftYear === rightYear ? 0.5 : p;
   const format = year < 0 ? `${-year} BCE` : `${year + 1} CE`;
@@ -52,7 +51,7 @@ export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
     }}>
       {[false, true].map((right) => <i key={String(right)} aria-hidden="true" style={{
         position: 'absolute', [right ? 'right' : 'left']: 9, width: 7, height: 7, borderRadius: '50%',
-        background: 'radial-gradient(circle at 30% 25%, #fff0ad, #bc914e 36%, #624726 78%)',
+        background: 'linear-gradient(135deg, #fff0ad 12%, #bc914e 48%, #624726 88%)',
         boxShadow: '1px 1px 0 #100e08',
       }} />)}
       <div style={{
@@ -91,7 +90,7 @@ export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
       </div>
       {active && <div style={{
         position: 'absolute', right: 23, left: railLeft + railWidth + 18,
-        textAlign: 'right', font: `700 ${narrow ? T.timelineNarrowSize : 40}px/1.12 ${FONT_SERIF}`,
+        textAlign: 'right', font: `700 40px/1.12 ${FONT_SERIF}`,
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
       }} title={active.label}>{active.label}</div>}
     </div>

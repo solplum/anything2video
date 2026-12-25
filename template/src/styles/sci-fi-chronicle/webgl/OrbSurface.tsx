@@ -75,9 +75,8 @@ export const OrbSurface: React.FC<OrbProps> = ({kind, cx, cy, r, spinSpeed, ring
       const s = Math.sin(a) * fit * zoom;
       const dx = cx - (camera?.cx ?? 960);
       const dy = cy - (camera?.cy ?? 540);
-      const y = height > width ? (520 * height) / 1920 : 0;
       Object.assign(uniforms, skyUniforms(width, height, frame, {camera, mood, driftSpeed}));
-      uniforms.center = [width / 2 + c * dx - s * dy, height - y - 540 * fit - s * dx - c * dy];
+      uniforms.center = [width / 2 + c * dx - s * dy, height - 540 * fit - s * dx - c * dy];
       uniforms.axisX = [r * c, -r * s];
       uniforms.axisY = [r * s, r * c];
     }

@@ -227,6 +227,69 @@ function bboxIntersectsPath(d: string, wx0: number, wy0: number, wx1: number, wy
   return false;
 }
 
+const MAX_HACHURE_PATHS = 128;
+const hachurePathCache = new Map<string, string | null>();
+const HACHURE_DX = Math.sin((35 * Math.PI) / 180);
+const HACHURE_DY = Math.cos((35 * Math.PI) / 180);
+
+function ridgeHachurePath(d: string, span: number): string | null {
+  const key = `${span}:${d}`;
+  const cached = hachurePathCache.get(key);
+  if (cached !== undefined) return cached;
+  const subpaths = parsePolylinePath(d);
+  if (!subpaths) {
+    if (hachurePathCache.size >= MAX_HACHURE_PATHS) {
+      const oldest = hachurePathCache.keys().next();
+      if (!oldest.done) hachurePathCache.delete(oldest.value);
+    }
+    hachurePathCache.set(key, null);
+    return null;
+  }
+  const half = span * 0.5;
+  const parts: string[] = [];
+  for (let s = 0; s < subpaths.length; s++) {
+    const coords = subpaths[s].coords;
+    const count = coords.length / 2;
+    if (count < 2) continue;
+    const segCount = subpaths[s].closed ? count : count - 1;
+    let carry = 0.6;
+    let tick = 0;
+    for (let i = 0; i < segCount; i++) {
+      const i0 = i * 2;
+      const i1 = i + 1 < count ? (i + 1) * 2 : 0;
+      const ax = coords[i0];
+      const ay = coords[i0 + 1];
+      const bx = coords[i1];
+      const by = coords[i1 + 1];
+      const sdx = bx - ax;
+      const sdy = by - ay;
+      const len = Math.hypot(sdx, sdy);
+      if (len <= 1e-6) continue;
+      let dist = carry;
+      while (dist <= len) {
+        const t = dist / len;
+        const px = ax + sdx * t;
+        const py = ay + sdy * t;
+        const a = (tick & 1) ? -half * 0.55 : -half * 0.92;
+        const b = (tick & 1) ? half * 0.92 : half * 0.62;
+        parts.push(
+          `M${fmt(px + HACHURE_DX * a)},${fmt(py + HACHURE_DY * a)}L${fmt(px + HACHURE_DX * b)},${fmt(py + HACHURE_DY * b)}`,
+        );
+        tick++;
+        dist += 1.35;
+      }
+      carry = dist - len;
+    }
+  }
+  const out = parts.join('');
+  if (hachurePathCache.size >= MAX_HACHURE_PATHS) {
+    const oldest = hachurePathCache.keys().next();
+    if (!oldest.done) hachurePathCache.delete(oldest.value);
+  }
+  hachurePathCache.set(key, out);
+  return out;
+}
+
 export function AtlasInk({terrain, paths, borders, print, camera, viewportWidth, viewportHeight}: {
   terrain: Terrain; paths: ChronicleProjection['paths']; borders: boolean; print: boolean;
   camera?: CameraState; viewportWidth?: number; viewportHeight?: number;
@@ -276,9 +339,6 @@ export function AtlasInk({terrain, paths, borders, print, camera, viewportWidth,
   return <g fill="none" strokeLinejoin="round">
     <defs>
       <clipPath id={`land-${id}`}><path d={clipRings} /></clipPath>
-      <pattern id={`ridge-${id}`} width="2.4" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-        <path d="M.3 0V4.8M1.5 2V6" stroke={C.ridgeInk} strokeWidth=".31" />
-      </pattern>
     </defs>
     {clippedLand && [18, 10, 5].map((w, i) => (
       <g key={w} opacity={i === 1 ? 0.1 : 0.22}>
@@ -289,12 +349,20 @@ export function AtlasInk({terrain, paths, borders, print, camera, viewportWidth,
     {print && <path d={terrain.land} fill={C.lowland} />}
     <g clipPath={clip}>
       {print && terrain.polygons.map(({d, elevation}, i) => <path key={i} d={d} fill={elevationTint(elevation)} />)}
-      {visibleRidges.map(({d, width}, i) => <g key={i} strokeLinecap="round">
-        {print && <path d={d} stroke={C.mountain} opacity=".42" strokeWidth={width * 1.55} />}
-        <path d={d} stroke={`url(#ridge-${id})`} strokeWidth={width * 1.3} opacity={relief.hatchOpacity}
-          transform={`translate(${width * 0.16} ${width * 0.23})`} />
-        <path d={d} stroke={C.ridgeInk} strokeWidth=".85" strokeOpacity=".48" vectorEffect="non-scaling-stroke" />
-      </g>)}
+      {visibleRidges.map(({d, width}, i) => {
+        const hachures = ridgeHachurePath(d, width * 1.3);
+        return <g key={i} strokeLinecap="round">
+          {print && <path d={d} stroke={C.mountain} opacity=".42" strokeWidth={width * 1.55} />}
+          {hachures === null
+            ? <path d={d} stroke={C.ridgeInk} strokeWidth={width * 1.3} strokeDasharray="0.31 1.04"
+                strokeLinecap="butt" strokeOpacity={relief.hatchOpacity}
+                transform={`translate(${width * 0.16} ${width * 0.23})`} />
+            : (hachures && <path d={hachures} stroke={C.ridgeInk} strokeWidth=".31"
+                strokeOpacity={relief.hatchOpacity}
+                transform={`translate(${width * 0.16} ${width * 0.23})`} />)}
+          <path d={d} stroke={C.ridgeInk} strokeWidth=".85" strokeOpacity=".48" vectorEffect="non-scaling-stroke" />
+        </g>;
+      })}
     </g>
     {clippedGraticule && (
       <g opacity={atlas.graticuleOpacity}>

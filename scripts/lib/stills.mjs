@@ -14,14 +14,12 @@ export async function runStills(argv) {
   let timesArg = '2,12,24';
   let outDirArg = 'stills';
   let prefix = 'still';
-  let aspectArg;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
-    if (k === '--film') filmArg = argv[++i];
-    else if (k === '--times') timesArg = argv[++i];
-    else if (k === '--outdir') outDirArg = argv[++i];
-    else if (k === '--prefix') prefix = argv[++i];
-    else if (k === '--aspect') aspectArg = argumentValue(argv, i++);
+    if (k === '--film') filmArg = argumentValue(argv, i++);
+    else if (k === '--times') timesArg = argumentValue(argv, i++);
+    else if (k === '--outdir') outDirArg = argumentValue(argv, i++);
+    else if (k === '--prefix') prefix = argumentValue(argv, i++);
     else throw new Error(`Unknown flag for stills: ${k}`);
   }
 
@@ -32,17 +30,17 @@ export async function runStills(argv) {
     .filter((n) => Number.isFinite(n) && n >= 0);
   if (times.length === 0) throw new Error('--times must contain at least one valid timestamp in seconds');
 
-  return renderStills(resolveFilmContext(filmArg), {outDirArg, prefix, aspectArg}, (composition) => {
+  return renderStills(resolveFilmContext(filmArg), {outDirArg, prefix}, (composition) => {
     const fps = composition.fps || 30;
     const maxFrame = Math.max(0, composition.durationInFrames - 1);
     return times.map((sec) => ({sec, frame: Math.min(maxFrame, Math.round(sec * fps))}));
   });
 }
 
-export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg}, selectFrames) {
+export async function renderStills({film, runDir}, {outDirArg, prefix}, selectFrames) {
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
   const contract = filmContractFromConfig(film, getStyleMeta(film.style));
-  const {aspect, stillW, stillH} = getAspectSpec(aspectArg ?? film.aspect);
+  const {aspect, stillW, stillH} = getAspectSpec(film.aspect);
   const {chromiumOptions} = remotionOptions(film.style);
   const hygieneIssues = scanSourceHygiene(filmDir);
   if (hygieneIssues.length > 0) {

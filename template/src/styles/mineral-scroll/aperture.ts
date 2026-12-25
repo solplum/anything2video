@@ -5,7 +5,6 @@ export type ApertureMode = 'full' | 'wide-205' | 'scope-239';
 export interface ApertureSpec {
   readonly mode: ApertureMode;
   readonly aspect: AspectRatio;
-  readonly isPortrait: boolean;
   readonly width: number;
   readonly height: number;
   readonly topBarPx: number;
@@ -28,13 +27,11 @@ export function resolveAperture(
 ): ApertureSpec {
   const layout = getLayoutSpec(aspect, subtitleMode);
   const {width, height, safeBottom} = layout;
-  const isPortrait = aspect === '9:16';
 
-  if (isPortrait || mode === 'full') {
+  if (mode === 'full') {
     return {
-      mode: isPortrait ? 'full' : mode,
+      mode,
       aspect,
-      isPortrait,
       width,
       height,
       topBarPx: 0,
@@ -43,7 +40,7 @@ export function resolveAperture(
       visibleBottom: height,
       visibleHeight: height,
       safeBottom,
-      opticalCenter: [width * 0.5, isPortrait ? height * 0.42 : height * 0.5],
+      opticalCenter: [width * 0.5, height * 0.5],
     };
   }
 
@@ -57,7 +54,6 @@ export function resolveAperture(
   return {
     mode,
     aspect,
-    isPortrait: false,
     width,
     height,
     topBarPx,

@@ -15,7 +15,7 @@ const {
 const React = templateRequire('react');
 const {renderToStaticMarkup} = templateRequire('react-dom/server');
 
-test('mineral-scroll direction validates contiguous shots, impact peaks, and widescreen/portrait apertures', () => {
+test('mineral-scroll direction validates contiguous shots, impact peaks, and widescreen aperture', () => {
   const shots = mineralCuts(
     [
       {id: 'A1', phase: 'tempest', theme: 'storm', fromFrame: 1, toFrame: 45, impactFrames: [24], sound: 'war_drum'},
@@ -33,62 +33,53 @@ test('mineral-scroll direction validates contiguous shots, impact peaks, and wid
   assert.ok(atTail.radialBlur > 0.8);
 
   const landBand = resolveAperture('16:9', 'band', 'wide-205');
-  assert.equal(landBand.isPortrait, false);
   assert.equal(landBand.topBarPx, 72);
   assert.ok(landBand.visibleBottom <= landBand.safeBottom + 170);
-
-  const port = resolveAperture('9:16', 'band', 'scope-239');
-  assert.equal(port.isPortrait, true);
-  assert.equal(port.topBarPx, 0);
-  assert.equal(port.bottomBarPx, 0);
-  assert.equal(port.safeBottom, 1600);
 
   assert.ok(MINERAL_THEMES.storm && MINERAL_THEMES.jade && MINERAL_THEMES.forge && MINERAL_THEMES.dusk);
   assert.equal(MINERAL_TOKENS.cinnabar, '#F2401D');
 });
 
-test('mineral-scroll supports Chinese entry aliases, dual aspect readability, impact frames, and deterministic SSR', async () => {
-  for (const aspect of ['16:9', '9:16']) {
-    const args = parseInitArgs(['--topic', '青绿重彩绘卷：飞越沧海', '--style', '青绿重彩', '--aspect', aspect]);
-    assert.equal(args.style, 'mineral-scroll');
+test('mineral-scroll supports Chinese entry aliases, 16:9 readability, impact frames, and deterministic SSR', async () => {
+  const args = parseInitArgs(['--topic', '青绿重彩绘卷：飞越沧海', '--style', '青绿重彩']);
+  assert.equal(args.style, 'mineral-scroll');
 
-    const {resolveProps} = loadTemplate('demos/mineral-scroll/Film.tsx');
-    const props = await resolveProps({aspect});
-    const {manifest, timeline} = props;
-    validateEvents(manifest.events, timeline.totalFrames);
-    assert.deepEqual(checkReadability(manifest.texts, 30, timeline.totalFrames, aspect).violations, []);
+  const {resolveProps} = loadTemplate('demos/mineral-scroll/Film.tsx');
+  const props = await resolveProps({aspect: '16:9'});
+  const {manifest, timeline} = props;
+  validateEvents(manifest.events, timeline.totalFrames);
+  assert.deepEqual(checkReadability(manifest.texts, 30, timeline.totalFrames, '16:9').violations, []);
 
-    const sceneAt = (frame, override = {}) => {
-      const {FilmView} = loadTemplate('demos/mineral-scroll/Film.tsx', {
-        react: {...React, useMemo: (fn) => fn()},
-        remotion: {
-          ...templateRequire('remotion'),
-          useCurrentFrame: () => frame - 1,
-          useVideoConfig: () => ({fps: 30, width: manifest.width, height: manifest.height}),
-        },
-      });
-      const provider = FilmView({...props, ...override});
-      return renderToStaticMarkup(React.cloneElement(provider, {}, provider.props.children[1].props.children));
-    };
+  const sceneAt = (frame, override = {}) => {
+    const {FilmView} = loadTemplate('demos/mineral-scroll/Film.tsx', {
+      react: {...React, useMemo: (fn) => fn()},
+      remotion: {
+        ...templateRequire('remotion'),
+        useCurrentFrame: () => frame - 1,
+        useVideoConfig: () => ({fps: 30, width: manifest.width, height: manifest.height}),
+      },
+    });
+    const provider = FilmView({...props, ...override});
+    return renderToStaticMarkup(React.cloneElement(provider, {}, provider.props.children[1].props.children));
+  };
 
-    const storm = sceneAt(42);
-    assert.match(storm, /data-mineral-phase="tempest"/);
-    assert.match(storm, /<canvas/);
+  const storm = sceneAt(42);
+  assert.match(storm, /data-mineral-phase="tempest"/);
+  assert.match(storm, /<canvas/);
 
-    const flash1 = sceneAt(342);
-    const flash2 = sceneAt(343);
-    assert.match(flash1, /data-impact-polarity="white"/);
-    assert.match(flash2, /data-impact-polarity="black"/);
+  const flash1 = sceneAt(342);
+  const flash2 = sceneAt(343);
+  assert.match(flash1, /data-impact-polarity="white"/);
+  assert.match(flash2, /data-impact-polarity="black"/);
 
-    const mark = sceneAt(450);
-    assert.match(mark, /赵州石桥/);
+  const mark = sceneAt(450);
+  assert.match(mark, /赵州石桥/);
 
-    const finale = sceneAt(900);
-    assert.match(finale, /data-mineral-phase="harbor"/);
-    assert.match(finale, /沧海飞渡/);
-    assert.doesNotMatch(finale, /NaN|Infinity/);
-    assert.equal(finale, sceneAt(900));
-  }
+  const finale = sceneAt(900);
+  assert.match(finale, /data-mineral-phase="harbor"/);
+  assert.match(finale, /沧海飞渡/);
+  assert.doesNotMatch(finale, /NaN|Infinity/);
+  assert.equal(finale, sceneAt(900));
 });
 
 test('mineral-scroll visual-only contract works on non-ocean engineering/silk-road topics', async () => {

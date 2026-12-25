@@ -52,32 +52,31 @@ function makeScript(line, count, perBeat) {
       narration: Array(perBeat).fill(line), sourceIds: []}))};
 }
 
-test('aspect specs preserve landscape and extend safe content bounds to portrait', () => {
-  assert.deepEqual(Object.keys(ASPECT_SPECS), ['16:9', '9:16']);
+test('aspect specs enforce 16:9 landscape bounds and reject portrait aspect', () => {
+  assert.deepEqual(Object.keys(ASPECT_SPECS), ['16:9']);
   assert.deepEqual(getAspectSpec(), {aspect: '16:9', width: 1920, height: 1080, subtitleTop: 910, subtitleHeight: 170,
     safeBottom: 910, richnessW: 480, richnessH: 270, contactW: 480, contactH: 270, stillW: 480, stillH: 270});
-  assert.deepEqual(getAspectSpec('9:16'), {aspect: '9:16', width: 1080, height: 1920, subtitleTop: 1600, subtitleHeight: 320,
-    safeBottom: 1600, richnessW: 270, richnessH: 480, contactW: 270, contactH: 480, stillW: 270, stillH: 480});
+  assert.throws(() => getAspectSpec('9:16'), /Invalid aspect/);
   assert.throws(() => getAspectSpec('constructor'), /Invalid aspect/);
-  const text = {id: 't', text: 'Title', fontSize: 40, box: [900, 1520, 1080, 1600],
+  const text = {id: 't', text: 'Title', fontSize: 40, box: [100, 800, 500, 910],
     fromFrame: 1, writeEndFrame: 1, toFrame: 90};
-  assert.equal(checkReadability([text], 30, 90, '9:16').passed, true);
-  assert.equal(checkReadability([text], 30, 90).passed, false);
-  const extra = {...text, box: [900, 1520, 1081, 1601]};
-  assert.match(checkReadability([extra], 30, 90, '9:16').violations[0], /\[0,0,1080,1600\]/);
+  assert.equal(checkReadability([text], 30, 90, '16:9').passed, true);
+  const extra = {...text, box: [100, 800, 500, 960]};
+  assert.equal(checkReadability([extra], 30, 90, '16:9').passed, false);
+  assert.match(checkReadability([extra], 30, 90, '16:9').violations[0], /\[0,0,1920,910\]/);
 });
 
-test('portrait richness excludes motion in the 320px subtitle band and preserves thumbnail aspect', (t) => {
+test('richness excludes motion in the 170px subtitle band and preserves 16:9 thumbnail aspect', (t) => {
   const root = temporary(t);
   const mp4 = path.join(root, 'band.mp4');
   const jpg = path.join(root, 'strip.jpg');
-  ffmpeg('-f', 'lavfi', '-i', "color=black:s=270x480:d=8,drawbox=c=white:x=0:y=400:w=270:h=80:t=fill:enable='mod(floor(t/2.5),2)'",
+  ffmpeg('-f', 'lavfi', '-i', "color=black:s=480x270:d=8,drawbox=c=white:x=0:y=230:w=480:h=40:t=fill:enable='mod(floor(t/2.5),2)'",
     '-c:v', 'libx264', mp4);
-  const data = measureRichness(mp4, 7, jpg, '9:16');
+  const data = measureRichness(mp4, 7, jpg, '16:9');
   assert.equal(data.passed, false);
   assert.ok(data.meanDiff < 1);
   assert.deepEqual(ffprobe(jpg, '-show_entries', 'stream=width,height').streams[0],
-    {width: data.sampleCount * 270, height: 480});
+    {width: data.sampleCount * 480, height: 270});
 });
 
 test('frame counting reads ffprobe JSON for video streams with side data', (t) => {
@@ -98,7 +97,7 @@ test('init persists v8 defaults and explicit unlocks, and validates every constr
   const root = temporary(t);
   const recording = path.join(root, 'input.wav');
   fs.writeFileSync(recording, '');
-  const base = ['--topic', 'Portrait fixture', '--style', 'cel-cartoon'];
+  const base = ['--topic', 'Landscape fixture', '--style', 'cel-cartoon'];
   const options = parseInitArgs(base);
   assert.deepEqual(Object.fromEntries(Object.keys(options).filter((k) => !['topic', 'slug', 'style'].includes(k)).map((k) => [k, options[k]])), {
     aspect: '16:9', duration: 'standard', lang: 'auto', tts: 'auto', subtitleMode: null, narrationMode: null,
@@ -109,20 +108,20 @@ test('init persists v8 defaults and explicit unlocks, and validates every constr
   const slug = `v8-init-${randomUUID()}`;
   t.after(() => fs.rmSync(path.join(TEMPLATE_DIR, 'src/films', slug + '__cel-cartoon'), {recursive: true, force: true}));
   const {filmConfig, filmJsonPath, filmDir} = runInit([...base, '--slug', slug, '--out', path.join(root, 'run'),
-    '--aspect', '9:16', '--duration', 'long', '--lang', 'en-GB', '--voice-file', recording,
+    '--duration', 'long', '--lang', 'en-GB', '--voice-file', recording,
     '--assets-dir', root, '--image-provider', 'openai', '--storyboard']);
   assert.deepEqual(readJson(filmJsonPath), filmConfig);
-  for (const [key, value] of Object.entries({version: 3, aspect: '9:16', duration: 'long', lang: 'en-GB', tts: 'audio',
+  for (const [key, value] of Object.entries({version: 3, aspect: '16:9', duration: 'long', lang: 'en-GB', tts: 'audio',
     voiceFile: recording, assetsDir: root, allowRealAssets: true, imageProvider: 'openai', allowAiImages: true, storyboard: true})) {
     assert.equal(filmConfig[key], value, key);
   }
-  assert.match(fs.readFileSync(path.join(filmDir, 'Film.tsx'), 'utf8'), /defaultAspect: '9:16'/);
+  assert.doesNotMatch(fs.readFileSync(path.join(filmDir, 'Film.tsx'), 'utf8'), /defaultAspect/);
   assert.match(scanSourceHygiene(filmDir).join('\n'), /A2V_SCAFFOLD_UNAUTHORED/);
   assert.equal(parseInitArgs([...base, '--tts', 'edge', '--voice-file', recording]).tts, 'edge');
   const unlocked = parseInitArgs([...base, '--allow-real-assets', '--allow-ai-images']);
   assert.equal(unlocked.allowRealAssets && unlocked.allowAiImages, true);
   for (const [flag, value, error] of [
-    ['--aspect', '1:1', /aspect/], ['--duration', 'quick', /duration/], ['--lang', 'en_US', /lang/],
+    ['--aspect', '9:16', /Unknown flag/], ['--duration', 'quick', /duration/], ['--lang', 'en_US', /lang/],
     ['--tts', 'fake', /tts/], ['--assets-dir', recording, /Assets directory/], ['--voice-file', root, /Voice file/],
     ['--image-provider', 'fake', /imageProvider/], ['--engine', 'other', /engine/], ['--engine', 'blender', /diorama/],
   ]) assert.throws(() => parseInitArgs([...base, flag, value]), error);
@@ -369,7 +368,7 @@ test('PDF ingest gives both install hints if extraction is unavailable', async (
 });
 
 test('image generation requires explicit unlock and records Gemini and OpenAI provenance', async (t) => {
-  const dir = film(t, {aspect: '9:16'});
+  const dir = film(t);
   const argv = ['--film', dir, '--prompt', 'Paper model', '--id'];
   const noFetch = async () => assert.fail('unexpected provider request');
   await assert.rejects(runGenerateAsset([...argv, 'test'], {fetchFn: noFetch}), /--allow-ai-images/);
@@ -387,12 +386,12 @@ test('image generation requires explicit unlock and records Gemini and OpenAI pr
         if (provider === 'gemini') {
           assert.match(url, /imagen-4\.0-generate-001:predict$/);
           assert.equal(request.headers['x-goog-api-key'], 'gem');
-          assert.equal(body.parameters.aspectRatio, '9:16');
+          assert.equal(body.parameters.aspectRatio, '16:9');
           return {ok: true, json: async () => ({predictions: [{bytesBase64Encoded: png}]})};
         }
         assert.equal(url, 'https://api.openai.com/v1/images/generations');
         assert.equal(body.model, 'gpt-image-1');
-        assert.equal(body.size, '1024x1536');
+        assert.equal(body.size, '1536x1024');
         return {ok: true, json: async () => ({data: [{b64_json: png}]})};
       },
     });
@@ -500,8 +499,8 @@ test('doctor passes core checks with all provider keys absent', () => {
   assert.match(output, /All prerequisites ready/);
 });
 
-test('portrait storyboard, render, moved-beat reuse and certification share one generation contract', async (t) => {
-  const dir = film(t, {aspect: '9:16', storyboard: true, music: {mode: 'none'}});
+test('16:9 storyboard, render, moved-beat reuse and certification share one generation contract', async (t) => {
+  const dir = film(t, {storyboard: true, music: {mode: 'none'}});
   const src = fs.mkdtempSync(path.join(TEMPLATE_DIR, 'src/films/test-v8-render-'));
   t.after(() => fs.rmSync(src, {recursive: true, force: true}));
   const p = (name) => path.join(dir, name);
@@ -542,11 +541,11 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
     ensureBrowser: async () => ({path: 'offline'}),
     openBrowser: async () => ({close: async () => {}}),
     selectComposition: async ({inputProps}) => {
-      assert.equal(inputProps.aspect, '9:16');
+      assert.equal(inputProps.aspect, '16:9');
       assert.equal(inputProps.assetsManifest.policy, 'procedural');
-      return {width: 1080, height: 1920, fps: 30, durationInFrames: inputProps.timeline.totalFrames,
+      return {width: 1920, height: 1080, fps: 30, durationInFrames: inputProps.timeline.totalFrames,
         props: {...inputProps, manifest: {events: [{type: 'slam', frame: 30, gain: 0.25}],
-          texts: [{id: 'title', text: 'Example', fontSize: 42, box: [10, 1490, 200, 1590],
+          texts: [{id: 'title', text: 'Example', fontSize: 42, box: [10, 790, 200, 890],
             fromFrame: 1, toFrame: 240, writeEndFrame: 1}]}}};
     },
     renderMedia: async ({frameRange, serveUrl, outputLocation, muted, ffmpegOverride}) => {
@@ -554,11 +553,11 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
         assert.equal(muted, true);
         rendered.push(frameRange);
         const color = frameRange[0] === 90 ? 'yellow' : 'white';
-        ffmpeg('-f', 'lavfi', '-i', `color=${color}:s=1080x1920:r=30,split[bg][fg];[fg]crop=1080:420:0:0,lutyuv=y=val*0.85[bar];[bg][bar]overlay=0:'mod(n*24,1150)'`, '-frames:v', String(frameRange[1] - frameRange[0] + 1),
+        ffmpeg('-f', 'lavfi', '-i', `color=${color}:s=1920x1080:r=30,split[bg][fg];[fg]crop=1920:300:0:0,lutyuv=y=val*0.85[bar];[bg][bar]overlay=0:'mod(n*24,450)'`, '-frames:v', String(frameRange[1] - frameRange[0] + 1),
           '-c:v', 'libx264', '-preset', 'ultrafast', outputLocation);
       } else {
         const args = ['-f', 'lavfi', '-i',
-          "color=red:s=1080x1920:r=30:d=8.033333333,drawbox=c=blue:t=fill:enable='between(n,60,149)',drawbox=c=green:t=fill:enable='gte(n,150)',drawgrid=w=73:h=67:t=1:c=white@0.18,split[bg][fg];[fg]crop=1080:420:0:0,lutyuv=y=val*0.85[bar];[bg][bar]overlay=0:'mod(n*24,1150)'",
+          "color=red:s=1920x1080:r=30:d=8.033333333,drawbox=c=blue:t=fill:enable='between(n,60,149)',drawbox=c=green:t=fill:enable='gte(n,150)',drawgrid=w=73:h=67:t=1:c=white@0.18,split[bg][fg];[fg]crop=1920:300:0:0,lutyuv=y=val*0.85[bar];[bg][bar]overlay=0:'mod(n*24,450)'",
           '-i', path.join(serveUrl, 'public/audio.wav'), '-c:v', 'libx264', '-preset', 'ultrafast',
           '-sc_threshold', '0', '-video_track_timescale', '90000', '-c:a', 'aac', outputLocation];
         ffmpeg(...(ffmpegOverride ? ffmpegOverride({type: 'stitcher', args}) : args));
@@ -567,7 +566,7 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
     renderStill: async ({frame, output}) => {
       if (output) {
         plannedStills.push(frame);
-        ffmpeg('-f', 'lavfi', '-i', 'color=red:s=108x192', '-frames:v', '1', output);
+        ffmpeg('-f', 'lavfi', '-i', 'color=red:s=192x108', '-frames:v', '1', output);
       }
       return {buffer: Buffer.from(String(frame))};
     },
@@ -631,7 +630,7 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
   assert.deepEqual(report.render.incremental, updated.incremental);
   assert.deepEqual(readJson(p('report.json')).render.incremental, updated.incremental);
   assert.deepEqual(ffprobe(report.contactSheet, '-show_entries', 'stream=width,height').streams[0],
-    {width: 1350, height: 1920});
+    {width: 2400, height: 1080});
 
   const runs = temporary(t);
   const slug = path.join(runs, 'test');
@@ -645,8 +644,8 @@ test('portrait storyboard, render, moved-beat reuse and certification share one 
   const $ = parse(fs.readFileSync(index.outPath, 'utf8'));
   assert.deepEqual($('.filters button').toArray().map((el) => el.attribs['data-world-filter']), worldFilters);
   assert.deepEqual($('.card[data-world="toon-game"] .badge').toArray().map((el) => $(el).text()),
-    ['PASS', '9:16', `${report.video.duration.toFixed(1)} 秒`, '增量渲染 · 复用 90/241 帧']);
-  assert.equal($('video.portrait').attr('src'), './test/cel-cartoon/test-cel-cartoon.mp4');
+    ['PASS', '16:9', `${report.video.duration.toFixed(1)} 秒`, '增量渲染 · 复用 90/241 帧']);
+  assert.equal($('video.landscape').attr('src'), './test/cel-cartoon/test-cel-cartoon.mp4');
   assert.deepEqual($('.links a').toArray().map((el) => $(el).text()),
     ['Contact', 'Poster', 'Report', 'Treatment', 'Script', 'SRT']);
 

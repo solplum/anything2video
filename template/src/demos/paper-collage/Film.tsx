@@ -272,16 +272,9 @@ function tornPoly(x: number, y: number, w: number, h: number, seed: number, toot
   return pts.join(' ');
 }
 
-const collageCamFor = (f: number, width: number, height: number, safeBottom: number) => {
-  const base = cameraAt(f, CAM_KEYS);
-  if (height <= width) return base;
-  const zoom = base.zoom * (width / 1920);
-  return {...base, zoom, cy: base.cy + (height - safeBottom) / (2 * zoom)};
-};
-
 const PaperCollageDemoScene: React.FC = () => {
-  const {frame, width, height, safeBottom} = useFilm();
-  const cam = withHandheld(collageCamFor(frame, width, height, safeBottom), 'collage-cam', frame, {amp: 4.5, rotDeg: 0.16, freq: 0.44});
+  const {frame, width, height} = useFilm();
+  const cam = withHandheld(cameraAt(frame, CAM_KEYS), 'collage-cam', frame, {amp: 4.5, rotDeg: 0.16, freq: 0.44});
   const sf = step12(frame);
 
   // 12fps stepped piston squeeze + live thermal pressure vibration after peak in Station 3
@@ -861,8 +854,8 @@ export const {Root} = defineFilm({
   defaultAudioSrc: 'demo-audio/paper-collage.mp3',
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
-  buildManifest: ({timeline, manifest, width, height, safeBottom}) => {
-    const camAt = (f: number) => collageCamFor(f, width, height, safeBottom);
+  buildManifest: ({timeline, manifest, width, height}) => {
+    const camAt = (f: number) => cameraAt(f, CAM_KEYS);
 
     // Station 1
     manifest.event({frame: 4, type: 'paper_tear', gain: 0.72, pan: -0.35});

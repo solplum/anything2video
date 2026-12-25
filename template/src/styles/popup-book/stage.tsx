@@ -108,8 +108,7 @@ export const PopUpBookStage: React.FC<PopUpBookStageProps> = ({
   const autoEl =
     elevation ??
     (camera ? 0.61 + ((540 - camera.cy) / 540) * 0.12 : 0.62 + Math.cos(frame * 0.018) * 0.04);
-  const portraitScale = width < height ? 0.64 : 1.0;
-  const autoZoom = zoom ?? (camera ? camera.zoom * portraitScale : portraitScale);
+  const autoZoom = zoom ?? (camera ? camera.zoom : 1.0);
   const resolvedTarget: readonly [number, number, number] =
     target ?? (camera ? [(camera.cx - 960) / 170, 0.08 - (camera.cy - 540) / 180, 0] : [0, 0.1, 0]);
   const rollDeg = camera?.rot ?? 0;

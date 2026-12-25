@@ -719,11 +719,8 @@ function HudBarRow({
 }
 
 const PixelRpgDemoScene: React.FC = () => {
-  const {frame, time, width, height, safeBottom} = useFilm();
+  const {frame, time, width, height} = useFilm();
   const s = buildSchedule(time);
-  const portrait = height > width;
-  const stageScale = portrait ? width / 1920 : 1;
-  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
 
   const inB1Close = frame >= s.b1.from && frame < s.b1.cutFrame;
   const inB1Wide = frame >= s.b1.cutFrame && frame <= s.b1.to;
@@ -765,17 +762,6 @@ const PixelRpgDemoScene: React.FC = () => {
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden', background: PIXEL.dungeon}}>
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: stageTop,
-          width: portrait ? 1920 : width,
-          height: portrait ? 910 : height,
-          transformOrigin: '0 0',
-          transform: stageScale !== 1 ? `scale(${stageScale.toFixed(6)})` : undefined,
-        }}
-      >
       <PixelTileStage grid={activeGrid} map={activeMap}>
         {/* Subtle integer-aligned grid coordinate lines during B02 & B03 */}
         {(inB2 && frame >= s.b2.gridMark) && (
@@ -1228,7 +1214,6 @@ const PixelRpgDemoScene: React.FC = () => {
           <PixelInventoryCard key={item.id} {...item} />
         ))}
       </PixelTileStage>
-      </div>
       <PixelSubtitles emphasis={['宝箱', 'A星', '总和最小', '金线', '少走弯路']} />
     </div>
   );

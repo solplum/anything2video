@@ -1517,16 +1517,14 @@ function cameraKeys(t: CampaignTiming, width: number): ChronicleCameraKeyframe[]
   ];
 }
 
-function corridorWidth(width: number, landscapeWidth: number) {
-  // Keep the corridor within the narrower field of view if the showcase is selected in portrait.
-  return width < 1200 ? Math.max(landscapeWidth, Math.min(landscapeWidth * 1.4, 835)) : landscapeWidth;
+function corridorWidth(_width: number, landscapeWidth: number) {
+  return landscapeWidth;
 }
 
 const redLabels = new Set(['title', 'crossing-force', 'smolensk-force', 'moscow-fire', 'review-out', 'verdict']);
 
 function campaignLabels(t: CampaignTiming, width: number): TextBlock[] {
-  const compact = width < 1200;
-  const left = compact ? 56 : 81;
+  const left = 81;
   const right = width - 438;
   const label = (id: string, text: string, x: number, y: number, fontSize: number,
     fromFrame: number, writeEndFrame: number, toFrame: number): TextBlock => {
@@ -1536,7 +1534,7 @@ function campaignLabels(t: CampaignTiming, width: number): TextBlock[] {
       box: [x, y, x + labelWidth, y + Math.ceil(fontSize * 1.17) + 19]};
   };
   return [
-    label('title', '四十二万大军如何沿一条线消失', left, 137, compact ? 53 : 61,
+    label('title', '四十二万大军如何沿一条线消失', left, 137, 61,
       t.b1.from, t.b1.from + 15, t.cross - 34),
     label('niemen', '涅曼河渡口', left, 597, 50, t.cross - 35, t.cross - 23, t.b1.to),
     label('crossing-force', '渡河约42万', right, 765, 54, t.cross, t.cross + 15, t.b1.to),
@@ -1548,9 +1546,9 @@ function campaignLabels(t: CampaignTiming, width: number): TextBlock[] {
     label('retreat-force', '约10万西撤', right, 181, 51, t.turn, t.turn + 11, t.river - 24),
     label('berezina', '别列津纳河', left, 613, 51, t.river - 12, t.river, t.b4.to),
     label('berezina-force', '收缩至约4万', right, 690, 48, t.river - 5, t.river + 13, t.b4.to),
-    label('review-out', '东进约42万', compact ? 93 : 252, 644, 52, t.december, t.december + 17, t.b5.to),
-    label('review-back', '归来约1万', compact ? 93 : 252, 743, 52, t.inkLine - 65, t.inkLine - 51, t.b5.to),
-    label('verdict', '纵深与寒冬拖垮补给', width - (compact ? 584 : 662), 136, compact ? 52 : 59,
+    label('review-out', '东进约42万', 252, 644, 52, t.december, t.december + 17, t.b5.to),
+    label('review-back', '归来约1万', 252, 743, 52, t.inkLine - 65, t.inkLine - 51, t.b5.to),
+    label('verdict', '纵深与寒冬拖垮补给', width - 662, 136, 59,
       t.verdict - 22, t.verdict - 7, t.b5.to),
   ];
 }
@@ -1623,19 +1621,19 @@ function Bridge({point, frame, contact, color = C.crimson}: {
   point: ChroniclePoint; frame: number; contact: number; color?: string;
 }) {
   const age = frame - contact;
+  const alpha = easeOutCubic(seg(age, -46, -13)) * (1 - seg(age, 66, 133));
+  if (alpha <= 0) return null;
   const ripple = seg(age, 0, 45);
   return <g aria-hidden="true" transform={`translate(${point.x} ${point.y})`}>
-    <g opacity={easeOutCubic(seg(age, -46, -13)) * (1 - seg(age, 66, 133))}>
-      <circle r="12" fill="none" stroke={C.paper} strokeWidth="1.3" />
-      <circle r="9" fill="none" stroke={color} strokeWidth="1" strokeDasharray="2 2.5" />
-      <g transform="rotate(21)">
-        <path d="M-2.7-12V12M2.7-12V12M-4-8h8m-8 4h8m-8 4h8m-8 4h8m-8 4h8"
-          fill="none" stroke={C.paper} strokeWidth="1.5" />
-        <path d="M-2.7-12V12M2.7-12V12" fill="none" stroke={color} strokeWidth=".65" />
-      </g>
-      {age >= 0 && <circle r={12 + ripple * 35} fill="none" stroke={color}
-        strokeWidth="1.15" opacity={1 - ripple} />}
+    <circle r="12" fill="none" stroke={C.paper} strokeWidth="1.3" strokeOpacity={alpha} />
+    <circle r="9" fill="none" stroke={color} strokeWidth="1" strokeDasharray="2 2.5" strokeOpacity={alpha} />
+    <g transform="rotate(21)">
+      <path d="M-2.7-12V12M2.7-12V12M-4-8h8m-8 4h8m-8 4h8m-8 4h8m-8 4h8"
+        fill="none" stroke={C.paper} strokeWidth="1.5" strokeOpacity={alpha} />
+      <path d="M-2.7-12V12M2.7-12V12" fill="none" stroke={color} strokeWidth=".65" strokeOpacity={alpha} />
     </g>
+    {age >= 0 && ripple < 1 && <circle r={12 + ripple * 35} fill="none" stroke={color}
+      strokeWidth="1.15" strokeOpacity={alpha * (1 - ripple)} />}
   </g>;
 }
 
@@ -1779,9 +1777,8 @@ function CampaignMap({frame, t}: {frame: number; t: CampaignTiming}) {
 
   return <>
     <ReliefEngraving />
-    <g fill="none" stroke="#725942" strokeWidth="1.15" strokeDasharray="2.2 4" opacity={1 - review}>
-      <path d={pathData(outbound.flat())} />
-    </g>
+    {review < 1 && <path d={pathData(outbound.flat())} fill="none" stroke="#725942"
+      strokeWidth="1.15" strokeDasharray="2.2 4" strokeOpacity={1 - review} />}
     {frontlineAlpha > 0 && <g opacity={frontlineAlpha}>
       <FrontlineSweep path={westFront} targetPath={eastFront} region={defense} targetRegion={displacedDefense}
         barbSide="right" barbSpacing={11} startFrame={t.b2.from} endFrame={t.stragglers + 32} />
@@ -1852,10 +1849,9 @@ function CampaignCalendar({frame, width, t}: {frame: number; width: number; t: C
   const active = dates[current];
   const next = dates[current + 1];
   const month = next ? active.month + (next.month - active.month) * seg(frame, active.at, next.at) : active.month;
-  const compact = width < 1200;
-  const margin = compact ? 36 : 52;
-  const railLeft = compact ? 254 : 310;
-  const railRight = compact ? 252 : 348;
+  const margin = 52;
+  const railLeft = 310;
+  const railRight = 348;
   const railWidth = width - 2 * margin - railLeft - railRight;
   const progress = (month - 6) / 6;
   return <>
@@ -1976,7 +1972,6 @@ function Ledger({frame, width, t}: {frame: number; width: number; t: CampaignTim
   const p = clamp01(seg(frame, from, from + 18) * 1.2);
   const pop = springTo(frame, from, 0, 1, SPRING.snappy);
   const measure = EASE.emphasizedDecel(seg(frame, from, from + 40));
-  const low = !inset && width < 1200;
   if (inset) return <div aria-hidden="true" style={{
     position: 'absolute', inset: 0, opacity: p, pointerEvents: 'none',
     transform: `translateY(${(1 - pop) * 12}px) scale(${0.96 + 0.04 * pop})`,
@@ -1991,7 +1986,7 @@ function Ledger({frame, width, t}: {frame: number; width: number; t: CampaignTim
     </div>
   </div>;
   const top = berezina ? 672 : 655;
-  return <div aria-hidden="true" style={{position: 'absolute', right: low ? 49 : 60, top,
+  return <div aria-hidden="true" style={{position: 'absolute', right: 60, top,
     width: 410, height: 158, boxSizing: 'border-box', pointerEvents: 'none', opacity: p,
     transform: `translateY(${(1 - pop) * 12}px) scale(${0.96 + 0.04 * pop})`,
     border: '1px solid #c1a274', boxShadow: '0 6px 18px #1f191252',
@@ -2004,7 +1999,6 @@ function Ledger({frame, width, t}: {frame: number; width: number; t: CampaignTim
 
 function ReviewPlate({frame, width, t}: {frame: number; width: number; t: CampaignTiming}) {
   if (frame < t.b5.from) return null;
-  const compact = width < 1200;
   const p = clamp01(seg(frame, t.b5.from, t.december + 12) * 1.25);
   const pop = springTo(frame, t.b5.from, 0, 1, SPRING.snappy);
   const out = EASE.emphasizedDecel(seg(frame, t.december, t.inkLine + 8));
@@ -2012,7 +2006,7 @@ function ReviewPlate({frame, width, t}: {frame: number; width: number; t: Campai
   const stampP = clamp01(seg(frame, t.verdict - 31, t.verdict + 3) * 1.2);
   const stampPop = springTo(frame, t.verdict - 31, 0, 1, SPRING.snappy);
   return <div aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
-    <div style={{position: 'absolute', left: compact ? 66 : 217, right: compact ? 66 : 83, top: 619, height: 222,
+    <div style={{position: 'absolute', left: 217, right: 83, top: 619, height: 222,
       opacity: p, transform: `translateY(${(1 - pop) * 14}px) scale(${0.96 + 0.04 * pop})`,
       background: 'linear-gradient(120deg,#302420,#48352b 56%,#272521)',
       border: '1px solid #bc9864', boxShadow: '0 8px 22px #1a16115c'}}>
@@ -2022,14 +2016,14 @@ function ReviewPlate({frame, width, t}: {frame: number; width: number; t: Campai
         {Array.from({length: 11}, (_, i) => <path key={i} d={`M${410 + i * 63} 19v183`}
           stroke="#e9d8b9" opacity=".15" strokeDasharray="1 4" />)}
       </svg>
-      <div style={{position: 'absolute', left: compact ? 342 : 402, right: 33, top: 25, height: 59}}>
+      <div style={{position: 'absolute', left: 402, right: 33, top: 25, height: 59}}>
         <StrengthRule strength={42} progress={out} />
       </div>
-      <div style={{position: 'absolute', left: compact ? 342 : 402, right: 33, top: 122, height: 59}}>
+      <div style={{position: 'absolute', left: 402, right: 33, top: 122, height: 59}}>
         <StrengthRule strength={1} progress={back} reverse />
       </div>
     </div>
-    <div style={{position: 'absolute', top: 121, right: 45, width: compact ? 555 : 637, height: 111, opacity: stampP,
+    <div style={{position: 'absolute', top: 121, right: 45, width: 637, height: 111, opacity: stampP,
       transform: `translateY(${(1 - stampPop) * 10}px) scale(${0.95 + 0.05 * stampPop})`,
       border: '1px solid #c7a870', background: 'linear-gradient(135deg,#422820,#32241d)',
       boxShadow: '0 6px 16px #2a1e1354'}} />

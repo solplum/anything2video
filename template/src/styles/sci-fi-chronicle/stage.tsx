@@ -49,12 +49,11 @@ export const CosmicStage: React.FC<CosmicStageProps> = ({
   children,
 }) => {
   const {frame, width, height} = useFilm();
-  const portrait = height > width;
   const mood = resolveActMood(frame, acts);
   const starParallax = camera ? -(camera.cx - 960) * 0.08 : 0;
   const camTransform = camera ? svgCameraTransform(camera) : undefined;
-  const vbWidth = portrait ? 1080 : 1920;
-  const vbHeight = portrait ? 1920 : 1080;
+  const vbWidth = 1920;
+  const vbHeight = 1080;
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden', backgroundColor: SCIFI_COLORS.spaceDeep}}>
@@ -81,8 +80,8 @@ export const CosmicStage: React.FC<CosmicStageProps> = ({
 
         {/* Keep STARS as the first <circle> elements in the SVG for pan-parallax telemetry tests */}
         {STARS.map((s, i) => {
-          const sx = ((((s.x + frame * s.drift * driftSpeed * TUNABLES.drift + starParallax) % 1920) + 1920) % 1920) * (vbWidth / 1920);
-          const sy = s.y * (vbHeight / 1080);
+          const sx = (((s.x + frame * s.drift * driftSpeed * TUNABLES.drift + starParallax) % 1920) + 1920) % 1920;
+          const sy = s.y;
           return (
             <circle
               key={i}
@@ -97,8 +96,8 @@ export const CosmicStage: React.FC<CosmicStageProps> = ({
 
         {/* 4-point diffraction flares on hero background stars */}
         {SPARKLE_STARS.map((sp, i) => {
-          const sx = ((((sp.x + starParallax * 1.1) % 1920) + 1920) % 1920) * (vbWidth / 1920);
-          const sy = sp.y * (vbHeight / 1080);
+          const sx = (((sp.x + starParallax * 1.1) % 1920) + 1920) % 1920;
+          const sy = sp.y;
           const pulse = 0.75 + 0.25 * Math.sin(frame * 0.09 + i * 1.3);
           const d = sp.s * pulse;
           return (
@@ -112,10 +111,7 @@ export const CosmicStage: React.FC<CosmicStageProps> = ({
         })}
 
         <SpaceContext.Provider value={{mood, camera, driftSpeed}}>
-          <g
-            data-stage-fit={portrait ? 'portrait-fit' : 'landscape'}
-            transform={portrait ? 'translate(0, 520) scale(0.5625)' : undefined}
-          >
+          <g data-stage-fit="landscape">
             <g transform={camTransform}>{children}</g>
           </g>
         </SpaceContext.Provider>

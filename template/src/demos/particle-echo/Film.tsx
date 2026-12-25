@@ -86,40 +86,9 @@ export function actor(t: number): WhalePose {
 
 const bell = (x: number) => Math.pow(Math.max(0, 1 - 0.208 * x * x), 4);
 
-export function shotAt(t: number, width: number, height: number): ParticleShot {
+export function shotAt(t: number, _width: number, height: number): ParticleShot {
   const whale = actor(t);
-  const portrait = width < height;
-  const camera: ParticleShot['camera'] = portrait
-    ? [
-        curve(t, [
-          [0, 982],
-          [2.9, 987],
-          [6, 780],
-          [8, 822],
-          [10.35, 965],
-          [11.52, 1094],
-          [12.48, 1041],
-          [13.36, 960],
-        ]),
-        540,
-        (width / 1080) *
-          curve(t, [
-            [0, 1.15],
-            [2.8, 0.96],
-            [5, 0.87],
-            [8, 0.95],
-            [11.6, 1.13],
-            [13.48, 1.28],
-          ]),
-        curve(t, [
-          [0, -0.38],
-          [3, -0.7],
-          [6, -0.95],
-          [8, -0.89],
-          [10.8, 0],
-        ]),
-      ]
-    : [960, 540, height / 1080, 0];
+  const camera: ParticleShot['camera'] = [960, 540, height / 1080, 0];
   const c = (k: keyof typeof paths) => curve(t, paths[k]);
   const relief = {
     center: [c('cx'), c('cy')] as const,

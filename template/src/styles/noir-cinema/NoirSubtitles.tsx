@@ -57,7 +57,7 @@ export const NoirSubtitles: React.FC<Pick<SubtitleTheme, 'highlights' | 'emphasi
         borderTop: '1px solid rgba(244, 240, 231, 0.34)',
         fontFamily: FONT_SERIF,
         fontWeight: 700,
-        fontSize: width < height ? 46 : 56,
+        fontSize: 56,
         textColor: C.ivory,
         accentColor: C.ivory,
         accent2Color: C.warmMid,

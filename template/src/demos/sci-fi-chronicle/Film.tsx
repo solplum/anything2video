@@ -1302,7 +1302,6 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
   registerStatHudText(manifest, plan.versusPhase1, zones);
   registerStatHudText(manifest, plan.versusPhase2, zones);
   registerMilestoneText(manifest, plan.milestone, zones);
-  const portrait = height > width;
   registerNarrativeText(manifest, {
     id: 'sf-blueprint-b3',
     text: '恒星级戴森反射镜矩阵',
@@ -1310,7 +1309,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     writeEndFrame: plan.b3Start + 10,
     toFrame: plan.b4Start - 8,
     fontSize: 40,
-    box: portrait ? [140, 680, 690, 750] : [210, 355, 760, 425],
+    box: [210, 355, 760, 425],
     width,
     safeBottom: zones.stage[3],
   });
@@ -1497,8 +1496,8 @@ const SciFiChronicleScene: React.FC = () => {
         <div
           style={{
             position: 'absolute',
-            left: height > width ? 140 : 210,
-            top: height > width ? 680 : 355,
+            left: 210,
+            top: 355,
             width: 550,
             height: 70,
             display: 'flex',

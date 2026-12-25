@@ -1,6 +1,6 @@
 import React from 'react';
 import {staticFile} from 'remotion';
-import {FONT_MONO, FONT_SANS, Subtitles, useFilm, usePreloadTexture, type SubtitleTheme} from '../../core';
+import {FONT_MONO, FONT_SANS, Subtitles, usePreloadTexture, type SubtitleTheme} from '../../core';
 import {PRISM_COLORS, getPrismPolarity, type PrismPolarity} from './palette';
 
 export interface PrismSubtitlesProps extends Pick<SubtitleTheme, 'highlights' | 'emphasis'> {
@@ -10,8 +10,6 @@ export interface PrismSubtitlesProps extends Pick<SubtitleTheme, 'highlights' | 
 export const PrismSubtitles: React.FC<PrismSubtitlesProps> = ({polarity = 'obsidian', highlights, emphasis}) => {
   usePreloadTexture('textures/dust.png');
   const pal = getPrismPolarity(polarity);
-  const {width, height} = useFilm();
-  const isPortrait = width < height;
 
   const bandDecor = (
     <>
@@ -42,7 +40,7 @@ export const PrismSubtitles: React.FC<PrismSubtitlesProps> = ({polarity = 'obsid
         aria-hidden="true"
         style={{
           position: 'absolute',
-          left: isPortrait ? 28 : 44,
+          left: 44,
           top: 16,
           fontFamily: FONT_MONO,
           fontSize: 14,
@@ -64,7 +62,7 @@ export const PrismSubtitles: React.FC<PrismSubtitlesProps> = ({polarity = 'obsid
         borderTop: '1px solid rgba(255, 255, 255, 0.14)',
         fontFamily: FONT_SANS,
         fontWeight: 800,
-        fontSize: isPortrait ? 46 : 56,
+        fontSize: 56,
         textColor: pal.subFg,
         accentColor: pal.subAccent,
         accent2Color: PRISM_COLORS.goldHot,

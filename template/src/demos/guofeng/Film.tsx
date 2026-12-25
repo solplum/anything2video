@@ -268,16 +268,12 @@ const CAM_KEYS: CameraPathKey[] = [
   {frame: 1428, cx: 4835, cy: 520, zoom: 0.87, rot: 0.25},
 ];
 
-function scrollCamFor(frame: number, width = 1920, height = 1080, safeBottom = 910) {
-  const base = withHandheld(cameraPath(frame, CAM_KEYS), 17, frame, {amp: 5.5, rotDeg: 0.35, freq: 0.42});
-  if (height <= width) return base;
-  const zoom = base.zoom * 0.68;
-  return {...base, zoom, cy: base.cy + (height - safeBottom) / (2 * zoom)};
-}
+const scrollCamAt = (frame: number) =>
+  withHandheld(cameraPath(frame, CAM_KEYS), 17, frame, {amp: 5.5, rotDeg: 0.35, freq: 0.42});
 
 const GuofengDemoScene: React.FC = () => {
-  const {frame, width, height, safeBottom} = useFilm();
-  const cam = scrollCamFor(frame, width, height, safeBottom);
+  const {frame, width, height} = useFilm();
+  const cam = scrollCamAt(frame);
   const eclipticTicks = 24;
   const solarRaw = seg(frame, 945, 1025);
   const solarAngle = 360 * (0.76 * solarRaw + 0.24 * EASE.standard(solarRaw));
@@ -286,8 +282,8 @@ const GuofengDemoScene: React.FC = () => {
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
-      <XuanScrollStage cam={cam} worldWidth={WORLD_WIDTH} scrollHeight={910}>
-        <ScrollUnroll worldWidth={WORLD_WIDTH} scrollHeight={910} openStart={1} openEnd={42}>
+      <XuanScrollStage cam={cam} worldWidth={WORLD_WIDTH}>
+        <ScrollUnroll worldWidth={WORLD_WIDTH} openStart={1} openEnd={42}>
           {/* Classical Song scroll horizon: layered ink-wash distant mountains + cloud ribbons */}
           <InkMountainRange worldWidth={WORLD_WIDTH} baseY={834} />
           <ClassicalCloudRibbon x={240} y={710} width={380} tone="light" opacity={0.22} />
@@ -492,8 +488,8 @@ export const {Root} = defineFilm({
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   collectHanziChars: ({manifest}) => [...manifest.texts.map((line) => line.text), '阳历定气', '无中置闰'],
-  buildManifest: ({timeline, manifest, width, height, safeBottom}) => {
-    const camAt = (f: number) => scrollCamFor(f, width, height, safeBottom);
+  buildManifest: ({timeline, manifest, width, height}) => {
+    const camAt = (f: number) => scrollCamAt(f);
 
     manifest.event({frame: 1, type: 'scroll_unroll', gain: 0.72, duration: 1.25, pan: -0.15});
     emitBrushLineEvents(manifest, {

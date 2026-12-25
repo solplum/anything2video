@@ -45,7 +45,6 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
   if (backdropMedia) resolvePrismMedia(assetsManifest, backdropMedia, fps);
   if (frame < startFrame || frame > endFrame) return null;
 
-  const isPortrait = width < safeBottom;
   const useGrid = beatSync ? time.beatGrid : null;
   const onsetFrame =
     slamFrame ??
@@ -70,7 +69,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
   const subAlpha = EASE.emphasizedDecel(seg(frame, onsetFrame + 6, onsetFrame + 18));
   const fadeOut = 1 - EASE.emphasizedAccel(seg(frame, endFrame - 7, endFrame));
 
-  const baseTitleSize = isPortrait ? 100 : 164;
+  const baseTitleSize = 164;
   const fittedSize = Math.floor((width * 0.76) / Math.max(1, title.length * 0.84));
   const titleSize = Math.max(40, Math.min(baseTitleSize, fittedSize));
   const titleTracking = title.length > 10 ? '0.04em' : '0.08em';
@@ -98,7 +97,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
           left: -width * 0.15,
           top: safeBottom * 0.44,
           width: width * 1.35 * slashProg,
-          height: isPortrait ? 12 : 16,
+          height: 16,
           background: `linear-gradient(90deg, ${PRISM_COLORS.cobalt}, ${PRISM_COLORS.lime}, ${PRISM_COLORS.magenta})`,
           transform: 'rotate(-13deg)',
           opacity: 0.84 + beatPulse * 0.16,
@@ -195,7 +194,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
           top: titleTop + titleSize + 36,
           textAlign: 'center',
           fontFamily: FONT_MONO,
-          fontSize: isPortrait ? 18 : 22,
+          fontSize: 22,
           letterSpacing: '0.28em',
           color: PRISM_COLORS.lime,
           opacity: subAlpha,

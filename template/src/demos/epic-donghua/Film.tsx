@@ -74,8 +74,8 @@ export const Scene: React.FC = () => {
   const cuts = epicCuts(timeline, phases);
   return (
     <EpicStage cuts={cuts} highlights={['星星', '家', '岸']}>
-      {(moment, portrait) => (
-        <Harbour m={moment} portrait={portrait} shot={cuts.findIndex((c) => c.from === moment.from)} />
+      {(moment) => (
+        <Harbour m={moment} shot={cuts.findIndex((c) => c.from === moment.from)} />
       )}
     </EpicStage>
   );

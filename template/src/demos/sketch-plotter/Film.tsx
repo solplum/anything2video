@@ -468,17 +468,10 @@ const PlotterMotorBlock: React.FC<{x: number; y: number; angleDeg: number}> = ({
   </g>
 );
 
-const plotterCamFor = (f: number, camKeys: CameraKeyframe[], width: number, height: number, safeBottom: number) => {
-  const base = cameraAt(f, camKeys);
-  if (height <= width) return base;
-  const zoom = base.zoom * (width / 1920);
-  return {...base, zoom, cy: base.cy + (height - safeBottom) / (2 * zoom)};
-};
-
 const SketchPlotterDemoScene: React.FC = () => {
   const {frame, width, height, safeBottom, time} = useFilm();
   const plan = React.useMemo(() => buildPlan(time), [time]);
-  const cam = plotterCamFor(frame, plan.camKeys, width, height, safeBottom);
+  const cam = cameraAt(frame, plan.camKeys);
 
   // Live B01 stepper shaft rotation proportional to arc progress
   const b1P = seg(frame, 1, plan.b1.to - 16);
@@ -1174,9 +1167,9 @@ const SketchPlotterDemoScene: React.FC = () => {
   );
 };
 
-function buildManifest({time, manifest, width, height, safeBottom}: BuildManifestContext) {
+function buildManifest({time, manifest, width, height}: BuildManifestContext) {
   const plan = buildPlan(time);
-  const camAt = (f: number) => plotterCamFor(f, plan.camKeys, width, height, safeBottom);
+  const camAt = (f: number) => cameraAt(f, plan.camKeys);
 
   // Stroke titles (emitPlotterLineEvents emits pen_stroke on each glyph onset + text block)
   emitPlotterLineEvents(manifest, {...plan.titles.b1, cam: camAt(plan.titles.b1.endFrame), screenWidth: width, screenHeight: height});

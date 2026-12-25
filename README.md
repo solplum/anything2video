@@ -1,19 +1,18 @@
 # anything2video v9
 
-**用代码把一个故事、一篇文档或一段产品演示做成动画。** AI Agent 写脚本，用 Remotion 逐镜头编排画面和声音，导出 30 fps 的横屏或竖屏 MP4。
+**用代码把一个故事、一篇文档或一段产品演示做成动画。** AI Agent 写脚本，用 Remotion 逐镜头编排画面和声音，导出 16:9（1920 × 1080）30 fps 的高清 MP4。
 
 [本地试看](#开始体验) · [23 种风格](#8-个视觉世界--23-种风格) · [审分镜](#正式渲染前审分镜) · [Agent 用法](SKILL.md)
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4" title="下载 720p 有声预览 · 横屏 14 秒"><img src="samples/previews/particle-echo.webp" width="74%" alt="《深渊眨了一下眼》横屏动画。鲸鸣照亮海底石笋，黑暗中睁开一只巨眼。"></a>
-  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/borrowed-moon.mp4" title="下载 720p 有声预览 · 竖屏 20 秒"><img src="samples/previews/borrowed-moon.webp" width="23.4%" alt="《借月》竖屏动画。水母收拢伞盖，把一轮月亮吸进身体。"></a>
+  <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4" title="下载 720p 有声预览 · 14 秒"><img src="samples/previews/particle-echo.webp" width="84%" alt="《深渊眨了一下眼》动画。鲸鸣照亮海底石笋，黑暗中睁开一只巨眼。"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/solplum/anything2video/releases/tag/films-particle-echo" title="查看四份原片和 SHA-256 校验清单">1080p 原片</a> · <a href="https://github.com/solplum/anything2video/releases/download/films-particle-echo/particle-echo.mp4" title="下载引擎版横屏原片 · 14 秒 · 1920 × 1080">深渊眨了一下眼</a> · <a href="https://github.com/solplum/anything2video/releases/download/films-particle-echo/borrowed-moon.mp4" title="下载引擎版竖屏原片 · 20 秒 · 1080 × 1920">借月</a><br>
+  <a href="https://github.com/solplum/anything2video/releases/tag/films-particle-echo" title="查看原片和 SHA-256 校验清单">1080p 原片</a> · <a href="https://github.com/solplum/anything2video/releases/download/films-particle-echo/particle-echo.mp4" title="下载 1080p 原片 · 14 秒 · 1920 × 1080">深渊眨了一下眼</a><br>
   深渊眨了一下眼 C++ 版 · <a href="https://github.com/solplum/anything2video/releases/download/films-particle-echo/abyss-4k.mp4" title="下载独立渲染版 · 3840 × 2160">4K</a> · <a href="https://github.com/solplum/anything2video/releases/download/films-particle-echo/abyss.mp4" title="下载独立渲染版 · 1920 × 1080">1080p</a>
 </p>
 
-《深渊眨了一下眼》（14 秒）里，鲸鸣停下，海底的石笋开始合拢。《借月》（20 秒）里，水母收起伞盖，月亮沿着金丝流进它的身体。两部短片都用[粒子显影](styles/particle-echo/STYLE.md)逐帧绘制，鲸尾、触须和光线的运动由代码控制。
+《深渊眨了一下眼》（14 秒）里，鲸鸣停下，海底的石笋开始合拢。短片用[粒子显影](styles/particle-echo/STYLE.md)逐帧绘制，鲸尾和光线的运动由代码控制。
 
 ## 开始体验
 
@@ -36,7 +35,7 @@ npm --prefix template run studio
 | [产品发布](styles/prism-sizzle/DEMO.md) | `prism-sizzle` | 机械光圈打开后，三栏画面跟着鼓点交替展开。 |
 | [穿画漫游](template/src/demos/epoch-gallery/Film.tsx) | `epoch-gallery` | 主角跨过画框，身上的笔触也随之改变。 |
 
-《深渊眨了一下眼》是内置示范片，[可按步骤重渲](styles/particle-echo/DEMO.md)。《借月》是用同一套组件单独编排的竖屏短片，可在页首打开。粒子显影需要支持浮点渲染目标的 WebGL 2。
+《深渊眨了一下眼》是内置示范片，[可按步骤重渲](styles/particle-echo/DEMO.md)。粒子显影需要支持浮点渲染目标的 WebGL 2。
 
 ### 制作自己的视频
 
@@ -51,19 +50,19 @@ node scripts/a2v.mjs doctor
 
 ```text
 /anything2video 为什么天空是蓝色的 [chalkboard]
-/anything2video 古井里的回声总比我先开口，做成一支没有旁白的竖屏怪谈
+/anything2video 古井里的回声总比我先开口，做成一支没有旁白的短片
 ```
 
 只想看推荐结果时，在命令行运行下面的命令。`cast` 会给出推荐理由，这个例子会选中 `particle-echo`。制作新片时，Agent 会按题材另写脚本和 `Film.tsx`。
 
 ```bash
-node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口" --aspect 9:16
+node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口"
 ```
 
 <details>
 <summary>画幅、配音、配乐和素材选项</summary>
 
-- **画幅与时长**　横屏为 1920 × 1080，竖屏为 1080 × 1920（`--aspect 9:16`）。标准口播通常为 45 到 60 秒，长片可选 `--duration long`。4.5 到 20 秒的纯视觉短片使用 `--duration short --narration-mode visual-only`。
+- **画幅与时长**　标准画幅为 1920 × 1080（16:9，30 fps）。标准口播通常为 45 到 60 秒，长片可选 `--duration long`。4.5 到 20 秒的纯视觉短片使用 `--duration short --narration-mode visual-only`。
 - **旁白与字幕**　支持多语言。口播可用联网的 Edge TTS、MiniMax、OpenAI、ElevenLabs 或 `--voice-file` 自带干声。自动选择配音时，配置了 `MINIMAX_API_KEY` 就优先使用 MiniMax，否则使用 Edge TTS。也可以用 `--tts none` 关闭配音，纯视觉片仍可保留音乐和拟音。
 - **配乐与拟音**　可按情绪从随库曲目中选曲，用 `--music <segments.json>` 指定分段，或通过 `beat-segments` 和 `script.beats[*].score` 让配乐跟随段落。支持 `synth:<era>`、`bgm:<mood>` 和外部音轨。口播时可压低背景音乐。
 - **自带素材**　截图、录屏等可用 `--allow-real-assets --assets-dir <dir>` 导入。[棱镜展映](styles/prism-sizzle/STYLE.md)支持视频片段和鼓点同步。水墨国风与史画视差可使用分层立绘，生成配图需显式开启 `--allow-ai-images`。

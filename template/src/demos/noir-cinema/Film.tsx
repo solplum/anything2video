@@ -481,33 +481,17 @@ interface NoirTextSlot {
 function getNoirTextLayouts(width: number, height: number) {
   const ap = noirAperture(width, height);
   const top = Math.round(ap.top);
-  const portrait = height > width;
-  if (!portrait) {
-    return {
-      b1Shoulder: {x: 82, relY: 40, size: 48, box: [82, top + 46, 360, top + 122]} as NoirTextSlot,
-      b1Intertitle: {x: 390, relY: 140, size: 78, box: [390, top + 140, 1530, top + 660]} as NoirTextSlot,
-      b2Fixed: {x: 60, relY: 34, size: 46, box: [60, top + 34, 540, top + 108]} as NoirTextSlot,
-      b2Ratio: {x: 1270, relY: 662, size: 46, box: [1270, top + 662, 1840, top + 742]} as NoirTextSlot,
-      b3Cancel: {x: 710, relY: 26, size: 46, box: [650, top + 34, 1270, top + 110]} as NoirTextSlot,
-      b3Rings: {x: 610, relY: 34, size: 46, box: [610, top + 34, 1310, top + 112]} as NoirTextSlot,
-      b4Shrink: {x: 64, relY: 32, size: 46, box: [64, top + 36, 560, top + 112]} as NoirTextSlot,
-      b4Reverse: {x: 64, relY: 32, size: 46, box: [64, top + 36, 560, top + 112]} as NoirTextSlot,
-      b5Compare: {x: 640, relY: 28, size: 46, box: [640, top + 32, 1280, top + 108]} as NoirTextSlot,
-      b5Finale: {x: 380, relY: 126, size: 70, box: [380, top + 126, 1540, top + 676]} as NoirTextSlot,
-    };
-  }
-  const apH = Math.round(ap.height);
   return {
-    b1Shoulder: {x: 42, relY: 28, size: 42, box: [42, top + 28, 322, top + 102]} as NoirTextSlot,
-    b1Intertitle: {x: 60, relY: 160, size: 68, box: [60, top + 160, width - 60, top + 700]} as NoirTextSlot,
-    b2Fixed: {x: 34, relY: 26, size: 40, box: [34, top + 26, 480, top + 98]} as NoirTextSlot,
-    b2Ratio: {x: 696, relY: apH - 102, size: 40, box: [696, top + apH - 102, width - 24, top + apH - 24]} as NoirTextSlot,
-    b3Cancel: {x: 240, relY: 24, size: 42, box: [240, top + 24, 840, top + 98]} as NoirTextSlot,
-    b3Rings: {x: 215, relY: 28, size: 40, box: [215, top + 28, 865, top + 102]} as NoirTextSlot,
-    b4Shrink: {x: 42, relY: 26, size: 40, box: [42, top + 26, 510, top + 98]} as NoirTextSlot,
-    b4Reverse: {x: 42, relY: 26, size: 40, box: [42, top + 26, 510, top + 98]} as NoirTextSlot,
-    b5Compare: {x: 220, relY: 24, size: 40, box: [220, top + 24, 860, top + 96]} as NoirTextSlot,
-    b5Finale: {x: 60, relY: 160, size: 58, box: [60, top + 160, width - 60, top + 700]} as NoirTextSlot,
+    b1Shoulder: {x: 82, relY: 40, size: 48, box: [82, top + 46, 360, top + 122]} as NoirTextSlot,
+    b1Intertitle: {x: 390, relY: 140, size: 78, box: [390, top + 140, 1530, top + 660]} as NoirTextSlot,
+    b2Fixed: {x: 60, relY: 34, size: 46, box: [60, top + 34, 540, top + 108]} as NoirTextSlot,
+    b2Ratio: {x: 1270, relY: 662, size: 46, box: [1270, top + 662, 1840, top + 742]} as NoirTextSlot,
+    b3Cancel: {x: 710, relY: 26, size: 46, box: [650, top + 34, 1270, top + 110]} as NoirTextSlot,
+    b3Rings: {x: 610, relY: 34, size: 46, box: [610, top + 34, 1310, top + 112]} as NoirTextSlot,
+    b4Shrink: {x: 64, relY: 32, size: 46, box: [64, top + 36, 560, top + 112]} as NoirTextSlot,
+    b4Reverse: {x: 64, relY: 32, size: 46, box: [64, top + 36, 560, top + 112]} as NoirTextSlot,
+    b5Compare: {x: 640, relY: 28, size: 46, box: [640, top + 32, 1280, top + 108]} as NoirTextSlot,
+    b5Finale: {x: 380, relY: 126, size: 70, box: [380, top + 126, 1540, top + 676]} as NoirTextSlot,
   };
 }
 
@@ -709,10 +693,9 @@ const FixedFocalDollyScene: React.FC<{
   frame: number;
   width: number;
   height: number;
-  portrait: boolean;
   lay: ReturnType<typeof getNoirTextLayouts>;
   m: NoirMarks;
-}> = ({frame, width, height, portrait, lay, m}) => {
+}> = ({frame, width, height, lay, m}) => {
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const lampId = `noir-fixed-lamp-${uid}`;
   const floorId = `noir-fixed-floor-${uid}`;
@@ -793,7 +776,7 @@ const FixedFocalDollyScene: React.FC<{
           text="焦距固定·推车靠近"
           x={lay.b2Fixed.x}
           y={lay.b2Fixed.relY}
-          size={portrait ? lay.b2Fixed.size : 44}
+          size={44}
           startFrame={m.b2.from + 14}
           opacity={easeOutCubic(seg(frame, m.b2.from + 14, m.b2.from + 28))}
         />
@@ -805,7 +788,7 @@ const FixedFocalDollyScene: React.FC<{
           width: rightW,
           height,
           background: 'linear-gradient(180deg, #1b1b22 0%, #0d0d11 100%)',
-          padding: portrait ? '26px 24px' : '34px 36px',
+          padding: '34px 36px',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
@@ -858,11 +841,11 @@ const FixedFocalDollyScene: React.FC<{
         <div
           style={{
             marginTop: 'auto',
-            padding: portrait ? '10px 14px' : '12px 20px',
+            padding: '12px 20px',
             background: 'rgba(244, 240, 231, 0.94)',
             color: C.black,
             fontFamily: FONT_SERIF,
-            fontSize: portrait ? lay.b2Ratio.size : 44,
+            fontSize: 44,
             fontWeight: 700,
             textAlign: 'center',
             opacity: meterP,
@@ -879,14 +862,12 @@ const LensRingsDiagramScene: React.FC<{
   frame: number;
   width: number;
   height: number;
-  portrait: boolean;
   lay: ReturnType<typeof getNoirTextLayouts>;
   m: NoirMarks;
 }> = ({
   frame,
   width,
   height,
-  portrait,
   lay,
   m,
 }) => {
@@ -903,7 +884,7 @@ const LensRingsDiagramScene: React.FC<{
   return (
     <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 48%, #7a7a7f 0%, #3a3a41 56%, #17171c 100%)'}}>
       <VenetianBlindLight startFrame={965} endFrame={m.b3.to} angle={-16} strength={0.28} />
-      <svg aria-hidden="true" viewBox={portrait ? '0 0 1920 803' : `0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style={{position: 'relative'}}>
+      <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style={{position: 'relative'}}>
         {/* Cinema lens barrel cutaway on left */}
         <rect x={140} y={248} width={480} height={310} rx={18} fill="#18181e" stroke={C.silver} strokeWidth={4} />
         {/* Optical sensor & rear baffle */}
@@ -974,7 +955,7 @@ const LensRingsDiagramScene: React.FC<{
         text="焦距管范围·对焦管清晰"
         x={lay.b3Rings.x}
         y={lay.b3Rings.relY}
-        size={portrait ? lay.b3Rings.size : 44}
+        size={44}
         startFrame={968}
         opacity={easeOutCubic(seg(frame, 968, 980))}
         accent
@@ -982,13 +963,13 @@ const LensRingsDiagramScene: React.FC<{
       <div
         style={{
           position: 'absolute',
-          left: portrait ? 80 : 165,
-          bottom: portrait ? 48 : 58,
-          width: portrait ? 380 : 440,
+          left: 165,
+          bottom: 58,
+          width: 440,
           display: 'flex',
           justifyContent: 'space-between',
           fontFamily: FONT_MONO,
-          fontSize: portrait ? 24 : 30,
+          fontSize: 30,
           fontWeight: 700,
           color: C.silver,
         }}
@@ -1003,18 +984,16 @@ const LensRingsDiagramScene: React.FC<{
 const NoirCinemaFilm: React.FC = () => {
   const {frame, width, height, time} = useFilm();
   const m = getMarks(time);
-  const ap = noirAperture(width, height);
   const lay = getNoirTextLayouts(width, height);
-  const portrait = height > width;
-  const stageW = portrait ? ap.width : 1920;
-  const stageH = portrait ? ap.height : 1920 / 2.39;
+  const stageW = 1920;
+  const stageH = 1920 / 2.39;
 
   const b1Corridor = (
     <div style={{position: 'absolute', inset: 0}}>
       <VertigoLensRig x={0} y={0} width={stageW} height={stageH} startFrame={16} endFrame={210} direction="push" subjectX="50%" />
       <VenetianBlindLight startFrame={1} endFrame={224} angle={-22} strength={0.34} />
       <CinemaViewfinderMarks label="VERTIGO DOLLY-ZOOM · REEL 01" />
-      <svg aria-hidden="true" viewBox="0 0 1920 803" preserveAspectRatio={portrait ? 'xMidYMid slice' : 'none'} width="100%" height="100%" style={{position: 'absolute', inset: 0}}>
+      <svg aria-hidden="true" viewBox="0 0 1920 803" preserveAspectRatio="none" width="100%" height="100%" style={{position: 'absolute', inset: 0}}>
         <g stroke={C.ivory} strokeWidth={3} opacity={easeOutCubic(seg(frame, m.mShoulders - 6, m.mShoulders + 12))}>
           <path d="M685 385 H635 V560 H685" fill="none" />
           <path d="M1235 385 H1285 V560 H1235" fill="none" />
@@ -1026,7 +1005,7 @@ const NoirCinemaFilm: React.FC = () => {
         text="肩宽恒定"
         x={lay.b1Shoulder.x}
         y={lay.b1Shoulder.relY}
-        size={portrait ? lay.b1Shoulder.size : 44}
+        size={44}
         startFrame={m.mShoulders}
         opacity={easeOutCubic(seg(frame, m.mShoulders, m.mShoulders + 12))}
       />
@@ -1055,7 +1034,7 @@ const NoirCinemaFilm: React.FC = () => {
     </MontageCutTransition>
   );
 
-  const beat2Scene = <FixedFocalDollyScene frame={frame} width={stageW} height={stageH} portrait={portrait} lay={lay} m={m} />;
+  const beat2Scene = <FixedFocalDollyScene frame={frame} width={stageW} height={stageH} lay={lay} m={m} />;
 
   const b3DualP = easeInOutCubic(seg(frame, m.mPushCart, m.mShoulderConst + 20));
   const b3FocalMm = Math.round(85 - 57 * b3DualP);
@@ -1070,7 +1049,7 @@ const NoirCinemaFilm: React.FC = () => {
         startFrame={m.mPushCart - 6}
         endFrame={m.mShoulderConst + 24}
         direction="push"
-        subjectX={portrait ? '42%' : '39%'}
+        subjectX="39%"
       />
       <VenetianBlindLight startFrame={m.b3.from} endFrame={965} angle={-20} strength={0.28} />
       <CinemaViewfinderMarks label="SYNC DOLLY + WIDE ZOOM · 35MM" />
@@ -1078,36 +1057,32 @@ const NoirCinemaFilm: React.FC = () => {
         text="推车放大 = 广角缩小"
         x={lay.b3Cancel.x}
         y={lay.b3Cancel.relY}
-        size={portrait ? lay.b3Cancel.size : 44}
+        size={44}
         opacity={easeOutCubic(seg(frame, m.mPushCart - 12, m.mPushCart + 4))}
         accent={frame >= m.mCancelOut}
       />
-      {!portrait && (
-        <>
-          <OpticalLensScale
-            side="left"
-            title="DOLLY RAIL"
-            valueText={`${b3DistM} m`}
-            subText="推车靠近 · 放大 ↑"
-            progress={b3DualP}
-            ticks={['8m', '6m', '4m', '3m']}
-          />
-          <OpticalLensScale
-            side="right"
-            title="CINE FOCAL"
-            valueText={`${b3FocalMm} mm`}
-            subText="变广缩短 · 缩小 ↓"
-            progress={1 - b3DualP}
-            ticks={['28', '45', '65', '85']}
-          />
-        </>
-      )}
+      <OpticalLensScale
+        side="left"
+        title="DOLLY RAIL"
+        valueText={`${b3DistM} m`}
+        subText="推车靠近 · 放大 ↑"
+        progress={b3DualP}
+        ticks={['8m', '6m', '4m', '3m']}
+      />
+      <OpticalLensScale
+        side="right"
+        title="CINE FOCAL"
+        valueText={`${b3FocalMm} mm`}
+        subText="变广缩短 · 缩小 ↓"
+        progress={1 - b3DualP}
+        ticks={['28', '45', '65', '85']}
+      />
     </div>
   );
 
   const beat3Scene = (
     <MontageCutTransition mode="shutter" startFrame={CUTS.lens} endFrame={977} outgoing={b3DualRig}>
-      <LensRingsDiagramScene frame={frame} width={stageW} height={stageH} portrait={portrait} lay={lay} m={m} />
+      <LensRingsDiagramScene frame={frame} width={stageW} height={stageH} lay={lay} m={m} />
     </MontageCutTransition>
   );
 
@@ -1122,20 +1097,18 @@ const NoirCinemaFilm: React.FC = () => {
         text="肩宽钉住·后门缩小"
         x={lay.b4Shrink.x}
         y={lay.b4Shrink.relY}
-        size={portrait ? lay.b4Shrink.size : 44}
+        size={44}
         opacity={easeOutCubic(seg(frame, m.mDoorFar, m.mDoorFar + 14))}
       />
-      {!portrait && (
-        <OpticalLensScale
-          side="right"
-          title="DOOR PROJECTION"
-          valueText={`${Math.round(100 - 54 * b4PushP)}%`}
-          subText="背景随广角收缩"
-          progress={1 - b4PushP}
-          ticks={['46%', '64%', '82%', '100%']}
-          compact
-        />
-      )}
+      <OpticalLensScale
+        side="right"
+        title="DOOR PROJECTION"
+        valueText={`${Math.round(100 - 54 * b4PushP)}%`}
+        subText="背景随广角收缩"
+        progress={1 - b4PushP}
+        ticks={['46%', '64%', '82%', '100%']}
+        compact
+      />
     </div>
   );
 
@@ -1148,21 +1121,19 @@ const NoirCinemaFilm: React.FC = () => {
         text="后撤拉焦·背景挤近"
         x={lay.b4Reverse.x}
         y={lay.b4Reverse.relY}
-        size={portrait ? lay.b4Reverse.size : 44}
+        size={44}
         opacity={easeOutCubic(seg(frame, 1280, 1292))}
         accent
       />
-      {!portrait && (
-        <OpticalLensScale
-          side="right"
-          title="DOOR PROJECTION"
-          valueText={`${Math.round(46 + 96 * b4PullP)}%`}
-          subText="长焦挤压背景迫近"
-          progress={b4PullP}
-          ticks={['46%', '80%', '112%', '142%']}
-          compact
-        />
-      )}
+      <OpticalLensScale
+        side="right"
+        title="DOOR PROJECTION"
+        valueText={`${Math.round(46 + 96 * b4PullP)}%`}
+        subText="长焦挤压背景迫近"
+        progress={b4PullP}
+        ticks={['46%', '80%', '112%', '142%']}
+        compact
+      />
     </div>
   );
 
@@ -1208,7 +1179,7 @@ const NoirCinemaFilm: React.FC = () => {
             borderTop: `1.5px solid ${C.warmMid}`,
             borderBottom: `1.5px solid ${C.warmMid}`,
             fontFamily: FONT_MONO,
-            fontSize: portrait ? 22 : 28,
+            fontSize: 28,
             color: C.ivory,
           }}
         >
@@ -1238,7 +1209,7 @@ const NoirCinemaFilm: React.FC = () => {
             borderTop: `1.5px solid ${C.black}`,
             borderBottom: `1.5px solid ${C.black}`,
             fontFamily: FONT_MONO,
-            fontSize: portrait ? 22 : 28,
+            fontSize: 28,
             fontWeight: 700,
             color: C.black,
           }}
@@ -1251,7 +1222,7 @@ const NoirCinemaFilm: React.FC = () => {
         text="常态变大 vs 眩晕钉住"
         x={lay.b5Compare.x}
         y={lay.b5Compare.relY}
-        size={portrait ? lay.b5Compare.size : 44}
+        size={44}
         opacity={easeOutCubic(seg(frame, m.b5.from + 13, m.b5.from + 27))}
         accent
       />
@@ -1326,28 +1297,6 @@ const NoirCinemaFilm: React.FC = () => {
         {activeScene}
       </LetterboxStage>
 
-      {portrait && frame >= m.b3.from && frame < 965 && (
-        <>
-          <OpticalLensScale
-            side="left"
-            title="DOLLY RAIL"
-            valueText={`${b3DistM} m`}
-            subText="推车靠近 · 放大 ↑"
-            progress={b3DualP}
-            ticks={['8m', '6m', '4m', '3m']}
-            dockedStyle={{left: 48, top: 1038, width: 468}}
-          />
-          <OpticalLensScale
-            side="right"
-            title="CINE FOCAL"
-            valueText={`${b3FocalMm} mm`}
-            subText="变广缩短 · 缩小 ↓"
-            progress={1 - b3DualP}
-            ticks={['28', '45', '65', '85']}
-            dockedStyle={{right: 48, top: 1038, width: 468}}
-          />
-        </>
-      )}
 
       <NoirSubtitles
         highlights={[

@@ -129,8 +129,8 @@ export const LayeredParallaxStage: React.FC<{
               <path key={idx} d={d} />
             ))}
           </g>
-          <rect x={-1600} y={-1800} width={worldWidth + 3200} height={worldHeight + 3600} fill={`url(#${subGridId})`} />
-          <rect x={-1600} y={-1800} width={worldWidth + 3200} height={worldHeight + 3600} fill={`url(#${gridId})`} />
+          <rect x={-600} y={-600} width={worldWidth + 1200} height={worldHeight + 1200} fill={`url(#${subGridId})`} />
+          <rect x={-600} y={-600} width={worldWidth + 1200} height={worldHeight + 1200} fill={`url(#${gridId})`} />
           {/* Background torn kraft & archival scraps grounding the craft desk */}
           {scraps.map((s, idx) => (
             <g key={idx} transform={`rotate(${s.rot} ${s.cx.toFixed(0)} ${s.cy.toFixed(0)})`} opacity={0.54}>

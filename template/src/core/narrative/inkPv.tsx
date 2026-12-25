@@ -165,7 +165,7 @@ export const InkPortraitLayer: React.FC<InkPortraitLayerProps> = ({
   const floatY = Math.sin(frame * 0.06) * 7 * depth;
   const targetH = boxH ?? Math.min(safeBottom - 36, Math.round(height * 0.78));
   const targetW = boxW ?? Math.round(targetH * 0.75);
-  const left = x ?? (width < 1200 ? Math.round((width - targetW) / 2) : Math.round(width * 0.14));
+  const left = x ?? Math.round(width * 0.14);
   const top = y ?? Math.max(12, Math.round((safeBottom - targetH) * 0.45));
 
   return (
@@ -217,8 +217,8 @@ export const InkCalligraphyImpact: React.FC<InkCalligraphyImpactProps> = ({
 
   const impactScale = springTo(frame, fromFrame, 1.42, 1, SPRING.stamp);
   const exitFade = toFrame - fromFrame > 18 ? clamp01((toFrame - frame) / 8) : 1;
-  const cx = x ?? (width < 1200 ? width * 0.5 : width * 0.69);
-  const cy = y ?? (width < 1200 ? safeBottom * 0.24 : safeBottom * 0.43);
+  const cx = x ?? width * 0.69;
+  const cy = y ?? safeBottom * 0.43;
 
   return (
     <svg
@@ -236,7 +236,7 @@ export const InkCalligraphyImpact: React.FC<InkCalligraphyImpactProps> = ({
           y={-28}
           textAnchor="middle"
           fill="#F4F2EA"
-          fontSize={width < 1200 ? Math.max(76, fontSize * 0.72) : fontSize}
+          fontSize={fontSize}
           fontWeight={900}
           fontFamily={FONT_SERIF}
           letterSpacing="0.08em"

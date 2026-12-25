@@ -12,7 +12,6 @@ import {PRISM_COLORS} from '../palette';
 
 export interface BentoKpiTileProps {
   rect: LayoutRect;
-  isPortrait: boolean;
   kpiLabel: string;
   kpiValue: number;
   kpiRoll: number;
@@ -28,7 +27,6 @@ export interface BentoKpiTileProps {
 
 export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
   rect: kpiR,
-  isPortrait,
   kpiLabel,
   kpiValue,
   kpiRoll,
@@ -53,7 +51,7 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
             height: kpiR.h,
             borderRadius: kpiR.r,
             backgroundColor: PRISM_COLORS.orange,
-            padding: isPortrait ? '20px 22px' : '24px 30px',
+            padding: '24px 30px',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
@@ -81,7 +79,7 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
             style={{
               position: 'relative',
               fontFamily: FONT_NUM,
-              fontSize: isPortrait ? 58 : 74,
+              fontSize: 74,
               fontWeight: 900,
               color: PRISM_COLORS.white,
               lineHeight: 0.95,
@@ -90,7 +88,7 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
             {Number.isInteger(kpiValue) ? Math.round(kpiRoll) : kpiRoll.toFixed(1)}
             {kpiUnit}
           </div>
-          <div style={{position: 'relative', fontSize: isPortrait ? 16 : 18, fontWeight: 700, color: PRISM_COLORS.white}}>
+          <div style={{position: 'relative', fontSize: 18, fontWeight: 700, color: PRISM_COLORS.white}}>
             {kpiCaption}
           </div>
         </div>
@@ -100,7 +98,6 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
 
 export interface BentoTelemetryTileProps {
   rect: LayoutRect;
-  isPortrait: boolean;
   telemetryLabel: string;
   telemetryValue: string;
   toggleOn: number;
@@ -115,7 +112,6 @@ export interface BentoTelemetryTileProps {
 
 export const BentoTelemetryTile: React.FC<BentoTelemetryTileProps> = ({
   rect: teleR,
-  isPortrait,
   telemetryLabel,
   telemetryValue,
   toggleOn,
@@ -140,7 +136,7 @@ export const BentoTelemetryTile: React.FC<BentoTelemetryTileProps> = ({
             borderRadius: teleR.r,
             backgroundColor: PRISM_COLORS.white,
             border: `1.5px solid ${PRISM_COLORS.hairlineLight}`,
-            padding: isPortrait ? '18px 20px' : '22px 26px',
+            padding: '22px 26px',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
@@ -179,8 +175,8 @@ export const BentoTelemetryTile: React.FC<BentoTelemetryTileProps> = ({
             <div style={{display: 'flex', justifyContent: 'center'}}>
               <PrismMediaPlate
                 slot={{...tile2Media, frame: tile2Media.frame ?? 'device'}}
-                width={Math.max(40, Math.round(teleR.w - (isPortrait ? 40 : 52)))}
-                height={Math.max(36, Math.round(teleR.h - (isPortrait ? 116 : 132)))}
+                width={Math.max(40, Math.round(teleR.w - 52))}
+                height={Math.max(36, Math.round(teleR.h - 132))}
                 radius={14}
                 beatPulse={beatPulse}
                 zoomProgress={seg(local, 0, span)}
@@ -190,7 +186,7 @@ export const BentoTelemetryTile: React.FC<BentoTelemetryTileProps> = ({
               />
             </div>
           ) : (
-            <svg width="100%" height={isPortrait ? 64 : 84} viewBox="0 0 420 84" preserveAspectRatio="none">
+            <svg width="100%" height={84} viewBox="0 0 420 84" preserveAspectRatio="none">
               <path
                 d={(() => {
                   const pts: string[] = [];
@@ -209,7 +205,7 @@ export const BentoTelemetryTile: React.FC<BentoTelemetryTileProps> = ({
             </svg>
           )}
 
-          <div style={{fontFamily: FONT_NUM, fontSize: isPortrait ? 28 : 34, fontWeight: 800, color: PRISM_COLORS.ink}}>
+          <div style={{fontFamily: FONT_NUM, fontSize: 34, fontWeight: 800, color: PRISM_COLORS.ink}}>
             {telemetryValue}
           </div>
         </div>
@@ -219,19 +215,17 @@ export const BentoTelemetryTile: React.FC<BentoTelemetryTileProps> = ({
 
 export interface BentoChipRibbonProps {
   rect: LayoutRect;
-  isPortrait: boolean;
   local: number;
   chips: ReadonlyArray<{code: string; title: string; sub: string}>;
 }
 
 export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
   rect: ribR,
-  isPortrait,
   local,
   chips,
 }) => (
   <>
-      {/* Tile 3: Spec Ribbon (4-col in 16:9, 2x2 grid in 9:16) */}
+      {/* Tile 3: Spec Ribbon (4-col) */}
       {ribR.w > 24 && ribR.h > 24 && (
         <div
           style={{
@@ -243,11 +237,11 @@ export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
             borderRadius: ribR.r,
             backgroundColor: PRISM_COLORS.white,
             border: `1.5px solid ${PRISM_COLORS.hairlineLight}`,
-            padding: isPortrait ? 14 : '16px 22px',
+            padding: '16px 22px',
             boxSizing: 'border-box',
             display: 'grid',
-            gridTemplateColumns: isPortrait ? '1fr 1fr' : 'repeat(4, 1fr)',
-            gap: isPortrait ? 12 : 16,
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 16,
             overflow: 'hidden',
           }}
         >
@@ -260,7 +254,7 @@ export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
                   borderRadius: 14,
                   backgroundColor: PRISM_COLORS.ceramic,
                   border: `1px solid ${PRISM_COLORS.hairlineLight}`,
-                  padding: isPortrait ? '12px 14px' : '12px 18px',
+                  padding: '12px 18px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'center',
@@ -281,7 +275,7 @@ export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
                 <div
                   style={{
                     fontFamily: FONT_NUM,
-                    fontSize: isPortrait ? 22 : 26,
+                    fontSize: 26,
                     fontWeight: 800,
                     color: PRISM_COLORS.ink,
                     marginTop: 2,

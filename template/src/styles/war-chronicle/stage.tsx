@@ -51,7 +51,7 @@ export const ChronicleMapStage: React.FC<ChronicleMapStageProps> = ({
       : mountainRidges.map(({points, width = 12}) => ({d: pathData(points), width})),
   }), [paths, worldWidth, terrainPolygons, rivers, mountainRidges]);
 
-  return <div style={{position: 'absolute', inset: 0, isolation: 'isolate', background: C.bandBg}}>
+  return <div key={frame} style={{position: 'absolute', inset: 0, isolation: 'isolate', background: C.bandBg}}>
     <div style={{position: 'absolute', inset: '0 0 auto', height: safeBottom, overflow: 'hidden',
       background: print ? `radial-gradient(ellipse at 29% 21%, ${C.coastalShelf}, ${C.ocean})` : undefined}}>
       {!print && <ParchmentCanvas width={width} height={safeBottom} frame={frame} camera={camera} terrain={terrain} />}
@@ -62,7 +62,7 @@ export const ChronicleMapStage: React.FC<ChronicleMapStageProps> = ({
           {cityMarkers.map((marker, i) => <CitySeal key={i} {...marker} />)}
           {children}
         </g>
-        <CompassRose x={width < 1200 ? 86 : 103} y={safeBottom - 94} rotation={rot} />
+        <CompassRose x={103} y={safeBottom - 94} rotation={rot} />
         <PlateFrame width={width} height={safeBottom} />
       </svg>
       {overlay}

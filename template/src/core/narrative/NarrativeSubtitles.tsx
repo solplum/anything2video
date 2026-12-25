@@ -28,20 +28,15 @@ const NarrativeCaption: React.FC<{
     const words = (JSON.parse(highlightsKey) as string[]).map((word) => ({text: word, role: 'A' as const}));
     const twoRowSize = Math.min(size, maxTwoRowSubtitleFontSize);
     const ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
-    let layoutSize = size;
     const measureFor = (fs: number) => {
       if (!ctx) return (s: string) => s.length * fs;
       ctx.font = `${weight} ${fs}px ${family}`;
       ctx.letterSpacing = `${fs * 0.02}px`;
       return (s: string) => ctx.measureText(s).width;
     };
-    if (spec.aspect === '9:16' && twoRowSize < size) {
-      const single = layoutSubtitle(text, words, undefined, measureFor(layoutSize), contentWidth);
-      if (single.length > 1) layoutSize = twoRowSize;
-    }
-    const rows = layoutSubtitle(text, words, undefined, measureFor(layoutSize), contentWidth);
-    return {rows, renderSize: rows.length > 1 ? twoRowSize : layoutSize};
-  }, [text, size, family, highlightsKey, spec.aspect, contentWidth, maxTwoRowSubtitleFontSize]);
+    const rows = layoutSubtitle(text, words, undefined, measureFor(size), contentWidth);
+    return {rows, renderSize: rows.length > 1 ? twoRowSize : size};
+  }, [text, size, family, highlightsKey, contentWidth, maxTwoRowSubtitleFontSize]);
 
   const captionRef = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {

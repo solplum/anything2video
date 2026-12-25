@@ -1313,18 +1313,6 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
   registerMilestoneText(manifest, plan.milestone, zones);
   registerBriefingText(manifest, plan.briefing, zones);
 
-  const portrait = height > width;
-  const fitScale = width / 1920;
-  const mapBox = ([x0, y0, x1, y1]: [number, number, number, number]): [number, number, number, number] =>
-    portrait
-      ? [
-          Math.max(16, Math.round(x0 * fitScale)),
-          Math.max(16, Math.round(520 + y0 * fitScale)),
-          Math.min(width - 16, Math.round(x1 * fitScale)),
-          Math.min(zones.stage[3] - 16, Math.round(520 + y1 * fitScale)),
-        ]
-      : [x0, y0, x1, y1];
-
   registerNarrativeText(manifest, {
     id: 'sb-cal-early',
     text: '12月 25天',
@@ -1332,7 +1320,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     writeEndFrame: 10,
     toFrame: plan.b3Start - 8,
     fontSize: 40,
-    box: mapBox([740, 585, 920, 745]),
+    box: [740, 585, 920, 745],
     width,
     safeBottom: zones.stage[3],
   });
@@ -1343,7 +1331,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     writeEndFrame: plan.b2Start + 18,
     toFrame: plan.b3Start - 8,
     fontSize: 40,
-    box: mapBox([945, 405, 1410, 710]),
+    box: [945, 405, 1410, 710],
     width,
     safeBottom: zones.stage[3],
   });
@@ -1354,7 +1342,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     writeEndFrame: plan.b2Start + 72,
     toFrame: plan.b2PhoneToFrame,
     fontSize: 40,
-    box: mapBox([1460, 355, 1845, 780]),
+    box: [1460, 355, 1845, 780],
     width,
     safeBottom: zones.stage[3],
   });
@@ -1365,7 +1353,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     writeEndFrame: plan.b3Start + 64,
     toFrame: plan.b4Start - 8,
     fontSize: 40,
-    box: mapBox([210, 345, 1690, 625]),
+    box: [210, 345, 1690, 625],
     width,
     safeBottom: zones.stage[3],
   });
@@ -1376,7 +1364,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     writeEndFrame: plan.b4Start + 10,
     toFrame: plan.b5Start - 8,
     fontSize: 40,
-    box: mapBox([1010, 585, 1340, 785]),
+    box: [1010, 585, 1340, 785],
     width,
     safeBottom: zones.stage[3],
   });
@@ -1387,7 +1375,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     writeEndFrame: plan.b4Start + 72,
     toFrame: plan.b5Start - 8,
     fontSize: 40,
-    box: mapBox([1445, 340, 1835, 765]),
+    box: [1445, 340, 1835, 765],
     width,
     safeBottom: zones.stage[3],
   });
@@ -1398,7 +1386,7 @@ function buildManifest({manifest, time, width, height}: BuildManifestContext): v
     writeEndFrame: plan.b5Start + 10,
     toFrame: plan.endFrame - 12,
     fontSize: 40,
-    box: mapBox([995, 585, 1210, 745]),
+    box: [995, 585, 1210, 745],
     width,
     safeBottom: zones.stage[3],
   });

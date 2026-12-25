@@ -22,19 +22,14 @@ export const MangaPageStage: React.FC<{
   paletteCuts?: readonly MangaPaletteCut[];
 }> = ({children, palette = 'clash', paletteCuts}) => {
   const frame = useMangaFrame();
-  const {width, height, safeBottom} = useFilm();
+  const {width, safeBottom} = useFilm();
   const selected = paletteCuts?.reduce<MangaPaletteCut | undefined>(
     (last, cut) => (cut.frame <= frame && (!last || cut.frame >= last.frame) ? cut : last),
     undefined,
   );
   const colors = MANGA_PALETTES[selected?.palette ?? palette];
-  const portrait = height > width;
-  const stripe = portrait
-    ? 'polygon(0 59%, 100% 22%, 100% 87%, 0 100%)'
-    : 'polygon(0 62%, 100% 16%, 100% 65%, 0 96%)';
-  const rails = portrait
-    ? `M-20 ${safeBottom * 0.92}L${width + 20} ${safeBottom * 0.56} M-20 ${safeBottom * 0.16}L${width + 20} ${safeBottom * 0.06}`
-    : `M-20 ${safeBottom * 0.88}L${width + 20} ${safeBottom * 0.54} M-20 ${safeBottom * 0.24}L${width + 20} ${safeBottom * 0.07}`;
+  const stripe = 'polygon(0 62%, 100% 16%, 100% 65%, 0 96%)';
+  const rails = `M-20 ${safeBottom * 0.88}L${width + 20} ${safeBottom * 0.54} M-20 ${safeBottom * 0.24}L${width + 20} ${safeBottom * 0.07}`;
 
   const railPulse = 0.92 + 0.08 * Math.sin(frame * 0.22);
   const halftoneBreath = breathe(31, frame, 0.06, 0.65);

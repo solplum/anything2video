@@ -43,7 +43,7 @@ export const CelSubtitles: React.FC<Pick<SubtitleTheme, 'highlights' | 'emphasis
         borderTop: `4px solid ${colors.ink}`,
         fontFamily: FONT_SANS,
         fontWeight: 900,
-        fontSize: width < height ? 48 : 56,
+        fontSize: 56,
         textColor: colors.ink,
         accentColor: colors.coral,
         accent2Color: colors.teal,

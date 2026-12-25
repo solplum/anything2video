@@ -32,8 +32,9 @@ function link(gl: WebGL2RenderingContext) {
   }
 }
 
-export function createRenderer(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext('webgl2', {
+function createSharedRenderer() {
+  const buffer = document.createElement('canvas');
+  const gl = buffer.getContext('webgl2', {
     alpha: false, antialias: false, stencil: false, depth: false, preserveDrawingBuffer: true,
   });
   if (!gl) throw new Error('ChronicleMapStage requires WebGL2');
@@ -76,8 +77,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   let lastBounds = '';
 
   return {
-    draw(frame: number, camera: CameraState, terrain: Terrain) {
-      const {width, height} = canvas;
+    isLost: () => gl.isContextLost(),
+    draw(target: HTMLCanvasElement, frame: number, camera: CameraState, terrain: Terrain) {
+      const {width, height} = target;
+      if (width <= 0 || height <= 0) return;
+      if (buffer.width !== width) buffer.width = width;
+      if (buffer.height !== height) buffer.height = height;
       const bounds = maskBounds(camera, width, height, maxSize);
       const key = JSON.stringify(bounds);
       if (terrain !== lastTerrain || key !== lastBounds) {
@@ -101,11 +106,21 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       if (error !== gl.NO_ERROR || gl.isContextLost()) {
         throw new Error(`Chronicle WebGL2 draw failed at frame ${frame} (GL ${error})`);
       }
-    },
-    dispose() {
-      gl.deleteTexture(texture);
-      gl.useProgram(null);
-      gl.deleteProgram(program);
+      const ctx = target.getContext('2d', {alpha: false, willReadFrequently: true});
+      if (!ctx) throw new Error('ChronicleMapStage requires a 2D destination canvas');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(buffer, 0, 0);
     },
   };
+}
+
+let sharedRenderer: ReturnType<typeof createSharedRenderer> | undefined;
+
+export function drawParchment(target: HTMLCanvasElement, frame: number, camera: CameraState, terrain: Terrain) {
+  if (sharedRenderer?.isLost()) {
+    sharedRenderer = undefined;
+    throw new Error('ChronicleMapStage lost its WebGL2 context');
+  }
+  sharedRenderer ??= createSharedRenderer();
+  sharedRenderer.draw(target, frame, camera, terrain);
 }

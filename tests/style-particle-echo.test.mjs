@@ -60,7 +60,7 @@ test('retiming the call moves the lens, reaction shots and sound cues together',
   assert.ok(Math.abs(demo.storyTime(edited, 210.5) - 5.9875) < 1e-6);
   assert.equal(demo.storyTime(edited, 211), 6);
   assert.equal(demo.storyTime(edited, 451), 14);
-  const {manifest} = await demo.resolveProps({timeline: edited, aspect: '9:16'});
+  const {manifest} = await demo.resolveProps({timeline: edited, aspect: '16:9'});
   assert.deepEqual(
     manifest.events.map((e) => e.frame),
     [91, 211, 271, 361],
@@ -73,9 +73,7 @@ test('retiming the call moves the lens, reaction shots and sound cues together',
 test('tracking physically aligns the pupil with the swimming subject after the saccade', () => {
   for (const [width, height] of [
     [1920, 1080],
-    [1080, 1920],
     [1920, 910],
-    [1080, 1600],
   ]) {
     for (const t of [12.6, 13.4, 13.9]) {
       const shot = demo.shotAt(t, width, height);

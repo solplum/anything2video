@@ -111,7 +111,6 @@ export const PrismStage: React.FC<PrismStageProps> = ({
   usePreloadTexture('textures/dust.png');
   const {frame, fps, width, height, safeBottom} = useFilm();
   const pal = getPrismPolarity(polarity);
-  const isPortrait = width < height;
 
   const totalSec = Math.floor((frame - 1) / fps);
   const subFrame = (frame - 1) % fps;
@@ -182,14 +181,14 @@ export const PrismStage: React.FC<PrismStageProps> = ({
         <div
           style={{
             position: 'absolute',
-            left: isPortrait ? 36 : 48,
-            right: isPortrait ? 36 : 48,
-            top: isPortrait ? 28 : 26,
+            left: 48,
+            right: 48,
+            top: 26,
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
             fontFamily: FONT_MONO,
-            fontSize: isPortrait ? 15 : 16,
+            fontSize: 16,
             letterSpacing: '0.16em',
             color: isLightBg ? PRISM_COLORS.ink : PRISM_COLORS.mutedDark,
             opacity: isLightBg ? 0.72 : 0.84,

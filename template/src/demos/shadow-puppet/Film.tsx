@@ -900,10 +900,7 @@ const OpticalBenchDiagram: React.FC<{
 const B2_GENERAL = {x: 820, y: 350, scale: 1.75};
 
 const ShadowPuppetDemoScene: React.FC = () => {
-  const {frame, fps = 30, time, width, height, safeBottom} = useFilm();
-  const portrait = height > width;
-  const stageScale = portrait ? width / 1920 : 1;
-  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
+  const {frame, fps = 30, time, width, height} = useFilm();
   const cues = React.useMemo(() => computeCues(time), [time]);
   const {b1, b2, b3, b4, b5, m, vanguardSweepEnd} = cues;
   const lamp = lampForFrame(frame, cues);
@@ -1334,24 +1331,6 @@ const ShadowPuppetDemoScene: React.FC = () => {
     </>
   );
 
-  const stageContent = portrait ? (
-    <div
-      style={{
-        position: 'absolute',
-        left: 0,
-        top: stageTop,
-        width: 1920,
-        height: 910,
-        transformOrigin: '0 0',
-        transform: `scale(${stageScale})`,
-      }}
-    >
-      {content}
-    </div>
-  ) : (
-    content
-  );
-
   // Use LampShiftTransition natively during Beat 4's optical lamp sweep, PuppetScreenStage elsewhere
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
@@ -1362,10 +1341,10 @@ const ShadowPuppetDemoScene: React.FC = () => {
           from={{x: 0.34, y: 0.44, intensity: 1.04}}
           to={{x: 0.72, y: 0.36, intensity: 0.96}}
         >
-          {stageContent}
+          {content}
         </LampShiftTransition>
       ) : (
-        <PuppetScreenStage lamp={lamp}>{stageContent}</PuppetScreenStage>
+        <PuppetScreenStage lamp={lamp}>{content}</PuppetScreenStage>
       )}
 
       <ShadowSubtitles
@@ -1383,11 +1362,8 @@ const ShadowPuppetDemoScene: React.FC = () => {
   );
 };
 
-function buildManifest({time, timeline, manifest, width, height, safeBottom}: BuildManifestContext) {
+function buildManifest({time, timeline, manifest}: BuildManifestContext) {
   const {b1, b2, b3, b4, b5, m, vanguardSweepEnd} = computeCues(time);
-  const portrait = height > width;
-  const stageScale = portrait ? width / 1920 : 1;
-  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
 
   // B01 foley & plaque
   emitShadowMoveEvent(manifest, 'drum_roll', m.army, 0.25);
@@ -1407,8 +1383,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: b1.to - 4,
     sound: 'wood_clack',
     pan: -0.4,
-    stageScale,
-    stageTop,
   });
 
   // B02 foley & plaques
@@ -1427,8 +1401,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: b2.to - 4,
     sound: 'wood_clack',
     pan: 0.35,
-    stageScale,
-    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b2-push',
@@ -1440,8 +1412,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: b2.to - 4,
     sound: 'wood_clack',
     pan: 0.35,
-    stageScale,
-    stageTop,
   });
 
   // B03 foley & plaques
@@ -1458,8 +1428,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: b3.to - 4,
     sound: 'wood_clack',
     pan: -0.35,
-    stageScale,
-    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b3-pushpull',
@@ -1471,8 +1439,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: b3.to - 4,
     sound: 'wood_clack',
     pan: 0.35,
-    stageScale,
-    stageTop,
   });
 
   // B04 foley & plaques
@@ -1488,8 +1454,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: m.moveToLamp + 55,
     sound: 'wood_clack',
     pan: -0.35,
-    stageScale,
-    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b4-magnify',
@@ -1501,8 +1465,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: b4.to - 4,
     sound: 'wood_clack',
     pan: -0.35,
-    stageScale,
-    stageTop,
   });
 
   // B05 foley & plaques
@@ -1521,8 +1483,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: m.nearSweep + 4,
     sound: 'wood_clack',
     pan: -0.35,
-    stageScale,
-    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b5-finale',
@@ -1534,8 +1494,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: timeline.totalFrames,
     sound: 'wood_clack',
     pan: 0,
-    stageScale,
-    stageTop,
   });
   emitShadowTextEvents(manifest, {
     id: 'sp-b5-seal',
@@ -1548,8 +1506,6 @@ function buildManifest({time, timeline, manifest, width, height, safeBottom}: Bu
     toFrame: timeline.totalFrames,
     sound: 'none',
     pan: 0.4,
-    stageScale,
-    stageTop,
   });
 }
 

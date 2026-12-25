@@ -85,22 +85,16 @@ function boxesOverlap(a, b) {
 }
 
 test('zones: getNarrativeZones, shared layout helpers, and Gate 4 registration enforce parity', () => {
-  for (const [w, h, sb] of [
-    [1920, 1080, 910],
-    [1080, 1920, 1600],
-  ]) {
-    const z = zones.getNarrativeZones(w, h, sb);
-    assert.equal(z.stage[3], sb);
-    assert.ok(z.topLeft[3] <= sb && z.topRight[3] <= sb && z.topCenter[3] <= sb);
-    assert.ok(z.milestoneLeft[3] <= sb);
-    assert.equal(boxesOverlap(z.topLeft, z.topRight), false);
-    assert.equal(boxesOverlap(z.topLeft, z.topCenter), false);
-    assert.equal(boxesOverlap(z.topRight, z.topCenter), false);
-    assert.ok(z.subtitle[1] > sb);
-  }
+  const z = zones.getNarrativeZones(1920, 1080, 910);
+  assert.equal(z.stage[3], 910);
+  assert.ok(z.topLeft[3] <= 910 && z.topRight[3] <= 910 && z.topCenter[3] <= 910);
+  assert.ok(z.milestoneLeft[3] <= 910);
+  assert.equal(boxesOverlap(z.topLeft, z.topRight), false);
+  assert.equal(boxesOverlap(z.topLeft, z.topCenter), false);
+  assert.equal(boxesOverlap(z.topRight, z.topCenter), false);
+  assert.ok(z.subtitle[1] > 910);
 
   const builder = new manifestMod.ManifestBuilder();
-  const z9 = zones.getNarrativeZones(1080, 1920, 1600);
   // NAR-05 regression: fail fast on out-of-width or insufficient readability duration
   assert.throws(
     () =>
@@ -110,9 +104,9 @@ test('zones: getNarrativeZones, shared layout helpers, and Gate 4 registration e
         fromFrame: 1,
         toFrame: 120,
         fontSize: 40,
-        box: [-1, 10, 1090, 80],
-        width: 1080,
-        safeBottom: 1600,
+        box: [-1, 10, 1930, 80],
+        width: 1920,
+        safeBottom: 910,
       }),
     /negative coordinates|exceeds width/
   );
@@ -124,9 +118,9 @@ test('zones: getNarrativeZones, shared layout helpers, and Gate 4 registration e
         fromFrame: 1,
         toFrame: 30,
         fontSize: 40,
-        box: z9.topLeft,
-        width: 1080,
-        safeBottom: 1600,
+        box: z.topLeft,
+        width: 1920,
+        safeBottom: 910,
       }),
     /visible .* < required/
   );
@@ -139,7 +133,7 @@ test('zones: getNarrativeZones, shared layout helpers, and Gate 4 registration e
     fromFrame: 1,
     toFrame: 180,
   };
-  zones.registerStampText(builder, stampSpec, z9);
+  zones.registerStampText(builder, stampSpec, z);
 
   const briefSpec = {
     id: 'brief-1',
@@ -150,7 +144,7 @@ test('zones: getNarrativeZones, shared layout helpers, and Gate 4 registration e
     placement: 'top-center',
     variant: 'tactical-stripe',
   };
-  zones.registerBriefingText(builder, briefSpec, z9);
+  zones.registerBriefingText(builder, briefSpec, z);
 
   const mileSpec = {
     id: 'mile-1',
@@ -162,15 +156,15 @@ test('zones: getNarrativeZones, shared layout helpers, and Gate 4 registration e
     takeaway: '每日精进万分之一',
     variant: 'versus-summary',
   };
-  zones.registerMilestoneText(builder, mileSpec, z9);
+  zones.registerMilestoneText(builder, mileSpec, z);
 
-  const built = builder.build({style: 'sci-fi-chronicle', slug: 'unit', width: 1080, height: 1920, durationInFrames: 210});
+  const built = builder.build({style: 'sci-fi-chronicle', slug: 'unit', width: 1920, height: 1080, durationInFrames: 210});
   assert.equal(built.texts.length, 3);
   assert.ok(built.texts.every((tb) => tb.fontSize >= 40));
   assert.ok(built.texts[2].text.includes('每日精进万分之一'));
   assert.ok(built.texts[0].writeEndFrame > built.texts[0].fromFrame);
   assert.ok(built.texts[0].toFrame < 180);
-  const g4 = checkReadability(built.texts, 30, 210, '9:16');
+  const g4 = checkReadability(built.texts, 30, 210, '16:9');
   assert.equal(g4.passed, true, `Expected Gate 4 pass, got: ${g4.violations.join('; ')}`);
 });
 

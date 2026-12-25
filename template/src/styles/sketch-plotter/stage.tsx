@@ -62,16 +62,16 @@ export const PlotterPaperStage: React.FC<{
             </radialGradient>
           ))}
         </defs>
-        <rect x={-1600} y={-1800} width={w + 3200} height={h + 3600} fill={colors.paper} />
+        <rect width={w} height={h} fill={colors.paper} />
         {paperMottles.map((p) => (
           <circle key={p.id} cx={p.cx} cy={p.cy} r={p.r} fill={`url(#${p.id})`} />
         ))}
-        <rect x={-1600} y={-1800} width={w + 3200} height={h + 3600} fill={`url(#${gridId})`} />
+        <rect width={w} height={h} fill={`url(#${gridId})`} />
         <rect
-          x={-1600}
-          y={-1800}
-          width={w + 3200}
-          height={h + 3600}
+          x={-200}
+          y={-200}
+          width={w + 400}
+          height={h + 400}
           fill="#ffffff"
           opacity={0.025 + 0.015 * Math.sin((frame + sheenShift) * 0.05)}
           pointerEvents="none"

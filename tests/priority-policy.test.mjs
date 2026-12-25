@@ -96,7 +96,6 @@ import {defineFilm} from '../../core';
 export const {Root, resolveProps} = defineFilm({
   style: 'shadow-puppet',
   slug: ${JSON.stringify(slug)},
-  defaultAspect: '16:9',
   defaultScript: {version: 3, topic: 'x', title: 'x', mood: 'epic', sources: [], beats: []},
   defaultTimeline: {fps: 30, totalFrames: 180, beats: [], sentences: []},
   buildManifest: ({manifest}) => {

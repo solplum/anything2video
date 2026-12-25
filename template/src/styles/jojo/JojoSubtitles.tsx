@@ -69,7 +69,7 @@ export const JojoSubtitles: React.FC<{
         bandBg: `linear-gradient(180deg, #151126 0%, ${colors.ink} 100%)`,
         borderTop: `6px solid ${colors.ink}`,
         fontFamily: FONT_SANS,
-        fontSize: width < height ? 48 : 60,
+        fontSize: 60,
         fontWeight: 800,
         textColor: colors.light,
         accentColor: colors.accent,

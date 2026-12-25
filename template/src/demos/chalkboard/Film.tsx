@@ -310,16 +310,12 @@ const CAM_KEYS: CameraPathKey[] = [
   {frame: 1629, cx: 2400, cy: 780, zoom: 0.36},
 ];
 
-const chalkCamFor = (f: number, width = 1920, height = 1080, safeBottom = 910) => {
-  const base = withHandheld(cameraPath(f, CAM_KEYS), 'chalk-cam', f, {amp: 5, rotDeg: 0.35, freq: 0.42});
-  if (height <= width) return base;
-  const zoom = base.zoom * (width / 1920);
-  return {...base, zoom, cy: base.cy + (height - safeBottom) / (2 * zoom)};
-};
+const chalkCamAt = (f: number) =>
+  withHandheld(cameraPath(f, CAM_KEYS), 'chalk-cam', f, {amp: 5, rotDeg: 0.35, freq: 0.42});
 
 const ChalkDemoScene: React.FC = () => {
-  const {frame, width, height, safeBottom} = useFilm();
-  const cam = chalkCamFor(frame, width, height, safeBottom);
+  const {frame, width, height} = useFilm();
+  const cam = chalkCamAt(frame);
 
   const lastTick = ZERO_TICKS.filter((tick) => frame >= tick).at(-1);
   const tickTap = lastTick !== undefined ? (1 - springTo(frame, lastTick, 0, 1, SPRING.bouncy)) * clamp01(1 - (frame - lastTick) / 5) * 3.5 : 0;
@@ -597,8 +593,8 @@ export const {Root} = defineFilm({
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   collectHanziChars: ({manifest}) => manifest.texts.map((line) => line.text),
-  buildManifest: ({timeline, manifest, width, height, safeBottom}) => {
-    const camAt = (f: number) => chalkCamFor(f, width, height, safeBottom);
+  buildManifest: ({timeline, manifest, width, height}) => {
+    const camAt = (f: number) => chalkCamAt(f);
     manifest.event({frame: 12, type: 'bell', gain: 0.35, duration: 0.9});
 
     emitChalkLineEvents(manifest, {

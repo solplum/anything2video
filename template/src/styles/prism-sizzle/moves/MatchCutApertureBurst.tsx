@@ -92,7 +92,7 @@ export const MatchCutApertureBurst: React.FC<MatchCutApertureBurstProps> = ({
           ? PRISM_COLORS.magenta
           : PRISM_COLORS.lime;
   const sub = active.polarity === 'chalk' || active.polarity === 'lime' ? PRISM_COLORS.ink : PRISM_COLORS.white;
-  const baseWordSize = width < safeBottom ? 96 : 148;
+  const baseWordSize = 148;
   const fittedWordSize = Math.floor((width * 0.82) / Math.max(1, active.word.length * 0.72));
   const wordSize = Math.max(44, Math.min(baseWordSize, fittedWordSize));
 
@@ -180,7 +180,7 @@ export const MatchCutApertureBurst: React.FC<MatchCutApertureBurstProps> = ({
         <div
           style={{
             fontFamily: FONT_MONO,
-            fontSize: width < safeBottom ? 18 : 22,
+            fontSize: 22,
             letterSpacing: '0.26em',
             color: sub,
             marginBottom: 14,

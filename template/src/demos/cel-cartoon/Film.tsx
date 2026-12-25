@@ -852,10 +852,7 @@ const StudioPegbarBand: React.FC<{zoneX: number}> = ({zoneX}) => (
 );
 
 const CelCartoonDemoScene: React.FC = () => {
-  const {frame, fps = 30, time, width, height, safeBottom} = useFilm();
-  const portrait = height > width;
-  const stageScale = portrait ? width / 1920 : 1;
-  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
+  const {frame, fps = 30, time, width, height} = useFilm();
   const cues = React.useMemo(() => computeCues(time), [time]);
   const camKeys = React.useMemo(() => buildCamKeys(cues), [cues]);
   const {b1, b2, b3, b4, b5, m} = cues;
@@ -958,18 +955,7 @@ const CelCartoonDemoScene: React.FC = () => {
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden', background: paint.paper}}>
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: stageTop,
-          width: portrait ? 1920 : width,
-          height: portrait ? 910 : height,
-          transformOrigin: '0 0',
-          transform: stageScale !== 1 ? `scale(${stageScale.toFixed(6)})` : undefined,
-        }}
-      >
-      <CelStage cam={cam} worldWidth={WORLD_WIDTH} worldHeight={WORLD_HEIGHT} stageSize={portrait ? {width: 1920, height: 1080} : undefined}>
+      <CelStage cam={cam} worldWidth={WORLD_WIDTH} worldHeight={WORLD_HEIGHT}>
         {/* ================= ZONE 1 (B01): TWIN BALLS SAME ARC — STONE vs WATER BALLOON ================= */}
         {frame <= b1.to + 8 && (
           <>
@@ -1656,7 +1642,6 @@ const CelCartoonDemoScene: React.FC = () => {
           </>
         )}
       </CelStage>
-      </div>
 
       <CelSubtitles
         highlights={[

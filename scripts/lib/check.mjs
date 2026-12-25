@@ -267,9 +267,8 @@ export function measureMotion(mp4Path, holds = [], aspect = '16:9', opts = {}) {
   const blankStd = opts.blankStd ?? MOTION_BLANK_STD;
   const subtitleMode = opts.subtitleMode ?? 'band';
   const spec = getLayoutSpec(aspect, subtitleMode);
-  const portrait = spec.height > spec.width;
-  const w = portrait ? 108 : 192;
-  const h = portrait ? 192 : 108;
+  const w = 192;
+  const h = 108;
   const pyBin = VENV_PYTHON;
   const script = `
 import json, subprocess, sys

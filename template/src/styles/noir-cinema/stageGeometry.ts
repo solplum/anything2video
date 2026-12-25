@@ -4,10 +4,6 @@ import {TUNABLES as T} from './tunables';
 
 export function noirAperture(width: number, height: number) {
   const {safeBottom} = aspectFromDimensions(width, height);
-  if (height > width) {
-    const pictureHeight = Math.round(safeBottom * 0.56);
-    return {width, height: pictureHeight, top: 88};
-  }
   const pictureHeight = width / 2.39;
   return {width, height: pictureHeight, top: (safeBottom - pictureHeight) / 2};
 }
