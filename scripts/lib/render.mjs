@@ -14,14 +14,17 @@ import {generationDir, renderDigests} from './provenance.mjs';
 import {assertOwner, withRunStage} from './run-state.mjs';
 import {runMusicStage} from './music.mjs';
 import {
-  bundleAndSelect,
+  bundleFilm,
   createTempPublicDir,
+  pruneBundleHanzi,
   resolveFilmInputs,
   remotionOptions,
+  selectBundle,
   validateBeatRanges,
   scanSourceHygiene,
   selectionIdentity,
   verifySelection,
+  withBrowser,
 } from './remotion-host.mjs';
 
 function fmtSrtTime(boundary, fps) {
@@ -223,15 +226,23 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
   disjoint(filmDir, snapshot);
   const stage = fs.mkdtempSync(path.join(runDir, '.render-'));
   let pubDir;
-  let firstBundle;
   let finalBundle;
   try {
-
     copyDirRecursive(filmDir, path.join(stage, 'film-src'));
     for (const name of ['film.json', 'timeline.json', 'script.json', 'audio_narration.wav']) {
       fs.copyFileSync(checkedPath(path.join(runDir, name)), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
     }
-    const publicFiles = createTempPublicDir(runDir, 'render', timeline.totalFrames / timeline.fps + 1, {withAssets: true});
+    const hanziScanPaths = [
+      filmDir,
+      path.join(runDir, 'script.json'),
+      path.join(runDir, 'timeline.json'),
+      path.join(TEMPLATE_DIR, 'src/styles', film.style),
+      path.join(TEMPLATE_DIR, 'src/core'),
+    ];
+    const publicFiles = createTempPublicDir(runDir, 'render', timeline.totalFrames / timeline.fps + 1, {
+      withAssets: true,
+      hanziScanPaths,
+    });
     pubDir = publicFiles.pubDir;
     const renderProps = {
       style: film.style,
@@ -245,57 +256,77 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       aspect,
       assetsManifest: publicFiles.assetsManifest,
     };
-    const options = {entryPath, inputProps: renderProps, pubDir, chromiumOptions: browserOptions.chromiumOptions};
-    const first = await bundleAndSelect(options);
-    firstBundle = first.serveUrl;
-    const selection = selectionIdentity(first.composition);
-    const {events, texts, holds = []} = selection.manifest;
-    const eventsPath = path.join(stage, 'events.json');
-    writeJson(eventsPath, events);
-    writeJson(path.join(stage, 'texts.json'), texts);
-    writeJson(path.join(stage, 'holds.json'), holds);
-    const {wavPath} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath});
-    fs.copyFileSync(wavPath, path.join(pubDir, 'audio.wav'));
-
     const sourceArchive = path.join(stage, 'source');
-    const selected = await bundleAndSelect({...options, sourceArchive});
-    finalBundle = selected.serveUrl;
-    setPhase('render-selection');
-    verifySelection(selection, selected.composition);
-    if (treeDigest(filmDir) !== treeDigest(path.join(stage, 'film-src')))
-      throw new Error('Film source changed during render setup');
-    if (selection.durationInFrames !== timeline.totalFrames || selection.fps !== timeline.fps)
-      throw new Error('Composition disagrees with timeline');
-    if (selection.width !== width || selection.height !== height)
-      throw new Error(`Composition resolution ${selection.width}x${selection.height} disagrees with aspect ${aspect}`);
+    const bundled = await bundleFilm({entryPath, pubDir, sourceArchive});
+    finalBundle = bundled.serveUrl;
     const mp4 = base + '.mp4',
       srt = base + '.srt';
-    setPhase('render-encode');
-    const start = performance.now();
-    const particleEcho = film.style === 'particle-echo';
-    const mediaOptions = {
-      ...browserOptions,
-      // Keep fine glints off JPEG blocks and give players an explicit matrix for the gold against black.
-      ...(particleEcho ? {imageFormat: 'png', colorSpace: 'bt709', crf: 14} : {}),
-      composition: selected.composition,
-      serveUrl: finalBundle,
-      inputProps: renderProps,
-      codec: 'h264',
-      audioCodec: 'aac',
-      outputLocation: path.join(stage, mp4),
-      browserExecutable: selected.browserExecutable,
-      logLevel: 'warn',
-    };
-    let incremental;
-    if (plan) incremental = await renderIncremental(plan, selected, mediaOptions, stage, wavPath, timeline);
-    else if (particleEcho) {
-      // Keep the wavefronts locked to the score. Remotion's intermediate AAC adds two silent packets.
-      const video = path.join(stage, 'picture.mp4');
-      await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline), muted: true, outputLocation: video});
-      muxScore(['-i', video], wavPath, mediaOptions, timeline);
-      fs.unlinkSync(video);
-    } else await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline)});
-    const elapsed = performance.now() - start;
+    const {selection, events, texts, wavPath, elapsed, incremental} = await withBrowser(
+      bundled.renderer,
+      bundled.browserExecutable,
+      browserOptions.chromiumOptions,
+      async (browser) => {
+        const first = await selectBundle(finalBundle, renderProps, browserOptions.chromiumOptions, {
+          puppeteerInstance: browser,
+          renderer: bundled.renderer,
+          browserExecutable: bundled.browserExecutable,
+        });
+        const selIdentity = selectionIdentity(first.composition);
+        const {events: evs, texts: txts, holds = []} = selIdentity.manifest;
+        const eventsPath = path.join(stage, 'events.json');
+        writeJson(eventsPath, evs);
+        writeJson(path.join(stage, 'texts.json'), txts);
+        writeJson(path.join(stage, 'holds.json'), holds);
+        const {wavPath: mixedWav} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath});
+        fs.copyFileSync(mixedWav, checkedPath(path.join(pubDir, 'audio.wav')), fs.constants.COPYFILE_FICLONE);
+        fs.copyFileSync(mixedWav, checkedPath(path.join(finalBundle, 'public/audio.wav')), fs.constants.COPYFILE_FICLONE);
+        if (first.composition.props?.hanziData && typeof first.composition.props.hanziData === 'object') {
+          pruneBundleHanzi(finalBundle, first.composition.props.hanziData);
+        }
+
+        const selected = await selectBundle(finalBundle, renderProps, browserOptions.chromiumOptions, {
+          puppeteerInstance: browser,
+          renderer: bundled.renderer,
+          browserExecutable: bundled.browserExecutable,
+        });
+        setPhase('render-selection');
+        verifySelection(selIdentity, selected.composition);
+        if (treeDigest(filmDir) !== treeDigest(path.join(stage, 'film-src')))
+          throw new Error('Film source changed during render setup');
+        if (selIdentity.durationInFrames !== timeline.totalFrames || selIdentity.fps !== timeline.fps)
+          throw new Error('Composition disagrees with timeline');
+        if (selIdentity.width !== width || selIdentity.height !== height)
+          throw new Error(`Composition resolution ${selIdentity.width}x${selIdentity.height} disagrees with aspect ${aspect}`);
+        setPhase('render-encode');
+        const start = performance.now();
+        const particleEcho = film.style === 'particle-echo';
+        const mediaOptions = {
+          ...browserOptions,
+          // Keep fine glints off JPEG blocks and give players an explicit matrix for the gold against black.
+          ...(particleEcho ? {imageFormat: 'png', colorSpace: 'bt709', crf: 14} : {}),
+          composition: selected.composition,
+          serveUrl: finalBundle,
+          inputProps: renderProps,
+          codec: 'h264',
+          audioCodec: 'aac',
+          outputLocation: path.join(stage, mp4),
+          browserExecutable: selected.browserExecutable,
+          ...(browser ? {puppeteerInstance: browser} : {}),
+          logLevel: 'warn',
+        };
+        let inc;
+        if (plan) inc = await renderIncremental(plan, selected, mediaOptions, stage, mixedWav, timeline);
+        else if (particleEcho) {
+          // Keep the wavefronts locked to the score. Remotion's intermediate AAC adds two silent packets.
+          const video = path.join(stage, 'picture.mp4');
+          await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline), muted: true, outputLocation: video});
+          muxScore(['-i', video], mixedWav, mediaOptions, timeline);
+          fs.unlinkSync(video);
+        } else await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline)});
+        return {selection: selIdentity, events: evs, texts: txts, wavPath: mixedWav, elapsed: performance.now() - start, incremental: inc};
+      }
+    );
+    void wavPath;
     setPhase('render-speed');
     const {msPerFrame, speedWarning} = checkRenderSpeed(elapsed, timeline.totalFrames);
     if (speedWarning) console.warn(`[render WARN] ${speedWarning}`);
@@ -354,7 +385,7 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     );
     return meta;
   } finally {
-    for (const dir of [pubDir, firstBundle, finalBundle, stage])
+    for (const dir of [pubDir, finalBundle, stage])
       if (dir) fs.rmSync(dir, {recursive: true, force: true});
   }
 }

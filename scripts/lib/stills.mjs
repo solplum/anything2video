@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {resolveFilmContext, getStyleMeta} from './catalog.mjs';
 import {filmContractFromConfig} from './contract.mjs';
-import {bundleAndSelect, createTempPublicDir, resolveFilmInputs, scanSourceHygiene, remotionOptions} from './remotion-host.mjs';
+import {bundleFilm, createTempPublicDir, resolveFilmInputs, scanSourceHygiene, remotionOptions, selectBundle, withBrowser} from './remotion-host.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
@@ -58,42 +58,48 @@ export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg
   const outputs = [];
 
   try {
-    const sel = await bundleAndSelect({
-      entryPath,
-      pubDir,
-      chromiumOptions,
-      inputProps: {
-        style: film.style,
-        slug: film.slug,
-        script,
-        timeline,
-        audioSrc: 'audio.wav',
-        aspect,
-        subtitleMode: contract.subtitleMode,
-        contract,
-        assetsManifest,
-      },
-    });
-    serveUrl = sel.serveUrl;
-    const {composition, renderer, browserExecutable} = sel;
-    const samples = selectFrames(composition);
-    for (const {frame, sec = frame / composition.fps} of samples) {
-      const outPng = path.join(outDir, `${prefix}_${sec.toFixed(2).replace('.', '_')}s_f${frame}.png`);
-      checkedPath(outPng);
-      await renderer.renderStill({
-        composition,
-        serveUrl,
-        output: outPng,
-        frame,
-        imageFormat: 'png',
-        inputProps: composition.props,
+    const bundled = await bundleFilm({entryPath, pubDir});
+    serveUrl = bundled.serveUrl;
+    const {renderer, browserExecutable} = bundled;
+    const inputProps = {
+      style: film.style,
+      slug: film.slug,
+      script,
+      timeline,
+      audioSrc: 'audio.wav',
+      aspect,
+      subtitleMode: contract.subtitleMode,
+      contract,
+      assetsManifest,
+    };
+    const samples = await withBrowser(renderer, browserExecutable, chromiumOptions, async (browser) => {
+      const sel = await selectBundle(serveUrl, inputProps, chromiumOptions, {
+        puppeteerInstance: browser,
+        renderer,
         browserExecutable,
-        chromiumOptions,
-        overwrite: true,
-        logLevel: 'error',
       });
-      outputs.push(outPng);
-    }
+      const {composition} = sel;
+      const selectedSamples = selectFrames(composition);
+      for (const {frame, sec = frame / composition.fps} of selectedSamples) {
+        const outPng = path.join(outDir, `${prefix}_${sec.toFixed(2).replace('.', '_')}s_f${frame}.png`);
+        checkedPath(outPng);
+        await renderer.renderStill({
+          composition,
+          serveUrl,
+          output: outPng,
+          frame,
+          imageFormat: 'png',
+          inputProps: composition.props,
+          browserExecutable,
+          chromiumOptions,
+          ...(browser ? {puppeteerInstance: browser} : {}),
+          overwrite: true,
+          logLevel: 'error',
+        });
+        outputs.push(outPng);
+      }
+      return selectedSamples;
+    });
 
     const check480 = path.join(outDir, `${prefix}_${stillW}w.jpg`);
     checkedPath(check480);
