@@ -273,7 +273,7 @@ export async function bundleFilm({entryPath, pubDir, sourceArchive}) {
       rootDir: TEMPLATE_DIR,
       publicDir: pubDir,
       outDir,
-      enableCaching: false,
+      enableCaching: !sourceArchive,
       symlinkPublicDir: !sourceArchive,
       webpackOverride(config) {
         if (sourceArchive)

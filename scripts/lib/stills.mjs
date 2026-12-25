@@ -80,24 +80,33 @@ export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg
       });
       const {composition} = sel;
       const selectedSamples = selectFrames(composition);
-      for (const {frame, sec = frame / composition.fps} of selectedSamples) {
-        const outPng = path.join(outDir, `${prefix}_${sec.toFixed(2).replace('.', '_')}s_f${frame}.png`);
-        checkedPath(outPng);
-        await renderer.renderStill({
-          composition,
-          serveUrl,
-          output: outPng,
-          frame,
-          imageFormat: 'png',
-          inputProps: composition.props,
-          browserExecutable,
-          chromiumOptions,
-          ...(browser ? {puppeteerInstance: browser} : {}),
-          overwrite: true,
-          logLevel: 'error',
-        });
-        outputs.push(outPng);
-      }
+      const rendered = new Array(selectedSamples.length);
+      let nextIdx = 0;
+      const workerCount = Math.min(3, selectedSamples.length);
+      const runWorker = async () => {
+        while (nextIdx < selectedSamples.length) {
+          const i = nextIdx++;
+          const {frame, sec = frame / composition.fps} = selectedSamples[i];
+          const outPng = path.join(outDir, `${prefix}_${sec.toFixed(2).replace('.', '_')}s_f${frame}.png`);
+          checkedPath(outPng);
+          await renderer.renderStill({
+            composition,
+            serveUrl,
+            output: outPng,
+            frame,
+            imageFormat: 'png',
+            inputProps: composition.props,
+            browserExecutable,
+            chromiumOptions,
+            ...(browser ? {puppeteerInstance: browser} : {}),
+            overwrite: true,
+            logLevel: 'error',
+          });
+          rendered[i] = outPng;
+        }
+      };
+      await Promise.all(Array.from({length: workerCount}, runWorker));
+      outputs.push(...rendered);
       return selectedSamples;
     });
 

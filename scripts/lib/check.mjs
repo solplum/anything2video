@@ -434,10 +434,12 @@ export async function compareFrames({composition, renderer, serveUrl, browserExe
       logLevel: 'error',
       ...(browser ? {puppeteerInstance: browser} : {}),
     };
-    for (const frame of frames) {
-      const {buffer} = await renderer.renderStill({...opts, frame});
-      hashes[frame] = digest(buffer);
-    }
+    await Promise.all(
+      frames.map(async (frame) => {
+        const {buffer} = await renderer.renderStill({...opts, frame});
+        hashes[frame] = digest(buffer);
+      })
+    );
     await renderer.renderFrames({
       ...opts,
       concurrency,
