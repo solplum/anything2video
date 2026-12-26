@@ -82,6 +82,62 @@ def _bp(x: np.ndarray, lo: float, hi: float, order: int = 2) -> np.ndarray:
     return lfilter(b, a, x)
 
 
+def _comb_iir(x: np.ndarray, delay_samples: int, feedback: float) -> np.ndarray:
+    if len(x) <= delay_samples or delay_samples < 1:
+        return np.zeros_like(x)
+    b = np.zeros(delay_samples + 1, dtype=np.float64)
+    a = np.zeros(delay_samples + 1, dtype=np.float64)
+    b[delay_samples] = 1.0
+    a[0] = 1.0
+    a[delay_samples] = -feedback
+    return lfilter(b, a, x)
+
+
+def _allpass_iir(x: np.ndarray, delay_samples: int, gain: float = 0.5) -> np.ndarray:
+    if len(x) <= delay_samples or delay_samples < 1:
+        return x
+    b = np.zeros(delay_samples + 1, dtype=np.float64)
+    a = np.zeros(delay_samples + 1, dtype=np.float64)
+    b[0] = -gain
+    b[delay_samples] = 1.0
+    a[0] = 1.0
+    a[delay_samples] = -gain
+    return lfilter(b, a, x)
+
+
+def _stereo_hall_reverb(
+    buf_l: np.ndarray,
+    buf_r: np.ndarray,
+    feedback: float = 0.72,
+    damp_hz: float = 2400.0,
+    wet: float = 0.32,
+) -> np.ndarray:
+    if wet <= 0.001 or len(buf_l) < 64:
+        return np.stack([buf_l, buf_r], axis=1)
+    src_l = _hp(buf_l * 0.7 + buf_r * 0.3, 95.0)
+    src_r = _hp(buf_r * 0.7 + buf_l * 0.3, 95.0)
+    combs_l = sum(_comb_iir(src_l, d, feedback) for d in (1423, 1697, 1979, 2267)) * 0.25
+    combs_r = sum(_comb_iir(src_r, d, feedback) for d in (1487, 1747, 2029, 2311)) * 0.25
+    diff_l = _allpass_iir(_allpass_iir(_lp(combs_l, damp_hz), 347, 0.5), 113, 0.5)
+    diff_r = _allpass_iir(_allpass_iir(_lp(combs_r, damp_hz), 379, 0.5), 127, 0.5)
+    dry = 1.0 - wet * 0.28
+    return np.stack([buf_l * dry + diff_l * wet, buf_r * dry + diff_r * wet], axis=1)
+
+
+def _bowed_strings(hz: float, t: np.ndarray, harmonics: int = 7, detune_cents: tuple[float, ...] = (-4.5, 0.0, 4.7)) -> np.ndarray:
+    out = np.zeros_like(t)
+    nyq_guard = SR * 0.42
+    for cents in detune_cents:
+        f0 = hz * (2.0 ** (cents / 1200.0))
+        vib = 1.0 + 0.0024 * np.sin(2 * np.pi * 4.8 * t + cents) * np.minimum(1.0, t / 0.22)
+        inst_phase = 2 * np.pi * np.cumsum(f0 * vib) / SR
+        for k in range(1, harmonics + 1):
+            if f0 * k >= nyq_guard:
+                break
+            out += np.sin(k * inst_phase) / (k ** 1.28)
+    return out / max(1, len(detune_cents))
+
+
 def _karplus_pluck(freq: float, length: int, seed: int, brightness: float = 0.5, damping: float = 0.994) -> np.ndarray:
     period = max(2, int(round(SR / max(30.0, freq))))
     rng = np.random.default_rng(seed)
@@ -124,29 +180,46 @@ def _synth_note(era: str, role: str, hz: float, dur_s: float, seed: int) -> np.n
     env_att = np.minimum(1.0, t / max(1e-4, att))
 
     if era == "prologue":
+        swell = 1.0 - np.exp(-t / 0.065)
         if role == "melody":
-            sig = np.sin(2 * np.pi * hz * t) + 0.35 * np.sin(4 * np.pi * hz * t) + 0.1 * np.sin(6 * np.pi * hz * t)
-            return _lp(sig, 1800.0) * env_att * np.exp(-3.8 * t) * 0.45
-        sig = np.sin(2 * np.pi * hz * t) + 0.25 * np.sin(4 * np.pi * hz * t)
-        return _lp(sig, 900.0) * env_att * np.exp(-1.5 * t) * 0.26
+            bell_tone = (
+                0.68 * np.sin(2 * np.pi * hz * t)
+                + 0.24 * np.sin(2 * np.pi * (hz * 2.002) * t) * np.exp(-2.4 * t)
+                + 0.09 * np.sin(2 * np.pi * (hz * 3.0) * t) * np.exp(-4.0 * t)
+            )
+            return _lp(bell_tone, 1750.0) * swell * np.exp(-1.85 * t) * 0.46
+        pad = _bowed_strings(hz, t, harmonics=5, detune_cents=(-5.0, 0.0, 5.2))
+        return _lp(pad, 920.0) * (1.0 - np.exp(-t / 0.16)) * np.exp(-0.85 * t) * 0.26
 
     if era == "ancient":
         if role == "melody":
-            pluck = _karplus_pluck(hz, n, seed, brightness=0.30, damping=0.992)
-            return _lp(pluck, 1350.0) * env_att * np.exp(-1.9 * t) * 1.15
+            p1 = _karplus_pluck(hz, n, seed, brightness=0.34, damping=0.9965)
+            p2 = _karplus_pluck(hz * 1.0016, n, seed + 19, brightness=0.28, damping=0.9962)
+            pluck = 0.62 * p1 + 0.38 * p2
+            body = _bp(pluck, 150.0, 580.0) * 0.48
+            return _lp(pluck + body, 1380.0) * env_att * np.exp(-1.05 * t) * 1.02
         if role == "perc":
-            sweep = 96.0 * np.exp(-16.0 * t) + 52.0
+            rng = np.random.default_rng(seed)
+            sweep = 64.0 * np.exp(-9.0 * t) + 42.0
             phase = 2 * np.pi * np.cumsum(sweep) / SR
-            return np.sin(phase) * np.exp(-12.0 * t) * 0.95
-        return _lp(_karplus_pluck(hz, n, seed + 7, brightness=0.20, damping=0.994), 900.0) * env_att * np.exp(-1.2 * t) * 0.72
+            thud = _lp(rng.standard_normal(n), 210.0) * np.exp(-26.0 * t) * 0.32
+            return (_lp(np.sin(phase), 160.0) * np.exp(-7.5 * t) * 0.65 + thud) * 0.58
+        p_low = _karplus_pluck(hz, n, seed + 7, brightness=0.24, damping=0.997)
+        warm_drone = np.sin(2 * np.pi * hz * t) * (1.0 - np.exp(-t / 0.18)) * 0.24
+        return _lp(p_low * 0.72 + warm_drone, 880.0) * env_att * np.exp(-0.82 * t) * 0.68
 
     if era == "ink":
         if role == "melody":
-            vib = 1.0 + 0.004 * np.sin(2 * np.pi * 5.2 * t) * np.minimum(1.0, t / 0.15)
-            pluck = _karplus_pluck(hz, n, seed, brightness=0.62, damping=0.995)
-            flute = np.sin(2 * np.pi * np.cumsum(hz * vib) / SR) * 0.22 * np.minimum(1.0, t / 0.08)
-            return (pluck * 0.65 + flute) * np.exp(-1.9 * t) * 0.52
-        return (np.sin(2 * np.pi * hz * t) + 0.25 * np.sin(4 * np.pi * hz * t)) * np.minimum(1.0, t / 0.18) * np.exp(-0.9 * t) * 0.24
+            rng = np.random.default_rng(seed + 31)
+            vib = 1.0 + 0.0045 * np.sin(2 * np.pi * 5.0 * t) * np.minimum(1.0, t / 0.24)
+            ph = 2 * np.pi * np.cumsum(hz * vib) / SR
+            breath_env = (1.0 - np.exp(-t / 0.085)) * np.exp(-1.18 * t)
+            xiao = (0.72 * np.sin(ph) + 0.26 * np.sin(2 * ph) + 0.11 * np.sin(3 * ph)) * breath_env
+            chiff = _bp(rng.standard_normal(n), max(260.0, hz * 1.3), min(3600.0, hz * 2.9)) * np.exp(-16.0 * t) * 0.075
+            zheng = _karplus_pluck(hz, n, seed, brightness=0.46, damping=0.9965) * np.exp(-1.35 * t) * 0.36
+            return _lp(xiao * 0.56 + zheng + chiff, 2650.0) * 0.66
+        silk = _bowed_strings(hz, t, harmonics=5, detune_cents=(-4.2, 0.0, 4.4))
+        return _lp(silk, 1150.0) * (1.0 - np.exp(-t / 0.22)) * np.exp(-0.72 * t) * 0.25
 
     if era == "shadow":
         if role == "melody":
@@ -211,22 +284,17 @@ def _synth_note(era: str, role: str, hz: float, dur_s: float, seed: int) -> np.n
 
     # finale
     if role == "melody":
-        sig = (
-            0.5 * np.sin(2 * np.pi * hz * t)
-            + 0.3 * np.sin(2 * np.pi * hz * 1.004 * t)
-            + 0.25 * np.sin(4 * np.pi * hz * t)
-            + 0.12 * np.sin(6 * np.pi * hz * t)
-        )
-        return _lp(sig, 3800.0) * np.minimum(1.0, t / 0.045) * np.exp(-1.3 * t) * 0.44
+        strings = _bowed_strings(hz, t, harmonics=8, detune_cents=(-6.0, -2.2, 0.0, 2.4, 6.2))
+        swell = (1.0 - np.exp(-t / 0.075)) * np.exp(-0.92 * t)
+        return _lp(strings, 2900.0) * swell * 0.48
     if role == "perc":
-        sweep = 82.0 * np.exp(-14.0 * t) + 44.0
-        return np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.exp(-9.0 * t) * 0.42
-    pad = (
-        0.5 * np.sin(2 * np.pi * hz * t)
-        + 0.35 * np.sin(2 * np.pi * hz * 0.996 * t)
-        + 0.25 * np.sin(4 * np.pi * hz * t)
-    )
-    return _lp(pad, 1900.0) * np.minimum(1.0, t / 0.10) * np.exp(-0.7 * t) * 0.28
+        rng = np.random.default_rng(seed)
+        sweep = 68.0 * np.exp(-8.5 * t) + 43.0
+        timp = np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.exp(-6.5 * t)
+        mallet = _lp(rng.standard_normal(n), 320.0) * np.exp(-28.0 * t) * 0.25
+        return _lp(timp + mallet, 260.0) * 0.42
+    pad = _bowed_strings(hz, t, harmonics=6, detune_cents=(-5.5, -1.5, 1.8, 5.6))
+    return _lp(pad, 1750.0) * (1.0 - np.exp(-t / 0.18)) * np.exp(-0.55 * t) * 0.28
 
 
 def render_era_window(era: str, start_sec: float, end_sec: float, total_sec: float) -> np.ndarray:
@@ -238,7 +306,7 @@ def render_era_window(era: str, start_sec: float, end_sec: float, total_sec: flo
     buf_l = np.zeros(n, dtype=np.float64)
     buf_r = np.zeros(n, dtype=np.float64)
 
-    first_eighth = max(0, int(math.floor((start_sec - 0.8) / EIGHTH_SEC)))
+    first_eighth = max(0, int(math.floor((start_sec - 1.6) / EIGHTH_SEC)))
     last_eighth = int(math.ceil(end_sec / EIGHTH_SEC))
 
     for step in range(first_eighth, last_eighth + 1):
@@ -246,24 +314,42 @@ def render_era_window(era: str, start_sec: float, end_sec: float, total_sec: flo
         abs_idx = int(round(t_step * SR)) - win_start_idx
         bar_idx = (step // 8) % 8
         in_bar = step % 8
+        phrase_swell = 0.80 + 0.20 * math.sin(((step % 32) / 32.0) * math.pi)
+        metric_vel = 1.0 if in_bar == 0 else (0.90 if in_bar == 4 else (0.82 if in_bar % 2 == 0 else 0.74))
 
-        # Melody (eighth-note grid)
+        # Melody (eighth-note grid with natural ring & phrased dynamics)
         midi = MELODY_MIDI[step % len(MELODY_MIDI)]
         if midi is not None:
-            dur = 0.85 if era in ("finale", "ink") else 0.52
+            if era in ("ancient", "ink", "finale", "prologue"):
+                dur = 1.35 if era in ("finale", "ink") else 1.20
+            else:
+                dur = 0.56
             hz = _midi_hz(midi)
             sig = _synth_note(era, "melody", hz, dur, 1000 + step)
             pan = 0.18 * math.sin(step * 0.7)
-            _add_voice(buf_l, buf_r, abs_idx, sig, pan=pan, gain=0.95)
+            _add_voice(buf_l, buf_r, abs_idx, sig, pan=pan, gain=0.88 * phrase_swell * metric_vel)
 
-        # Bass & chords on beat subdivisions
+        # Bass & chords on beat subdivisions (soft rolled arpeggio for Eastern plucked eras)
         if in_bar == 0:
             bass_hz = _midi_hz(BASS_BARS_MIDI[bar_idx])
-            sig = _synth_note(era, "bass", bass_hz, BAR_SEC * 0.92, 2000 + step)
-            _add_voice(buf_l, buf_r, abs_idx, sig, pan=0.0, gain=0.78)
+            sig = _synth_note(era, "bass", bass_hz, BAR_SEC * 0.96, 2000 + step)
+            _add_voice(buf_l, buf_r, abs_idx, sig, pan=0.0, gain=0.74 * phrase_swell)
+            roll_samples = int(0.055 * SR) if era in ("ancient", "ink") else 0
             for c_idx, cm in enumerate(CHORD_BARS_MIDI[bar_idx]):
-                csig = _synth_note(era, "chord", _midi_hz(cm), BAR_SEC * 0.88, 3000 + step + c_idx)
-                _add_voice(buf_l, buf_r, abs_idx, csig, pan=(-0.35 + c_idx * 0.35), gain=0.45)
+                csig = _synth_note(era, "chord", _midi_hz(cm), BAR_SEC * 0.94, 3000 + step + c_idx)
+                _add_voice(
+                    buf_l,
+                    buf_r,
+                    abs_idx + c_idx * roll_samples,
+                    csig,
+                    pan=(-0.38 + c_idx * 0.38),
+                    gain=0.44 * phrase_swell,
+                )
+        elif in_bar in (3, 6) and era in ("ancient", "ink"):
+            chord = CHORD_BARS_MIDI[bar_idx]
+            arp_midi = chord[(in_bar // 3) % len(chord)] + 12
+            sig = _synth_note("ancient", "chord", _midi_hz(arp_midi), EIGHTH_SEC * 2.4, 4200 + step)
+            _add_voice(buf_l, buf_r, abs_idx, sig, pan=-0.28 if in_bar == 3 else 0.28, gain=0.28 * phrase_swell)
         elif in_bar in (2, 4, 6):
             if era in ("noir", "chiptune", "code", "woodblock"):
                 chord = CHORD_BARS_MIDI[bar_idx]
@@ -271,21 +357,23 @@ def render_era_window(era: str, start_sec: float, end_sec: float, total_sec: flo
                 sig = _synth_note(era, "chord", _midi_hz(arp_midi), EIGHTH_SEC * 1.4, 4000 + step)
                 _add_voice(buf_l, buf_r, abs_idx, sig, pan=-0.25 if in_bar == 2 else 0.25, gain=0.42)
 
-        # Percussion / pulse
-        if in_bar in (0, 4) or (in_bar in (2, 6) and era in ("shadow", "chiptune", "woodblock", "code")):
-            psig = _synth_note(era, "perc", 100.0, 0.18, 5000 + step)
-            _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.08 if in_bar % 4 else 0.0, gain=0.6)
+        # Percussion / pulse (Eastern & orchestral eras breathe on bar downbeats instead of 2-beat techno kicks)
+        if era in ("ancient", "finale"):
+            if in_bar == 0:
+                psig = _synth_note(era, "perc", 100.0, 0.34, 5000 + step)
+                _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.0, gain=0.46 * phrase_swell)
+        elif era not in ("ink", "prologue"):
+            if in_bar in (0, 4) or (in_bar in (2, 6) and era in ("shadow", "chiptune", "woodblock", "code")):
+                psig = _synth_note(era, "perc", 100.0, 0.18, 5000 + step)
+                _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.08 if in_bar % 4 else 0.0, gain=0.58)
 
-    # Subtle deterministic stereo room delay
-    delay_l = int(0.019 * SR)
-    delay_r = int(0.031 * SR)
-    wet_l = np.zeros_like(buf_l)
-    wet_r = np.zeros_like(buf_r)
-    if n > delay_l:
-        wet_l[delay_l:] = buf_r[:-delay_l] * 0.18
-    if n > delay_r:
-        wet_r[delay_r:] = buf_l[:-delay_r] * 0.18
-    return np.stack([buf_l + wet_l, buf_r + wet_r], axis=1)
+    if era == "chiptune":
+        reverb_cfg = (0.38, 4200.0, 0.08)
+    elif era in ("ancient", "ink", "prologue", "finale"):
+        reverb_cfg = (0.74, 2300.0, 0.36)
+    else:
+        reverb_cfg = (0.58, 2600.0, 0.22)
+    return _stereo_hall_reverb(buf_l, buf_r, *reverb_cfg)
 
 
 def _segment_metrics(stereo: np.ndarray) -> tuple[float, float]:

@@ -127,6 +127,11 @@ test('a2v schema style <id> CLI resolves canonical IDs and aliases cleanly and r
       endFrame: 282,
       kpiValue: 25,
       kpiUnit: 'WORLDS',
+      chips: [
+        {code: 'P1', title: 'AST SCHEMA', sub: 'Zero-roam style contract'},
+        {code: 'P2', title: 'FAST REMUX', sub: 'Bit-identical stream'},
+        {code: 'P3', title: 'LOOKDEV 1:1', sub: 'Native glyph preflight'},
+      ],
       beatSync: false,
     })
   );
@@ -136,6 +141,46 @@ test('a2v schema style <id> CLI resolves canonical IDs and aliases cleanly and r
     'BentoPrismGrid root at local=1 must have non-zero opacity (no blank flash)'
   );
   assert.match(bentoMarkup, />WORLDS</);
+  assert.doesNotMatch(bentoMarkup, />0<\/span>/, 'BentoKpiTile must not freeze on 0 during early reveal');
+  assert.match(bentoMarkup, /repeat\(3, minmax\(0, 1fr\)\)/, 'BentoChipRibbon must match 3-chip column count without empty 4th column');
+
+  const {ManifestBuilder} = loadTemplateModule('core/manifest.ts');
+  const {emitChalkLineEvents} = loadTemplateModule('styles/chalkboard/chalkStroke.tsx');
+  const mbStatic = new ManifestBuilder();
+  emitChalkLineEvents(mbStatic, {
+    id: 'lip-static',
+    text: '1.41 D',
+    x: 3825,
+    y: 488,
+    size: 56,
+    startFrame: 568,
+    endFrame: 608,
+    toFrame: 712,
+    cam: {cx: 3580, cy: 540, zoom: 1},
+  });
+  const mbZoom = new ManifestBuilder();
+  emitChalkLineEvents(mbZoom, {
+    id: 'lip-zoom',
+    text: '1.41 D',
+    x: 3825,
+    y: 488,
+    size: 56,
+    startFrame: 568,
+    endFrame: 608,
+    toFrame: 712,
+    cam: (f) => ({cx: 3580, cy: 540, zoom: f === 608 ? 1.12 : 1}),
+  });
+  const staticText = mbStatic.build({style: 'chalkboard', slug: 't', durationInFrames: 800}, {}).texts[0];
+  const zoomText = mbZoom.build({style: 'chalkboard', slug: 't', durationInFrames: 800}, {}).texts[0];
+  assert.ok(zoomText.box[2] > staticText.box[2] + 20, 'emitChalkLineEvents cam callback must project box at endFrame zoom');
+  assert.equal(zoomText.fontSize, Math.round(56 * 1.12));
+
+  const irisSrc = fs.readFileSync(path.join(TEMPLATE_DIR, 'src/demos/particle-echo/subjects/iris.ts'), 'utf8');
+  assert.doesNotMatch(
+    irisSrc,
+    /if\s*\([^)]*\by\s*[<>][^)]*\)\s*\{\s*c\s*=\s*folds\(/,
+    'folds() uses fwidth/dFdx/dFdy and must not execute inside non-uniform per-pixel branches'
+  );
 
   const {drawMineralOcean} = loadTemplateModule('styles/mineral-scroll/water.ts');
   const recordedWaveYs = [];
@@ -234,6 +279,38 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
     assert.match(scafSrc, /\bconst SHOTS:\s*readonly ShotSpec\[\]/);
     assert.match(scafSrc, /manifest\.shotStarts\(/);
     assert.deepEqual(hygiene, ['Film.tsx: contains forbidden A2V_SCAFFOLD_UNAUTHORED']);
+
+    const svgChildStyles = new Set([
+      'chalkboard',
+      'guofeng',
+      'sketch-plotter',
+      'war-chronicle',
+      'silhouette-cinema',
+      'sci-fi-chronicle',
+      'storybook-life',
+    ]);
+    const threeChildStyles = new Set(['popup-book', 'anatomy', 'diorama']);
+    if (svgChildStyles.has(card.id)) {
+      assert.doesNotMatch(
+        card.minimalExample,
+        new RegExp(`<${card.primaryStage}[\\s\\S]*?<div\\b`),
+        `${card.id} SVG stage ${card.primaryStage} must not wrap HTML <div> children`
+      );
+      assert.match(card.minimalExample, /<g\s+data-shot=/);
+    } else if (threeChildStyles.has(card.id)) {
+      assert.match(card.minimalExample, /<group\s*\/>/, `${card.id} R3F stage must mount 3D <group /> child`);
+      assert.ok(
+        (card.authoringNotes ?? []).some((n) => n.includes('React-Three-Fiber')),
+        `${card.id} schema card must warn that 2D overlays sit outside <${card.primaryStage}>`
+      );
+    } else if (card.id === 'paper-collage') {
+      assert.doesNotMatch(
+        card.minimalExample,
+        /<LayeredParallaxStage[\s\S]*?<g\b/,
+        'paper-collage HTML stage must not mount raw SVG <g> directly inside <div>'
+      );
+      assert.match(card.minimalExample, /<div\s+data-shot=/);
+    }
 
     const scafCopyDir = path.join(workDir, `init-${card.id}`);
     fs.mkdirSync(scafCopyDir, {recursive: true});

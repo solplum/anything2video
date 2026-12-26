@@ -380,21 +380,36 @@ export function drawMineralBackdrop(
     if (godRays) {
       const rng = mulberry32(seed + 409);
       sctx.save();
-      for (let i = 0; i < 9; i++) {
-        const ang = -0.58 + (i / 8) * 1.16 + (rng() - 0.5) * 0.08;
-        const rayLen = Math.max(width, height) * 1.45;
-        const spread = 0.035 + rng() * 0.055;
-        const rayGrad = sctx.createLinearGradient(sx, sy, sx + Math.sin(ang) * rayLen, sy + Math.cos(ang) * rayLen);
-        rayGrad.addColorStop(0, hexRgba(pal.sunCore, 0.17));
-        rayGrad.addColorStop(0.55, hexRgba(pal.sunGlow, 0.06));
-        rayGrad.addColorStop(1, hexRgba(pal.sunGlow, 0));
-        sctx.fillStyle = rayGrad;
-        sctx.beginPath();
-        sctx.moveTo(sx, sy);
-        sctx.lineTo(sx + Math.sin(ang - spread) * rayLen, sy + Math.cos(ang - spread) * rayLen);
-        sctx.lineTo(sx + Math.sin(ang + spread) * rayLen, sy + Math.cos(ang + spread) * rayLen);
-        sctx.closePath();
-        sctx.fill();
+      for (let i = 0; i < 7; i++) {
+        const ang = -0.52 + (i / 6) * 1.04 + (rng() - 0.5) * 0.07;
+        const rayLen = Math.max(width, height) * 1.32;
+        const halfW = Math.max(46, sunRadius * (0.55 + rng() * 0.45));
+        sctx.save();
+        sctx.translate(sx, sy);
+        sctx.rotate(ang);
+        for (const [reachRatio, peakAlpha] of [
+          [0.42, 0.042],
+          [0.72, 0.032],
+          [1.0, 0.022],
+        ] as const) {
+          const beamGrad = sctx.createLinearGradient(-halfW, 0, halfW, 0);
+          beamGrad.addColorStop(0, hexRgba(pal.sunGlow, 0));
+          beamGrad.addColorStop(0.28, hexRgba(pal.sunGlow, peakAlpha * 0.62));
+          beamGrad.addColorStop(0.5, hexRgba(pal.sunCore, peakAlpha));
+          beamGrad.addColorStop(0.72, hexRgba(pal.sunGlow, peakAlpha * 0.62));
+          beamGrad.addColorStop(1, hexRgba(pal.sunGlow, 0));
+          sctx.fillStyle = beamGrad;
+          const yStart = sunRadius * 0.25;
+          const yEnd = rayLen * reachRatio;
+          sctx.beginPath();
+          sctx.moveTo(-halfW * 0.55, yStart);
+          sctx.lineTo(halfW * 0.55, yStart);
+          sctx.lineTo(halfW * (1 + reachRatio * 0.45), yEnd);
+          sctx.lineTo(-halfW * (1 + reachRatio * 0.45), yEnd);
+          sctx.closePath();
+          sctx.fill();
+        }
+        sctx.restore();
       }
       sctx.restore();
     }

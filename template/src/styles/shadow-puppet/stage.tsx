@@ -35,7 +35,9 @@ export const PuppetScreenStage: React.FC<{
     <div style={{position: 'absolute', inset: 0, isolation: 'isolate', background: SHADOW_COLORS.wood, overflow: 'hidden'}}>
       <div style={{position: 'absolute', width, height: safeBottom, overflow: 'hidden'}}>
         <OilLampCanvas width={width} height={safeBottom} side={side} top={top} light={light} radius={radius} />
-        <PuppetLight.Provider value={light}>{children}</PuppetLight.Provider>
+        <div key={frame} style={{position: 'absolute', inset: 0, isolation: 'isolate'}}>
+          <PuppetLight.Provider value={light}>{children}</PuppetLight.Provider>
+        </div>
       </div>
       <StageFrame width={width} stageHeight={safeBottom} side={side} top={top} />
     </div>

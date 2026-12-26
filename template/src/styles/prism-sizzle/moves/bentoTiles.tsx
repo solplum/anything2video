@@ -76,7 +76,8 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
             {kpiLabel}
           </div>
           {(() => {
-            const numStr = Number.isInteger(kpiValue) ? String(Math.round(kpiRoll)) : kpiRoll.toFixed(1);
+            const numFloor = Number.isInteger(kpiValue) && kpiValue > 0 ? Math.max(1, Math.round(kpiRoll)) : kpiRoll;
+            const numStr = Number.isInteger(kpiValue) ? String(Math.round(numFloor)) : numFloor.toFixed(1);
             const unitTrim = kpiUnit.trim();
             const isWordUnit = unitTrim.length >= 2 && /[A-Za-z\u4e00-\u9fff]/.test(unitTrim);
             const innerW = Math.max(120, kpiR.w - 60);
@@ -91,7 +92,7 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
                   alignItems: 'baseline',
                   gap: isWordUnit ? 10 : 2,
                   fontFamily: FONT_NUM,
-                  fontWeight: 900,
+                  fontWeight: 800,
                   color: PRISM_COLORS.white,
                   lineHeight: 0.95,
                   whiteSpace: 'nowrap',
@@ -258,13 +259,13 @@ export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
             padding: '16px 22px',
             boxSizing: 'border-box',
             display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
+            gridTemplateColumns: `repeat(${Math.max(1, Math.min(4, chips.length))}, minmax(0, 1fr))`,
             gap: 16,
             overflow: 'hidden',
           }}
         >
           {chips.map((chip, idx) => {
-            const wfItem = wavefrontCascade(local, idx, {startFrame: 16, speedCellsPerFrame: 0.26, settleFrames: 12});
+            const wfItem = wavefrontCascade(local, idx, {startFrame: 6, speedCellsPerFrame: 0.3, settleFrames: 12});
             return (
               <div
                 key={chip.code}
@@ -272,7 +273,7 @@ export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
                   borderRadius: 14,
                   backgroundColor: PRISM_COLORS.ceramic,
                   border: `1px solid ${PRISM_COLORS.hairlineLight}`,
-                  padding: '12px 18px',
+                  padding: '12px 20px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'center',
@@ -283,9 +284,10 @@ export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
                 <div
                   style={{
                     fontFamily: FONT_MONO,
-                    fontSize: 12,
+                    fontSize: 13,
                     color: idx === 1 ? PRISM_COLORS.orange : PRISM_COLORS.cobalt,
                     fontWeight: 700,
+                    letterSpacing: '0.04em',
                   }}
                 >
                   0{idx + 1} // {chip.code}
@@ -296,12 +298,12 @@ export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
                     fontSize: 26,
                     fontWeight: 800,
                     color: PRISM_COLORS.ink,
-                    marginTop: 2,
+                    marginTop: 3,
                   }}
                 >
                   {chip.title}
                 </div>
-                <div style={{fontFamily: FONT_MONO, fontSize: 11, color: PRISM_COLORS.mutedLight, marginTop: 2}}>
+                <div style={{fontFamily: FONT_MONO, fontSize: 14, fontWeight: 600, color: '#4b5565', marginTop: 3}}>
                   {chip.sub}
                 </div>
               </div>

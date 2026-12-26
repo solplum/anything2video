@@ -90,7 +90,7 @@ export function emitChalkLineEvents(
     pan?: number;
     pass?: boolean;
     registerText?: boolean;
-    cam?: CameraState;
+    cam?: CameraState | ((frame: number) => CameraState);
     screenWidth?: number;
     screenHeight?: number;
   }
@@ -139,8 +139,9 @@ export function emitChalkLineEvents(
     const wy0 = y;
     const wx1 = wx0 + w;
     const wy1 = wy0 + size;
-    const box = projectRectToScreen([wx0, wy0, wx1, wy1], cam, screenWidth, screenHeight);
-    const screenSize = cam ? size * cam.zoom : size;
+    const resolvedCam = typeof cam === 'function' ? cam(Math.round(endFrame)) : cam;
+    const box = projectRectToScreen([wx0, wy0, wx1, wy1], resolvedCam, screenWidth, screenHeight);
+    const screenSize = resolvedCam ? size * resolvedCam.zoom : size;
     manifest.text({
       id,
       text,

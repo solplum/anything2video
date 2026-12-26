@@ -94,8 +94,8 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
 
   const [heroR, kpiR, teleR, ribR] = rects;
   const contentAlpha = EASE.emphasizedDecel(seg(local, 0, 8)) * (1 - EASE.emphasizedAccel(seg(frame, endFrame - 7, endFrame)));
-  const kpiRoll = slotRollValue(kpiValue, seg(local, 16, 48));
-  const toggleOn = anticipateOvershoot(local, 24, 44, {pullback: 0.14, springCfg: SPRING.bouncy});
+  const kpiRoll = slotRollValue(kpiValue, seg(local, 2, 34));
+  const toggleOn = anticipateOvershoot(local, 14, 34, {pullback: 0.14, springCfg: SPRING.bouncy});
   const shock = shockwaveRing(local, hitAt, {durationFrames: 18, baseRadius: 38, maxRadius: 270, maxStroke: 8, minStroke: 1});
   const sheen = specularSweepX(local, hitAt - 2, 22, heroR.w);
 

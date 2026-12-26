@@ -151,7 +151,7 @@ void main(){
   float upper=lid(p.x,-1.), lower=lid(p.x,1.);
   float y=max(upper-p.y,p.y-lower);
   vec3 c=vec3(0.);
-  if(skin>0. && y>-2. && y<530. && abs(p.x)<1.22*extent){
+  if(skin>0.){
     c=folds(p,max(0.,y),p.y>lower?1.:-1.)*ease(-2.,.8,y);
   }
   if(y<1. && opening>.002 && abs(p.x)<extent) c+=pupilLight(p);

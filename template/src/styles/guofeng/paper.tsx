@@ -105,7 +105,7 @@ export const XuanScrollStage: React.FC<{
   return (
     <div style={style}>
       {client && <XuanPaperCanvas {...{width, height, frame, worldWidth, camera, layout}} />}
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}
+      <svg key={frame} width={width} height={height} viewBox={`0 0 ${width} ${height}`}
         style={{position: 'absolute', inset: 0, display: 'block'}}>
         <defs>
           <pattern id={silk} patternUnits="userSpaceOnUse" width="28" height="18">

@@ -106,6 +106,8 @@ test('planLookdevKeyframes selects 8..12 sorted frames covering shot entries, te
   assert.ok(!matchCutFilm.some((f) => f.frame === 85), 'event@85 adjacent to shot-entry@87 must yield to non-adjacent action-peak@43');
   assert.ok(matchCutFilm.some((f) => f.frame === 43 && f.kind === 'action-peak'));
   assert.ok(matchCutFilm.some((f) => f.frame >= 210 && f.frame <= 265), 'uncovered B03 settled body must be sampled');
+  const shotEntryTags = matchCutFilm.filter((f) => f.kind === 'shot-entry').map((f) => f.tag);
+  assert.equal(new Set(shotEntryTags).size, shotEntryTags.length, 'intra-beat shot-entry tags must be unique');
 });
 
 test('planLookdevTextCrops picks smallest fontSize and highest density blocks and flags safeBottom overflow', () => {

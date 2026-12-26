@@ -20,14 +20,14 @@ export const STYLE_SCAFFOLD_PROFILES = Object.freeze({
     primaryStage: 'LayeredParallaxStage',
     primarySubtitles: 'PaperCollageSubtitles',
     paletteExport: 'COLLAGE_COLORS',
-    stageKind: 'camera-children',
+    stageKind: 'camera-html-children',
     primaryFoley: 'tape_pull',
   },
   'popup-book': {
     primaryStage: 'PopUpBookStage',
     primarySubtitles: 'PopUpBookSubtitles',
     paletteExport: 'POPUP_PALETTE',
-    stageKind: 'self-closing',
+    stageKind: 'three-children',
     primaryFoley: 'paper_pop',
   },
   guofeng: {
@@ -85,14 +85,14 @@ export const STYLE_SCAFFOLD_PROFILES = Object.freeze({
     primaryStage: 'PlotterPaperStage',
     primarySubtitles: 'PlotterSubtitles',
     paletteExport: 'PLOTTER_COLORS',
-    stageKind: 'children',
+    stageKind: 'svg-children',
     primaryFoley: 'plotter_servo',
   },
   anatomy: {
     primaryStage: 'AnatomyThreeStage',
     primarySubtitles: 'AnatomySubtitles',
     paletteExport: 'ANATOMY',
-    stageKind: 'self-closing',
+    stageKind: 'three-children',
     primaryFoley: 'metal_click',
   },
   'math-field': {
@@ -106,7 +106,7 @@ export const STYLE_SCAFFOLD_PROFILES = Object.freeze({
     primaryStage: 'DioramaThreeStage',
     primarySubtitles: 'DioramaSubtitles',
     paletteExport: 'DIORAMA',
-    stageKind: 'self-closing',
+    stageKind: 'three-children',
     primaryFoley: 'turntable_whir',
   },
   'glass-product': {
@@ -134,7 +134,7 @@ export const STYLE_SCAFFOLD_PROFILES = Object.freeze({
     primaryStage: 'ChronicleMapStage',
     primarySubtitles: 'ChronicleSubtitles',
     paletteExport: 'CHRONICLE_COLORS',
-    stageKind: 'children',
+    stageKind: 'svg-children',
     primaryFoley: 'horn_call',
   },
   'archival-parallax': {
@@ -157,21 +157,21 @@ export const STYLE_SCAFFOLD_PROFILES = Object.freeze({
     primaryStage: 'SilhouetteStage',
     primarySubtitles: 'SilhouetteSubtitles',
     paletteExport: 'SILHOUETTE_COLORS',
-    stageKind: 'children',
+    stageKind: 'svg-children',
     primaryFoley: 'ember_whoosh',
   },
   'sci-fi-chronicle': {
     primaryStage: 'CosmicStage',
     primarySubtitles: 'SciFiSubtitles',
     paletteExport: 'SCIFI_COLORS',
-    stageKind: 'children',
+    stageKind: 'svg-children',
     primaryFoley: 'radar_ping',
   },
   'storybook-life': {
     primaryStage: 'StorybookStage',
     primarySubtitles: 'StorybookSubtitles',
     paletteExport: 'STORYBOOK_COLORS',
-    stageKind: 'children',
+    stageKind: 'svg-children',
     primaryFoley: 'lamp_click',
   },
   'particle-echo': {
@@ -393,6 +393,8 @@ export function buildStyleFilmSource({
   const effectiveContract = contract ?? normalizeStyleContract(styleMeta);
   const effectiveMood = mood ?? styleMeta.defaultMood ?? 'knowledge';
   const visualOnly = effectiveContract.narrationMode === 'visual-only';
+  const useStyleSubtitles =
+    Boolean(profile.primarySubtitles) && effectiveContract.subtitleMode !== 'none';
   const needsCoreSubtitles =
     !profile.builtInSubtitles &&
     !profile.primarySubtitles &&
@@ -408,7 +410,7 @@ export function buildStyleFilmSource({
   ];
   const styleImports = [
     profile.primaryStage,
-    ...(profile.primarySubtitles ? [profile.primarySubtitles] : []),
+    ...(useStyleSubtitles ? [profile.primarySubtitles] : []),
     ...(profile.extraStyleImports ?? []),
   ];
 
@@ -441,7 +443,7 @@ export function buildStyleFilmSource({
     profile.coreSubtitleTheme ?? "{bandBg: '#12151c', textColor: '#f5f7fa', accentColor: '#f5be6b'}";
   const subtitlesLine = profile.builtInSubtitles
     ? ''
-    : profile.primarySubtitles
+    : useStyleSubtitles
       ? `\n      <${profile.primarySubtitles}${profile.stageKind === 'kinetic' ? ' polarity="cream"' : ''} />`
       : needsCoreSubtitles
         ? `\n      <Subtitles theme={${coreSubtitleTheme}} />`
@@ -455,6 +457,34 @@ export function buildStyleFilmSource({
     <>
       <${profile.primaryStage} cam={{cx: width / 2 + driftX, cy: height / 2, zoom: 1}}>
         <g data-shot={SHOTS[0].id} />
+      </${profile.primaryStage}>${subtitlesLine}
+    </>
+  );`;
+  } else if (profile.stageKind === 'camera-html-children') {
+    stageBlock = `  const {frame, width, height} = useFilm();
+  const driftX = ((frame - 1) / 180) * width * 0.02;
+  return (
+    <>
+      <${profile.primaryStage} cam={{cx: width / 2 + driftX, cy: height / 2, zoom: 1}}>
+        <div data-shot={SHOTS[0].id} />
+      </${profile.primaryStage}>${subtitlesLine}
+    </>
+  );`;
+  } else if (profile.stageKind === 'svg-children') {
+    stageBlock = `  const {frame, width} = useFilm();
+  const shiftX = ((frame - 1) / 180) * width * 0.02;
+  return (
+    <>
+      <${profile.primaryStage}>
+        <g data-shot={SHOTS[0].id} transform={\`translate(\${shiftX.toFixed(2)}, 0)\`} />
+      </${profile.primaryStage}>${subtitlesLine}
+    </>
+  );`;
+  } else if (profile.stageKind === 'three-children') {
+    stageBlock = `  return (
+    <>
+      <${profile.primaryStage}>
+        <group />
       </${profile.primaryStage}>${subtitlesLine}
     </>
   );`;
@@ -809,7 +839,7 @@ export function buildStyleSchema(styleInput) {
   if (id === 'chalkboard') {
     authoringNotes.push(
       'ChalkboardStage world slate spans [0..4800, 0..1700] with a center wooden mullion at x=2388..2412 and chalk tray at y=1700; frame each shot inside left bay (x<2360) or right bay (x>2440) and finish camera pans before next beat start.',
-      'ChalkText with Chinese characters requires registering lines via emitChalkLineEvents(manifest, ...) or manifest.handwriting(...) so hanziData is loaded.'
+      'ChalkText with Chinese characters requires registering lines via emitChalkLineEvents(manifest, ...) or manifest.handwriting(...) so hanziData is loaded; pass cam: evalCamera (or cam at endFrame) so manifest.text bounds match zoomed shots.'
     );
   } else if (id === 'guofeng' || id === 'sketch-plotter') {
     authoringNotes.push(
@@ -821,11 +851,21 @@ export function buildStyleSchema(styleInput) {
     );
   } else if (id === 'prism-sizzle') {
     authoringNotes.push(
-      'Sequence ApertureIntroOverlay before ChromaticSlamTitle (overlap only final 4-6 fade frames) so the closed iris never occludes the title slam.'
+      'Sequence ApertureIntroOverlay before ChromaticSlamTitle (overlap only final 4-6 fade frames) so the closed iris never occludes the title slam.',
+      'For short 10-15s sizzle reels using bgm:upbeat, set score: {track: "bgm:upbeat", sourceStartSec: 72} (with a2v voice --beat-grid) to skip the quiet intro and enter directly on the rhythmic groove.'
     );
   } else if (id === 'mineral-scroll') {
     authoringNotes.push(
-      'drawMineralOcean {amp, speed, foam} are normalized multipliers around 1.0 (e.g. amp: 0.7..1.7, speed: 0.9..2.2, foam: 0.4..1.0), whereas y0 is a pixel Y horizon (e.g. height * 0.68).'
+      'drawMineralOcean {amp, speed, foam} are normalized multipliers around 1.0 (e.g. amp: 0.7..1.7, speed: 0.9..2.2, foam: 0.4..1.0), whereas y0 is a pixel Y horizon (e.g. height * 0.68). Keep flying subjects clear of MineralEraMark side gutters (x<250 on left or x>width-250 on right).'
+    );
+  } else if (id === 'diorama' || id === 'anatomy' || id === 'popup-book') {
+    authoringNotes.push(
+      `${profile.primaryStage} mounts {children} inside a React-Three-Fiber <Canvas> (3D <group>/<mesh> namespace only); render 2D HTML/SVG callout or signpost overlays (e.g. DioramaSignpost, AnatomyCallout, PopUpTitlePlaque) as siblings outside <${profile.primaryStage}>.`
+    );
+  } else if (id === 'war-chronicle') {
+    authoringNotes.push(
+      'ChronicleMapStage mounts {children} inside the map-space <svg><g> (for TroopFlowRibbon, FrontlineSweep, WargameCounter, SVG paths), whereas 2D HTML components (ChronicleLabel, ChronicleTimelineBar, ChronicleInsetCard) MUST be passed via overlay={...} (position ChronicleLabel in screen space via projectChroniclePoint(pt, chronicleViewAt(frame, keyframes), width, height)).',
+      'Pass full composition width and height (1920, 1080)—not safeBottom—to projectChroniclePoint and projectChronicleBox; ChronicleTimelineBar startYear, endYear, and milestone.year must be nonzero integers (negative for BCE, positive for CE).'
     );
   }
 

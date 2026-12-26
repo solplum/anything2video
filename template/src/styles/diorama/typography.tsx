@@ -33,7 +33,8 @@ export function emitFocusEvents(manifest: ManifestBuilder, {shutterFrame}: Focus
 export function emitDioramaTextEvents(manifest: ManifestBuilder, {
   id, text, x, y, width, startFrame, endFrame, size = 48,
 }: DioramaLabel) {
-  manifest.text({id, text, fromFrame: startFrame, toFrame: endFrame, writeEndFrame: startFrame,
+  const settledFrame = Math.min(endFrame, startFrame + 6);
+  manifest.text({id, text, fromFrame: startFrame, toFrame: endFrame, writeEndFrame: settledFrame,
     fontSize: size, box: [x + 29, y + 14, x + width - 29, y + 14 + Math.ceil(size * 1.2)]});
 }
 

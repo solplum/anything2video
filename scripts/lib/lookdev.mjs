@@ -67,14 +67,19 @@ export function planLookdevKeyframes({timeline, manifest, minFrames = 8, maxFram
   }
   const orderedStarts = [...cutStarts].sort((a, b) => a - b);
   const beatByFrame = (f) => beats.find((b) => f >= b.from && f <= b.to)?.id ?? 'SHOT';
+  const hasIntraBeatShots = orderedStarts.some((s) => !beats.some((b) => b.from === s));
 
   const shotCandidates = orderedStarts.map((from, idx) => {
     const to = (orderedStarts[idx + 1] ?? totalFrames + 1) - 1;
     const frame = Math.min(to, from + 2);
+    const beatId = beatByFrame(from);
+    const tag = hasIntraBeatShots
+      ? `SHOT S${String(idx + 1).padStart(2, '0')} · ${beatId}+2`
+      : `SHOT ${beatId}+2`;
     return {
       frame,
       kind: 'shot-entry',
-      tag: `SHOT ${beatByFrame(from)}+2`,
+      tag,
       detail: `shot#${idx + 1} [${from}..${to}]`,
     };
   });

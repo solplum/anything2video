@@ -71,6 +71,7 @@ function createLens(canvas: HTMLCanvasElement) {
   if (!gl || !gl.getExtension('EXT_color_buffer_float')) {
     throw new Error('particle-echo requires WebGL 2 with floating-point render targets. Enable ANGLE.');
   }
+  const hasFloatBlend = Boolean(gl.getExtension('EXT_float_blend'));
   const {width, height} = canvas;
   gl.viewport(0, 0, width, height);
   gl.disable(gl.DITHER);
@@ -80,9 +81,17 @@ function createLens(canvas: HTMLCanvasElement) {
   const allocate = (levels: number, depth = false) => {
     const image = gl.createTexture();
     const frame = gl.createFramebuffer();
+    const useFp32 = levels === 1 && hasFloatBlend;
     gl.bindTexture(gl.TEXTURE_2D, image);
-    gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA16F, width, height);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texStorage2D(gl.TEXTURE_2D, levels, useFp32 ? gl.RGBA32F : gl.RGBA16F, width, height);
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MIN_FILTER,
+      levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : useFp32 ? gl.NEAREST : gl.LINEAR,
+    );
+    if (useFp32) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
@@ -239,6 +248,11 @@ function createLens(canvas: HTMLCanvasElement) {
       gl.disable(gl.BLEND);
     } else {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    if (lutTex && lutSampler) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE0);
     }
   };
 
