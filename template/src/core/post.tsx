@@ -42,6 +42,7 @@ export const LightFalloff: React.FC<{
 );
 
 const texturePromises = new Map<string, Promise<void>>();
+const retainedTextureImages = new Map<string, HTMLImageElement>();
 const useIsoLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
 
 function ensureTextureLoaded(src: string): Promise<void> {
@@ -49,8 +50,11 @@ function ensureTextureLoaded(src: string): Promise<void> {
   if (cached) return cached;
   const p = new Promise<void>((resolve, reject) => {
     const img = new Image();
+    img.decoding = 'sync';
+    retainedTextureImages.set(src, img);
     const finish = () => {
-      const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      const settle = () =>
+        requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       if (typeof img.decode === 'function') {
         img.decode().then(settle, settle);
       } else {
@@ -60,6 +64,7 @@ function ensureTextureLoaded(src: string): Promise<void> {
     img.onload = finish;
     img.onerror = () => {
       texturePromises.delete(src);
+      retainedTextureImages.delete(src);
       reject(new Error(`Failed to preload texture: ${src}`));
     };
     img.src = src;

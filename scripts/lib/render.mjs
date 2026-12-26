@@ -409,7 +409,7 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     if (plan) {
       incremental = await renderIncremental(plan, selected, mediaOptions, stage, wavPath, timeline);
     } else {
-      // Remotion's intermediate AAC mux adds two silent priming packets; always render muted picture and mux directly.
+      // Remotion's intermediate AAC mux adds two silent priming packets.
       const video = path.join(stage, 'picture.mp4');
       await selected.renderer.renderMedia({
         ...mediaOptions,

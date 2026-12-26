@@ -13,6 +13,16 @@ const require = createRequire(import.meta.url);
 const templateRequire = createRequire(path.join(TEMPLATE_DIR, 'package.json'));
 
 export const BUNDLER_CACHE_DIR = path.join(REPO_ROOT, '.remotion/bundler-cache');
+const WORKER_CACHE_DIR = process.env.NODE_TEST_CONTEXT
+  ? path.join(BUNDLER_CACHE_DIR, `worker-${process.pid}`)
+  : BUNDLER_CACHE_DIR;
+if (process.env.NODE_TEST_CONTEXT) {
+  process.once('exit', () => {
+    try {
+      fs.rmSync(WORKER_CACHE_DIR, {recursive: true, force: true});
+    } catch {}
+  });
+}
 export const HEAVY_3D_STYLES = new Set(['popup-book', 'anatomy', 'diorama', 'particle-echo']);
 
 export const FORBIDDEN_SOURCE_PATTERNS = [
@@ -299,6 +309,7 @@ export async function bundleAndSelect({
 }) {
   const bundler = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/bundler'));
   const outDir = fs.mkdtempSync(path.join(path.dirname(pubDir), '.bundle-'));
+  const cacheDir = WORKER_CACHE_DIR;
   const runBundle = () =>
     bundler.bundle({
       entryPoint: entryPath,
@@ -311,8 +322,8 @@ export async function bundleAndSelect({
         config.plugins.push({
           apply(compiler) {
             if (enableCaching && compiler.options.cache && compiler.options.cache.type === 'filesystem') {
-              fs.mkdirSync(BUNDLER_CACHE_DIR, {recursive: true});
-              compiler.options.cache.cacheDirectory = BUNDLER_CACHE_DIR;
+              fs.mkdirSync(cacheDir, {recursive: true});
+              compiler.options.cache.cacheDirectory = cacheDir;
             }
             if (sourceArchive) {
               compiler.hooks.afterCompile.tap('ArchiveFilmSources', (compilation) => {
@@ -340,7 +351,7 @@ export async function bundleAndSelect({
       serveUrl = await runBundle();
     } catch (err) {
       if (!enableCaching || !/PackFileCacheStrategy|deserialize|cache/i.test(String(err?.message ?? err))) throw err;
-      fs.rmSync(BUNDLER_CACHE_DIR, {recursive: true, force: true});
+      fs.rmSync(cacheDir, {recursive: true, force: true});
       if (sourceArchive) fs.rmSync(sourceArchive, {recursive: true, force: true});
       serveUrl = await runBundle();
     }

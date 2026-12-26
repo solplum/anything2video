@@ -65,7 +65,7 @@ export const EpicStage: React.FC<EpicStageProps> = ({cuts, children, highlights}
   const h = m.aperture * 830;
   return (
     <div data-epic={m.phase} style={{position: 'absolute', inset: 0, background: '#030e14', overflow: 'hidden'}}>
-      <svg width={width} height={height} viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+      <svg key={frame} width={width} height={height} viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
         {children(m, portrait)}
         <EpicWeather moment={m} />
         {m.aperture < 1 && (

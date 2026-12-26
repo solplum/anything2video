@@ -1,13 +1,12 @@
 import React from 'react';
 import {staticFile} from 'remotion';
-import {FONT_SANS, Subtitles, usePreloadTexture} from '../../core';
+import {FONT_SANS, Subtitles} from '../../core';
 import {CHALK_COLORS} from './slate';
 
 export const ChalkSubtitles: React.FC<{
   highlights?: Array<{text: string; role: 'A' | 'B'}>;
   emphasis?: string[];
 }> = ({highlights, emphasis}) => {
-  usePreloadTexture('textures/dust.png');
   const bandDecor = (
     <>
       <div

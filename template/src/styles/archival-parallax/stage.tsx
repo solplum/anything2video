@@ -14,7 +14,7 @@ export function DustMotes({width, height, count, seed, intensity = 1}: {
   const {frame} = useFilm();
   const dust = (i: number, axis: string) => hashSeed(seed, i, axis) / 0x100000000;
   return (
-    <svg aria-hidden="true" width={width} height={height} style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+    <svg key={frame} aria-hidden="true" width={width} height={height} style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
       {Array.from({length: count}, (_, i) => {
         const phase = dust(i, 'phase') * 2 * Math.PI;
         const drift = frame * (0.009 + dust(i, 'speed') * 0.012) + phase;

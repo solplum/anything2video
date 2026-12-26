@@ -1,13 +1,12 @@
 import React from 'react';
 import {staticFile} from 'remotion';
-import {FONT_SERIF, Subtitles, usePreloadTexture} from '../../core';
+import {FONT_SERIF, Subtitles} from '../../core';
 import {GUOFENG_COLORS} from './palette';
 
 export const GuofengSubtitles: React.FC<{
   highlights?: Array<{text: string; role: 'A' | 'B'}>;
   emphasis?: string[];
 }> = ({highlights, emphasis}) => {
-  usePreloadTexture('textures/rice_paper.png');
   const bandDecor = (
     <>
       <div

@@ -1,5 +1,5 @@
 import React from 'react';
-import {EASE, seg, useFilm, type CameraState} from '../../core';
+import {EASE, seg, useFilm, usePreloadTexture, type CameraState} from '../../core';
 import {GUOFENG_COLORS} from './palette';
 import {scrollCamera, scrollLayout} from './layout';
 import {TUNABLES} from './tunables';
@@ -78,6 +78,7 @@ export const XuanScrollStage: React.FC<{
   deskColor?: string;
   children: React.ReactNode;
 }> = ({cam, worldWidth = 5400, deskColor = '#e2d5bc', children}) => {
+  usePreloadTexture('textures/rice_paper.png');
   const {width, height, safeBottom, frame} = useFilm();
   const client = React.useSyncExternalStore(subscribe, () => true, () => false);
   const camera = scrollCamera(cam, width, height);

@@ -71,11 +71,9 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
   const srcRoot = path.join(TEMPLATE_DIR, 'src');
   const workDir = fs.mkdtempSync(path.join(srcRoot, '.style-cards-test-'));
   const tmpRuns = fs.mkdtempSync(path.join(os.tmpdir(), 'a2v-p1-init-'));
-  const createdFilmDirs = [];
   t.after(() => {
     fs.rmSync(workDir, {recursive: true, force: true});
     fs.rmSync(tmpRuns, {recursive: true, force: true});
-    for (const d of createdFilmDirs) fs.rmSync(d, {recursive: true, force: true});
   });
 
   const exampleEntries = [];
@@ -108,15 +106,15 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
       '--out',
       path.join(tmpRuns, card.id),
     ]);
-    createdFilmDirs.push(initRes.filmDir);
     const scafSrc = fs.readFileSync(path.join(initRes.filmDir, 'Film.tsx'), 'utf8');
+    const hygiene = scanSourceHygiene(initRes.filmDir);
+    fs.rmSync(initRes.filmDir, {recursive: true, force: true});
     assert.match(scafSrc, /export const A2V_SCAFFOLD_UNAUTHORED = true;/);
     assert.match(scafSrc, new RegExp(`from '\\.\\./\\.\\./styles/${card.id}'`));
     assert.match(scafSrc, new RegExp(`\\b${card.primaryStage}\\b`));
     assert.match(scafSrc, /\bconst SHOTS:\s*readonly ShotSpec\[\]/);
     assert.match(scafSrc, /manifest\.shotStarts\(/);
     if (aspect === '9:16') assert.match(scafSrc, /defaultAspect: '9:16'/);
-    const hygiene = scanSourceHygiene(initRes.filmDir);
     assert.deepEqual(hygiene, ['Film.tsx: contains forbidden A2V_SCAFFOLD_UNAUTHORED']);
 
     const scafCopyDir = path.join(workDir, `init-${card.id}`);
