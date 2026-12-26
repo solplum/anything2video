@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {resolveFilmContext, getStyleMeta} from './catalog.mjs';
 import {filmContractFromConfig} from './contract.mjs';
-import {bundleAndSelect, createTempPublicDir, resolveFilmInputs, scanSourceHygiene, remotionOptions} from './remotion-host.mjs';
+import {bundleFilm, createTempPublicDir, resolveFilmInputs, scanSourceHygiene, remotionOptions, selectBundle, withBrowser} from './remotion-host.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
@@ -14,14 +14,12 @@ export async function runStills(argv) {
   let timesArg = '2,12,24';
   let outDirArg = 'stills';
   let prefix = 'still';
-  let aspectArg;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
-    if (k === '--film') filmArg = argv[++i];
-    else if (k === '--times') timesArg = argv[++i];
-    else if (k === '--outdir') outDirArg = argv[++i];
-    else if (k === '--prefix') prefix = argv[++i];
-    else if (k === '--aspect') aspectArg = argumentValue(argv, i++);
+    if (k === '--film') filmArg = argumentValue(argv, i++);
+    else if (k === '--times') timesArg = argumentValue(argv, i++);
+    else if (k === '--outdir') outDirArg = argumentValue(argv, i++);
+    else if (k === '--prefix') prefix = argumentValue(argv, i++);
     else throw new Error(`Unknown flag for stills: ${k}`);
   }
 
@@ -32,17 +30,17 @@ export async function runStills(argv) {
     .filter((n) => Number.isFinite(n) && n >= 0);
   if (times.length === 0) throw new Error('--times must contain at least one valid timestamp in seconds');
 
-  return renderStills(resolveFilmContext(filmArg), {outDirArg, prefix, aspectArg}, (composition) => {
+  return renderStills(resolveFilmContext(filmArg), {outDirArg, prefix}, (composition) => {
     const fps = composition.fps || 30;
     const maxFrame = Math.max(0, composition.durationInFrames - 1);
     return times.map((sec) => ({sec, frame: Math.min(maxFrame, Math.round(sec * fps))}));
   });
 }
 
-export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg}, selectFrames) {
+export async function renderStills({film, runDir}, {outDirArg, prefix}, selectFrames) {
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
   const contract = filmContractFromConfig(film, getStyleMeta(film.style));
-  const {aspect, stillW, stillH} = getAspectSpec(aspectArg ?? film.aspect);
+  const {aspect, stillW, stillH} = getAspectSpec(film.aspect);
   const {chromiumOptions} = remotionOptions(film.style);
   const hygieneIssues = scanSourceHygiene(filmDir);
   if (hygieneIssues.length > 0) {
@@ -58,42 +56,58 @@ export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg
   const outputs = [];
 
   try {
-    const sel = await bundleAndSelect({
-      entryPath,
-      pubDir,
-      chromiumOptions,
-      inputProps: {
-        style: film.style,
-        slug: film.slug,
-        script,
-        timeline,
-        audioSrc: 'audio.wav',
-        aspect,
-        subtitleMode: contract.subtitleMode,
-        contract,
-        assetsManifest,
-      },
-    });
-    serveUrl = sel.serveUrl;
-    const {composition, renderer, browserExecutable} = sel;
-    const samples = selectFrames(composition);
-    for (const {frame, sec = frame / composition.fps} of samples) {
-      const outPng = path.join(outDir, `${prefix}_${sec.toFixed(2).replace('.', '_')}s_f${frame}.png`);
-      checkedPath(outPng);
-      await renderer.renderStill({
-        composition,
-        serveUrl,
-        output: outPng,
-        frame,
-        imageFormat: 'png',
-        inputProps: composition.props,
+    const bundled = await bundleFilm({entryPath, pubDir});
+    serveUrl = bundled.serveUrl;
+    const {renderer, browserExecutable} = bundled;
+    const inputProps = {
+      style: film.style,
+      slug: film.slug,
+      script,
+      timeline,
+      audioSrc: 'audio.wav',
+      aspect,
+      subtitleMode: contract.subtitleMode,
+      contract,
+      assetsManifest,
+    };
+    const samples = await withBrowser(renderer, browserExecutable, chromiumOptions, async (browser) => {
+      const sel = await selectBundle(serveUrl, inputProps, chromiumOptions, {
+        puppeteerInstance: browser,
+        renderer,
         browserExecutable,
-        chromiumOptions,
-        overwrite: true,
-        logLevel: 'error',
       });
-      outputs.push(outPng);
-    }
+      const {composition} = sel;
+      const selectedSamples = selectFrames(composition);
+      const rendered = new Array(selectedSamples.length);
+      let nextIdx = 0;
+      const workerCount = Math.min(2, selectedSamples.length);
+      const runWorker = async () => {
+        while (nextIdx < selectedSamples.length) {
+          const i = nextIdx++;
+          const {frame, sec = frame / composition.fps} = selectedSamples[i];
+          const outPng = path.join(outDir, `${prefix}_${sec.toFixed(2).replace('.', '_')}s_f${frame}.png`);
+          checkedPath(outPng);
+          await renderer.renderStill({
+            composition,
+            serveUrl,
+            output: outPng,
+            frame,
+            imageFormat: 'png',
+            inputProps: composition.props,
+            browserExecutable,
+            chromiumOptions,
+            ...(browser ? {puppeteerInstance: browser} : {}),
+            overwrite: true,
+            logLevel: 'error',
+            timeoutInMilliseconds: 90000,
+          });
+          rendered[i] = outPng;
+        }
+      };
+      await Promise.all(Array.from({length: workerCount}, runWorker));
+      outputs.push(...rendered);
+      return selectedSamples;
+    });
 
     const check480 = path.join(outDir, `${prefix}_${stillW}w.jpg`);
     checkedPath(check480);

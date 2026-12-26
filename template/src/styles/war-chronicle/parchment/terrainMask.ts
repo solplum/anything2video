@@ -28,6 +28,52 @@ export function maskBounds(camera: CameraState, width: number, height: number, m
   return {x, y, scale, width: ceil(cx + rx) - x, height: ceil(cy + ry) - y};
 }
 
+type BBox = readonly [minX: number, minY: number, maxX: number, maxY: number];
+type CompiledEntry = {path: Path2D; bbox: BBox};
+type CompiledTerrain = {
+  land: Path2D;
+  polygons: Array<CompiledEntry & {elevation: number}>;
+  ridges: Array<CompiledEntry & {width: number}>;
+  rivers: Array<CompiledEntry & {width: number}>;
+};
+
+const compiledTerrains = new WeakMap<Terrain, CompiledTerrain>();
+
+function pathBBox(d: string, pad = 0): BBox {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const nums = d.match(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi);
+  if (!nums || nums.length < 2) return [-Infinity, -Infinity, Infinity, Infinity];
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    const x = Number(nums[i]);
+    const y = Number(nums[i + 1]);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return [minX - pad, minY - pad, maxX + pad, maxY + pad];
+}
+
+function getCompiledTerrain(terrain: Terrain): CompiledTerrain {
+  const cached = compiledTerrains.get(terrain);
+  if (cached) return cached;
+  const compiled: CompiledTerrain = {
+    land: new Path2D(terrain.land),
+    polygons: terrain.polygons.map(({d, elevation}) => ({path: new Path2D(d), bbox: pathBBox(d, 2), elevation})),
+    ridges: terrain.ridges.map(({d, width}) => ({path: new Path2D(d), bbox: pathBBox(d, width * 2.5), width})),
+    rivers: terrain.rivers.map(({d, width}) => ({path: new Path2D(d), bbox: pathBBox(d, width * 5.5), width})),
+  };
+  compiledTerrains.set(terrain, compiled);
+  return compiled;
+}
+
+function intersects(b: BBox, wx0: number, wy0: number, wx1: number, wy1: number): boolean {
+  return b[2] >= wx0 && b[0] <= wx1 && b[3] >= wy0 && b[1] <= wy1;
+}
+
 export function rasterize(terrain: Terrain, bounds: ReturnType<typeof maskBounds>) {
   const {width, height, x, y, scale} = bounds;
   const canvas = new OffscreenCanvas(width, height);
@@ -35,17 +81,23 @@ export function rasterize(terrain: Terrain, bounds: ReturnType<typeof maskBounds
   if (!ctx) throw new Error('Chronicle terrain mask requires a 2D canvas context');
   ctx.setTransform(scale, 0, 0, scale, -x, -y);
   ctx.lineJoin = ctx.lineCap = 'round';
+  const compiled = getCompiledTerrain(terrain);
+  const wx0 = x / scale;
+  const wy0 = y / scale;
+  const wx1 = (x + width) / scale;
+  const wy1 = (y + height) / scale;
 
   // Screen blends independent channels on opaque black: land, relief, river valley.
   // Regional bands are ordered, so a lower band can replace a higher one.
-  for (const {d, elevation} of terrain.polygons) {
+  for (const {path, bbox, elevation} of compiled.polygons) {
+    if (!intersects(bbox, wx0, wy0, wx1, wy1)) continue;
     ctx.fillStyle = `rgb(0,${Math.round(255 * elevation)},0)`;
-    ctx.fill(new Path2D(d));
+    ctx.fill(path);
   }
   ctx.globalCompositeOperation = 'screen';
   ctx.strokeStyle = '#00ff00';
-  for (const {d, width: span} of terrain.ridges) {
-    const path = new Path2D(d);
+  for (const {path, bbox, width: span} of compiled.ridges) {
+    if (!intersects(bbox, wx0, wy0, wx1, wy1)) continue;
     for (let i = 12; i > 0; i--) {
       ctx.lineWidth = span * (i / 5);
       ctx.globalAlpha = T.relief.ridgeGain * (13 - i) / 52;
@@ -53,8 +105,8 @@ export function rasterize(terrain: Terrain, bounds: ReturnType<typeof maskBounds
     }
   }
   ctx.strokeStyle = '#0000ff';
-  for (const {d, width: span} of terrain.rivers) {
-    const path = new Path2D(d);
+  for (const {path, bbox, width: span} of compiled.rivers) {
+    if (!intersects(bbox, wx0, wy0, wx1, wy1)) continue;
     for (let i = 5; i > 0; i--) {
       ctx.lineWidth = span * i;
       ctx.globalAlpha = (6 - i) / 10;
@@ -63,6 +115,6 @@ export function rasterize(terrain: Terrain, bounds: ReturnType<typeof maskBounds
   }
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#ff0000';
-  ctx.fill(new Path2D(terrain.land));
+  ctx.fill(compiled.land);
   return canvas;
 }

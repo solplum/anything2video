@@ -1,6 +1,5 @@
 import React from 'react';
-import {staticFile} from 'remotion';
-import {breathe, useFilm, usePreloadTexture} from '../../core';
+import {breathe, useFilm} from '../../core';
 import {MANGA_PALETTES, SCREENTONE, type MangaPaletteName} from './palette';
 
 export const MangaFrame = React.createContext<number | null>(null);
@@ -22,21 +21,15 @@ export const MangaPageStage: React.FC<{
   palette?: MangaPaletteName;
   paletteCuts?: readonly MangaPaletteCut[];
 }> = ({children, palette = 'clash', paletteCuts}) => {
-  usePreloadTexture('textures/newsprint.png');
   const frame = useMangaFrame();
-  const {width, height, safeBottom} = useFilm();
+  const {width, safeBottom} = useFilm();
   const selected = paletteCuts?.reduce<MangaPaletteCut | undefined>(
     (last, cut) => (cut.frame <= frame && (!last || cut.frame >= last.frame) ? cut : last),
     undefined,
   );
   const colors = MANGA_PALETTES[selected?.palette ?? palette];
-  const portrait = height > width;
-  const stripe = portrait
-    ? 'polygon(0 59%, 100% 22%, 100% 87%, 0 100%)'
-    : 'polygon(0 62%, 100% 16%, 100% 65%, 0 96%)';
-  const rails = portrait
-    ? `M-20 ${safeBottom * 0.92}L${width + 20} ${safeBottom * 0.56} M-20 ${safeBottom * 0.16}L${width + 20} ${safeBottom * 0.06}`
-    : `M-20 ${safeBottom * 0.88}L${width + 20} ${safeBottom * 0.54} M-20 ${safeBottom * 0.24}L${width + 20} ${safeBottom * 0.07}`;
+  const stripe = 'polygon(0 62%, 100% 16%, 100% 65%, 0 96%)';
+  const rails = `M-20 ${safeBottom * 0.88}L${width + 20} ${safeBottom * 0.54} M-20 ${safeBottom * 0.24}L${width + 20} ${safeBottom * 0.07}`;
 
   const railPulse = 0.92 + 0.08 * Math.sin(frame * 0.22);
   const halftoneBreath = breathe(31, frame, 0.06, 0.65);
@@ -44,7 +37,7 @@ export const MangaPageStage: React.FC<{
   return (
     <Palette.Provider value={colors}>
       <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: colors.ink}}>
-        <div style={{position: 'absolute', inset: 0, height: safeBottom, background: colors.field}}>
+        <div style={{position: 'absolute', inset: 0, height: safeBottom, background: colors.field, isolation: 'isolate', overflow: 'hidden'}}>
           <div style={{position: 'absolute', inset: 0, clipPath: stripe, backgroundColor: colors.counter}} />
           <div
             style={{
@@ -67,19 +60,25 @@ export const MangaPageStage: React.FC<{
             <path d={rails} stroke={colors.ink} strokeWidth={18} fill="none" />
             <path d={rails} stroke={colors.light} strokeWidth={5} fill="none" />
           </svg>
-          {children}
           <div
             aria-hidden="true"
             style={{
               position: 'absolute',
               inset: 0,
-              backgroundImage: `url("${staticFile('textures/newsprint.png')}")`,
-              backgroundSize: '420px 420px',
-              opacity: 0.15,
-              mixBlendMode: 'multiply',
+              backgroundImage: 'radial-gradient(rgba(8, 4, 15, 0.16) 0.75px, transparent 0.75px)',
+              backgroundSize: '12px 12px',
               pointerEvents: 'none',
             }}
           />
+          {children}
+          <svg
+            width={width}
+            height={safeBottom}
+            aria-hidden="true"
+            style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}
+          >
+            <rect x={1.5} y={1.5} width={width - 3} height={safeBottom - 3} fill="none" stroke={colors.ink} strokeWidth={3} />
+          </svg>
         </div>
       </div>
     </Palette.Provider>

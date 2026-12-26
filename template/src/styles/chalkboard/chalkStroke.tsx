@@ -14,7 +14,7 @@ import {
   type CameraState,
   type HersheyFontName,
 } from '../../core';
-import {resolveChalkColor, type ChalkColorKey} from './slate';
+import {ChalkCameraContext, resolveChalkColor, type ChalkColorKey} from './slate';
 
 function lastPathPoint(d: string): [number, number] | null {
   const nums = d.match(/-?\d+(?:\.\d+)?/g);
@@ -91,6 +91,8 @@ export function emitChalkLineEvents(
     pass?: boolean;
     registerText?: boolean;
     cam?: CameraState;
+    screenWidth?: number;
+    screenHeight?: number;
   }
 ): void {
   const {
@@ -107,6 +109,8 @@ export function emitChalkLineEvents(
     pass = false,
     registerText = true,
     cam,
+    screenWidth = 1920,
+    screenHeight = 1080,
   } = opts;
 
   manifest.handwriting(opts, (idx, span) => ({
@@ -135,7 +139,7 @@ export function emitChalkLineEvents(
     const wy0 = y;
     const wx1 = wx0 + w;
     const wy1 = wy0 + size;
-    const box = projectRectToScreen([wx0, wy0, wx1, wy1], cam);
+    const box = projectRectToScreen([wx0, wy0, wx1, wy1], cam, screenWidth, screenHeight);
     const screenSize = cam ? size * cam.zoom : size;
     manifest.text({
       id,
@@ -165,12 +169,19 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
   seed = 101,
 }) => {
   const {frame, hanziData} = useFilm();
+  const view = React.useContext(ChalkCameraContext);
   const safeId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   if (frame < startFrame) return null;
 
   const grainFilterId = `ck-grain-${safeId}`;
   const strokeColor = resolveChalkColor(color);
   const layout = layoutStrokeLine(text, {x, y, size, hanziData, hersheyFont, align});
+  const [bx0, by0, bx1, by1] = layout.box;
+  const pad = Math.max(40, Math.round(size * 0.45));
+  if (view) {
+    const [sx0, sy0, sx1, sy1] = projectRectToScreen([bx0 - pad, by0 - pad, bx1 + pad, by1 + pad], view.cam, view.width, view.height);
+    if (sx1 < -64 || sy1 < -64 || sx0 > view.width + 64 || sy0 > view.height + 64) return null;
+  }
   const chars = layout.items;
 
   const nodes: React.ReactNode[] = [];
@@ -353,9 +364,6 @@ export const ChalkText: React.FC<ChalkTextProps> = ({
     }
   });
 
-  const [bx0, by0, bx1, by1] = layout.box;
-  const pad = Math.max(40, Math.round(size * 0.45));
-
   return (
     <g>
       <defs>
@@ -433,16 +441,21 @@ export const ChalkPath: React.FC<{
   dashed?: string;
 }> = ({d, length, startFrame, endFrame, color = 'white', strokeWidth = 5, dashed}) => {
   const {frame} = useFilm();
+  const view = React.useContext(ChalkCameraContext);
   const safeId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   if (frame < startFrame) return null;
+  const [px0, py0, px1, py1] = pathBounds(d, length);
+  const pad = Math.max(40, Math.ceil(strokeWidth * 4 + 24));
+  if (view) {
+    const [sx0, sy0, sx1, sy1] = projectRectToScreen([px0 - pad, py0 - pad, px1 + pad, py1 + pad], view.cam, view.width, view.height);
+    if (sx1 < -64 || sy1 < -64 || sx0 > view.width + 64 || sy0 > view.height + 64) return null;
+  }
   const raw = clamp01(seg(frame, startFrame, endFrame));
   const p = raw <= 0 ? 0 : raw >= 1 ? 1 : 0.75 * raw + 0.25 * EASE.standard(raw);
   const strokeColor = resolveChalkColor(color);
   const fullLen = Math.max(10, length + 20);
   const maskId = `cp-mask-${safeId}`;
   const grainId = `cp-grain-${safeId}`;
-  const [px0, py0, px1, py1] = pathBounds(d, length);
-  const pad = Math.max(40, Math.ceil(strokeWidth * 4 + 24));
 
   const grainDefs = (
     <filter

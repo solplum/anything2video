@@ -65,26 +65,36 @@ vec3 integrate(vec3 color, vec2 q, vec3 rd, float mie, float direct, float jitte
   float T = 1.0;
   vec3 light = vec3(0.0);
   vec2 delta = q-vec2(0.0,uLight.x);
+  float sheet = 0.31 / max(0.12, delta.y + 0.15);
+  float shaftBase = direct*uLight.z*${volume.rayStrength}*smoothstep(-0.04,0.13,delta.y);
+  float skyFade = (0.29+mie)*(1.0-smoothstep(0.2,0.69,q.y));
+  bool traceShaft = shaftBase * skyFade > 0.0;
+  float shadowX = delta.x*sheet*4.8 + wind;
+  float shadowZ = 1.8+sheet*0.3;
+  float windZ = wind*0.23;
+  float windZ2 = wind*0.24;
+  float invDs = ds*uAir.x*${volume.density};
   for (int i=0; i<steps; ++i) {
     vec3 p = rd*(0.55+(float(i)+0.5+0.27*jitter)*ds);
     p.x += uClock.z;
-    vec3 field = p*vec3(2.2,11.5,1.8) + vec3(wind,0.0,wind*0.24);
+    vec3 field = p*vec3(2.2,11.5,1.8) + vec3(wind,0.0,windZ2);
     float body = cloud(field);
     float bank = exp(-abs(p.y-0.055)*${volume.heightFalloff});
     float smoke = exp(-abs(p.x+0.62)*7.0)*exp(-abs(p.y-0.24)*4.0);
     float rho = smoothstep(0.27,0.79,body)*(bank*1.35+0.19+smoke*uAir.x);
-    float pass = exp(-rho*ds*uAir.x*${volume.density});
+    float pass = exp(-rho*invDs);
 
     // Project through breaks in a drifting cloud bank between the sun and the valley.
-    float sheet = 0.31 / max(0.12, delta.y + 0.15);
-    vec3 shadow = vec3(delta.x*sheet*4.8 + wind, 0.42*p.z + wind*0.23, 1.8+sheet*0.3);
-    float mask = mix(noise3(shadow),noise3(shadow*3.1),0.24);
-    float opening = 1.0-smoothstep(${volume.cloudThreshold},${volume.cloudThreshold}+${volume.cloudSoftness},mask);
-    float shaft = opening*direct*uLight.z*${volume.rayStrength}*smoothstep(-0.04,0.13,delta.y);
+    float shaft = 0.0;
+    if (traceShaft) {
+      vec3 shadow = vec3(shadowX, 0.42*p.z + windZ, shadowZ);
+      float mask = mix(noise3(shadow),noise3(shadow*3.1),0.24);
+      float opening = 1.0-smoothstep(${volume.cloudThreshold},${volume.cloudThreshold}+${volume.cloudSoftness},mask);
+      shaft = opening*shaftBase;
+    }
     float edge = 1.0-smoothstep(0.47,0.76,body);
     vec3 lit = mix(bgMid, fog*0.19, edge*bank);
-    lit += mix(bgHorizon,rimLight,edge)*(0.21*bank+shaft*0.58)*(0.29+mie)
-      * (1.0-smoothstep(0.2,0.69,q.y));
+    lit += mix(bgHorizon,rimLight,edge)*(0.21*bank+shaft*0.58)*skyFade;
     light += T*(1.0-pass)*lit;
     T *= pass;
   }

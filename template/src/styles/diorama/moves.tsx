@@ -81,14 +81,14 @@ export function ClayBlockPop({startFrame, settleFrame, position = [0, 0, 0], yaw
   path?: readonly VehicleWaypoint[]; children?: ReactNode;
 }) {
   const {frame} = useFilm();
-  if (frame < startFrame) return null;
+  const hidden = frame < startFrame;
   const popSpan = Math.max(1, settleFrame - startFrame);
-  const scale = frame >= settleFrame + 16 ? 1
+  const scale = hidden ? 0 : frame >= settleFrame + 16 ? 1
     : springTo(frame, startFrame, 0.22, 1.0, {...SPRING.bouncy, f: SPRING.bouncy.f * (26 / popSpan)});
   const current = modelPose(frame, position, path, yaw);
   const seed = Math.round(position[0] * 17);
   const swayZ = kind === 'tree' ? fbm1(seed, frame * 0.04) * 0.035 : 0;
-  return <group position={current.position} rotation={[0, current.yaw, children != null ? swayZ : 0]} scale={scale}>
+  return <group visible={!hidden} position={current.position} rotation={[0, current.yaw, children != null ? swayZ : 0]} scale={scale}>
     {children ?? (kind === 'house' ? <PlasterHouse /> : kind === 'tree' ? <ModelTree seed={seed} sway={swayZ} />
       : <ModelCar bob={current.bob} travelledDistance={current.travelledDistance} />)}
   </group>;

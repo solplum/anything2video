@@ -99,6 +99,15 @@ export function PixelTileStage({grid, map, children}: {grid: TileGrid; map: read
         }))}
       </svg>
       {children}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 58%, rgba(6, 5, 10, 0.42) 100%)',
+          pointerEvents: 'none',
+        }}
+      />
     </div>
   );
 }

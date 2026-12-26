@@ -1,13 +1,11 @@
 import React from 'react';
-import {staticFile} from 'remotion';
-import {FONT_SANS, Subtitles, useFilm, usePreloadTexture} from '../../core';
+import {FONT_SANS, Subtitles, useFilm} from '../../core';
 import {useMangaPalette} from './stage';
 
 export const JojoSubtitles: React.FC<{
   highlights?: Array<{text: string; role: 'A' | 'B'}>;
   emphasis?: string[];
 }> = ({highlights, emphasis}) => {
-  usePreloadTexture('textures/newsprint.png');
   const colors = useMangaPalette();
   const {width = 1920, height = 1080} = useFilm();
   const bandDecor = (
@@ -17,10 +15,9 @@ export const JojoSubtitles: React.FC<{
         style={{
           position: 'absolute',
           inset: 0,
-          backgroundImage: `url("${staticFile('textures/newsprint.png')}")`,
-          backgroundSize: '360px 360px',
-          opacity: 0.14,
-          mixBlendMode: 'screen',
+          backgroundImage: 'radial-gradient(rgba(255, 250, 238, 0.14) 0.75px, transparent 0.75px)',
+          backgroundSize: '10px 10px',
+          opacity: 0.45,
           pointerEvents: 'none',
         }}
       />
@@ -72,7 +69,7 @@ export const JojoSubtitles: React.FC<{
         bandBg: `linear-gradient(180deg, #151126 0%, ${colors.ink} 100%)`,
         borderTop: `6px solid ${colors.ink}`,
         fontFamily: FONT_SANS,
-        fontSize: width < height ? 48 : 60,
+        fontSize: 60,
         fontWeight: 800,
         textColor: colors.light,
         accentColor: colors.accent,

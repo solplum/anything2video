@@ -13,7 +13,6 @@ import {PRISM_COLORS} from '../palette';
 
 export interface AccordionKpiPaneProps {
   rect: LayoutRect;
-  isPortrait: boolean;
   local: number;
   span: number;
   beatPulse: number;
@@ -32,7 +31,6 @@ export interface AccordionKpiPaneProps {
 
 export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
   rect,
-  isPortrait,
   local,
   span,
   beatPulse,
@@ -60,25 +58,25 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
           height: panes[0].h,
           borderRadius: panes[0].r,
           backgroundColor: PRISM_COLORS.lime,
-          padding: isPortrait ? '22px 28px' : '32px 34px',
+          padding: '32px 34px',
           boxSizing: 'border-box',
           display: 'flex',
-          flexDirection: isPortrait ? 'row' : 'column',
-          alignItems: isPortrait ? 'center' : 'stretch',
+          flexDirection: 'column',
+          alignItems: 'stretch',
           justifyContent: 'space-between',
-          gap: isPortrait ? 16 : 12,
+          gap: 12,
           overflow: 'hidden',
         }}
       >
-        <div style={{display: 'flex', flexDirection: 'column', gap: isPortrait ? 6 : 10}}>
-          <div style={{fontFamily: FONT_MONO, fontSize: isPortrait ? 14 : 17, fontWeight: 700, color: PRISM_COLORS.ink}}>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 10}}>
+          <div style={{fontFamily: FONT_MONO, fontSize: 17, fontWeight: 700, color: PRISM_COLORS.ink}}>
             {paneTitles?.[0] ?? '01 // VELOCITY'}
           </div>
           <div>
             <div
               style={{
                 fontFamily: FONT_NUM,
-                fontSize: isPortrait ? 62 : 84,
+                fontSize: 84,
                 fontWeight: 900,
                 lineHeight: 0.95,
                 color: PRISM_COLORS.ink,
@@ -87,7 +85,7 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
               {kpiRoll.toFixed(1)}
               {kpiUnit}
             </div>
-            <div style={{fontSize: isPortrait ? 22 : 28, fontWeight: 800, color: PRISM_COLORS.ink, marginTop: 8}}>
+            <div style={{fontSize: 28, fontWeight: 800, color: PRISM_COLORS.ink, marginTop: 8}}>
               {kpiCaption}
             </div>
           </div>
@@ -108,8 +106,8 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
         )}
 
         {/* Staggered Equalizer */}
-        <div style={{display: 'flex', flexDirection: 'column', gap: 14, alignItems: isPortrait ? 'flex-end' : 'stretch'}}>
-          <div style={{display: 'flex', alignItems: 'flex-end', gap: 6, height: isPortrait ? 56 : 72}}>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'stretch'}}>
+          <div style={{display: 'flex', alignItems: 'flex-end', gap: 6, height: 72}}>
             {Array.from({length: 8}, (_, i) => {
               const p = laggedWave(local, 8, i, 8, 22, 0.18);
               const baseWave = 0.65 + 0.35 * Math.sin(local * 0.24 + i * 0.7);
@@ -118,8 +116,8 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
                 <div
                   key={i}
                   style={{
-                    width: isPortrait ? 8 : 11,
-                    height: 12 + (isPortrait ? 40 : 56) * p * pulse,
+                    width: 11,
+                    height: 12 + 56 * p * pulse,
                     borderRadius: 3,
                     backgroundColor: i >= 6 ? PRISM_COLORS.cobalt : PRISM_COLORS.ink,
                   }}
@@ -127,20 +125,18 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
               );
             })}
           </div>
-          {!isPortrait && (
-            <div
-              style={{
-                borderTop: `2.5px solid ${PRISM_COLORS.ink}`,
-                paddingTop: 12,
-                fontFamily: FONT_MONO,
-                fontSize: 15,
-                fontWeight: 700,
-                color: PRISM_COLORS.ink,
-              }}
-            >
-              {paneFooter}
-            </div>
-          )}
+          <div
+            style={{
+              borderTop: `2.5px solid ${PRISM_COLORS.ink}`,
+              paddingTop: 12,
+              fontFamily: FONT_MONO,
+              fontSize: 15,
+              fontWeight: 700,
+              color: PRISM_COLORS.ink,
+            }}
+          >
+            {paneFooter}
+          </div>
         </div>
       </div>
   );
@@ -148,7 +144,6 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
 
 export interface AccordionSpecPaneProps {
   rect: LayoutRect;
-  isPortrait: boolean;
   local: number;
   span: number;
   beatPulse: number;
@@ -165,7 +160,6 @@ export interface AccordionSpecPaneProps {
 
 export const AccordionSpecPane: React.FC<AccordionSpecPaneProps> = ({
   rect,
-  isPortrait,
   local,
   span,
   beatPulse,
@@ -191,17 +185,17 @@ export const AccordionSpecPane: React.FC<AccordionSpecPaneProps> = ({
           height: panes[2].h,
           borderRadius: panes[2].r,
           backgroundColor: PRISM_COLORS.chalk,
-          padding: isPortrait ? '22px 28px' : '32px 34px',
+          padding: '32px 34px',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          gap: isPortrait ? 12 : 14,
+          gap: 14,
           overflow: 'hidden',
         }}
       >
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-          <span style={{fontFamily: FONT_MONO, fontSize: isPortrait ? 14 : 17, fontWeight: 700, color: PRISM_COLORS.cobalt}}>
+          <span style={{fontFamily: FONT_MONO, fontSize: 17, fontWeight: 700, color: PRISM_COLORS.cobalt}}>
             {paneTitles?.[2] ?? '03 // TELEMETRY'}
           </span>
           <div
@@ -229,10 +223,10 @@ export const AccordionSpecPane: React.FC<AccordionSpecPaneProps> = ({
         <div
           style={{
             display: 'flex',
-            flexDirection: isPortrait ? 'row' : 'column',
-            alignItems: isPortrait && pane2Media ? 'center' : 'stretch',
+            flexDirection: 'column',
+            alignItems: 'stretch',
             justifyContent: 'space-between',
-            gap: isPortrait ? 16 : 14,
+            gap: 14,
             flex: 1,
             minHeight: 0,
           }}
@@ -254,9 +248,9 @@ export const AccordionSpecPane: React.FC<AccordionSpecPaneProps> = ({
           <div
             style={{
               display: 'flex',
-              flexDirection: isPortrait ? 'row' : 'column',
+              flexDirection: 'column',
               justifyContent: 'space-between',
-              gap: isPortrait ? 14 : 12,
+              gap: 12,
               flex: 1,
             }}
           >
@@ -264,16 +258,15 @@ export const AccordionSpecPane: React.FC<AccordionSpecPaneProps> = ({
               <div
                 key={row.label}
                 style={{
-                  flex: isPortrait ? 1 : undefined,
-                  borderBottom: isPortrait ? 'none' : '2px solid rgba(12,13,18,0.14)',
-                  paddingBottom: isPortrait ? 0 : 10,
+                  borderBottom: '2px solid rgba(12,13,18,0.14)',
+                  paddingBottom: 10,
                 }}
               >
                 <div style={{fontFamily: FONT_MONO, fontSize: 13, color: PRISM_COLORS.mutedLight}}>{row.label}</div>
                 <div
                   style={{
                     fontFamily: FONT_NUM,
-                    fontSize: isPortrait ? 26 : 34,
+                    fontSize: 34,
                     fontWeight: 800,
                     color: PRISM_COLORS.ink,
                   }}

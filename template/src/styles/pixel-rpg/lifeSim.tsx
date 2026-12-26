@@ -589,15 +589,13 @@ export const PixelScoreboardProp: React.FC<{
   readonly mainValue: string;
   readonly subtext: string;
 }> = ({title, mainValue, subtext}) => {
-  const {width} = useFilm();
-  const compact = width < 1200;
   return (
     <div
       style={{
         position: 'absolute',
-        left: compact ? 278 : 696,
-        top: compact ? 420 : 82,
-        width: compact ? 524 : 528,
+        left: 696,
+        top: 82,
+        width: 528,
         height: 184,
         display: 'flex',
         flexDirection: 'column',
@@ -630,17 +628,16 @@ export const PixelNewspaperProp: React.FC<{
   readonly deck: string;
   readonly enterFrame?: number;
 }> = ({masthead, tag, headline, deck, enterFrame = 1}) => {
-  const {frame, width} = useFilm();
+  const {frame} = useFilm();
   if (frame < enterFrame) return null;
   const pop = springTo(frame, enterFrame, 0, 1, SPRING.snappy);
-  const compact = width < 1200;
   return (
     <div
       style={{
         position: 'absolute',
-        right: compact ? 64 : 76,
-        top: compact ? 760 : 300,
-        width: compact ? 520 : 470,
+        right: 76,
+        top: 300,
+        width: 470,
         transform: `translateY(${(1 - pop) * 32}px) rotate(-6deg)`,
         backgroundColor: '#EFE7D2',
         border: '4px solid #1E2028',

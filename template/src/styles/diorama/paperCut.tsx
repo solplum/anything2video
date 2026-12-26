@@ -201,8 +201,8 @@ export const PaperCutTheaterStage: React.FC<PaperCutTheaterStageProps> = ({
   const autoEl =
     elevation ??
     (camera ? 0.24 + ((540 - camera.cy) / 540) * 0.14 : 0.32 + Math.cos(frame * 0.02) * 0.05);
-  const baseZoom = width < 1200 ? 92 : 120;
-  const autoZoom = zoom ?? (camera ? baseZoom * camera.zoom : (width < 1200 ? 92 : 132));
+  const baseZoom = 120;
+  const autoZoom = zoom ?? (camera ? baseZoom * camera.zoom : 132);
   const resolvedTarget: [number, number, number] =
     target ??
     (camera ? [(camera.cx - 960) / 150, 0.38 - (camera.cy - 540) / 155, 0] : [0, 0.55, 0]);

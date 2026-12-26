@@ -30,6 +30,8 @@ export function emitCollageTextEvents(
     pass?: boolean;
     sound?: 'paper_tear' | 'paper_flip' | 'tape_pull' | 'click' | 'thud' | 'none';
     cam?: CameraState;
+    screenWidth?: number;
+    screenHeight?: number;
   }
 ): void {
   const {
@@ -46,6 +48,8 @@ export function emitCollageTextEvents(
     pass = false,
     sound = 'paper_tear',
     cam,
+    screenWidth = 1920,
+    screenHeight = 1080,
   } = opts;
 
   if (sound !== 'none') {
@@ -65,7 +69,7 @@ export function emitCollageTextEvents(
   }
   const wx0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   const wy0 = y;
-  const box = projectRectToScreen([wx0, wy0, wx0 + w, wy0 + size * 1.18], cam);
+  const box = projectRectToScreen([wx0, wy0, wx0 + w, wy0 + size * 1.18], cam, screenWidth, screenHeight);
   const screenSize = cam ? size * cam.zoom : size;
 
   manifest.text({

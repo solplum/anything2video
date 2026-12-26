@@ -240,12 +240,29 @@ test('Chromium registers and selects all 25 aggregate compositions with the Stud
     assert.equal(props.manifest.durationInFrames, durationInFrames);
     assert.equal(props.timeline.totalFrames, durationInFrames);
     assert.equal(props.audioSrc, `demo-audio/${id}.mp3`);
-    for (const frame of [0, Math.floor(durationInFrames / 2), durationInFrames - 1]) {
-      const {buffer} = await renderer.renderStill({
-        serveUrl, composition, frame, inputProps: {}, scale: 0.25,
-        imageFormat: 'png', browserExecutable, puppeteerInstance: browser, chromiumOptions,
-      });
-      assert.ok(buffer?.length, id + ' at ' + frame);
+    const frames = [...new Set([0, Math.floor(durationInFrames / 2), durationInFrames - 1])];
+    const seen = new Map();
+    await renderer.renderFrames({
+      serveUrl,
+      composition,
+      frames,
+      inputProps: {},
+      scale: 0.25,
+      concurrency: 1,
+      outputDir: null,
+      imageFormat: 'png',
+      browserExecutable,
+      puppeteerInstance: browser,
+      chromiumOptions,
+      timeoutInMilliseconds: 60000,
+      onStart() {},
+      onFrameUpdate() {},
+      onFrameBuffer(buffer, frame) {
+        seen.set(frame, buffer?.length ?? 0);
+      },
+    });
+    for (const frame of frames) {
+      assert.ok((seen.get(frame) ?? 0) > 0, id + ' at ' + frame);
     }
   }
 });

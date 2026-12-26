@@ -900,7 +900,7 @@ const OpticalBenchDiagram: React.FC<{
 const B2_GENERAL = {x: 820, y: 350, scale: 1.75};
 
 const ShadowPuppetDemoScene: React.FC = () => {
-  const {frame, fps = 30, time} = useFilm();
+  const {frame, fps = 30, time, width, height} = useFilm();
   const cues = React.useMemo(() => computeCues(time), [time]);
   const {b1, b2, b3, b4, b5, m, vanguardSweepEnd} = cues;
   const lamp = lampForFrame(frame, cues);
@@ -1216,7 +1216,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
           {/* Far horizon rank (small, crisp, lined up) */}
           {[0, 1, 2, 3].map((idx) => {
             const farEnter = easeOutCubic(seg(frame, m.farLine - 24 + idx * 10, m.farLine + 14 + idx * 10));
-            const fx = 420 + idx * 270 - b5ChargeT * 28 - retreatP * 920;
+            const fx = 360 + idx * 290 - b5ChargeT * 28 - retreatP * 920;
             if (farEnter <= 0.01 || fx < -160) return null;
             const st = Math.sin(frame * 0.36 + idx * 1.4);
             return (
@@ -1241,7 +1241,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
           {/* Mid-rank generals charging from left curtain */}
           {[0, 1].map((idx) => {
             const enter = easeOutCubic(seg(frame, b5.from + 12 + idx * 24, b5.from + 58 + idx * 24));
-            const mx = 140 + enter * (520 + idx * 420) + Math.sin(b5ChargeT * 2.1 + idx) * 28 - retreatP * 1400;
+            const mx = 130 + enter * (470 + idx * 470) + Math.sin(b5ChargeT * 2.1 + idx) * 28 - retreatP * 1400;
             if (mx < -260) return null;
             const st = Math.sin(frame * 0.4 + idx * 2.1);
             return (
@@ -1333,7 +1333,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
 
   // Use LampShiftTransition natively during Beat 4's optical lamp sweep, PuppetScreenStage elsewhere
   return (
-    <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
+    <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
       {b4Active ? (
         <LampShiftTransition
           startFrame={m.moveToLamp - 6}

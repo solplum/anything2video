@@ -343,7 +343,6 @@ const MangaBanner: React.FC<{
         color: accent ? colors.ink : colors.light,
         border: `6px solid ${colors.ink}`,
         boxShadow: `-9px 9px 0 ${accent ? colors.counter : colors.accent}`,
-        clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -352,7 +351,6 @@ const MangaBanner: React.FC<{
         fontWeight: 900,
         letterSpacing: '0.02em',
         whiteSpace: 'nowrap',
-        overflow: 'hidden',
       }}
     >
       <div
@@ -381,38 +379,21 @@ interface JojoTextSlot {
   readonly box: [number, number, number, number];
 }
 
-function getJojoTextLayout(portrait: boolean) {
-  if (!portrait) {
-    return {
-      b1Slam: {x: 650, y: 112, size: 134, box: [610, 82, 1180, 275]} as JojoTextSlot,
-      b2Slam: {x: 965, y: 104, size: 122, box: [925, 76, 1620, 265]} as JojoTextSlot,
-      b3Slam: {x: 820, y: 102, size: 118, box: [790, 74, 1580, 260]} as JojoTextSlot,
-      b4Slam: {x: 570, y: 50, size: 128, box: [530, 32, 1340, 225]} as JojoTextSlot,
-      b5Slam: {x: 685, y: 76, size: 132, box: [650, 56, 1290, 245]} as JojoTextSlot,
-      b1Banner: {x: 555, y: 745, width: 810, size: 50, box: [555, 745, 1365, 825]} as JojoTextSlot,
-      b2Left: {x: 110, y: 748, width: 630, size: 48, box: [110, 748, 740, 826]} as JojoTextSlot,
-      b2Tally: {x: 910, y: 748, width: 860, size: 50, box: [910, 748, 1770, 826]} as JojoTextSlot,
-      b3Tally: {x: 85, y: 745, width: 820, size: 48, box: [85, 745, 905, 825]} as JojoTextSlot,
-      b3Mirror: {x: 990, y: 745, width: 810, size: 48, box: [990, 745, 1800, 825]} as JojoTextSlot,
-      b4Lock: {x: 300, y: 778, width: 1320, size: 48, box: [300, 778, 1620, 856]} as JojoTextSlot,
-      b5Regret: {x: 355, y: 762, width: 1210, size: 50, box: [355, 762, 1565, 840]} as JojoTextSlot,
-      b5Open: {x: 450, y: 762, width: 1020, size: 52, box: [450, 762, 1470, 840]} as JojoTextSlot,
-    };
-  }
+function getJojoTextLayout() {
   return {
-    b1Slam: {x: 135, y: 32, size: 108, box: [110, 24, 920, 170]} as JojoTextSlot,
-    b2Slam: {x: 120, y: 32, size: 102, box: [96, 24, 960, 165]} as JojoTextSlot,
-    b3Slam: {x: 115, y: 28, size: 102, box: [92, 20, 965, 162]} as JojoTextSlot,
-    b4Slam: {x: 95, y: 32, size: 102, box: [78, 24, 980, 165]} as JojoTextSlot,
-    b5Slam: {x: 135, y: 32, size: 106, box: [110, 24, 940, 168]} as JojoTextSlot,
-    b1Banner: {x: 90, y: 1250, width: 900, size: 46, box: [90, 1250, 990, 1330]} as JojoTextSlot,
-    b2Left: {x: 90, y: 662, width: 900, size: 42, box: [90, 662, 990, 740]} as JojoTextSlot,
-    b2Tally: {x: 90, y: 1252, width: 900, size: 44, box: [90, 1252, 990, 1330]} as JojoTextSlot,
-    b3Tally: {x: 70, y: 1185, width: 940, size: 42, box: [70, 1185, 1010, 1265]} as JojoTextSlot,
-    b3Mirror: {x: 70, y: 1292, width: 940, size: 42, box: [70, 1292, 1010, 1372]} as JojoTextSlot,
-    b4Lock: {x: 60, y: 1155, width: 960, size: 42, box: [60, 1155, 1020, 1235]} as JojoTextSlot,
-    b5Regret: {x: 65, y: 1205, width: 950, size: 42, box: [65, 1205, 1015, 1285]} as JojoTextSlot,
-    b5Open: {x: 65, y: 1205, width: 950, size: 44, box: [65, 1205, 1015, 1285]} as JojoTextSlot,
+    b1Slam: {x: 650, y: 112, size: 134, box: [610, 82, 1180, 275]} as JojoTextSlot,
+    b2Slam: {x: 965, y: 104, size: 122, box: [925, 76, 1620, 265]} as JojoTextSlot,
+    b3Slam: {x: 820, y: 102, size: 118, box: [790, 74, 1580, 260]} as JojoTextSlot,
+    b4Slam: {x: 570, y: 50, size: 128, box: [530, 32, 1340, 225]} as JojoTextSlot,
+    b5Slam: {x: 685, y: 76, size: 132, box: [650, 56, 1290, 245]} as JojoTextSlot,
+    b1Banner: {x: 555, y: 745, width: 810, size: 50, box: [555, 745, 1365, 825]} as JojoTextSlot,
+    b2Left: {x: 110, y: 748, width: 630, size: 48, box: [110, 748, 740, 826]} as JojoTextSlot,
+    b2Tally: {x: 910, y: 748, width: 860, size: 50, box: [910, 748, 1770, 826]} as JojoTextSlot,
+    b3Tally: {x: 85, y: 745, width: 820, size: 48, box: [85, 745, 905, 825]} as JojoTextSlot,
+    b3Mirror: {x: 990, y: 745, width: 810, size: 48, box: [990, 745, 1800, 825]} as JojoTextSlot,
+    b4Lock: {x: 300, y: 778, width: 1320, size: 48, box: [300, 778, 1620, 856]} as JojoTextSlot,
+    b5Regret: {x: 355, y: 762, width: 1210, size: 50, box: [355, 762, 1565, 840]} as JojoTextSlot,
+    b5Open: {x: 450, y: 762, width: 1020, size: 52, box: [450, 762, 1470, 840]} as JojoTextSlot,
   };
 }
 
@@ -442,19 +423,17 @@ const VerdictCard: React.FC<{
         top: y,
         width,
         height,
-        transform: `translate(${sway.dx.toFixed(1)}px, ${sway.dy.toFixed(1)}px) rotate(${(tilt + sway.rot).toFixed(2)}deg) scale(${pop.toFixed(4)})`,
+        transform: `translate(${sway.dx.toFixed(1)}px, ${sway.dy.toFixed(1)}px) rotate(${(tilt + sway.rot).toFixed(2)}deg) skewX(-2deg) scale(${pop.toFixed(4)})`,
         background: highlight
           ? `linear-gradient(150deg, ${colors.accent} 58%, ${colors.counter} 125%)`
           : `linear-gradient(158deg, ${colors.light} 66%, #e7d9bf 100%)`,
         color: colors.ink,
         border: `10px solid ${colors.ink}`,
         boxShadow: `-15px 15px 0 ${highlight ? colors.counter : colors.ink}`,
-        clipPath: 'polygon(3% 0, 100% 0, 97% 100%, 0 100%)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        overflow: 'hidden',
       }}
     >
       <div
@@ -579,7 +558,7 @@ const InterrogationChairGraphic: React.FC = () => {
   );
 };
 
-const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?: boolean}> = ({plan, portrait = false}) => {
+const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>}> = ({plan}) => {
   const frame = useMangaFrame();
   const colors = useMangaPalette();
 
@@ -611,7 +590,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -628,7 +607,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -647,7 +626,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.2,
@@ -665,7 +644,6 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           color: colors.ink, fontFamily: FONT_SANS,
           transform: `rotate(-1.4deg) scale(${(animated ? breathe(41, frame, 0.03, 1.35) * springTo(frame, plan.b4.from + 14, 0.82, 1.0, SPRING.bouncy) : 1).toFixed(4)})`,
-          overflow: 'hidden',
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -780,7 +758,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -797,7 +775,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -816,7 +794,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           border: `9px solid ${colors.ink}`, boxShadow: `-10px 10px 0 ${colors.ink}`,
           clipPath: 'polygon(2% 0, 100% 0, 98% 100%, 0 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: colors.ink, fontFamily: FONT_SANS, overflow: 'hidden',
+          color: colors.ink, fontFamily: FONT_SANS,
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.2,
@@ -834,7 +812,6 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           color: colors.ink, fontFamily: FONT_SANS,
           transform: `rotate(-1.4deg) scale(${(animated ? breathe(41, frame, 0.03, 1.35) * springTo(frame, plan.b4.from + 14, 0.82, 1.0, SPRING.bouncy) : 1).toFixed(4)})`,
-          overflow: 'hidden',
         }}
       >
         <div aria-hidden="true" style={{position: 'absolute', inset: 0, color: colors.ink, opacity: 0.16,
@@ -856,287 +833,7 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
     </div>
   );
 
-  const lay = getJojoTextLayout(portrait);
-
-  if (portrait) {
-    return (
-      <>
-        {frame <= plan.b1.to && (
-          <OnomatopoeiaSlam text="背叛?!" x={lay.b1Slam.x} y={lay.b1Slam.y} size={lay.b1Slam.size} tilt={-8} startFrame={plan.mLonger - 4} toFrame={plan.b1.to}>
-            <SpeedlineBurst x={540} y={660} strength={0.84} startFrame={1} toFrame={plan.b1.to} />
-            <DiagonalPanelTear
-              startFrame={plan.mSplit - 8}
-              endFrame={plan.mSplit + 16}
-              first={
-                <div style={{position: 'absolute', inset: 0, transform: `scale(${b1Push.toFixed(4)})`, transformOrigin: '50% 48%'}}>
-                  <MangaAssetFrame x={75} y={175} width={930} height={470} facing="right" zoom={1.18} panY={18} tiltDeg={-1.8} posePhase={0} />
-                  <MangaAssetFrame x={75} y={700} width={930} height={470} facing="left" zoom={1.18} panY={16} tiltDeg={1.8} posePhase={2.1} />
-                </div>
-              }
-              second={
-                <div style={{position: 'absolute', inset: 0}}>
-                  <svg viewBox="0 0 1080 1520" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" style={{position: 'absolute', inset: 0}}>
-                    <polygon points="0,675 1080,605 1080,685 0,755" fill={colors.ink} />
-                    <line x1={0} y1={715} x2={1080} y2={645} stroke={colors.light} strokeWidth={5} strokeDasharray="24 18" />
-                  </svg>
-                  <VerdictCard title="判决书 A" years="?" x={95} y={185} width={450} height={420} tilt={-4} startFrame={plan.mSplit - 6} seed={1} />
-                  <VerdictCard title="判决书 B" years="?" x={535} y={760} width={450} height={420} highlight tilt={4} startFrame={plan.mSplit - 2} seed={2} />
-                </div>
-              }
-            />
-            {frame >= plan.mSplit - 4 && (
-              <MangaBanner text="隔离审问 · 仅此一次" x={lay.b1Banner.x} y={lay.b1Banner.y} width={lay.b1Banner.width!} size={lay.b1Banner.size} accent startFrame={plan.mSplit - 4} />
-            )}
-            <MenacingAura
-              startFrame={10}
-              toFrame={plan.b1.to}
-              glyph="ゴ"
-              slots={[
-                {x: 0.015, y: 0.025, size: 0.50, delay: 0, tilt: -14},
-                {x: 0.91, y: 0.025, size: 0.50, delay: 8, tilt: 12},
-                {x: 0.015, y: 0.80, size: 0.48, delay: 16, tilt: -10},
-                {x: 0.912, y: 0.80, size: 0.48, delay: 22, tilt: 10},
-              ]}
-            />
-          </OnomatopoeiaSlam>
-        )}
-
-        {frame >= plan.b2.from && frame <= plan.b2.to && (
-          <OnomatopoeiaSlam text="0年释放!" x={lay.b2Slam.x} y={lay.b2Slam.y} size={lay.b2Slam.size} tilt={-6} startFrame={plan.mWalkFree - 4} toFrame={plan.b2.to}>
-            <DiagonalPanelTear
-              startFrame={plan.b2.from}
-              endFrame={plan.b2.from + 14}
-              first={
-                <div style={{position: 'absolute', inset: 0}}>
-                  {stageBgBackdrop('#4c1d95', '#ec4899', colors.ink)}
-                  <VerdictCard title="判决书 A" years="?" x={95} y={205} width={445} height={410} tilt={-4} seed={1} />
-                  <VerdictCard title="判决书 B" years="?" x={540} y={725} width={445} height={410} highlight tilt={4} seed={2} />
-                </div>
-              }
-              second={
-                <div style={{position: 'absolute', inset: 0}}>
-                  {stageBgBackdrop('#173d82', '#ec4899', colors.ink)}
-                  <SpeedlineBurst x={540} y={640} strength={0.86} startFrame={plan.mWalkFree - 6} toFrame={plan.b2.to} />
-                  <MangaAssetFrame x={65} y={160} width={950} height={475} facing="right" zoom={1.34} panX={-24} panY={26} tiltDeg={-2.2} posePhase={0.9} />
-                  {silentSealBadge(88, 182)}
-                  <MangaBanner text="假设：对方闭嘴" x={lay.b2Left.x} y={lay.b2Left.y} width={lay.b2Left.width!} size={lay.b2Left.size} startFrame={plan.b2.from + 4} />
-                  <DiagonalPanelTear
-                    x={45}
-                    y={765}
-                    width={990}
-                    height={455}
-                    startFrame={plan.mWalkFree - 10}
-                    endFrame={plan.mWalkFree + 6}
-                    first={
-                      <div style={{position: 'absolute', inset: 0}}>
-                        <VerdictCard title="你闭嘴" years="1年" x={18} y={22} width={455} height={410} tilt={-3} startFrame={plan.b2.from + 8} seed={3} />
-                        <VerdictCard title="他闭嘴" years="1年" x={515} y={22} width={455} height={410} tilt={3} startFrame={plan.b2.from + 12} seed={4} />
-                      </div>
-                    }
-                    second={
-                      <div style={{position: 'absolute', inset: 0}}>
-                        <VerdictCard title="你开口" years="0年" x={18} y={22} width={460} height={410} highlight badge="占优!" tilt={-4} startFrame={plan.mWalkFree - 6} seed={5} />
-                        <VerdictCard title="他闭嘴" years="5年" x={515} y={22} width={455} height={410} crossed tilt={4} startFrame={plan.mWalkFree - 2} seed={6} />
-                      </div>
-                    }
-                  />
-                  {frame >= plan.mOneYr && (
-                    <MangaBanner text="沉默 1年 → 开口 0年" x={lay.b2Tally.x} y={lay.b2Tally.y} width={lay.b2Tally.width!} size={lay.b2Tally.size} accent startFrame={plan.mOneYr} />
-                  )}
-                  <MenacingAura
-                    startFrame={plan.b2.from}
-                    toFrame={plan.mWalkFree}
-                    glyph="咚"
-                    slots={[
-                      {x: 0.015, y: 0.025, size: 0.49, delay: 0, tilt: -14},
-                      {x: 0.914, y: 0.025, size: 0.49, delay: 6, tilt: 12},
-                      {x: 0.015, y: 0.80, size: 0.48, delay: 14, tilt: -10},
-                      {x: 0.914, y: 0.80, size: 0.48, delay: 20, tilt: 10},
-                    ]}
-                  />
-                </div>
-              }
-            />
-          </OnomatopoeiaSlam>
-        )}
-
-        {frame >= plan.b3.from && frame <= plan.b3.to && (
-          <OnomatopoeiaSlam text="3年胜5年!" x={lay.b3Slam.x} y={lay.b3Slam.y} size={lay.b3Slam.size} tilt={-6} startFrame={plan.mThree - 6} toFrame={plan.b3.to}>
-            <DiagonalPanelTear
-              startFrame={plan.b3.from}
-              endFrame={plan.b3.from + 16}
-              first={
-                <div style={{position: 'absolute', inset: 0}}>
-                  {stageBgBackdrop('#173d82', '#ec4899', colors.ink)}
-                  <SpeedlineBurst x={540} y={640} strength={0.8} startFrame={plan.b3.from} toFrame={plan.b3.from + 16} />
-                  <MangaAssetFrame x={135} y={165} width={810} height={505} facing="right" zoom={1.32} panX={-24} panY={24} tiltDeg={-2.2} />
-                  <VerdictCard title="你开口" years="0年" x={48} y={715} width={466} height={415} highlight badge="占优!" tilt={-4} seed={5} />
-                  <VerdictCard title="他闭嘴" years="5年" x={566} y={715} width={466} height={415} crossed tilt={4} seed={6} />
-                </div>
-              }
-              second={
-                <div style={{position: 'absolute', inset: 0}}>
-                  {stageBgBackdrop('#8f163f', '#35ead1', colors.ink)}
-                  <SpeedlineBurst x={540} y={560} strength={0.88} startFrame={plan.b3.from + 6} toFrame={plan.b3.to} />
-                  <MangaAssetFrame x={135} y={165} width={810} height={505} facing="left" zoom={1.34} panX={32} panY={14} tiltDeg={2.2} invert posePhase={2.4} />
-                  <svg width={810} height={505} aria-hidden="true" style={{position: 'absolute', left: 135, top: 165, pointerEvents: 'none'}}>
-                    <polygon
-                      points="345,134 354,158 388,162 357,174 368,200 345,179 316,197 332,172 300,162 336,158"
-                      fill={colors.accent}
-                      stroke={colors.ink}
-                      strokeWidth={4}
-                      strokeLinejoin="miter"
-                    />
-                    <path d="M220 112 L298 148 M204 196 L292 182 M236 242 L310 206" stroke={colors.ink} strokeWidth={5} strokeLinecap="round" />
-                  </svg>
-                  <VerdictCard
-                    title="你闭嘴"
-                    years="5年"
-                    x={48}
-                    y={715}
-                    width={466}
-                    height={415}
-                    crossed={frame >= plan.mTalk}
-                    tilt={-4}
-                    startFrame={plan.b3.from + 12}
-                    seed={7}
-                  />
-                  <VerdictCard
-                    title="你也开口"
-                    years="3年"
-                    x={566}
-                    y={705}
-                    width={466}
-                    height={425}
-                    highlight={frame >= plan.mTalk}
-                    badge={frame >= plan.mTalk ? '占优!' : undefined}
-                    tilt={3}
-                    startFrame={plan.mTalk - 4}
-                    seed={8}
-                  />
-                  {frame >= plan.mTalk && (
-                    <svg width={132} height={82} viewBox="0 0 180 110" aria-hidden="true" style={{position: 'absolute', left: 474, top: 876, pointerEvents: 'none'}}>
-                      <path d="M12 58 H126 L112 24 L170 58 L112 92 L126 68 H12 Z" fill={colors.accent} stroke={colors.ink} strokeWidth={8} strokeLinejoin="miter" />
-                    </svg>
-                  )}
-                  {frame >= plan.mTalk && (
-                    <MangaBanner text="对方开口：5年 → 3年" x={lay.b3Tally.x} y={lay.b3Tally.y} width={lay.b3Tally.width!} size={lay.b3Tally.size} accent startFrame={plan.mTalk} />
-                  )}
-                  {frame >= plan.mSameBook - 24 && (
-                    <MangaBanner text="隔壁也在算同一本账" x={lay.b3Mirror.x} y={lay.b3Mirror.y} width={lay.b3Mirror.width!} size={lay.b3Mirror.size} startFrame={plan.mSameBook - 24} />
-                  )}
-                  <MenacingAura
-                    startFrame={plan.b3.from + 8}
-                    toFrame={plan.b3.to}
-                    glyph="咚"
-                    slots={[
-                      {x: 0.015, y: 0.11, size: 0.50, delay: 0, tilt: -14},
-                      {x: 0.916, y: 0.11, size: 0.50, delay: 6, tilt: 12},
-                      {x: 0.015, y: 0.37, size: 0.48, delay: 12, tilt: 10},
-                      {x: 0.916, y: 0.37, size: 0.48, delay: 18, tilt: -12},
-                    ]}
-                  />
-                </div>
-              }
-            />
-          </OnomatopoeiaSlam>
-        )}
-
-        {frame >= plan.b4.from && frame <= plan.b4.to && (
-          <OnomatopoeiaSlam text="纳什均衡!" x={lay.b4Slam.x} y={lay.b4Slam.y} size={lay.b4Slam.size} tilt={-5} startFrame={plan.mNoOne - 12} toFrame={plan.b4.to}>
-            <DiagonalPanelTear
-              startFrame={plan.b4.from}
-              endFrame={plan.b4.from + 14}
-              first={
-                <div style={{position: 'absolute', inset: 0}}>
-                  {stageBgBackdrop('#8f163f', '#35ead1', colors.ink)}
-                  <SpeedlineBurst x={540} y={560} strength={0.88} startFrame={plan.b4.from} toFrame={plan.b4.from + 14} />
-                  <MangaAssetFrame x={135} y={165} width={810} height={505} facing="left" zoom={1.34} panX={32} panY={14} tiltDeg={2.2} invert posePhase={2.4} />
-                  <VerdictCard title="你闭嘴" years="5年" x={48} y={715} width={466} height={415} crossed tilt={-4} seed={7} />
-                  <VerdictCard title="你也开口" years="3年" x={566} y={705} width={466} height={425} highlight badge="占优!" tilt={3} seed={8} />
-                </div>
-              }
-              second={
-                <div style={{position: 'absolute', inset: 0}}>
-                  {stageBgBackdrop('#4c1d95', '#ec4899', colors.ink)}
-                  <SpeedlineBurst x={720} y={840} strength={0.9} startFrame={plan.b4.from + 4} toFrame={plan.b4.to} impactFrames={[plan.b4.from + 4, plan.mNoOne - 12]} />
-                  {renderPortraitPayoffMatrix(true)}
-                  {frame >= plan.mBothTalk && (
-                    <MangaBanner text="双双开口 3年 · 独改必变 5年" x={lay.b4Lock.x} y={lay.b4Lock.y} width={lay.b4Lock.width!} size={lay.b4Lock.size} accent startFrame={plan.mBothTalk} />
-                  )}
-                  <MenacingAura
-                    startFrame={plan.b4.from}
-                    toFrame={plan.b4.to}
-                    glyph="ゴ"
-                    slots={[
-                      {x: 0.015, y: 0.025, size: 0.49, delay: 0, tilt: -14},
-                      {x: 0.914, y: 0.025, size: 0.49, delay: 6, tilt: 12},
-                      {x: 0.015, y: 0.81, size: 0.48, delay: 12, tilt: 10},
-                      {x: 0.914, y: 0.81, size: 0.48, delay: 18, tilt: -10},
-                    ]}
-                  />
-                </div>
-              }
-            />
-          </OnomatopoeiaSlam>
-        )}
-
-        {frame >= plan.b5.from && (
-          <OnomatopoeiaSlam text="下一回!" x={lay.b5Slam.x} y={lay.b5Slam.y} size={lay.b5Slam.size} tilt={-7} startFrame={plan.mNextTime - 10} toFrame={plan.b5.to}>
-            <DiagonalPanelTear
-              startFrame={plan.b5.from}
-              endFrame={plan.b5.from + 16}
-              first={
-                <div style={{position: 'absolute', inset: 0}}>
-                  {stageBgBackdrop('#4c1d95', '#ec4899', colors.ink)}
-                  <SpeedlineBurst x={720} y={840} strength={0.85} startFrame={plan.b5.from} toFrame={plan.b5.from + 16} />
-                  {renderPortraitPayoffMatrix(false)}
-                  <MangaBanner text="双双开口 3年 · 独改必变 5年" x={lay.b4Lock.x} y={lay.b4Lock.y} width={lay.b4Lock.width!} size={lay.b4Lock.size} accent />
-                </div>
-              }
-              second={
-                <div style={{position: 'absolute', inset: 0}}>
-                  {stageBgBackdrop(frame >= plan.mNextTime - 6 ? '#8f163f' : '#173d82', frame >= plan.mNextTime - 6 ? '#35ead1' : '#ec4899', colors.ink)}
-                  <SpeedlineBurst x={540} y={540} strength={0.88} startFrame={plan.b5.from + 8} toFrame={plan.b5.to} />
-                  {renderPerspectiveDoorway(200, 155, 680, 520)}
-                  <VerdictCard title="同时闭嘴" years="1年" x={48} y={715} width={466} height={420} highlight badge="占优!" tilt={-3 + Math.sin((frame - plan.b5.from) * 0.14) * 1.4} startFrame={plan.b5.from + 10} seed={12} />
-                  <VerdictCard
-                    title={frame >= plan.mNextTime - 12 ? '重复博弈' : '只玩一次'}
-                    years={frame >= plan.mNextTime - 12 ? '∞局' : '1局'}
-                    x={566}
-                    y={715}
-                    width={466}
-                    height={420}
-                    highlight={frame >= plan.mNextTime - 12}
-                    crossed={frame < plan.mNextTime - 12 && frame >= plan.mOneShot}
-                    tilt={3 - Math.sin((frame - plan.b5.from) * 0.14) * 1.4}
-                    startFrame={plan.b5.from + 12}
-                    seed={13}
-                  />
-                  {frame < plan.mNextTime - 12 ? (
-                    <MangaBanner text="同沉默各1年 · 单局难守约" x={lay.b5Regret.x} y={lay.b5Regret.y} width={lay.b5Regret.width!} size={lay.b5Regret.size} startFrame={plan.b5.from + 12} />
-                  ) : (
-                    <MangaBanner text="下回再见 · 合作重开" x={lay.b5Open.x} y={lay.b5Open.y} width={lay.b5Open.width!} size={lay.b5Open.size} accent startFrame={plan.mNextTime - 12} />
-                  )}
-                  <MenacingAura
-                    startFrame={plan.b5.from + 10}
-                    toFrame={plan.b5.to}
-                    glyph="ゴ"
-                    slots={[
-                      {x: 0.015, y: 0.12, size: 0.52, delay: 0, tilt: -14},
-                      {x: 0.916, y: 0.12, size: 0.52, delay: 6, tilt: 14},
-                      {x: 0.015, y: 0.35, size: 0.49, delay: 12, tilt: 12},
-                      {x: 0.916, y: 0.35, size: 0.49, delay: 18, tilt: -12},
-                    ]}
-                  />
-                </div>
-              }
-            />
-          </OnomatopoeiaSlam>
-        )}
-      </>
-    );
-  }
+  const lay = getJojoTextLayout();
 
   return (
     <>
@@ -1489,7 +1186,6 @@ const JojoStageContent: React.FC<{plan: ReturnType<typeof buildPlan>; portrait?:
 const JojoDemoScene: React.FC = () => {
   const {frame, fps, time, width, height} = useFilm();
   const plan = React.useMemo(() => buildPlan(time), [time]);
-  const portrait = height > width;
   const cx0 = width / 2;
   const cy0 = height / 2;
   const camKeys = React.useMemo<CameraPathKey[]>(() => {
@@ -1497,11 +1193,11 @@ const JojoDemoScene: React.FC = () => {
       {frame: 1, cx: cx0, cy: cy0, zoom: 1.0, rot: 0, hold: true},
       {frame: plan.mSplit - 6, cx: cx0, cy: cy0, zoom: 1.025, rot: -0.35},
       {frame: plan.b2.from + 12, cx: cx0, cy: cy0, zoom: 1.0, rot: 0, hold: true, settle: 0.02},
-      {frame: plan.mWalkFree - 4, cx: cx0 + 18, cy: cy0 - (portrait ? 0 : 10), zoom: portrait ? 1.015 : 1.04, rot: 0.45, hold: true, settle: 0.025},
+      {frame: plan.mWalkFree - 4, cx: cx0 + 18, cy: cy0 - 10, zoom: 1.04, rot: 0.45, hold: true, settle: 0.025},
       {frame: plan.b3.from + 14, cx: cx0, cy: cy0, zoom: 1.01, rot: 0},
       {frame: plan.mThree - 6, cx: cx0 - 16, cy: cy0 - 10, zoom: 1.045, rot: -0.45, hold: true, settle: 0.025},
       {frame: plan.b4.from + 14, cx: cx0, cy: cy0, zoom: 1.01, rot: 0},
-      {frame: plan.freezeStart, cx: cx0, cy: cy0 - (portrait ? 0 : 8), zoom: portrait ? 1.0 : 1.04, rot: portrait ? 0 : -0.4, hold: true, settle: portrait ? 0 : 0.02},
+      {frame: plan.freezeStart, cx: cx0, cy: cy0 - 8, zoom: 1.04, rot: -0.4, hold: true, settle: 0.02},
       {frame: plan.freezeEnd + 8, cx: cx0, cy: cy0, zoom: 1.0, rot: 0, hold: true},
       {frame: plan.mNextTime - 10, cx: cx0, cy: cy0 - 12, zoom: 1.035, rot: 0.3, hold: true, settle: 0.02},
       {frame: time.totalFrames, cx: cx0, cy: cy0, zoom: 1.0, rot: 0, hold: true},
@@ -1510,7 +1206,7 @@ const JojoDemoScene: React.FC = () => {
     const byFrame = new Map<number, CameraPathKey>();
     for (const k of raw) byFrame.set(k.frame, k);
     return [...byFrame.values()].sort((a, b) => a.frame - b.frame);
-  }, [cx0, cy0, plan, portrait, time.totalFrames]);
+  }, [cx0, cy0, plan, time.totalFrames]);
   const cam = cameraPath(frame, camKeys, fps);
 
   const paletteCuts = React.useMemo(
@@ -1536,9 +1232,9 @@ const JojoDemoScene: React.FC = () => {
           transform: cameraCssTransform(cam, width, height),
         }}
       >
-        <ColorInvertFreeze startFrame={plan.freezeStart} endFrame={plan.freezeEnd} zoom={portrait ? 1.05 : 1.12} focus={[0.5, 0.52]}>
+        <ColorInvertFreeze startFrame={plan.freezeStart} endFrame={plan.freezeEnd} zoom={1.12} focus={[0.5, 0.52]}>
           <MangaPageStage paletteCuts={paletteCuts}>
-            <JojoStageContent plan={plan} portrait={portrait} />
+            <JojoStageContent plan={plan} />
           </MangaPageStage>
         </ColorInvertFreeze>
       </div>
@@ -1556,9 +1252,9 @@ const JojoDemoScene: React.FC = () => {
   );
 };
 
-function buildManifest({time, manifest, width, height}: BuildManifestContext) {
+function buildManifest({time, manifest}: BuildManifestContext) {
   const plan = buildPlan(time);
-  const lay = getJojoTextLayout(height > width);
+  const lay = getJojoTextLayout();
 
   emitJojoTextEvents(manifest, {
     id: 'b1-slam',

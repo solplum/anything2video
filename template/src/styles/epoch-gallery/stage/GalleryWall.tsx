@@ -35,7 +35,7 @@ function Exhibits({scene}: {scene: GalleryScene}) {
       const podium = era === 'press-podium';
       const trigger = triggers[era];
       const riderX = T.FRAME_W * .52;
-      const opacity = !finale ? 1 : podium ? .55 + .45 * focus : 1 - .94 * focus;
+      const opacity = !finale ? 1 : podium ? .88 + .12 * focus : 1 - .94 * focus;
       return <g key={era} opacity={opacity}>
         <EraBackdrop era={era} x={x} y={y} width={w} height={h} frame={frame}
           triggered={finale || trigger.triggered}

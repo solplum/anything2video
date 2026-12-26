@@ -43,34 +43,47 @@ function tile(data: Uint8Array, repeat: number, srgb = false) {
   return texture;
 }
 
+const SURFACE_BYTES_CACHE = new Map<SurfaceKind, {albedo: Uint8Array; relief: Uint8Array}>();
+
 export function createSurface(kind: SurfaceKind) {
   const {seed, repeat, contrast, bump} = SURFACES[kind];
-  const albedo = new Uint8Array(SIZE * SIZE * 4);
-  const relief = new Uint8Array(albedo.length);
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) {
-      const u = x / SIZE;
+  let cached = SURFACE_BYTES_CACHE.get(kind);
+  if (!cached) {
+    const albedo = new Uint8Array(SIZE * SIZE * 4);
+    const relief = new Uint8Array(albedo.length);
+    for (let y = 0; y < SIZE; y++) {
       const v = y / SIZE;
-      const wash = noise(u, v, 5, 5, seed) - 0.5;
-      const grain = noise(u, v, 82, 82, seed + 1) - 0.5;
-      const grit = noise(u, v, 192, 192, seed + 2) - 0.5;
-      let h = wash * 0.45 + grain * 0.55 + grit * 0.65;
-      if (kind === 'wood') {
-        const wave = noise(u, v, 3, 6, seed + 3);
-        const rings = Math.sin(2 * Math.PI * (v * 16 + wave * 0.85 + wash * 0.36));
-        h = 0.22 * rings + 0.9 * (noise(u, v, 10, 144, seed) - 0.5) + grit * 0.25;
-      } else if (kind === 'asphalt') {
-        h = grain + grit * 0.85 + wash * 0.32;
-      } else if (kind === 'plaster') {
-        h += 0.32 * (noise(u, v, 28, 28, seed + 3) - 0.5) - Math.max(0, -grit - 0.24);
+      for (let x = 0; x < SIZE; x++) {
+        const u = x / SIZE;
+        const wash = noise(u, v, 5, 5, seed) - 0.5;
+        const grain = noise(u, v, 82, 82, seed + 1) - 0.5;
+        const grit = noise(u, v, 192, 192, seed + 2) - 0.5;
+        let h = wash * 0.45 + grain * 0.55 + grit * 0.65;
+        if (kind === 'wood') {
+          const wave = noise(u, v, 3, 6, seed + 3);
+          const rings = Math.sin(2 * Math.PI * (v * 16 + wave * 0.85 + wash * 0.36));
+          h = 0.22 * rings + 0.9 * (noise(u, v, 10, 144, seed) - 0.5) + grit * 0.25;
+        } else if (kind === 'asphalt') {
+          h = grain + grit * 0.85 + wash * 0.32;
+        } else if (kind === 'plaster') {
+          h += 0.32 * (noise(u, v, 28, 28, seed + 3) - 0.5) - Math.max(0, -grit - 0.24);
+        }
+        const offset = (y * SIZE + x) * 4;
+        const tint = Math.min(255, Math.round(255 - contrast * (0.55 - h)));
+        albedo[offset] = tint;
+        albedo[offset + 1] = tint;
+        albedo[offset + 2] = kind === 'wood' ? tint - 8 : tint;
+        albedo[offset + 3] = 255;
+        // Three reads bump from red and roughness from green in linear space.
+        relief[offset] = Math.round(128 + 112 * h);
+        relief[offset + 1] = Math.round(232 - 21 * h);
+        relief[offset + 2] = 0;
+        relief[offset + 3] = 255;
       }
-      const offset = (y * SIZE + x) * 4;
-      const tint = Math.min(255, Math.round(255 - contrast * (0.55 - h)));
-      albedo.set([tint, tint, kind === 'wood' ? tint - 8 : tint, 255], offset);
-      // Three reads bump from red and roughness from green in linear space.
-      relief.set([Math.round(128 + 112 * h), Math.round(232 - 21 * h), 0, 255], offset);
     }
+    cached = {albedo, relief};
+    SURFACE_BYTES_CACHE.set(kind, cached);
   }
-  const bumpMap = tile(relief, repeat);
-  return {map: tile(albedo, repeat, true), bumpMap, roughnessMap: bumpMap, bumpScale: bump};
+  const bumpMap = tile(cached.relief, repeat);
+  return {map: tile(cached.albedo, repeat, true), bumpMap, roughnessMap: bumpMap, bumpScale: bump};
 }

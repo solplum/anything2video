@@ -8,7 +8,7 @@ export const WoodcutSubtitles: React.FC<Pick<SubtitleTheme, 'highlights' | 'emph
     ...props,
     bandBg: `repeating-linear-gradient(178deg, transparent 0 13px, #ad8e6518 14px 15px), ${colors.paper}`,
     borderTop: `5px double ${colors.ink}`,
-    fontFamily: FONT_SERIF, fontWeight: 800, fontSize: width < height ? 48 : 56,
+    fontFamily: FONT_SERIF, fontWeight: 800, fontSize: 56,
     textColor: colors.ink, accentColor: colors.vermilion, accent2Color: colors.prussian,
     textShadow: '0 1px #fff9ec',
   }} />;

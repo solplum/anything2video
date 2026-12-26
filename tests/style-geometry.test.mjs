@@ -83,32 +83,31 @@ test('CRT border and camera layer cancel at the screen origin', () => {
     assert.equal(offset(glass, axis) + offset(glass, 'border') + offset(layer.attr('style'), axis), 0);
 });
 
-test('plotter text projects its full source box into portrait coordinates', () => {
+test('plotter text projects its full source box into 16:9 landscape coordinates', () => {
   const {emitPlotterTextEvents} = loadTemplate('styles/sketch-plotter/typography.tsx');
   const builder = new ManifestBuilder();
   emitPlotterTextEvents(builder, {id: 'point', text: '点', size: 80, startFrame: 1,
-    endFrame: 20, toFrame: 120, box: [400, 900, 500, 1000], screenWidth: 1080,
-    screenHeight: 1920, cam: {cx: 450, cy: 950, zoom: 2, rot: 90}});
+    endFrame: 20, toFrame: 120, box: [860, 400, 960, 500], screenWidth: 1920,
+    screenHeight: 1080, cam: {cx: 910, cy: 450, zoom: 2, rot: 90}});
   const {texts} = builder.build(meta);
-  assert.deepEqual(texts[0].box, [440, 860, 640, 1060]);
+  assert.deepEqual(texts[0].box, [860, 440, 1060, 640]);
   assert.equal(texts[0].fontSize, 160);
-  assert.ok(checkReadability(texts, 30, 120, '9:16').passed);
-  assert.equal(checkReadability(texts, 30, 120, '16:9').passed, false);
+  assert.ok(checkReadability(texts, 30, 120, '16:9').passed);
 });
 
-test('GlassSpaceStage preserves native 9:16 safeBottom and camera origin unless stageSize is passed', () => {
+test('GlassSpaceStage preserves native 16:9 safeBottom and honors stageSize override', () => {
   const {components, render} = styleFixture('glass-product/stage.tsx', {
     frame: 10,
-    width: 1080,
-    height: 1920,
-    safeBottom: 1600,
+    width: 1920,
+    height: 1080,
+    safeBottom: 910,
   });
   const htmlNative = render(h(components.GlassSpaceStage, {}, h('div', {id: 'child'})));
-  assert.match(htmlNative, /height:1600px/);
-  const htmlScaled = render(
-    h(components.GlassSpaceStage, {stageSize: {width: 1920, height: 1080, safeBottom: 910}}, h('div', {id: 'child'})),
+  assert.match(htmlNative, /height:910px/);
+  const htmlFull = render(
+    h(components.GlassSpaceStage, {stageSize: {width: 1920, height: 1080, safeBottom: 1080}}, h('div', {id: 'child'})),
   );
-  assert.match(htmlScaled, /height:910px/);
+  assert.match(htmlFull, /height:1080px/);
 });
 
 test('pixel-rpg evalHitstopTime stays monotonic across back-to-back hits and PixelSpriteActor locks knockback direction', () => {
@@ -140,42 +139,38 @@ test('pixel-rpg evalHitstopTime stays monotonic across back-to-back hits and Pix
   assert.ok(leftAt(25) <= 192 && leftAt(26) <= 192, `expected locked leftward knockback, got f25=${leftAt(25)}, f26=${leftAt(26)}`);
 });
 
-test('CelStage preserves native 9:16 dimensions unless stageSize is passed', () => {
+test('CelStage uses native 16:9 dimensions', () => {
   const {components, render} = styleFixture('cel-cartoon/stage.tsx', {
     frame: 10,
-    width: 1080,
-    height: 1920,
-    safeBottom: 1600,
+    width: 1920,
+    height: 1080,
+    safeBottom: 910,
   });
-  const htmlNative = render(h(components.CelStage, {}, h('div', {id: 'child'})));
-  assert.match(htmlNative, /width:1080px;height:1920px/);
-  const htmlScaled = render(
-    h(components.CelStage, {stageSize: {width: 1920, height: 1080}}, h('div', {id: 'child'})),
-  );
-  assert.match(htmlScaled, /width:1920px;height:1080px/);
+  const html = render(h(components.CelStage, {}, h('div', {id: 'child'})));
+  assert.match(html, /width:1920px;height:1080px/);
 });
 
-test('KineticScene preserves native 9:16 safeBottom unless stageSize is passed, and SyllableSlam keeps stable slots', () => {
+test('KineticScene preserves native 16:9 safeBottom and honors stageSize override, and SyllableSlam keeps stable slots', () => {
   const {components, render} = styleFixture('kinetic-type/actors.tsx', {
     frame: 10,
-    width: 1080,
-    height: 1920,
-    safeBottom: 1600,
+    width: 1920,
+    height: 1080,
+    safeBottom: 910,
     time: {
       isOnBeat: () => false,
       beatsIn: () => [],
     },
   });
   const htmlNative = render(h(components.KineticScene, {polarity: 'cream'}, h('div', {id: 'child'})));
-  assert.match(htmlNative, /width:1080px;height:1600px/);
-  const htmlScaled = render(
+  assert.match(htmlNative, /width:1920px;height:910px/);
+  const htmlFull = render(
     h(
       components.KineticScene,
-      {polarity: 'cream', stageSize: {width: 1920, height: 1080, safeBottom: 910}},
+      {polarity: 'cream', stageSize: {width: 1920, height: 1080, safeBottom: 1080}},
       h('div', {id: 'child'}),
     ),
   );
-  assert.match(htmlScaled, /width:1920px;height:910px/);
+  assert.match(htmlFull, /width:1920px;height:1080px/);
 
   // Before second word's frame (f=10 < 16), both slots stay mounted with visibility:hidden on word 2 and zero ghost spans
   const $ = parse(

@@ -15,7 +15,6 @@ export interface MineralDrawContext {
   readonly frame: number;
   readonly width: number;
   readonly height: number;
-  readonly isPortrait: boolean;
 }
 
 export interface MineralStageProps {
@@ -88,7 +87,6 @@ export const MineralStage: React.FC<MineralStageProps> = ({
         frame,
         width,
         height,
-        isPortrait: aperture.isPortrait,
       }) ?? {};
     octx.restore();
 

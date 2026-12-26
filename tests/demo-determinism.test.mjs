@@ -8,12 +8,17 @@ import showcase from './fixtures/showcase.json' with {type: 'json'};
 import {checkDeterminism, compareFrames} from '../scripts/lib/check.mjs';
 import {createTempPublicDir, defaultGlRenderer, selectionIdentity, verifySelection} from '../scripts/lib/remotion-host.mjs';
 
-test('every implemented demo film renders deterministically across cold stills and a sequential warm page', async () => {
-  const catalog = loadCatalog();
-  const implemented = catalog.styles.filter((s) => s.implemented);
-  assert.equal(implemented.length, 25);
+const implemented = loadCatalog().styles.filter((s) => s.implemented);
 
+test('catalog lists all 25 implemented demo films for determinism verification', () => {
+  assert.equal(implemented.length, 25);
   for (const s of implemented) {
+    assert.ok(showcase[s.id], `Missing showcase fixture for ${s.id}`);
+  }
+});
+
+for (const s of implemented) {
+  test(`demo film ${s.id} renders deterministically across cold stills and a sequential warm page`, async () => {
     const entryPath = path.join(REPO_ROOT, s.demoDir, 'entry.tsx');
     const det = await checkDeterminism({
       entryPath,
@@ -23,8 +28,8 @@ test('every implemented demo film renders deterministically across cold stills a
       totalFrames: showcase[s.id].frames,
     });
     assert.equal(det.passed, true, `Determinism failed for ${s.id}: ${JSON.stringify(det.mismatches)}`);
-  }
-});
+  });
+}
 
 test('warm frames advance on one page and expose previous-frame-dependent pixels', async () => {
   for (const n of [1, 100]) {

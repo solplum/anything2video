@@ -376,7 +376,6 @@ export function runSchema(argv) {
     })),
     aspect: {
       '16:9': {width: 1920, height: 1080, safeBottom: 910, subtitleHeight: 170, fullBleedSafeBottom: 1080},
-      '9:16': {width: 1080, height: 1920, safeBottom: 1600, subtitleHeight: 320, fullBleedSafeBottom: 1920},
     },
     readability: {
       fps: 30,

@@ -57,8 +57,7 @@ export const ChronicleInsetCard: React.FC<ChronicleInsetCardProps> = ({
   corner = 'bottom-right', width, height, margin = 44, assetId,
 }) => {
   const {width: viewportWidth, safeBottom, assetsManifest} = useFilm();
-  const compact = viewportWidth < 1200;
-  const cardWidth = Math.min(width ?? (compact ? 316 : 388), viewportWidth - margin * 2);
+  const cardWidth = Math.min(width ?? 388, viewportWidth - margin * 2);
   const cardHeight = Math.min(height ?? cardWidth * 0.66, safeBottom - margin * 2);
   if (![cardWidth, cardHeight, margin].every(Number.isFinite) || margin < 0 || cardWidth <= 28 || cardHeight <= 28) {
     throw new Error('ChronicleInsetCard requires a non-negative margin and room for its frame inside the safe area');
@@ -91,7 +90,7 @@ export const ChronicleInsetCard: React.FC<ChronicleInsetCardProps> = ({
     {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => <span key={`${x}${y}`} aria-hidden="true" style={{
       position: 'absolute', [x ? 'right' : 'left']: 5, [y ? 'bottom' : 'top']: 5,
       width: 7, height: 7, borderRadius: '50%',
-      background: 'radial-gradient(circle at 30% 35%, #ffeda9, #c39447 45%, #614323)', border: `1px solid ${C.ridgeInk}`, boxShadow: '1px 1px 0 #412d15a1',
+      background: 'linear-gradient(135deg, #ffeda9 12%, #c39447 52%, #614323 90%)', border: `1px solid ${C.ridgeInk}`, boxShadow: '1px 1px 0 #412d15a1',
     }} />)}
   </div>;
 };

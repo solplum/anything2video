@@ -13,7 +13,7 @@ const React = templateRequire('react');
 const {renderToStaticMarkup} = templateRequire('react-dom/server');
 const tapisGrid = readJson(path.join(BGM_DIR, 'beat_grid.json')).tracks[MOOD_TO_BGM.upbeat];
 
-test('prism-sizzle renders deterministically across 16:9 and 9:16 and supports none/band subtitleMode', async () => {
+test('prism-sizzle renders deterministically in 16:9 and supports none/band subtitleMode', async () => {
   const {DEFAULT_SCRIPT, DEFAULT_TIMELINE, resolveProps, Scene} = loadTemplate('demos/prism-sizzle/Film.tsx');
   assert.equal(DEFAULT_SCRIPT.beats.length, 6);
   assert.equal(DEFAULT_TIMELINE.totalFrames, 720);
@@ -21,8 +21,7 @@ test('prism-sizzle renders deterministically across 16:9 and 9:16 and supports n
 
   for (const [aspect, subtitleMode, dims] of [
     ['16:9', 'none', {width: 1920, height: 1080}],
-    ['9:16', 'none', {width: 1080, height: 1920}],
-    ['9:16', 'band', {width: 1080, height: 1920}],
+    ['16:9', 'band', {width: 1920, height: 1080}],
   ]) {
     const resolved = await resolveProps({aspect, subtitleMode});
     assert.equal(resolved.aspect, aspect);
@@ -56,7 +55,7 @@ test('prism-sizzle renders deterministically across 16:9 and 9:16 and supports n
   }
 });
 
-test('prism-sizzle embeds real assetsManifest plates, snaps cuts to beatGrid across 16:9/9:16, and fails fast without staged assets', async (t) => {
+test('prism-sizzle embeds real assetsManifest plates, snaps cuts to beatGrid in 16:9, and fails fast without staged assets', async (t) => {
   const prism = loadTemplate('styles/prism-sizzle/index.ts');
 
   const script = {
@@ -198,7 +197,7 @@ export const {FilmView, resolveProps} = defineFilm({
       },
     });
     const resolved = await resolveProps({
-      aspect: dims.width > dims.height ? '16:9' : '9:16',
+      aspect: '16:9',
       assetsManifest: manifestOverride,
     });
     assert.deepEqual(resolved.manifest.shotStarts, [...boundaries, 601]);
@@ -206,15 +205,11 @@ export const {FilmView, resolveProps} = defineFilm({
     return renderToStaticMarkup(React.cloneElement(provider, {}, provider.props.children[1].props.children));
   };
 
-  for (const [aspect, dims] of [
-    ['16:9', {width: 1920, height: 1080}],
-    ['9:16', {width: 1080, height: 1920}],
-  ]) {
-    for (const frame of [35, 140, hit, boundaries[1], 660, 780]) {
-      const html = await renderFrameWithMocks(frame, dims, assetsManifest);
-      assert.ok(html.includes('<image href="'), `Expected <svg><image> plate at ${aspect} f${frame}`);
-      assert.equal(/<img[^>]*transform\s*:/i.test(html), false, '<img> must never carry CSS transform');
-    }
+  const dims = {width: 1920, height: 1080};
+  for (const frame of [35, 140, hit, boundaries[1], 660, 780]) {
+    const html = await renderFrameWithMocks(frame, dims, assetsManifest);
+    assert.ok(html.includes('<image href="'), `Expected <svg><image> plate at 16:9 f${frame}`);
+    assert.equal(/<img[^>]*transform\s*:/i.test(html), false, '<img> must never carry CSS transform');
   }
 
   // Fail fast when procedural policy tries to render real media slot (even when narrow accordion pane would skip mount)
@@ -293,7 +288,7 @@ export const narrowAccordionFilm = defineFilm({
   assert.deepEqual(scanSourceHygiene(path.join(process.cwd(), 'template/src/styles/prism-sizzle')), []);
 });
 
-test('prism-sizzle embeds kind="video" clips with frame-accurate Sequence, audio truth table, and Fail-Fast validation across 16:9 and 9:16', async (t) => {
+test('prism-sizzle embeds kind="video" clips with frame-accurate Sequence, audio truth table, and Fail-Fast validation in 16:9', async (t) => {
   const prism = loadTemplate('styles/prism-sizzle/index.ts');
 
   assert.deepEqual(prism.resolvePrismVideoPlayback({assetId: 'clip'}), {
@@ -617,7 +612,7 @@ export const {FilmView, resolveProps} = defineFilm({
       },
     });
     const resolved = await resolveProps({
-      aspect: dims.width > dims.height ? '16:9' : '9:16',
+      aspect: '16:9',
       assetsManifest: videoManifest,
     });
     const provider = FilmView(resolved);
@@ -627,7 +622,6 @@ export const {FilmView, resolveProps} = defineFilm({
 
   for (const [aspect, dims] of [
     ['16:9', {width: 1920, height: 1080}],
-    ['9:16', {width: 1080, height: 1920}],
   ]) {
     const acc = await renderVideoFrame(140, dims);
     assert.equal(acc.imgs.length, 0, `${aspect} Accordion must not emit <Img> for video`);

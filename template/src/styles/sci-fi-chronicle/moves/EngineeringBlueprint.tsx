@@ -16,10 +16,9 @@ export const EngineeringBlueprint: React.FC<EngineeringBlueprintProps> = ({
   label,
   startFrame = 1,
 }) => {
-  const {frame, width, height} = useFilm();
+  const {frame} = useFilm();
   const uid = 'sf-bp-' + React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const portrait = height > width;
-  const headerY = portrait ? 208 : 294;
+  const headerY = 294;
   const settle = springTo(frame, startFrame, 0, 1, SPRING.snappy);
   const scanX = 200 + ((frame * TUNABLES.scanSpeed) % 1520);
   const coreX = 720;
@@ -221,7 +220,7 @@ export const EngineeringBlueprint: React.FC<EngineeringBlueprintProps> = ({
         })}
       </g>
 
-      {/* Header bar metadata (preserves codeId + optional label without overlapping portrait HTML title) */}
+      {/* Header bar metadata (preserves codeId + optional label without overlapping HTML title) */}
       <foreignObject x={210} y={headerY} width={910} height={54}>
         <div
           style={{

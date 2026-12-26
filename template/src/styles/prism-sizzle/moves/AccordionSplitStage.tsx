@@ -47,7 +47,6 @@ const DEFAULT_ACCORDION_PRESETS: readonly (readonly [number, number, number])[] 
  * - Pane 1 (Acid Lime): rolling KPI + optional media preview + staggered equalizer
  * - Pane 2 (Obsidian): real media showcase or morphing chromatic crystal + specular sheen + 16-bar beat spectrum
  * - Pane 3 (Chalk Editorial): crisp spec table + optional framed screenshot + machined toggle
- * Adapts automatically between horizontal (16:9) and vertical (9:16).
  */
 export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
   startFrame,
@@ -67,14 +66,13 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
   weightPresets = DEFAULT_ACCORDION_PRESETS,
   beatSync = true,
 }) => {
-  const {frame, fps, width, safeBottom, aspect, time, assetsManifest} = useFilm();
+  const {frame, fps, width, safeBottom, time, assetsManifest} = useFilm();
   const pane0Media = paneMedia?.[0];
   const pane1Media = paneMedia?.[1];
   const pane2Media = paneMedia?.[2];
   assertUniqueAudibleVideoSlots(assetsManifest, [pane0Media, pane1Media, pane2Media], fps);
   if (frame < startFrame || frame > endFrame) return null;
 
-  const isPortrait = aspect === '9:16' || width < safeBottom;
   const local = frame - startFrame;
   const span = Math.max(1, endFrame - startFrame);
   const useGrid = beatSync ? time.beatGrid : null;
@@ -106,9 +104,9 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
     ? pickBeatHitFrame(useGrid, startFrame, endFrame, 0.22, {kind: 'beat'}).frame - startFrame
     : Math.round(span * 0.2);
 
-  const padX = isPortrait ? 44 : 64;
-  const topY = isPortrait ? 86 : 74;
-  const padB = isPortrait ? 44 : 52;
+  const padX = 64;
+  const topY = 74;
+  const padB = 52;
   const bounds: LayoutRect = {
     x: padX,
     y: topY,
@@ -116,7 +114,7 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
     h: safeBottom - topY - padB,
     r: 22,
   };
-  const panes = splitPaneRects(weights, bounds, isPortrait ? 16 : 18, isPortrait ? 'vertical' : 'horizontal');
+  const panes = splitPaneRects(weights, bounds, 18, 'horizontal');
 
   const kpiRoll = slotRollValue(kpiValue, seg(local, 8, Math.max(24, span * 0.42)));
   const toggleOn = anticipateOvershoot(local, toggleHitLocal, Math.max(toggleHitLocal + 12, Math.round(span * 0.55)), {
@@ -124,7 +122,7 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
     springCfg: SPRING.bouncy,
   });
 
-  const crystalRadius = Math.min(panes[1].w, panes[1].h) * (isPortrait ? 0.27 : 0.28);
+  const crystalRadius = Math.min(panes[1].w, panes[1].h) * 0.28;
   const triRing = regularPolygonRing(0, 0, crystalRadius * 0.96, 3, -90);
   const hexRing = regularPolygonRing(0, 0, crystalRadius, 6, -90);
   const starRing = starPolygonRing(0, 0, crystalRadius * 1.12, crystalRadius * 0.52, 8);
@@ -139,20 +137,19 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
   const enterOpacity = EASE.emphasizedDecel(seg(local, 0, 10));
   const exitOpacity = 1 - EASE.emphasizedAccel(seg(frame, endFrame - 7, endFrame));
 
-  const pane1ShowcaseTop = isPortrait ? 56 : 62;
-  const pane1SpectrumReserve = isPortrait ? 82 : 108;
+  const pane1ShowcaseTop = 62;
+  const pane1SpectrumReserve = 108;
   const pane1ShowcaseW = Math.max(40, Math.round(panes[1].w - 48));
   const pane1ShowcaseH = Math.max(40, Math.round(panes[1].h - pane1ShowcaseTop - pane1SpectrumReserve));
-  const pane0MediaH = Math.max(40, Math.round(isPortrait ? Math.min(132, panes[0].h - 44) : Math.min(180, panes[0].h * 0.24)));
-  const pane0MediaW = Math.max(40, Math.round(isPortrait ? Math.min(236, pane0MediaH * 1.65) : panes[0].w - 68));
-  const pane2MediaH = Math.max(40, Math.round(isPortrait ? Math.max(76, Math.min(120, panes[2].h - 108)) : Math.min(188, panes[2].h * 0.26)));
-  const pane2MediaW = Math.max(40, Math.round(isPortrait ? Math.min(220, pane2MediaH * 1.65) : panes[2].w - 68));
+  const pane0MediaH = Math.max(40, Math.round(Math.min(180, panes[0].h * 0.24)));
+  const pane0MediaW = Math.max(40, Math.round(panes[0].w - 68));
+  const pane2MediaH = Math.max(40, Math.round(Math.min(188, panes[2].h * 0.26)));
+  const pane2MediaW = Math.max(40, Math.round(panes[2].w - 68));
 
   return (
     <div style={{position: 'absolute', inset: 0, opacity: enterOpacity * exitOpacity}}>
       <AccordionKpiPane
         rect={panes[0]}
-        isPortrait={isPortrait}
         local={local}
         span={span}
         beatPulse={beatPulse}
@@ -170,7 +167,6 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
       />
       <AccordionCorePane
         rect={panes[1]}
-        isPortrait={isPortrait}
         local={local}
         span={span}
         useGrid={useGrid}
@@ -189,7 +185,6 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
       />
       <AccordionSpecPane
         rect={panes[2]}
-        isPortrait={isPortrait}
         local={local}
         span={span}
         beatPulse={beatPulse}

@@ -25,7 +25,7 @@ export function parseInitArgs(argv) {
     imageProvider: null, storyboard: false, engine: 'remotion'};
   const values = {
     '--topic': 'topic', '--style': 'style', '--content': 'content', '--music': 'music', '--out': 'out',
-    '--slug': 'slug', '--aspect': 'aspect', '--duration': 'duration', '--lang': 'lang', '--tts': 'tts',
+    '--slug': 'slug', '--duration': 'duration', '--lang': 'lang', '--tts': 'tts',
     '--subtitle-mode': 'subtitleMode', '--narration-mode': 'narrationMode',
     '--voice-file': 'voiceFile', '--assets-dir': 'assetsDir', '--image-provider': 'imageProvider', '--engine': 'engine',
   };
@@ -77,7 +77,7 @@ export function parseInitArgs(argv) {
   const wantsAutoStyle = !args.style || args.style.trim().toLowerCase() === 'auto';
   let autoCast = null;
   if (wantsAutoStyle) {
-    autoCast = castStyle({topic: args.topic, content: args.content ?? '', aspect: args.aspect});
+    autoCast = castStyle({topic: args.topic, content: args.content ?? ''});
     args.style = autoCast.selected.id;
   }
   const namedDiorama = args.style?.trim().toLowerCase() === 'diorama';
@@ -228,7 +228,7 @@ export const {Root} = defineFilm({
   slug: ${JSON.stringify(args.slug)},
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
-${args.aspect === '9:16' ? "  defaultAspect: '9:16',\n" : ''}  buildManifest: () => {
+  buildManifest: () => {
     throw new Error('A2V_SCAFFOLD_UNAUTHORED: buildManifest must be authored before rendering.');
   },
   Component: UnauthoredScene,

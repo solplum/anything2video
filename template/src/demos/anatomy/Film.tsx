@@ -664,30 +664,16 @@ function buildSchedule(time: TimeHelper): AnatomySchedule {
   };
 }
 
-function layoutAnatomyLabel(label: LeaderLabel, width: number, safeBottom: number, portrait: boolean): LeaderLabel {
-  if (!portrait) return label;
-  const maxW = Math.min(label.width, 460);
-  const rx = Math.round(Math.min(width - maxW - 36, Math.max(36, (label.x / 1920) * width)));
-  const ry = label.y > 500 ? safeBottom - 172 : label.id === 'b3-unlock' ? 168 : 112;
-  return {...label, x: rx, y: ry, width: maxW, size: 40};
-}
-
-function layoutAnatomyCaliper(cal: CaliperLabel, safeBottom: number, portrait: boolean): CaliperLabel {
-  if (!portrait) return cal;
-  return {...cal, x: 42, y: safeBottom - 210, width: 410, size: 40};
-}
-
-function buildManifest({time, manifest, width, height, safeBottom}: BuildManifestContext) {
+function buildManifest({time, manifest}: BuildManifestContext) {
   const s = buildSchedule(time);
-  const portrait = height > width;
   emitAssemblyEvents(manifest, s.explodeB2);
   emitAssemblyEvents(manifest, s.reassembleB5);
   emitXrayEvents(manifest, s.xrays.b1Lock);
   emitXrayEvents(manifest, s.xrays.b2Torque);
   emitXrayEvents(manifest, s.xrays.b3Impulse);
   emitXrayEvents(manifest, s.xrays.b4Spring);
-  for (const label of s.labels) emitAnatomyTextEvents(manifest, layoutAnatomyLabel(label, width, safeBottom, portrait));
-  for (const cal of s.calipers) emitAnatomyTextEvents(manifest, layoutAnatomyCaliper(cal, safeBottom, portrait));
+  for (const label of s.labels) emitAnatomyTextEvents(manifest, label);
+  for (const cal of s.calipers) emitAnatomyTextEvents(manifest, cal);
 
   // Rhythmic precision mechanical escapement ticks on key dramatic beats
   const tickFrames = [
@@ -702,7 +688,7 @@ function buildManifest({time, manifest, width, height, safeBottom}: BuildManifes
   }
 }
 
-function continuousAnatomyPose(frame: number, s: AnatomySchedule, portrait = false): AnatomyCameraPose {
+function continuousAnatomyPose(frame: number, s: AnatomySchedule): AnatomyCameraPose {
   const keys: Array<{frame: number; target: Vector3Tuple; radius: number; azimuth: number; elevation: number}> = [
     {frame: s.b1.from, target: [0.78, 0.24, 0.24], radius: 7.7, azimuth: 0.42, elevation: 0.58},
     {frame: s.b1.to - 12, target: [0.88, 0.26, 0.26], radius: 6.1, azimuth: 0.84, elevation: 0.54},
@@ -728,12 +714,9 @@ function continuousAnatomyPose(frame: number, s: AnatomySchedule, portrait = fal
   const target: Vector3Tuple = [lerp(a.target[0], b.target[0]), lerp(a.target[1], b.target[1]), lerp(a.target[2], b.target[2])];
   const azDrift = fbm1(23, frame * 0.026) * 0.016;
   const elDrift = fbm1(79, frame * 0.026) * 0.009;
-  const radiusScale = portrait ? 1.72 : 1;
-  const tx = portrait ? lerp(a.target[0], b.target[0]) + 0.16 : lerp(a.target[0], b.target[0]);
-  const portraitTarget: Vector3Tuple = [tx, target[1], target[2]];
   return {
-    target: portraitTarget,
-    position: orbitPosition(lerp(a.radius, b.radius) * radiusScale, lerp(a.azimuth, b.azimuth) + azDrift, lerp(a.elevation, b.elevation) + elDrift, portraitTarget),
+    target,
+    position: orbitPosition(lerp(a.radius, b.radius), lerp(a.azimuth, b.azimuth) + azDrift, lerp(a.elevation, b.elevation) + elDrift, target),
   };
 }
 
@@ -867,9 +850,8 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
 }
 
 const AnatomyDemoScene: React.FC = () => {
-  const {frame, width, height, safeBottom, time} = useFilm();
+  const {frame, width, height, time} = useFilm();
   const s = buildSchedule(time);
-  const portrait = height > width;
 
   const beatId: 'B01' | 'B02' | 'B03' | 'B04' | 'B05' =
     frame <= s.b1.to
@@ -883,7 +865,7 @@ const AnatomyDemoScene: React.FC = () => {
             : 'B05';
 
   const activeCamera = s.cameras[beatId];
-  const camPose = continuousAnatomyPose(frame, s, portrait);
+  const camPose = continuousAnatomyPose(frame, s);
   const kin = computeKinematics(frame, s);
 
   const inExplode = beatId === 'B02';
@@ -969,10 +951,10 @@ const AnatomyDemoScene: React.FC = () => {
             ? label.worldAnchor
             : [0, 0, 0];
     const anchor = projectAnatomyPosePoint(baseAnchor, camPose, width, height);
-    return {...layoutAnatomyLabel(label, width, safeBottom, portrait), anchor};
+    return {...label, anchor};
   };
 
-  const fitCaliper = (cal: CaliperLabel): CaliperLabel => layoutAnatomyCaliper(cal, safeBottom, portrait);
+  const fitCaliper = (cal: CaliperLabel): CaliperLabel => cal;
 
   return (
     <>
@@ -1061,9 +1043,9 @@ const AnatomyDemoScene: React.FC = () => {
             aria-hidden
             style={{
               position: 'absolute',
-              left: portrait ? 48 : 590,
-              top: portrait ? 54 : 34,
-              width: portrait ? width - 96 : 740,
+              left: 590,
+              top: 34,
+              width: 740,
               padding: '12px 22px',
               boxSizing: 'border-box',
               opacity: clamp01(seg(frame, s.b3.from, s.b3.from + 5)),
@@ -1076,7 +1058,7 @@ const AnatomyDemoScene: React.FC = () => {
               justifyContent: 'space-between',
               fontFamily: FONT_MONO,
               fontWeight: 700,
-              fontSize: portrait ? 24 : 26,
+              fontSize: 26,
               color: ANATOMY.ink,
             }}
           >
@@ -1096,9 +1078,9 @@ const AnatomyDemoScene: React.FC = () => {
             aria-hidden
             style={{
               position: 'absolute',
-              left: portrait ? 42 : 64,
-              top: portrait ? 88 : 112,
-              width: portrait ? 470 : 480,
+              left: 64,
+              top: 112,
+              width: 480,
               padding: '18px 22px',
               boxSizing: 'border-box',
               opacity: clamp01(seg(frame, s.b4.from, s.b4.from + 5)),

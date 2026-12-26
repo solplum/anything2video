@@ -38,7 +38,9 @@ float noiseAt(vec2 p) {
 
 float fine(vec2 p) {
   vec2 footprint = fwidth(p);
-  return noiseAt(p) * (1.0-smoothstep(0.65, 1.65, max(footprint.x,footprint.y)));
+  float fw = max(footprint.x,footprint.y);
+  if (fw >= 1.65) return 0.0;
+  return noiseAt(p) * (1.0-smoothstep(0.65, 1.65, fw));
 }
 
 float etch(float phase) {
@@ -59,11 +61,12 @@ void main() {
   vec2 bands = mix(textureLod(terrain,tex,lod).gb, textureLod(terrain,tex,lod+1.65).gb, 0.62);
   float pulp = noiseAt(world/paper.x) + 0.54*noiseAt(world/49.0);
   float grain = noiseAt(world/12.0);
-  float tooth = noiseAt(world/2.9) * (1.0-smoothstep(1.9,4.8,camera.z));
+  float toothFade = 1.0-smoothstep(1.9,4.8,camera.z);
+  float tooth = toothFade > 0.0 ? noiseAt(world/2.9) * toothFade : 0.0;
   float h = bands.x * (1.0+0.34*grain+0.16*tooth) - relief.y*bands.y;
   vec2 slope = vec2(dFdx(h),-dFdy(h)) / camera.z;
   vec3 normal = normalize(vec3(-slope*relief.x,1.0));
-  vec3 light = normalize(vec3(-0.67,-0.73,0.76));
+  const vec3 light = vec3(-0.5335058,-0.5812824,0.6051708);
   float shade = dot(normal,light)-light.z;
   float level = h*relief.z;
   float contours = etch(level) * smoothstep(0.014,0.07,h) *

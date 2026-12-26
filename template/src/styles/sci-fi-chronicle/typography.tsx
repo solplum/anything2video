@@ -42,14 +42,15 @@ export const SciFiBriefing: React.FC<{
   readonly subline?: string;
   readonly fromFrame: number;
   readonly toFrame: number;
-}> = ({id, headline, subline, fromFrame, toFrame}) => {
+  readonly placement?: BriefingBarSpec['placement'];
+}> = ({id, headline, subline, fromFrame, toFrame, placement = 'top-center'}) => {
   const spec: BriefingBarSpec = {
     id,
     headline,
     subline,
     fromFrame,
     toFrame,
-    placement: 'top-center',
+    placement,
     variant: 'tactical-stripe',
     accentColor: '#DF3838',
   };

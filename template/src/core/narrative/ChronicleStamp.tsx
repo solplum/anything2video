@@ -73,7 +73,6 @@ export const ChronicleStamp: React.FC<ChronicleStampProps> = ({spec}) => {
     const [x0, y0] = zones.topLeft;
     const settle = springTo(frame, spec.fromFrame, 0, 1, SPRING.gentle);
     const accent = spec.accentColor ?? '#E4BA68';
-    const compact = width < 1200;
     return (
       <div
         style={{
@@ -103,7 +102,7 @@ export const ChronicleStamp: React.FC<ChronicleStampProps> = ({spec}) => {
           style={{
             marginTop: 12,
             marginBottom: 12,
-            width: (compact ? 420 : 520) * enter,
+            width: 520 * enter,
             height: 2,
             background: `linear-gradient(90deg, ${accent}, rgba(228, 186, 104, 0.12))`,
             position: 'relative',
