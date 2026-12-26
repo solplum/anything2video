@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
+import {loadAssetsManifest} from './assets.mjs';
 import {validateEvents} from './check.mjs';
 import {filmContractFromConfig} from './contract.mjs';
 import {ffmpegLog} from './ffmpeg.mjs';
@@ -10,7 +11,7 @@ import {generationDir, renderDigests} from './provenance.mjs';
 import {loadTemplateModule, resolveFilmInputs} from './remotion-host.mjs';
 import {muxScore, videoPacketFramehash} from './render.mjs';
 import {assertOwner, withRunLock, withRunStage} from './run-state.mjs';
-import {checkedPath, component, copyDirRecursive, fileDigest, readJson, treeDigest, writeJson} from './files.mjs';
+import {checkedPath, component, copyDirRecursive, disjoint, fileDigest, readJson, treeDigest, writeJson} from './files.mjs';
 import {BGM_DIR, MOOD_TO_BGM, getStyleMeta, REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, sha256} from './catalog.mjs';
 
 export function parseMusicSegments(manifestPath) {
@@ -719,6 +720,8 @@ function remuxMix({film, runDir, owner, eventsPath, setPhase}) {
   }
 
   const {filmDir, script, timeline} = resolveFilmInputs(film, runDir);
+  const snapshot = path.join(runDir, 'film-src');
+  disjoint(filmDir, snapshot);
   const base = `${film.slug}-${film.style}`;
   const mp4Name = `${base}.mp4`;
   const srtName = `${base}.srt`;
@@ -735,13 +738,26 @@ function remuxMix({film, runDir, owner, eventsPath, setPhase}) {
   const prevAspect = prevMeta.renderProps.aspect ?? '16:9';
   const prevSubtitleMode =
     prevMeta.renderProps.subtitleMode ?? (prevMeta.renderProps.noSubtitles ? 'none' : 'band');
+  const prevNarrationMode = prevMeta.renderProps.contract?.narrationMode ?? contract.narrationMode;
   const requestedSubtitleMode = prevMeta.noSubtitles ? 'none' : contract.subtitleMode;
-  if ((film.aspect ?? '16:9') !== prevAspect || requestedSubtitleMode !== prevSubtitleMode) {
-    throw new Error('Cannot --remux after changing aspect or subtitleMode; run a2v render');
+  if (
+    (film.aspect ?? '16:9') !== prevAspect ||
+    requestedSubtitleMode !== prevSubtitleMode ||
+    contract.narrationMode !== prevNarrationMode
+  ) {
+    throw new Error('Cannot --remux after changing aspect, subtitleMode, or narrationMode; run a2v render');
+  }
+  const currentAssets = loadAssetsManifest(runDir).assets.map(({id, sha256: digest}) => ({id, digest}));
+  const prevAssets = (prevMeta.renderProps.assetsManifest?.assets ?? []).map(({id, sha256: digest}) => ({id, digest}));
+  if (!isDeepStrictEqual(currentAssets, prevAssets)) {
+    throw new Error('Cannot --remux after visual assets changed; run a2v render');
   }
   const prevTimeline = readJson(path.join(prevArchive, 'timeline.json'));
   if (!isDeepStrictEqual(stripTimelineAudioMeta(timeline), stripTimelineAudioMeta(prevTimeline))) {
     throw new Error('Cannot --remux after timeline frames, beats, or subtitle cues changed; run a2v render');
+  }
+  if (script?.mood !== undefined && !Object.hasOwn(MOOD_TO_BGM, script.mood)) {
+    throw new Error(`Invalid script mood for --remux: ${script.mood}`);
   }
   const prevScript = readJson(path.join(prevArchive, 'script.json'));
   if (!isDeepStrictEqual(stripAudioScriptFields(script), stripAudioScriptFields(prevScript))) {
@@ -870,6 +886,7 @@ function remuxMix({film, runDir, owner, eventsPath, setPhase}) {
       fs.copyFileSync(path.join(archive, name), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
       fs.renameSync(path.join(stage, name), path.join(runDir, name));
     }
+    copyDirRecursive(path.join(archive, 'film-src'), snapshot);
     writeJson(path.join(runDir, 'render.meta.json'), meta);
     console.log(
       `[music] remuxed ${meta.mp4Path} generation=${generation} packets=${afterHash.packetCount} framehash=${framehashSha256.slice(0, 12)} (${(remuxSec * 1000).toFixed(0)} ms)`

@@ -6,10 +6,11 @@ import path from 'node:path';
 import test from 'node:test';
 import {REPO_ROOT, STYLES, TEMPLATE_DIR, loadCatalog} from '../scripts/lib/catalog.mjs';
 import {checkReadability, validateEvents} from '../scripts/lib/check.mjs';
+import {normalizeStyleContract, resolveFilmContract} from '../scripts/lib/contract.mjs';
 import {runInit} from '../scripts/lib/init.mjs';
 import {lintRepo} from '../scripts/lib/lint.mjs';
 import {loadTemplateModule, scanSourceHygiene, withLocalHanziFetch} from '../scripts/lib/remotion-host.mjs';
-import {buildAllStyleSchemas, buildStyleSchema} from '../scripts/lib/style-schema.mjs';
+import {buildAllStyleSchemas, buildStyleFilmSource, buildStyleSchema} from '../scripts/lib/style-schema.mjs';
 import {templateRequire} from './fixtures/load-template.mjs';
 
 test('styles/catalog.json contains zero dangling styleDoc or demoDoc references and lintRepo passes', () => {
@@ -80,6 +81,11 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
   for (const [idx, card] of cards.entries()) {
     assert.equal(card.id, STYLES[idx].id);
     assert.ok(card.components.length > 0, `${card.id} should export components`);
+    assert.ok(Object.keys(card.palettes).length > 0, `${card.id} should extract palette constants`);
+    for (const [palName, palVal] of Object.entries(card.palettes)) {
+      assert.equal(typeof palVal, 'object', `${card.id} palette ${palName} should be a structured object`);
+      assert.equal(Array.isArray(palVal), false, `${card.id} palette ${palName} should not be an array`);
+    }
     assert.ok(card.topFoleyEvents.length > 0, `${card.id} should report topFoleyEvents`);
     for (const ev of card.topFoleyEvents) {
       assert.ok(VALID_FOLEY_TYPE_SET.has(ev.type), `${card.id} topFoleyEvent ${ev.type} not in VALID_FOLEY_TYPES`);
@@ -120,6 +126,30 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
     const scafCopyDir = path.join(workDir, `init-${card.id}`);
     fs.mkdirSync(scafCopyDir, {recursive: true});
     fs.writeFileSync(path.join(scafCopyDir, 'Film.tsx'), scafSrc);
+  }
+
+  let comboIdx = 0;
+  for (const s of loadCatalog().styles) {
+    const c = normalizeStyleContract(s);
+    for (const subtitleMode of c.supportedSubtitleModes) {
+      for (const narrationMode of c.supportedNarrationModes) {
+        const tts = narrationMode === 'spoken' ? 'auto' : 'none';
+        const resolved = resolveFilmContract(s, {subtitleMode, narrationMode, tts});
+        const comboDir = path.join(workDir, `combo-${comboIdx++}`);
+        fs.mkdirSync(comboDir, {recursive: true});
+        fs.writeFileSync(
+          path.join(comboDir, 'Film.tsx'),
+          buildStyleFilmSource({
+            style: s.id,
+            slug: `combo-${s.id}-${comboIdx}`,
+            topic: '全契约组合编译校验',
+            aspect: comboIdx % 2 === 0 ? '16:9' : '9:16',
+            contract: resolved.contract,
+            scaffoldUnauthored: true,
+          })
+        );
+      }
+    }
   }
 
   const tsconfigPath = path.join(workDir, 'tsconfig.json');

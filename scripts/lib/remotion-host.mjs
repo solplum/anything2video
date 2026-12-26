@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta} from './catalog.mjs';
+import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta, sha256} from './catalog.mjs';
 
 import {checkedPath, component, checkTree, copyDirRecursive, disjoint, inside} from './files.mjs';
+import {lockDirectory} from './lock.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {stageAssetsToPublic} from './assets.mjs';
 
@@ -13,16 +14,6 @@ const require = createRequire(import.meta.url);
 const templateRequire = createRequire(path.join(TEMPLATE_DIR, 'package.json'));
 
 export const BUNDLER_CACHE_DIR = path.join(REPO_ROOT, '.remotion/bundler-cache');
-const WORKER_CACHE_DIR = process.env.NODE_TEST_CONTEXT
-  ? path.join(BUNDLER_CACHE_DIR, `worker-${process.pid}`)
-  : BUNDLER_CACHE_DIR;
-if (process.env.NODE_TEST_CONTEXT) {
-  process.once('exit', () => {
-    try {
-      fs.rmSync(WORKER_CACHE_DIR, {recursive: true, force: true});
-    } catch {}
-  });
-}
 export const HEAVY_3D_STYLES = new Set(['popup-book', 'anatomy', 'diorama', 'particle-echo']);
 
 export const FORBIDDEN_SOURCE_PATTERNS = [
@@ -128,13 +119,17 @@ export function loadTemplateModule(entryRelToSrc) {
 }
 
 export async function withLocalHanziFetch(fn) {
+  const hanziDir = path.join(TEMPLATE_DIR, 'node_modules/hanzi-writer-data');
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     const decoded = decodeURIComponent(String(url));
     if (decoded.includes('hanzi/') && decoded.endsWith('.json')) {
-      const filename = path.basename(decoded);
-      const data = templateRequire(`hanzi-writer-data/${filename}`);
-      return new Response(JSON.stringify(data), {
+      const filename = component(path.basename(decoded), 'hanzi glyph file');
+      const glyphPath = path.join(hanziDir, filename);
+      if (!fs.existsSync(glyphPath)) {
+        return new Response('Not Found', {status: 404});
+      }
+      return new Response(fs.readFileSync(glyphPath, 'utf8'), {
         status: 200,
         headers: {'content-type': 'application/json'},
       });
@@ -150,9 +145,13 @@ export async function withLocalHanziFetch(fn) {
 
 export async function resolveFilmPropsInNode({film, filmDir, inputProps}) {
   const srcRoot = path.join(TEMPLATE_DIR, 'src');
-  const filmFileAbs = path.resolve(REPO_ROOT, film.filmFile ?? path.join(filmDir, 'Film.tsx'));
+  const filmDirAbs = checkedPath(path.resolve(REPO_ROOT, filmDir));
+  const filmFileAbs = path.resolve(REPO_ROOT, film.filmFile ?? path.join(filmDirAbs, 'Film.tsx'));
+  if (film.filmFile !== undefined && !inside(filmDirAbs, checkedPath(filmFileAbs))) {
+    throw new Error(`Film file outside film source: ${filmFileAbs}`);
+  }
   if (!inside(srcRoot, filmFileAbs) || !fs.existsSync(filmFileAbs)) return null;
-  const filmFileRel = path.relative(srcRoot, filmFileAbs);
+  const filmFileRel = path.relative(srcRoot, checkedPath(filmFileAbs));
   return withLocalHanziFetch(async () => {
     const mod = loadTemplateModule(filmFileRel);
     let resolver = null;
@@ -309,7 +308,21 @@ export async function bundleAndSelect({
 }) {
   const bundler = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/bundler'));
   const outDir = fs.mkdtempSync(path.join(path.dirname(pubDir), '.bundle-'));
-  const cacheDir = WORKER_CACHE_DIR;
+  let unlockCache = null;
+  let ephemeralCacheDir = null;
+  let activeCacheDir = null;
+  if (enableCaching) {
+    const entryCacheDir = path.join(BUNDLER_CACHE_DIR, sha256(checkedPath(entryPath)).slice(0, 16));
+    fs.mkdirSync(entryCacheDir, {recursive: true});
+    try {
+      unlockCache = lockDirectory(entryCacheDir, false);
+      activeCacheDir = entryCacheDir;
+    } catch (err) {
+      if (!/busy/i.test(String(err?.message ?? err))) throw err;
+      ephemeralCacheDir = fs.mkdtempSync(path.join(path.dirname(pubDir), '.bcache-'));
+      activeCacheDir = ephemeralCacheDir;
+    }
+  }
   const runBundle = () =>
     bundler.bundle({
       entryPoint: entryPath,
@@ -321,9 +334,9 @@ export async function bundleAndSelect({
       webpackOverride(config) {
         config.plugins.push({
           apply(compiler) {
-            if (enableCaching && compiler.options.cache && compiler.options.cache.type === 'filesystem') {
-              fs.mkdirSync(cacheDir, {recursive: true});
-              compiler.options.cache.cacheDirectory = cacheDir;
+            if (enableCaching && activeCacheDir && compiler.options.cache && compiler.options.cache.type === 'filesystem') {
+              fs.mkdirSync(activeCacheDir, {recursive: true});
+              compiler.options.cache.cacheDirectory = activeCacheDir;
             }
             if (sourceArchive) {
               compiler.hooks.afterCompile.tap('ArchiveFilmSources', (compilation) => {
@@ -350,8 +363,12 @@ export async function bundleAndSelect({
     try {
       serveUrl = await runBundle();
     } catch (err) {
-      if (!enableCaching || !/PackFileCacheStrategy|deserialize|cache/i.test(String(err?.message ?? err))) throw err;
-      fs.rmSync(cacheDir, {recursive: true, force: true});
+      if (!enableCaching || !activeCacheDir || !/PackFileCacheStrategy|deserialize|cache/i.test(String(err?.message ?? err))) {
+        throw err;
+      }
+      for (const ent of fs.readdirSync(activeCacheDir)) {
+        fs.rmSync(path.join(activeCacheDir, ent), {recursive: true, force: true});
+      }
       if (sourceArchive) fs.rmSync(sourceArchive, {recursive: true, force: true});
       serveUrl = await runBundle();
     }
@@ -359,6 +376,9 @@ export async function bundleAndSelect({
   } catch (error) {
     fs.rmSync(outDir, {recursive: true, force: true});
     throw error;
+  } finally {
+    unlockCache?.();
+    if (ephemeralCacheDir) fs.rmSync(ephemeralCacheDir, {recursive: true, force: true});
   }
 }
 

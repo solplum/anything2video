@@ -149,6 +149,7 @@ export const STYLE_SCAFFOLD_PROFILES = Object.freeze({
     primarySubtitles: null,
     builtInSubtitles: false,
     paletteExport: 'GALLERY_PALETTE',
+    coreSubtitleTheme: "{bandBg: '#100f0e', textColor: '#f7f2e7', accentColor: '#e8c56e'}",
     stageKind: 'self-closing',
     primaryFoley: 'page_turn',
   },
@@ -176,7 +177,7 @@ export const STYLE_SCAFFOLD_PROFILES = Object.freeze({
   'particle-echo': {
     primaryStage: 'ParticleStage',
     primarySubtitles: 'EchoSubtitles',
-    paletteExport: null,
+    paletteExport: 'ECHO_COLORS',
     stageKind: 'particle',
     extraStyleImports: ['marineSnow'],
     primaryFoley: 'heartbeat_pulse',
@@ -185,7 +186,7 @@ export const STYLE_SCAFFOLD_PROFILES = Object.freeze({
     primaryStage: 'EpicStage',
     primarySubtitles: null,
     builtInSubtitles: true,
-    paletteExport: null,
+    paletteExport: 'EPIC_COLORS',
     stageKind: 'epic',
     extraStyleImports: ['epicCuts', 'type EpicPhase'],
     primaryFoley: 'ember_whoosh',
@@ -224,10 +225,38 @@ function cleanTypeText(raw) {
     .trim();
 }
 
-function extractLiteralValue(ts, node, depth = 0) {
-  if (!node || depth > 5) return undefined;
+function extractLiteralValue(ts, checker, node, depth = 0, seen = new Set()) {
+  if (!node || depth > 6) return undefined;
   if (ts.isAsExpression(node) || ts.isTypeAssertionExpression?.(node) || ts.isSatisfiesExpression?.(node) || ts.isParenthesizedExpression(node)) {
-    return extractLiteralValue(ts, node.expression, depth);
+    return extractLiteralValue(ts, checker, node.expression, depth, seen);
+  }
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    ts.isIdentifier(node.expression.expression) &&
+    node.expression.expression.text === 'Object' &&
+    node.expression.name.text === 'freeze' &&
+    node.arguments.length > 0
+  ) {
+    return extractLiteralValue(ts, checker, node.arguments[0], depth, seen);
+  }
+  if (ts.isIdentifier(node) && checker) {
+    let sym = checker.getSymbolAtLocation(node);
+    if (sym && sym.flags & ts.SymbolFlags.Alias) sym = checker.getAliasedSymbol(sym);
+    const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
+    if (decl && !seen.has(decl) && ts.isVariableDeclaration(decl) && decl.initializer) {
+      const nextSeen = new Set(seen);
+      nextSeen.add(decl);
+      return extractLiteralValue(ts, checker, decl.initializer, depth + 1, nextSeen);
+    }
+    return undefined;
+  }
+  if (ts.isPropertyAccessExpression(node) && checker) {
+    const base = extractLiteralValue(ts, checker, node.expression, depth + 1, seen);
+    if (base && typeof base === 'object' && Object.hasOwn(base, node.name.text)) {
+      return base[node.name.text];
+    }
+    return undefined;
   }
   if (ts.isStringLiteralLike(node)) return node.text;
   if (ts.isNumericLiteral(node)) return Number(node.text);
@@ -240,7 +269,7 @@ function extractLiteralValue(ts, node, depth = 0) {
   if (ts.isArrayLiteralExpression(node)) {
     const items = [];
     for (const el of node.elements.slice(0, 12)) {
-      const v = extractLiteralValue(ts, el, depth + 1);
+      const v = extractLiteralValue(ts, checker, el, depth + 1, seen);
       if (v !== undefined) items.push(v);
     }
     return items;
@@ -248,17 +277,33 @@ function extractLiteralValue(ts, node, depth = 0) {
   if (ts.isObjectLiteralExpression(node)) {
     const out = {};
     for (const prop of node.properties) {
+      if (ts.isSpreadAssignment(prop)) {
+        const spreadVal = extractLiteralValue(ts, checker, prop.expression, depth + 1, seen);
+        if (spreadVal && typeof spreadVal === 'object' && !Array.isArray(spreadVal)) {
+          Object.assign(out, spreadVal);
+        }
+        continue;
+      }
       if (!ts.isPropertyAssignment(prop)) continue;
       const key = ts.isIdentifier(prop.name) || ts.isStringLiteralLike(prop.name) || ts.isNumericLiteral(prop.name)
         ? prop.name.text
         : null;
       if (!key) continue;
-      const val = extractLiteralValue(ts, prop.initializer, depth + 1);
+      const val = extractLiteralValue(ts, checker, prop.initializer, depth + 1, seen);
       if (val !== undefined) out[key] = val;
     }
     return Object.keys(out).length > 0 ? out : undefined;
   }
   return undefined;
+}
+
+function containsColorToken(val) {
+  if (typeof val === 'string') {
+    return /^(?:#[0-9a-fA-F]{3,8}|rgba?\s*\(|hsla?\s*\(|transparent$)/.test(val.trim());
+  }
+  if (!val || typeof val !== 'object') return false;
+  if (Array.isArray(val)) return val.some(containsColorToken);
+  return Object.values(val).some(containsColorToken);
 }
 
 function isReactReturnType(typeText) {
@@ -394,12 +439,14 @@ export function buildStyleFilmSource({
             `  {id: 'S03', beatIndex: 2, label: '余韵定格', focus: '呼吸留白收束'},`,
           ];
 
+  const coreSubtitleTheme =
+    profile.coreSubtitleTheme ?? "{bandBg: '#12151c', textColor: '#f5f7fa', accentColor: '#f5be6b'}";
   const subtitlesLine = profile.builtInSubtitles
     ? ''
     : profile.primarySubtitles
       ? `\n      <${profile.primarySubtitles}${profile.stageKind === 'kinetic' ? ' polarity="cream"' : ''} />`
       : needsCoreSubtitles
-        ? '\n      <Subtitles />'
+        ? `\n      <Subtitles theme={${coreSubtitleTheme}} />`
         : '';
 
   let stageBlock;
@@ -632,12 +679,15 @@ export function buildStyleSchema(styleInput) {
     const isPaletteName = /^[A-Z0-9_]+$/.test(name) || /(?:COLORS|PALETTE|TOKENS|THEMES|MOODS)$/.test(name);
 
     if (isPaletteName && callSigs.length === 0) {
-      if (ts.isVariableDeclaration(decl) && decl.initializer) {
-        const val = extractLiteralValue(ts, decl.initializer);
-        palettes[name] = val !== undefined
-          ? val
-          : cleanTypeText(checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation));
-      } else {
+      const val =
+        ts.isVariableDeclaration(decl) && decl.initializer
+          ? extractLiteralValue(ts, checker, decl.initializer)
+          : undefined;
+      const isStructuredPalette =
+        val !== undefined && typeof val === 'object' && !Array.isArray(val) && containsColorToken(val);
+      if (isStructuredPalette) {
+        palettes[name] = val;
+      } else if (name === profile.paletteExport) {
         palettes[name] = cleanTypeText(checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation));
       }
       continue;

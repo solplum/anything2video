@@ -226,14 +226,28 @@ export const ParticleStage: React.FC<ParticleStageProps> = ({shot, samples = 1, 
   return <canvas ref={canvas} width={width} height={safeBottom} style={{display: 'block'}} />;
 };
 
+export const ECHO_COLORS = {
+  void: '#000000',
+  bandBg: '#030406',
+  text: '#e5eaf2',
+  silver: '#d0e6ff',
+  ivory: '#fffcf1',
+  frost: '#75a7f2',
+  gold: '#ff9e3c',
+  amber: '#ff550c',
+  accentGold: '#ffc472',
+  accentIce: '#d2eafa',
+  borderBronze: '#574633',
+} as const;
+
 export const EchoSubtitles = () => (
   <Subtitles
     theme={{
-      bandBg: '#030406',
-      textColor: '#e5eaf2',
-      accentColor: '#ffc472',
-      accent2Color: '#d2eafa',
-      borderTop: '1px solid #574633',
+      bandBg: ECHO_COLORS.bandBg,
+      textColor: ECHO_COLORS.text,
+      accentColor: ECHO_COLORS.accentGold,
+      accent2Color: ECHO_COLORS.accentIce,
+      borderTop: `1px solid ${ECHO_COLORS.borderBronze}`,
     }}
   />
 );

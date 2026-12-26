@@ -1,11 +1,12 @@
 import {execFileSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {getLayoutSpec} from './aspect.mjs';
 import {TEMPLATE_DIR, VENV_PYTHON, getStyleMeta, resolveFilmContext} from './catalog.mjs';
 import {countTextChars} from './check.mjs';
 import {filmContractFromConfig} from './contract.mjs';
-import {checkedPath, disjoint, writeJson} from './files.mjs';
+import {checkedPath, inside, writeJson} from './files.mjs';
 import {argumentValue} from './init.mjs';
 import {
   bundleAndSelect,
@@ -103,8 +104,9 @@ export function planLookdevKeyframes({timeline, manifest, minFrames = 8, maxFram
   const eventFrames = [...new Set(events.map((e) => e.frame))].sort((a, b) => a - b);
   const actionRaw = eventFrames.map((f) => {
     const windowEvents = events.filter((e) => Math.abs(e.frame - f) <= 4);
-    const energy = windowEvents.reduce((sum, e) => sum + (Number.isFinite(e.gain) ? Math.abs(e.gain) : 0.35), 0);
-    const primary = windowEvents.sort((a, b) => (b.gain ?? 0.35) - (a.gain ?? 0.35))[0];
+    const eventMag = (e) => (Number.isFinite(e?.gain) ? Math.abs(e.gain) : 0.35);
+    const energy = windowEvents.reduce((sum, e) => sum + eventMag(e), 0);
+    const primary = windowEvents.sort((a, b) => eventMag(b) - eventMag(a))[0];
     return {
       frame: f,
       kind: 'action-peak',
@@ -115,13 +117,6 @@ export function planLookdevKeyframes({timeline, manifest, minFrames = 8, maxFram
   });
   actionRaw.sort((a, b) => b.score - a.score || a.frame - b.frame);
   const minActionGap = Math.max(6, Math.floor(totalFrames / 18));
-  const actionCandidates = [];
-  for (const cand of actionRaw) {
-    if (actionCandidates.every((picked) => Math.abs(picked.frame - cand.frame) >= minActionGap)) {
-      actionCandidates.push(cand);
-    }
-    if (actionCandidates.length >= 3) break;
-  }
 
   const finaleFrame = totalFrames > 4 ? totalFrames - 2 : totalFrames;
   const finaleCandidate = {
@@ -146,9 +141,20 @@ export function planLookdevKeyframes({timeline, manifest, minFrames = 8, maxFram
     return true;
   };
 
+  if (shotCandidates.length > 0) addPick(shotCandidates[0]);
   addPick(finaleCandidate);
-  for (const tc of textCandidates.slice(0, 2)) addPick(tc);
-  for (const ac of actionCandidates.slice(0, 2)) addPick(ac);
+  let textPicked = 0;
+  for (const tc of textCandidates) {
+    if (addPick(tc) && ++textPicked >= 2) break;
+  }
+  const pickedActions = [];
+  for (const cand of actionRaw) {
+    if (pickedActions.length >= 2 || chosen.size >= targetMax) break;
+    if (chosen.has(cand.frame)) continue;
+    if (pickedActions.every((picked) => Math.abs(picked.frame - cand.frame) >= minActionGap)) {
+      if (addPick(cand)) pickedActions.push(cand);
+    }
+  }
 
   const remainingForShots = Math.max(0, targetMax - chosen.size);
   if (shotCandidates.length <= remainingForShots) {
@@ -400,13 +406,16 @@ export async function runLookdev(argv) {
   const {chromiumOptions} = remotionOptions(film.style);
 
   const outPath = checkedPath(outArg ? path.resolve(outArg) : path.join(runDir, 'lookdev_sheet.jpg'));
-  disjoint(path.dirname(outPath), filmDir);
+  if (outPath === filmDir || inside(filmDir, outPath)) {
+    throw new Error(`Lookdev output cannot be inside film source directory: ${outPath}`);
+  }
   fs.mkdirSync(path.dirname(outPath), {recursive: true});
 
   const stage = fs.mkdtempSync(path.join(runDir, '.lookdev-'));
   const {pubDir, assetsManifest} = createTempPublicDir(runDir, 'lookdev', 2, {withAssets: true});
   let serveUrl;
   let browser;
+  let stagedSheet;
 
   try {
     const session = await openRemotionBrowser(chromiumOptions);
@@ -430,6 +439,12 @@ export async function runLookdev(argv) {
     });
     serveUrl = sel.serveUrl;
     const {composition, renderer, browserExecutable} = sel;
+    if (composition.durationInFrames !== timeline.totalFrames || composition.fps !== timeline.fps) {
+      throw new Error('Lookdev composition disagrees with timeline');
+    }
+    if (composition.width !== width || composition.height !== height) {
+      throw new Error(`Lookdev composition resolution ${composition.width}x${composition.height} disagrees with aspect ${aspect}`);
+    }
     const manifest = composition.props.manifest;
 
     const keyframes = planLookdevKeyframes({timeline, manifest, minFrames: 8, maxFrames: 12});
@@ -490,7 +505,7 @@ export async function runLookdev(argv) {
     const tileH = Math.round(height * 0.5);
     const cols = aspect === '9:16' ? 4 : 3;
     const specPath = path.join(stage, 'lookdev_spec.json');
-    const stagedSheet = path.join(stage, 'lookdev_sheet.jpg');
+    stagedSheet = path.join(path.dirname(outPath), `.lookdev-${randomUUID()}.jpg`);
     writeJson(specPath, {
       slug: film.slug,
       style: film.style,
@@ -511,6 +526,7 @@ export async function runLookdev(argv) {
     });
     const sheetDims = compositeLookdevSheet({specPath, outPath: stagedSheet});
     fs.renameSync(stagedSheet, outPath);
+    stagedSheet = null;
 
     const summary = {
       sheetPath: outPath,
@@ -544,6 +560,7 @@ export async function runLookdev(argv) {
     return summary;
   } finally {
     if (browser) await browser.close({silent: true});
+    if (stagedSheet) fs.rmSync(stagedSheet, {force: true});
     if (serveUrl) fs.rmSync(serveUrl, {recursive: true, force: true});
     fs.rmSync(pubDir, {recursive: true, force: true});
     fs.rmSync(stage, {recursive: true, force: true});

@@ -9,7 +9,16 @@ import {TEMPLATE_DIR} from '../scripts/lib/catalog.mjs';
 import {runCheck} from '../scripts/lib/check.mjs';
 import {fileDigest, readJson, writeJson} from '../scripts/lib/files.mjs';
 import {runMusic} from '../scripts/lib/music.mjs';
-import {BUNDLER_CACHE_DIR, HEAVY_3D_STYLES, loadTemplateModule, remotionOptions, withLocalHanziFetch} from '../scripts/lib/remotion-host.mjs';
+import {
+  BUNDLER_CACHE_DIR,
+  HEAVY_3D_STYLES,
+  bundleAndSelect,
+  createTempPublicDir,
+  loadTemplateModule,
+  remotionOptions,
+  resolveFilmPropsInNode,
+  withLocalHanziFetch,
+} from '../scripts/lib/remotion-host.mjs';
 import {runRender, videoPacketFramehash} from '../scripts/lib/render.mjs';
 import {parseStillScale, runStills} from '../scripts/lib/stills.mjs';
 import {runStoryboard} from '../scripts/lib/storyboard.mjs';
@@ -245,24 +254,28 @@ export const {Root} = defineFilm({
         props: resolved,
       };
     },
-    renderMedia: async ({muted, colorSpace, outputLocation}) => {
+    renderMedia: async ({frameRange, ffmpegOverride, muted, colorSpace, outputLocation}) => {
       assert.equal(muted, true);
       assert.equal(colorSpace, 'bt709');
       encodeCalls++;
-      execFileSync('ffmpeg', [
+      const frames = frameRange ? frameRange[1] - frameRange[0] + 1 : 180;
+      const dur = (frames / 30).toFixed(4);
+      let args = [
         '-y',
         '-v',
         'error',
         '-f',
         'lavfi',
         '-i',
-        "testsrc2=s=1920x1080:r=30:d=6,drawbox=c=orange@0.5:t=fill:enable='mod(floor(t/2),2)'",
+        `testsrc2=s=1920x1080:r=30:d=${dur},drawbox=c=orange@0.5:t=fill:enable='mod(floor(t/2),2)'`,
         '-c:v',
         'libx264',
         '-preset',
         'ultrafast',
         outputLocation,
-      ]);
+      ];
+      if (ffmpegOverride) args = ffmpegOverride({args, type: 'stitcher'});
+      execFileSync('ffmpeg', args);
     },
     renderStill: async ({frame, output, scale = 1, puppeteerInstance}) => {
       if (output) {
@@ -316,12 +329,14 @@ export const {Root} = defineFilm({
   ]);
   writeJson(path.join(runDir, 'film.json'), {...filmCfg, music: {mode: 'auto'}});
   writeJson(path.join(runDir, 'script.json'), {...script, mood: 'calm'});
+  fs.rmSync(path.join(runDir, 'film-src'), {recursive: true, force: true});
 
   const remuxRes = runMusic(['--film', runDir, '--events', customEvents, '--remux']);
   assert.equal(encodeCalls, 1, 'music --remux must not re-encode video');
   assert.notEqual(remuxRes.generation, gen1.generation);
   assert.equal(remuxRes.remux.baseGeneration, gen1.generation);
   assert.equal(remuxRes.remux.videoPackets, gen1VideoHash.packetCount);
+  assert.ok(fs.existsSync(path.join(runDir, 'film-src/Film.tsx')), 'music --remux must republish film-src snapshot');
 
   const gen2VideoHash = videoPacketFramehash(remuxRes.mp4Path);
   assert.equal(gen2VideoHash.raw, gen1VideoHash.raw, 'compressed H.264 packets must remain bit-identical after --remux');
@@ -334,17 +349,68 @@ export const {Root} = defineFilm({
   assert.equal(checkReport.events.mixed, 2);
   assert.equal(checkReport.render.remux.baseGeneration, gen1.generation);
 
+  const incGen = await runRender(['--film', runDir, '--beats', 'B2']);
+  assert.deepEqual(incGen.incremental.rerenderedBeats, ['B2']);
+  const incHash = videoPacketFramehash(incGen.mp4Path);
+  writeJson(path.join(runDir, 'script.json'), {...script, mood: 'epic'});
+  const incRemux = runMusic(['--film', runDir, '--remux']);
+  assert.equal(videoPacketFramehash(incRemux.mp4Path).raw, incHash.raw);
+  assert.equal((await runCheck(['--film', runDir])).passed, true);
+
   const badEvents = path.join(root, 'bad-events.json');
   writeJson(badEvents, [{type: 'not_a_valid_foley_type', frame: 10}]);
   assert.throws(() => runMusic(['--film', runDir, '--events', badEvents, '--remux']), /Unsupported foley type/);
 
+  writeJson(path.join(runDir, 'film.json'), {...filmCfg, music: {mode: 'none'}});
+  writeJson(path.join(runDir, 'script.json'), {...script, mood: 'not-a-valid-mood'});
+  assert.throws(() => runMusic(['--film', runDir, '--remux']), /Invalid script mood/);
+
   writeJson(path.join(runDir, 'script.json'), {...script, title: '视觉标题已变更'});
   assert.throws(() => runMusic(['--film', runDir, '--remux']), /non-music script fields changed/);
-  writeJson(path.join(runDir, 'script.json'), {...script, mood: 'calm'});
+  writeJson(path.join(runDir, 'script.json'), {...script, mood: 'epic'});
 
   writeJson(path.join(runDir, 'film.json'), {...filmCfg, aspect: '9:16'});
-  assert.throws(() => runMusic(['--film', runDir, '--remux']), /aspect or subtitleMode/);
+  assert.throws(() => runMusic(['--film', runDir, '--remux']), /aspect, subtitleMode, or narrationMode/);
+  writeJson(path.join(runDir, 'film.json'), {
+    ...filmCfg,
+    contract: {subtitleMode: 'band', narrationMode: 'silent-cards', scoreMode: 'single'},
+  });
+  assert.throws(() => runMusic(['--film', runDir, '--remux']), /aspect, subtitleMode, or narrationMode/);
   writeJson(path.join(runDir, 'film.json'), {...filmCfg, music: {mode: 'auto'}});
+
+  writeJson(path.join(runDir, 'assets_manifest.json'), {
+    version: 1,
+    assets: [{id: 'new-pic', path: 'assets/new.png', sha256: 'a'.repeat(64)}],
+  });
+  assert.throws(() => runMusic(['--film', runDir, '--remux']), /visual assets changed/);
+  fs.rmSync(path.join(runDir, 'assets_manifest.json'), {force: true});
+
+  await assert.rejects(
+    resolveFilmPropsInNode({
+      film: {...filmCfg, filmFile: 'template/src/demos/guofeng/Film.tsx'},
+      filmDir,
+      inputProps: {},
+    }),
+    /Film file outside film source/
+  );
+  const {loadHanziChars} = loadTemplateModule('core/strokes.ts');
+  await assert.rejects(
+    withLocalHanziFetch(() => loadHanziChars(['龘'])),
+    /Missing hanzi-writer-data for "龘" \(404/
+  );
+
+  const pubA = createTempPublicDir(root, 'det', 1);
+  const pubB = createTempPublicDir(root, 'det', 1);
+  const srcA = path.join(root, 'src-a');
+  const srcB = path.join(root, 'src-b');
+  const [selA, selB] = await Promise.all([
+    bundleAndSelect({entryPath: path.join(filmDir, 'entry.tsx'), pubDir: pubA, sourceArchive: srcA, inputProps: {}}),
+    bundleAndSelect({entryPath: path.join(filmDir, 'entry.tsx'), pubDir: pubB, sourceArchive: srcB, inputProps: {}}),
+  ]);
+  assert.ok(fs.existsSync(path.join(srcA, filmDirRel, 'Film.tsx')));
+  assert.ok(fs.existsSync(path.join(srcB, filmDirRel, 'Film.tsx')));
+  fs.rmSync(selA.serveUrl, {recursive: true, force: true});
+  fs.rmSync(selB.serveUrl, {recursive: true, force: true});
 
   fs.appendFileSync(path.join(filmDir, 'Film.tsx'), '\n// visual edit\n');
   assert.throws(() => runMusic(['--film', runDir, '--remux']), /film source changed/);

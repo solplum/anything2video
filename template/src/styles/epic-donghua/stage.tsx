@@ -6,6 +6,18 @@ import {NarrativeSubtitles} from '../../core/narrative/NarrativeSubtitles';
 import {Vignette, usePreloadTexture} from '../../core/post';
 import {epicMoment, type EpicCut, type EpicMoment} from './direction';
 
+export const EPIC_COLORS = {
+  void: '#030e14',
+  letterbox: '#03080c',
+  vignette: '#010710',
+  rain: '#caedee',
+  emberGold: '#ffcb70',
+  emberCore: '#fffaca',
+  flare: '#ffeeb9',
+  accentGold: '#ffda94',
+  textCream: '#f6f1dc',
+} as const;
+
 const seeds = (() => {
   const r = mulberry32(31621);
   return Array.from({length: 225}, () => ({x: r(), y: r(), z: r(), phase: r() * Math.PI * 2}));
@@ -14,7 +26,7 @@ const seeds = (() => {
 export const EpicWeather: React.FC<{moment: EpicMoment}> = ({moment: {frame: f, heat, rain}}) => (
   <g pointerEvents="none">
     {rain > 0.015 && (
-      <g stroke="#caedee" opacity={rain}>
+      <g stroke={EPIC_COLORS.rain} opacity={rain}>
         {seeds.map(({x, y, z}, i) => {
           const k = (f * (15 + 55 * z) + 1400 * y) % 1400;
           const u = ((x * 2600 + 2600 - k * 0.39) % 2600) - 300;
@@ -40,7 +52,7 @@ export const EpicWeather: React.FC<{moment: EpicMoment}> = ({moment: {frame: f, 
               transform={`translate(${u} ${v}) rotate(${140 + 40 * Math.cos(phase + f * 0.06)})`}
               rx={1 + z * z * 8}
               ry={0.6 + z * 2}
-              fill={i % 4 ? '#ffcb70' : '#fffaca'}
+              fill={i % 4 ? EPIC_COLORS.emberGold : EPIC_COLORS.emberCore}
               opacity={0.5 + 0.38 * Math.sin(phase + f * 0.19)}
             />
           );
@@ -64,17 +76,17 @@ export const EpicStage: React.FC<EpicStageProps> = ({cuts, children, highlights}
   const portrait = aspect === '9:16';
   const h = m.aperture * 830;
   return (
-    <div data-epic={m.phase} style={{position: 'absolute', inset: 0, background: '#030e14', overflow: 'hidden'}}>
+    <div data-epic={m.phase} style={{position: 'absolute', inset: 0, background: EPIC_COLORS.void, overflow: 'hidden'}}>
       <svg key={frame} width={width} height={height} viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
         {children(m, portrait)}
         <EpicWeather moment={m} />
         {m.aperture < 1 && (
-          <g fill="#03080c">
+          <g fill={EPIC_COLORS.letterbox}>
             <path d={`M0 0H1920V530 Q960 ${530 - h * 2} 0 530Z`} />
             <path d={`M0 1080H1920V530 Q960 ${530 + h * 2} 0 530Z`} />
           </g>
         )}
-        {m.flare > 0 && <rect width="1920" height="1080" opacity={m.flare} fill="#ffeeb9" />}
+        {m.flare > 0 && <rect width="1920" height="1080" opacity={m.flare} fill={EPIC_COLORS.flare} />}
       </svg>
       <div
         style={{
@@ -86,9 +98,9 @@ export const EpicStage: React.FC<EpicStageProps> = ({cuts, children, highlights}
           opacity: 0.38,
         }}
       />
-      <Vignette strength={0.55} color="#010710" />
+      <Vignette strength={0.55} color={EPIC_COLORS.vignette} />
       <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(transparent 73%,rgba(1,8,12,.72))'}} />
-      <NarrativeSubtitles face="serif" highlights={highlights} accentColor="#ffda94" textColor="#f6f1dc" />
+      <NarrativeSubtitles face="serif" highlights={highlights} accentColor={EPIC_COLORS.accentGold} textColor={EPIC_COLORS.textCream} />
     </div>
   );
 };

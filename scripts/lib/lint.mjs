@@ -101,6 +101,9 @@ export function lintRepo() {
       if (!card.primaryStage || !Array.isArray(card.components) || card.components.length === 0) {
         violations.push(`style schema (${card.id}): missing primaryStage or exported components`);
       }
+      if (!card.palettes || typeof card.palettes !== 'object' || Object.keys(card.palettes).length === 0) {
+        violations.push(`style schema (${card.id}): missing extracted palette constants`);
+      }
       if (!Array.isArray(card.topFoleyEvents) || card.topFoleyEvents.length === 0) {
         violations.push(`style schema (${card.id}): missing topFoleyEvents`);
       }

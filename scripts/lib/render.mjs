@@ -364,6 +364,7 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       );
       selection = selectionIdentity(selected.composition);
     } else {
+      copyDirRecursive(path.join(TEMPLATE_DIR, 'node_modules/hanzi-writer-data'), path.join(pubDir, 'hanzi'));
       const first = await bundleAndSelect({...options, sourceArchive});
       finalBundle = first.serveUrl;
       selection = selectionIdentity(first.composition);

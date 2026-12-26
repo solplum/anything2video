@@ -62,6 +62,25 @@ test('planLookdevKeyframes selects 8..12 sorted frames covering shot entries, te
   const tinyTimeline = {fps: 30, totalFrames: 5, beats: [{id: 'B1', from: 1, to: 5}]};
   const tiny = planLookdevKeyframes({timeline: tinyTimeline, manifest: {texts: [], events: []}});
   assert.equal(tiny.length, 5);
+
+  const colliding = planLookdevKeyframes({
+    timeline,
+    manifest: {
+      shotStarts: [1, 121, 241],
+      texts: [
+        {id: 't1', text: '重叠峰值文本一', fontSize: 40, box: [80, 120, 480, 200], fromFrame: 10, writeEndFrame: 60, toFrame: 115},
+        {id: 't2', text: '重叠峰值文本二', fontSize: 40, box: [80, 220, 480, 300], fromFrame: 130, writeEndFrame: 165, toFrame: 235},
+      ],
+      events: [
+        {type: 'slam', frame: 3, gain: 0.95},
+        {type: 'stamp', frame: 60, gain: 0.9},
+        {type: 'bell', frame: 165, gain: 0.85},
+        {type: 'chalk_tick', frame: 290, gain: 0.5},
+      ],
+    },
+  });
+  assert.ok(colliding.some((f) => f.frame === 3 && f.kind === 'shot-entry'), 'opening shot-entry must not be overwritten by event@3');
+  assert.ok(colliding.some((f) => f.frame === 290 && f.kind === 'action-peak'), 'non-colliding action-peak must still be picked');
 });
 
 test('planLookdevTextCrops picks smallest fontSize and highest density blocks and flags safeBottom overflow', () => {
@@ -209,4 +228,19 @@ test('runLookdev rejects unauthored scaffold, shares one browser session across 
   assert.ok(fs.statSync(summary.sheetPath).size > 10000);
   assert.equal(summary.width, 20 * 2 + 3 * 960 + 2 * 12);
   assert.deepEqual(readJson(path.join(runDir, 'lookdev.json')).keyframes, summary.keyframes);
+
+  const repoRootOut = path.join(REPO_ROOT, `.lookdev-test-${Date.now()}.jpg`);
+  t.after(() => fs.rmSync(repoRootOut, {force: true}));
+  const repoOutSummary = await runLookdev(['--film', runDir, '--out', repoRootOut]);
+  assert.equal(repoOutSummary.sheetPath, repoRootOut);
+  assert.ok(fs.statSync(repoRootOut).size > 10000);
+
+  await assert.rejects(
+    runLookdev(['--film', runDir, '--out', path.join(initRes.filmDir, 'inside.jpg')]),
+    /cannot be inside film source directory/
+  );
+  await assert.rejects(
+    runLookdev(['--film', runDir, '--aspect', '9:16']),
+    /disagrees with aspect/
+  );
 });
