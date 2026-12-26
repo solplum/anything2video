@@ -16,7 +16,8 @@ export interface MineralOceanOpts {
 
 /** Draw 4 independent multi-harmonic curling mineral wave planes with pearl foam & crest spray. */
 export function drawMineralOcean(ctx: CanvasRenderingContext2D, opts: MineralOceanOpts): void {
-  const {frame, width, height, y0, speed = 1, amp = 1, foam = 1, nightTint = 0} = opts;
+  const {frame, width, height, y0, speed = 1, amp: rawAmp = 1, foam = 1, nightTint = 0} = opts;
+  const amp = Math.max(0, Math.min(3, rawAmp));
   const t = frame / 30;
   const span = width + 380;
   const stepX = Math.max(12, Math.round(width / 136));

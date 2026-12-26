@@ -30,7 +30,7 @@ test('styles/catalog.json contains zero dangling styleDoc or demoDoc references 
   assert.equal(res.passed, true, res.violations.join('\n'));
 });
 
-test('a2v schema style <id> CLI resolves canonical IDs and aliases cleanly and rejects invalid usage', () => {
+test('a2v schema style <id> CLI resolves canonical IDs and aliases cleanly and rejects invalid usage', async () => {
   const ok = spawnSync(process.execPath, ['scripts/a2v.mjs', 'schema', 'style', 'chalkboard'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
@@ -51,6 +51,122 @@ test('a2v schema style <id> CLI resolves canonical IDs and aliases cleanly and r
 
   const fullBleedCard = buildStyleSchema('prism-sizzle');
   assert.deepEqual(fullBleedCard.safeBottom, {'16:9': 1080});
+  assert.equal(fullBleedCard.types.PrismPolarity, '"obsidian" | "chalk" | "lime" | "titanium"');
+  assert.match(fullBleedCard.types.MatchCutBeat, /polarity:\s*PrismPolarity/);
+
+  assert.match(
+    card.helpers.find((h) => h.name === 'emitChalkLineEvents')?.signature ?? '',
+    /startFrame:\s*number.*endFrame:\s*number.*toFrame:\s*number/
+  );
+  assert.ok(Array.isArray(card.authoringNotes) && card.authoringNotes.length >= 2);
+
+  const shadowCard = buildStyleSchema('shadow-puppet');
+  assert.match(shadowCard.types.PuppetLamp, /x:\s*number;\s*y:\s*number/);
+  assert.match(shadowCard.types.PuppetPose, /leftArm\?:\s*number/);
+
+  const mineralCard = buildStyleSchema('mineral-scroll');
+  assert.deepEqual(mineralCard.types.MineralThemeId.split(' | ').sort(), ['"dusk"', '"forge"', '"jade"', '"storm"']);
+  assert.match(
+    mineralCard.helpers.find((h) => h.name === 'mineralCuts')?.signature ?? '',
+    /=>\s*readonly MineralShot\[\]/
+  );
+
+  // Verify user-audit visual engine fixes: smooth chalk circle, dashed SVG mask bounds, Bento immediate reveal, and clamped ocean amp
+  const {makeHandCirclePath, ChalkPath} = loadTemplateModule('styles/chalkboard/chalkStroke.tsx');
+  const circle = makeHandCirclePath(3580, 485, 180, 180, 31);
+  const coords = [...circle.d.matchAll(/[ML]\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g)].map((m) => [
+    Number(m[1]),
+    Number(m[2]),
+  ]);
+  assert.ok(coords.length >= 60);
+  for (const [px, py] of coords) {
+    const r = Math.hypot(px - 3580, py - 485);
+    assert.ok(Math.abs(r - 180) <= 180 * 0.025, `circle radius ${r} deviated >2.5% from 180`);
+  }
+
+  const React = templateRequire('react');
+  const {renderToStaticMarkup} = templateRequire('react-dom/server');
+  const {loadTemplate} = await import('./fixtures/load-template.mjs');
+  let filmCtx = {
+    frame: 120,
+    t: 4,
+    fps: 30,
+    width: 1920,
+    height: 1080,
+    aspect: '16:9',
+    subtitleMode: 'band',
+    safeBottom: 910,
+    cam: {cx: 3580, cy: 485, zoom: 1},
+    time: {beatGrid: null},
+    manifest: {events: [], texts: []},
+    hanziData: {},
+  };
+  const mocks = {
+    react: {
+      ...React,
+      useContext: (ctx) => (ctx?._currentValue === null ? filmCtx : React.useContext(ctx)),
+    },
+  };
+  const {ChalkPath: BoundChalkPath} = loadTemplate('styles/chalkboard/chalkStroke.tsx', mocks);
+  const dashedMarkup = renderToStaticMarkup(
+    React.createElement(BoundChalkPath, {
+      d: circle.d,
+      length: circle.length,
+      startFrame: 100,
+      endFrame: 150,
+      dashed: '12 9',
+    })
+  );
+  assert.match(dashedMarkup, /<mask[^>]*\bx="33\d\d"[^>]*\bwidth="/, 'dashed ChalkPath mask must set explicit world x/y/width/height');
+
+  filmCtx = {...filmCtx, frame: 182, subtitleMode: 'none', safeBottom: 1080};
+  const {BentoPrismGrid: LoadedBento} = loadTemplate('styles/prism-sizzle/moves/BentoPrismGrid.tsx', mocks);
+  const bentoMarkup = renderToStaticMarkup(
+    React.createElement(LoadedBento, {
+      startFrame: 181,
+      endFrame: 282,
+      kpiValue: 25,
+      kpiUnit: 'WORLDS',
+      beatSync: false,
+    })
+  );
+  assert.match(
+    bentoMarkup,
+    /^<div style="position:absolute;inset:0;opacity:0\.[1-9]/,
+    'BentoPrismGrid root at local=1 must have non-zero opacity (no blank flash)'
+  );
+  assert.match(bentoMarkup, />WORLDS</);
+
+  const {drawMineralOcean} = loadTemplateModule('styles/mineral-scroll/water.ts');
+  const recordedWaveYs = [];
+  const mockOceanCtx = {
+    createLinearGradient: () => ({addColorStop() {}}),
+    beginPath() {},
+    moveTo(_x, y) {
+      recordedWaveYs.push(y);
+    },
+    lineTo(_x, y) {
+      recordedWaveYs.push(y);
+    },
+    closePath() {},
+    fill() {},
+    stroke() {},
+    quadraticCurveTo(_cx, cy, _x, y) {
+      recordedWaveYs.push(cy, y);
+    },
+    bezierCurveTo(_c1x, c1y, _c2x, c2y, _x, y) {
+      recordedWaveYs.push(c1y, c2y, y);
+    },
+    arc(_x, y) {
+      recordedWaveYs.push(y);
+    },
+  };
+  drawMineralOcean(mockOceanCtx, {frame: 45, width: 1920, height: 1080, y0: 770, amp: 26});
+  assert.ok(recordedWaveYs.length > 100);
+  assert.ok(
+    Math.min(...recordedWaveYs) >= 450,
+    `drawMineralOcean must clamp oversized pixel-like amp so crests do not fill the sky (minY=${Math.min(...recordedWaveYs)})`
+  );
 
   for (const badArgs of [
     ['schema', 'style'],

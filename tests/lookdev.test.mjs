@@ -81,6 +81,31 @@ test('planLookdevKeyframes selects 8..12 sorted frames covering shot entries, te
   });
   assert.ok(colliding.some((f) => f.frame === 3 && f.kind === 'shot-entry'), 'opening shot-entry must not be overwritten by event@3');
   assert.ok(colliding.some((f) => f.frame === 290 && f.kind === 'action-peak'), 'non-colliding action-peak must still be picked');
+
+  // Crowded match-cuts in B2 must not starve B1/B3 settled beat bodies or waste action-peak 2 frames from shotStart+2
+  const matchCutFilm = planLookdevKeyframes({
+    timeline: {
+      fps: 30,
+      totalFrames: 360,
+      beats: [
+        {id: 'B01', from: 1, to: 84},
+        {id: 'B02', from: 85, to: 180},
+        {id: 'B03', from: 181, to: 282},
+        {id: 'B04', from: 283, to: 360},
+      ],
+    },
+    manifest: {
+      shotStarts: [1, 85, 113, 128, 160, 181, 283],
+      texts: [],
+      events: [
+        {type: 'shutter_snap', frame: 85, gain: 0.9},
+        {type: 'slam', frame: 43, gain: 0.55},
+      ],
+    },
+  });
+  assert.ok(!matchCutFilm.some((f) => f.frame === 85), 'event@85 adjacent to shot-entry@87 must yield to non-adjacent action-peak@43');
+  assert.ok(matchCutFilm.some((f) => f.frame === 43 && f.kind === 'action-peak'));
+  assert.ok(matchCutFilm.some((f) => f.frame >= 210 && f.frame <= 265), 'uncovered B03 settled body must be sampled');
 });
 
 test('planLookdevTextCrops picks smallest fontSize and highest density blocks and flags safeBottom overflow', () => {

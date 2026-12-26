@@ -496,7 +496,14 @@ export const ChalkPath: React.FC<{
       <g>
         <defs>
           {grainDefs}
-          <mask id={maskId} maskUnits="userSpaceOnUse">
+          <mask
+            id={maskId}
+            maskUnits="userSpaceOnUse"
+            x={Math.floor(px0 - pad)}
+            y={Math.floor(py0 - pad)}
+            width={Math.max(140, Math.ceil(px1 - px0 + pad * 2))}
+            height={Math.max(140, Math.ceil(py1 - py0 + pad * 2))}
+          >
             <path
               d={d}
               fill="none"
@@ -569,15 +576,18 @@ export function makeHandRectPath(x: number, y: number, w: number, h: number, see
 }
 
 export function makeHandCirclePath(cx: number, cy: number, rx: number, ry: number, seed: number): {d: string; length: number} {
-  const steps = 36;
+  const steps = 72;
   let d = '';
   let length = 0;
   let prevX = 0;
   let prevY = 0;
   const a0 = -Math.PI * 0.55 + jitter(seed, 0.25);
+  const p1 = jitter(seed + 5, Math.PI);
+  const p2 = jitter(seed + 13, Math.PI);
+  const p3 = jitter(seed + 29, Math.PI);
   for (let i = 0; i <= steps; i++) {
-    const a = a0 + (i / steps) * Math.PI * 2.12;
-    const rMod = 1 + jitter(seed + i * 3, 0.035);
+    const a = a0 + (i / steps) * Math.PI * 2.08;
+    const rMod = 1 + 0.009 * Math.sin(2 * a + p1) + 0.005 * Math.cos(3 * a + p2) + 0.0025 * Math.sin(5 * a + p3);
     const px = cx + Math.cos(a) * rx * rMod;
     const py = cy + Math.sin(a) * ry * rMod;
     d += `${i === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${py.toFixed(1)} `;

@@ -131,15 +131,16 @@ export function validateScript(script, researchSources = [], options = {}) {
           anchors.add(m[1]);
         }
         if (line.replace(/\{#[^}]*\}/g, '').includes('{#')) errors.push(`${pfx}.narration[${li}]: unclosed anchor`);
-        const mMeta = line.match(FORBIDDEN_META_RE);
+        const spokenLine = lang === 'en' ? normalized.join(' ') : normalized.join('');
+        const mMeta = spokenLine.match(FORBIDDEN_META_RE);
         if (mMeta) {
           errors.push(`${pfx}.narration[${li}]: forbidden meta-narration word "${mMeta[0]}"`);
         }
-        const len = charCount(line);
+        const len = charCount(spokenLine);
         if (len > maxLine) {
           errors.push(`${pfx}.narration[${li}]: line length ${len} > ${maxLine} ("${line}")`);
         }
-        totalNarrationChars += nonWsCount(line);
+        totalNarrationChars += nonWsCount(spokenLine);
       });
     }
 
@@ -199,9 +200,10 @@ export function validateScript(script, researchSources = [], options = {}) {
 
     const firstBeat = script.beats[0];
     const firstLine = typeof firstBeat?.narration?.[0] === 'string' ? firstBeat.narration[0].trim() : '';
-    if (!firstLine) {
+    const firstSpoken = firstLine ? spokenChunks(firstLine).join('') : '';
+    if (!firstSpoken) {
       errors.push('beats[0] must have a non-empty opening hook line');
-    } else if (GENERIC_HOOK_RE.test(firstLine)) {
+    } else if (GENERIC_HOOK_RE.test(firstSpoken)) {
       errors.push(`beats[0].narration[0] is a generic greeting instead of a hook: "${firstLine}"`);
     }
   } else {

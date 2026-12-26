@@ -220,7 +220,6 @@ function cleanTypeText(raw) {
   return String(raw)
     .replace(/import\("[^"]+"\)\./g, '')
     .replace(/\bReact\./g, '')
-    .replace(/\breadonly\s+/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -657,6 +656,7 @@ export function buildStyleSchema(styleInput) {
   const components = [];
   const helpers = [];
   const palettes = {};
+  const types = {};
   const exportedValueNames = new Set();
   const exportedAllNames = new Set();
 
@@ -667,6 +667,41 @@ export function buildStyleSchema(styleInput) {
     const isValue = Boolean(
       target.flags & (ts.SymbolFlags.Value | ts.SymbolFlags.Variable | ts.SymbolFlags.Function | ts.SymbolFlags.Class)
     );
+    const isTypeExport = Boolean(target.flags & (ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Interface));
+    if (!isValue && isTypeExport && !name.endsWith('Props')) {
+      const tDecl = target.declarations?.[0] ?? sf;
+      const declaredType = checker.getDeclaredTypeOfSymbol(target);
+      const nonNull = checker.getNonNullableType(declaredType);
+      const objProps = !nonNull.isUnionOrIntersection() ? checker.getPropertiesOfType(nonNull) : [];
+      if (objProps.length > 0 && objProps.length <= 20) {
+        const fields = objProps
+          .filter((p) => !p.getName().startsWith('__'))
+          .map((p) => {
+            const opt = Boolean(p.flags & ts.SymbolFlags.Optional);
+            const pDecl = p.valueDeclaration ?? p.declarations?.[0] ?? tDecl;
+            let pType = cleanTypeText(
+              checker.typeToString(checker.getTypeOfSymbolAtLocation(p, pDecl), undefined, ts.TypeFormatFlags.NoTruncation)
+            );
+            if (opt && pType.endsWith(' | undefined')) pType = pType.slice(0, -' | undefined'.length).trim();
+            if (pType.length > 96) pType = pType.slice(0, 93) + '...';
+            return `${p.getName()}${opt ? '?' : ''}: ${pType}`;
+          });
+        if (fields.length > 0) types[name] = `{ ${fields.join('; ')} }`;
+      } else {
+        let rawStr = cleanTypeText(
+          checker.typeToString(
+            declaredType,
+            undefined,
+            ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.InTypeAlias
+          )
+        );
+        if (rawStr && rawStr !== name && rawStr !== 'any') {
+          if (rawStr.length > 180) rawStr = rawStr.slice(0, 177) + '...';
+          types[name] = rawStr;
+        }
+      }
+      continue;
+    }
     if (!isValue) continue;
     exportedValueNames.add(name);
 
@@ -718,11 +753,11 @@ export function buildStyleSchema(styleInput) {
           checker.typeToString(checker.getTypeOfSymbolAtLocation(p, pDecl), undefined, ts.TypeFormatFlags.NoTruncation)
         );
         if (opt && pType.endsWith(' | undefined')) pType = pType.slice(0, -' | undefined'.length).trim();
-        if (pType.length > 64) pType = pType.slice(0, 61) + '...';
+        if (pType.length > 220) pType = pType.slice(0, 217) + '...';
         return `${p.getName()}${opt ? '?' : ''}: ${pType}`;
       });
       let ret = cleanTypeText(checker.typeToString(sig.getReturnType(), undefined, ts.TypeFormatFlags.NoTruncation));
-      if (ret.length > 64) ret = ret.slice(0, 61) + '...';
+      if (ret.length > 120) ret = ret.slice(0, 117) + '...';
       helpers.push({name, signature: `(${params.join(', ')}) => ${ret}`});
     }
   }
@@ -770,6 +805,30 @@ export function buildStyleSchema(styleInput) {
     scaffoldUnauthored: false,
   });
 
+  const authoringNotes = [];
+  if (id === 'chalkboard') {
+    authoringNotes.push(
+      'ChalkboardStage world slate spans [0..4800, 0..1700] with a center wooden mullion at x=2388..2412 and chalk tray at y=1700; frame each shot inside left bay (x<2360) or right bay (x>2440) and finish camera pans before next beat start.',
+      'ChalkText with Chinese characters requires registering lines via emitChalkLineEvents(manifest, ...) or manifest.handwriting(...) so hanziData is loaded.'
+    );
+  } else if (id === 'guofeng' || id === 'sketch-plotter') {
+    authoringNotes.push(
+      'Stroke handwriting components with Chinese characters require registering lines via emit*LineEvents(manifest, ...) or manifest.handwriting(...) so hanziData is loaded.'
+    );
+  } else if (id === 'shadow-puppet') {
+    authoringNotes.push(
+      'PuppetLamp x/y use normalized 0..1 stage coordinates (DEFAULT_PUPPET_LAMP = {x: 0.46, y: 0.42, intensity: 1}); carved curtain valance occupies ~95px on sides and ~90px at top, so place OperaBannerPlaque at y>=112 and scale ArticulatedPuppet (~1.0-1.25) to match props/boats.'
+    );
+  } else if (id === 'prism-sizzle') {
+    authoringNotes.push(
+      'Sequence ApertureIntroOverlay before ChromaticSlamTitle (overlap only final 4-6 fade frames) so the closed iris never occludes the title slam.'
+    );
+  } else if (id === 'mineral-scroll') {
+    authoringNotes.push(
+      'drawMineralOcean {amp, speed, foam} are normalized multipliers around 1.0 (e.g. amp: 0.7..1.7, speed: 0.9..2.2, foam: 0.4..1.0), whereas y0 is a pixel Y horizon (e.g. height * 0.68).'
+    );
+  }
+
   return {
     id,
     name: styleMeta.name,
@@ -793,7 +852,9 @@ export function buildStyleSchema(styleInput) {
     primaryStage: profile.primaryStage,
     primarySubtitles: profile.primarySubtitles,
     builtInSubtitles: Boolean(profile.builtInSubtitles),
+    ...(authoringNotes.length > 0 ? {authoringNotes} : {}),
     palettes,
+    types,
     components,
     helpers,
     topFoleyEvents,

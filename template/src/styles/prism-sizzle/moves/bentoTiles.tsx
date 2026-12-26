@@ -75,19 +75,37 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
           <div style={{position: 'relative', fontFamily: FONT_MONO, fontSize: 14, fontWeight: 700, color: 'rgba(255,255,255,0.94)'}}>
             {kpiLabel}
           </div>
-          <div
-            style={{
-              position: 'relative',
-              fontFamily: FONT_NUM,
-              fontSize: 74,
-              fontWeight: 900,
-              color: PRISM_COLORS.white,
-              lineHeight: 0.95,
-            }}
-          >
-            {Number.isInteger(kpiValue) ? Math.round(kpiRoll) : kpiRoll.toFixed(1)}
-            {kpiUnit}
-          </div>
+          {(() => {
+            const numStr = Number.isInteger(kpiValue) ? String(Math.round(kpiRoll)) : kpiRoll.toFixed(1);
+            const unitTrim = kpiUnit.trim();
+            const isWordUnit = unitTrim.length >= 2 && /[A-Za-z\u4e00-\u9fff]/.test(unitTrim);
+            const innerW = Math.max(120, kpiR.w - 60);
+            const estUnits = numStr.length * 0.88 + (isWordUnit ? unitTrim.length * 0.46 + 0.3 : unitTrim.length * 0.84);
+            const numSize = Math.max(40, Math.min(74, Math.floor(innerW / Math.max(1, estUnits))));
+            const unitSize = isWordUnit ? Math.max(20, Math.round(numSize * 0.46)) : numSize;
+            return (
+              <div
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: isWordUnit ? 10 : 2,
+                  fontFamily: FONT_NUM,
+                  fontWeight: 900,
+                  color: PRISM_COLORS.white,
+                  lineHeight: 0.95,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span style={{fontSize: numSize}}>{numStr}</span>
+                {unitTrim && (
+                  <span style={{fontSize: unitSize, letterSpacing: isWordUnit ? '0.05em' : undefined, opacity: isWordUnit ? 0.94 : 1}}>
+                    {unitTrim}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
           <div style={{position: 'relative', fontSize: 18, fontWeight: 700, color: PRISM_COLORS.white}}>
             {kpiCaption}
           </div>

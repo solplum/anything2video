@@ -97,4 +97,19 @@ test('narration interchange rejects directives, separators and anchor-only text 
   const s = makeValidScript();
   s.beats[0].narration[0] = '甲|{#first}乙';
   assert.deepEqual(validateScript(s), []);
+
+  // {#anchor} markers must neither trigger false >28 line-length errors nor mask generic hooks or fake 200-char minimum
+  const withLongAnchor = makeValidScript();
+  withLongAnchor.beats[1].narration[0] = '无论把圆盖转到哪个角度{#manhole-diagonal-rotate}，跨度始终等于直径。';
+  assert.deepEqual(validateScript(withLongAnchor, withLongAnchor.sources), []);
+
+  const anchoredGreeting = makeValidScript();
+  anchoredGreeting.beats[0].narration[0] = '{#intro-hook}大家好，今天我们来聊井盖。';
+  assert.ok(validateScript(anchoredGreeting, anchoredGreeting.sources).some((e) => e.includes('generic greeting')));
+
+  const anchorInflatedShort = makeValidScript();
+  anchorInflatedShort.beats.forEach((b, idx) => {
+    b.narration = [`太短了{#padding-anchor-number-${idx}-abcdefghijklmnopqrstuvwxyz}。`];
+  });
+  assert.ok(validateScript(anchorInflatedShort, anchorInflatedShort.sources).some((e) => e.includes('200..420')));
 });

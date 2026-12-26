@@ -147,16 +147,39 @@ export function planLookdevKeyframes({timeline, manifest, minFrames = 8, maxFram
   for (const tc of textCandidates) {
     if (addPick(tc) && ++textPicked >= 2) break;
   }
+  const nearShotEntry = (f) =>
+    totalFrames >= 45 && shotCandidates.some((sc) => sc.frame !== f && Math.abs(sc.frame - f) < 4);
   const pickedActions = [];
-  for (const cand of actionRaw) {
-    if (pickedActions.length >= 2 || chosen.size >= targetMax) break;
-    if (chosen.has(cand.frame)) continue;
-    if (pickedActions.every((picked) => Math.abs(picked.frame - cand.frame) >= minActionGap)) {
-      if (addPick(cand)) pickedActions.push(cand);
+  for (const avoidNearShots of [true, false]) {
+    for (const cand of actionRaw) {
+      if (pickedActions.length >= 2 || chosen.size >= targetMax) break;
+      if (chosen.has(cand.frame)) continue;
+      if (avoidNearShots && nearShotEntry(cand.frame)) continue;
+      if (pickedActions.every((picked) => Math.abs(picked.frame - cand.frame) >= minActionGap)) {
+        if (addPick(cand)) pickedActions.push(cand);
+      }
     }
+    if (pickedActions.length > 0) break;
   }
 
-  const remainingForShots = Math.max(0, targetMax - chosen.size);
+  const beatHasBodySample = (beat) => {
+    const span = beat.to - beat.from;
+    const lo = beat.from + Math.max(4, Math.round(span * 0.22));
+    const hi = beat.to - Math.max(3, Math.round(span * 0.08));
+    return [...chosen.keys()].some((f) => f >= lo && f <= hi);
+  };
+  const uncoveredBeatBodies = beats
+    .filter((b) => b.to - b.from >= 24 && !beatHasBodySample(b))
+    .map((b) => ({
+      beat: b,
+      frame: clampFrame(b.from + Math.round((b.to - b.from) * 0.58), totalFrames),
+      kind: 'beat-mid',
+      tag: `MID ${b.id}`,
+      detail: `body [${b.from}..${b.to}]`,
+    }));
+  const reservedForBodies = Math.min(uncoveredBeatBodies.length, Math.max(0, targetMax - chosen.size > 4 ? 2 : 1));
+
+  const remainingForShots = Math.max(0, targetMax - reservedForBodies - chosen.size);
   if (shotCandidates.length <= remainingForShots) {
     for (const sc of shotCandidates) addPick(sc);
   } else if (remainingForShots > 0) {
@@ -168,9 +191,18 @@ export function planLookdevKeyframes({timeline, manifest, minFrames = 8, maxFram
       addPick(shotCandidates[idx]);
     }
     for (const sc of shotCandidates) {
-      if (chosen.size >= targetMax) break;
+      if (chosen.size >= targetMax - reservedForBodies) break;
       addPick(sc);
     }
+  }
+
+  for (const body of uncoveredBeatBodies) {
+    if (chosen.size >= targetMax) break;
+    if (!beatHasBodySample(body.beat)) addPick(body);
+  }
+  for (const sc of shotCandidates) {
+    if (chosen.size >= targetMax) break;
+    addPick(sc);
   }
 
   if (chosen.size < targetMin) {
