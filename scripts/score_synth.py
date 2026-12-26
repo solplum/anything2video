@@ -33,6 +33,14 @@ MELODY_MIDI = [
     64, None, 62, None, 62, None, None, None,
 ]
 
+# Sleek commercial sizzle syncopated fifth/ninth rhythmic hook (no folk scale runs)
+SIZZLE_HOOK_MIDI = [
+    62, None, None, 69, None, None, 74, None,
+    62, None, None, 72, None, 69, None, None,
+    65, None, None, 72, None, None, 74, None,
+    64, None, None, 69, None, 67, None, None,
+]
+
 BASS_BARS_MIDI = [38, 46, 48, 45, 43, 45, 38, 45]  # D2, Bb2, C3, A2, G2, A2, D2, A2
 CHORD_BARS_MIDI = [
     (50, 53, 57),  # Dm
@@ -54,6 +62,7 @@ VALID_ERAS = {
     "noir",
     "chiptune",
     "code",
+    "sizzle",
     "finale",
 }
 
@@ -129,12 +138,12 @@ def _bowed_strings(hz: float, t: np.ndarray, harmonics: int = 7, detune_cents: t
     nyq_guard = SR * 0.42
     for cents in detune_cents:
         f0 = hz * (2.0 ** (cents / 1200.0))
-        vib = 1.0 + 0.0024 * np.sin(2 * np.pi * 4.8 * t + cents) * np.minimum(1.0, t / 0.22)
+        vib = 1.0 + 0.0022 * np.sin(2 * np.pi * 4.6 * t + cents) * np.minimum(1.0, t / 0.24)
         inst_phase = 2 * np.pi * np.cumsum(f0 * vib) / SR
         for k in range(1, harmonics + 1):
             if f0 * k >= nyq_guard:
                 break
-            out += np.sin(k * inst_phase) / (k ** 1.28)
+            out += np.sin(k * inst_phase) / (k ** 1.68)
     return out / max(1, len(detune_cents))
 
 
@@ -235,13 +244,21 @@ def _synth_note(era: str, role: str, hz: float, dur_s: float, seed: int) -> np.n
 
     if era == "woodblock":
         if role == "melody":
-            pluck = _karplus_pluck(hz, n, seed, brightness=0.72, damping=0.990)
-            rng = np.random.default_rng(seed + 13)
-            pick = _bp(rng.standard_normal(n), 1100.0, 2800.0) * np.exp(-60.0 * t) * 0.30
-            return _lp(pluck * 0.85 + pick, 3200.0) * np.exp(-2.6 * t) * 1.25
+            pluck = _karplus_pluck(hz, n, seed, brightness=0.56, damping=0.9925)
+            marimba = (
+                0.44 * np.sin(2 * np.pi * hz * t) * np.exp(-3.2 * t)
+                + 0.12 * np.sin(2 * np.pi * (hz * 3.98) * t) * np.exp(-11.0 * t)
+            )
+            return _lp(pluck * 0.56 + marimba, 2450.0) * env_att * np.exp(-2.1 * t) * 0.88
         if role == "perc":
-            return np.sin(2 * np.pi * 1050.0 * t) * np.exp(-38.0 * t) * 0.55
-        return _lp(_karplus_pluck(hz, n, seed + 3, brightness=0.50, damping=0.992), 1800.0) * np.exp(-2.0 * t) * 0.65
+            wood = (
+                0.72 * np.sin(2 * np.pi * 760.0 * t) * np.exp(-42.0 * t)
+                + 0.28 * np.sin(2 * np.pi * 1190.0 * t) * np.exp(-58.0 * t)
+            )
+            return wood * env_att * 0.36
+        low_pluck = _karplus_pluck(hz, n, seed + 3, brightness=0.40, damping=0.994)
+        warm_fund = 0.32 * np.sin(2 * np.pi * hz * t) * np.exp(-1.9 * t)
+        return _lp(low_pluck * 0.62 + warm_fund, 1350.0) * env_att * np.exp(-1.7 * t) * 0.56
 
     if era == "noir":
         if role == "melody":
@@ -282,22 +299,71 @@ def _synth_note(era: str, role: str, hz: float, dur_s: float, seed: int) -> np.n
         pad = 0.5 * np.sin(2 * np.pi * hz * t) + 0.3 * np.sin(2 * np.pi * (hz * 1.004) * t) + 0.2 * np.sin(4 * np.pi * hz * t)
         return _lp(pad, 1500.0) * np.minimum(1.0, t / 0.12) * np.exp(-1.0 * t) * 0.25
 
+    if era == "sizzle":
+        if role == "melody":
+            mod_idx = 1.25 * np.exp(-14.0 * t) + 0.12
+            pluck = np.sin(2 * np.pi * hz * t + mod_idx * np.sin(2 * np.pi * hz * t))
+            sub_oct = 0.35 * np.sin(2 * np.pi * (hz * 0.5) * t) * np.exp(-5.5 * t)
+            return _lp(pluck + sub_oct, 2450.0) * env_att * np.exp(-6.2 * t) * 0.38
+        if role == "perc":
+            rng = np.random.default_rng(seed)
+            kind = seed % 4
+            if kind == 0:  # Deep punchy 4-on-the-floor electronic kick (beats 1 & 3)
+                sweep = 168.0 * np.exp(-38.0 * t) + 46.0
+                body = np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.exp(-11.5 * t)
+                sub = np.sin(2 * np.pi * 49.0 * t) * np.exp(-13.0 * t) * 0.38
+                click = _bp(rng.standard_normal(n), 900.0, 2900.0) * np.exp(-110.0 * t) * 0.22
+                return (body * 0.96 + sub + click) * 0.84
+            if kind == 2:  # Punchy kick + crisp layered commercial clap/snare (beats 2 & 4)
+                sweep = 156.0 * np.exp(-36.0 * t) + 47.0
+                kick = np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.exp(-12.5 * t) * 0.78
+                clap_env = np.exp(-30.0 * np.maximum(0.0, t - 0.008)) + 0.45 * np.exp(-48.0 * t)
+                snap = _bp(rng.standard_normal(n), 1050.0, 4200.0) * clap_env * 0.44
+                tone = np.sin(2 * np.pi * 195.0 * t) * np.exp(-28.0 * t) * 0.20
+                return (kick + snap + tone) * 0.82
+            # Off-beat 8th closed hat + subtle 16th ghost shaker for driving commercial momentum
+            hat = _hp(rng.standard_normal(n), 5800.0) * np.exp(-52.0 * t) * 0.28
+            ghost_t = np.maximum(0.0, t - (EIGHTH_SEC * 0.5))
+            ghost_mask = (t >= (EIGHTH_SEC * 0.5)).astype(np.float64)
+            ghost = _hp(rng.standard_normal(n), 6800.0) * ghost_mask * np.exp(-75.0 * ghost_t) * 0.14
+            return hat + ghost
+        if role == "bass":
+            saw_like = (
+                0.78 * np.sin(2 * np.pi * hz * t)
+                + 0.36 * np.sin(2 * np.pi * (hz * 2.0) * t)
+                + 0.16 * np.sin(2 * np.pi * (hz * 3.0) * t)
+            )
+            duck = 1.0 - 0.52 * np.exp(-18.0 * t)
+            return _lp(saw_like, 460.0) * env_att * duck * np.exp(-2.4 * t) * 0.72
+        glass = (
+            0.56 * np.sin(2 * np.pi * hz * t)
+            + 0.32 * np.sin(2 * np.pi * (hz * 1.003) * t)
+            + 0.16 * np.sin(2 * np.pi * (hz * 2.0) * t) * np.exp(-4.0 * t)
+        )
+        return _lp(glass, 2100.0) * env_att * np.exp(-2.6 * t) * 0.32
+
     # finale
     if role == "melody":
-        strings = _bowed_strings(hz, t, harmonics=8, detune_cents=(-6.0, -2.2, 0.0, 2.4, 6.2))
-        swell = (1.0 - np.exp(-t / 0.075)) * np.exp(-0.92 * t)
-        return _lp(strings, 2900.0) * swell * 0.48
+        strings = _bowed_strings(hz, t, harmonics=7, detune_cents=(-5.4, -2.0, 0.0, 2.1, 5.6))
+        swell = (1.0 - np.exp(-t / 0.095)) * np.exp(-0.96 * t)
+        return _lp(strings, 2350.0) * swell * 0.46
     if role == "perc":
         rng = np.random.default_rng(seed)
-        sweep = 68.0 * np.exp(-8.5 * t) + 43.0
-        timp = np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.exp(-6.5 * t)
-        mallet = _lp(rng.standard_normal(n), 320.0) * np.exp(-28.0 * t) * 0.25
-        return _lp(timp + mallet, 260.0) * 0.42
-    pad = _bowed_strings(hz, t, harmonics=6, detune_cents=(-5.5, -1.5, 1.8, 5.6))
-    return _lp(pad, 1750.0) * (1.0 - np.exp(-t / 0.18)) * np.exp(-0.55 * t) * 0.28
+        sweep = 66.0 * np.exp(-8.5 * t) + 43.0
+        timp = np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.exp(-6.8 * t)
+        mallet = _lp(rng.standard_normal(n), 280.0) * np.exp(-30.0 * t) * 0.20
+        return _lp(timp + mallet, 240.0) * 0.38
+    pad = _bowed_strings(hz, t, harmonics=5, detune_cents=(-5.0, -1.5, 1.7, 5.1))
+    return _lp(pad, 1480.0) * (1.0 - np.exp(-t / 0.20)) * np.exp(-0.62 * t) * 0.26
 
 
-def render_era_window(era: str, start_sec: float, end_sec: float, total_sec: float) -> np.ndarray:
+def render_era_window(
+    era: str,
+    start_sec: float,
+    end_sec: float,
+    total_sec: float,
+    is_final: bool = False,
+) -> np.ndarray:
     if era not in VALID_ERAS:
         raise ValueError(f"Unknown synth era '{era}'; expected one of {sorted(VALID_ERAS)}")
     win_start_idx = max(0, int(round(start_sec * SR)))
@@ -306,10 +372,21 @@ def render_era_window(era: str, start_sec: float, end_sec: float, total_sec: flo
     buf_l = np.zeros(n, dtype=np.float64)
     buf_r = np.zeros(n, dtype=np.float64)
 
+    seg_dur = max(0.0, end_sec - start_sec)
+    cadence_step: int | None = None
+    if is_final and seg_dur >= 1.6 and end_sec >= total_sec - 0.05:
+        tail_hold_sec = min(2.05, max(1.15, seg_dur * 0.44))
+        min_cad_sec = start_sec + min(0.75, seg_dur * 0.28)
+        max_cad_sec = total_sec - min(1.05, seg_dur * 0.34)
+        target_cad_sec = max(min_cad_sec, min(max_cad_sec, total_sec - tail_hold_sec))
+        cadence_step = max(2, int(round(target_cad_sec / (EIGHTH_SEC * 2.0))) * 2)
+
     first_eighth = max(0, int(math.floor((start_sec - 1.6) / EIGHTH_SEC)))
     last_eighth = int(math.ceil(end_sec / EIGHTH_SEC))
 
     for step in range(first_eighth, last_eighth + 1):
+        if cadence_step is not None and step > cadence_step:
+            break
         t_step = step * EIGHTH_SEC
         abs_idx = int(round(t_step * SR)) - win_start_idx
         bar_idx = (step // 8) % 8
@@ -317,26 +394,90 @@ def render_era_window(era: str, start_sec: float, end_sec: float, total_sec: flo
         phrase_swell = 0.80 + 0.20 * math.sin(((step % 32) / 32.0) * math.pi)
         metric_vel = 1.0 if in_bar == 0 else (0.90 if in_bar == 4 else (0.82 if in_bar % 2 == 0 else 0.74))
 
+        # Final tonic cadence landing: resolve harmony & melody cleanly onto D tonic and let ring out naturally
+        if cadence_step is not None and step == cadence_step:
+            ring_dur = max(1.35, min(2.6, (total_sec - t_step) * 0.96))
+            tonic_mel = _synth_note(era, "melody", _midi_hz(62), ring_dur, 7000 + step)
+            _add_voice(buf_l, buf_r, abs_idx, tonic_mel, pan=0.0, gain=0.86)
+            if era in ("finale", "ink", "prologue", "sizzle"):
+                upper_oct = _synth_note(era, "melody", _midi_hz(74), ring_dur * 0.9, 7100 + step)
+                _add_voice(buf_l, buf_r, abs_idx, upper_oct, pan=0.12, gain=0.34)
+            bass_sig = _synth_note(era, "bass", _midi_hz(38), ring_dur, 7200 + step)
+            _add_voice(buf_l, buf_r, abs_idx, bass_sig, pan=0.0, gain=0.72)
+            roll_samples = int(0.05 * SR) if era in ("ancient", "ink", "woodblock") else 0
+            for c_idx, cm in enumerate((50, 57, 62)):
+                csig = _synth_note(era, "chord", _midi_hz(cm), ring_dur * 0.95, 7300 + step + c_idx)
+                _add_voice(
+                    buf_l,
+                    buf_r,
+                    abs_idx + c_idx * roll_samples,
+                    csig,
+                    pan=(-0.34 + c_idx * 0.34),
+                    gain=0.44,
+                )
+            if era in ("ancient", "finale", "sizzle"):
+                psig = _synth_note(era, "perc", 100.0, 0.38, 7400 + (step // 4) * 4)
+                _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.0, gain=0.42)
+            continue
+
+        # Smooth cadential turn right before final tonic arrival (avoid busy clash on cadence_step - 1)
+        if cadence_step is not None and step == cadence_step - 1:
+            continue
+
         # Melody (eighth-note grid with natural ring & phrased dynamics)
-        midi = MELODY_MIDI[step % len(MELODY_MIDI)]
+        if cadence_step is not None and step == cadence_step - 2:
+            midi: int | None = 69 if era in ("ink", "ancient", "shadow", "sizzle") else 64
+        elif era == "sizzle":
+            midi = SIZZLE_HOOK_MIDI[step % len(SIZZLE_HOOK_MIDI)]
+        else:
+            midi = MELODY_MIDI[step % len(MELODY_MIDI)]
         if midi is not None:
             if era in ("ancient", "ink", "finale", "prologue"):
                 dur = 1.35 if era in ("finale", "ink") else 1.20
+            elif era == "sizzle":
+                dur = 0.36
             else:
                 dur = 0.56
+            if cadence_step is not None:
+                dur = min(dur, max(0.32, (cadence_step - step) * EIGHTH_SEC + 0.35))
             hz = _midi_hz(midi)
             sig = _synth_note(era, "melody", hz, dur, 1000 + step)
             pan = 0.18 * math.sin(step * 0.7)
-            _add_voice(buf_l, buf_r, abs_idx, sig, pan=pan, gain=0.88 * phrase_swell * metric_vel)
+            mel_gain = 0.52 if era == "sizzle" else 0.88
+            _add_voice(buf_l, buf_r, abs_idx, sig, pan=pan, gain=mel_gain * phrase_swell * metric_vel)
+
+        near_cadence = cadence_step is not None and (cadence_step - step) <= 3
+
+        # Driving commercial sizzle groove vs traditional bar-based eras
+        if era == "sizzle":
+            bass_midi = BASS_BARS_MIDI[bar_idx]
+            bass_hz = _midi_hz(bass_midi)
+            if in_bar in (0, 2, 3, 4, 6) and not near_cadence:
+                bsig = _synth_note("sizzle", "bass", bass_hz, EIGHTH_SEC * (1.75 if in_bar % 2 == 0 else 0.95), 2000 + step)
+                _add_voice(buf_l, buf_r, abs_idx, bsig, pan=0.0, gain=0.92 if in_bar in (0, 4) else 0.74)
+            if in_bar in (0, 3, 6) and not near_cadence:
+                # Sleek modern sus2/fifth open voicings (root, fifth, ninth) instead of folk triads
+                stab_voicing = (bass_midi + 12, bass_midi + 19, bass_midi + 26)
+                for c_idx, cm in enumerate(stab_voicing):
+                    csig = _synth_note("sizzle", "chord", _midi_hz(cm), EIGHTH_SEC * 1.75, 3000 + step + c_idx)
+                    _add_voice(buf_l, buf_r, abs_idx, csig, pan=(-0.34 + c_idx * 0.34), gain=0.38)
+            psig = _synth_note("sizzle", "perc", 100.0, EIGHTH_SEC * 1.05, 5000 + in_bar + (step // 8) * 16)
+            _add_voice(buf_l, buf_r, abs_idx, psig, pan=(0.10 if in_bar % 2 else 0.0), gain=0.96)
+            continue
 
         # Bass & chords on beat subdivisions (soft rolled arpeggio for Eastern plucked eras)
-        if in_bar == 0:
+        if in_bar == 0 and not near_cadence:
             bass_hz = _midi_hz(BASS_BARS_MIDI[bar_idx])
-            sig = _synth_note(era, "bass", bass_hz, BAR_SEC * 0.96, 2000 + step)
+            max_bar_dur = (
+                min(BAR_SEC * 0.96, max(0.5, (cadence_step - step) * EIGHTH_SEC))
+                if cadence_step is not None
+                else BAR_SEC * 0.96
+            )
+            sig = _synth_note(era, "bass", bass_hz, max_bar_dur, 2000 + step)
             _add_voice(buf_l, buf_r, abs_idx, sig, pan=0.0, gain=0.74 * phrase_swell)
             roll_samples = int(0.055 * SR) if era in ("ancient", "ink") else 0
             for c_idx, cm in enumerate(CHORD_BARS_MIDI[bar_idx]):
-                csig = _synth_note(era, "chord", _midi_hz(cm), BAR_SEC * 0.94, 3000 + step + c_idx)
+                csig = _synth_note(era, "chord", _midi_hz(cm), max_bar_dur * 0.98, 3000 + step + c_idx)
                 _add_voice(
                     buf_l,
                     buf_r,
@@ -345,30 +486,33 @@ def render_era_window(era: str, start_sec: float, end_sec: float, total_sec: flo
                     pan=(-0.38 + c_idx * 0.38),
                     gain=0.44 * phrase_swell,
                 )
-        elif in_bar in (3, 6) and era in ("ancient", "ink"):
+        elif in_bar in (3, 6) and era in ("ancient", "ink") and not near_cadence:
             chord = CHORD_BARS_MIDI[bar_idx]
             arp_midi = chord[(in_bar // 3) % len(chord)] + 12
             sig = _synth_note("ancient", "chord", _midi_hz(arp_midi), EIGHTH_SEC * 2.4, 4200 + step)
             _add_voice(buf_l, buf_r, abs_idx, sig, pan=-0.28 if in_bar == 3 else 0.28, gain=0.28 * phrase_swell)
-        elif in_bar in (2, 4, 6):
+        elif in_bar in (2, 4, 6) and not near_cadence:
             if era in ("noir", "chiptune", "code", "woodblock"):
                 chord = CHORD_BARS_MIDI[bar_idx]
                 arp_midi = chord[(in_bar // 2) % len(chord)] + (12 if era == "code" else 0)
                 sig = _synth_note(era, "chord", _midi_hz(arp_midi), EIGHTH_SEC * 1.4, 4000 + step)
-                _add_voice(buf_l, buf_r, abs_idx, sig, pan=-0.25 if in_bar == 2 else 0.25, gain=0.42)
+                _add_voice(buf_l, buf_r, abs_idx, pan=-0.25 if in_bar == 2 else 0.25, sig=sig, gain=0.38)
 
         # Percussion / pulse (Eastern & orchestral eras breathe on bar downbeats instead of 2-beat techno kicks)
-        if era in ("ancient", "finale"):
-            if in_bar == 0:
-                psig = _synth_note(era, "perc", 100.0, 0.34, 5000 + step)
-                _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.0, gain=0.46 * phrase_swell)
-        elif era not in ("ink", "prologue"):
-            if in_bar in (0, 4) or (in_bar in (2, 6) and era in ("shadow", "chiptune", "woodblock", "code")):
-                psig = _synth_note(era, "perc", 100.0, 0.18, 5000 + step)
-                _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.08 if in_bar % 4 else 0.0, gain=0.58)
+        if not near_cadence:
+            if era in ("ancient", "finale"):
+                if in_bar == 0:
+                    psig = _synth_note(era, "perc", 100.0, 0.34, 5000 + step)
+                    _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.0, gain=0.44 * phrase_swell)
+            elif era not in ("ink", "prologue"):
+                if in_bar in (0, 4) or (in_bar in (2, 6) and era in ("shadow", "chiptune", "woodblock", "code")):
+                    psig = _synth_note(era, "perc", 100.0, 0.18, 5000 + step)
+                    _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.08 if in_bar % 4 else 0.0, gain=0.52)
 
     if era == "chiptune":
         reverb_cfg = (0.38, 4200.0, 0.08)
+    elif era == "sizzle":
+        reverb_cfg = (0.52, 3400.0, 0.18)
     elif era in ("ancient", "ink", "prologue", "finale"):
         reverb_cfg = (0.74, 2300.0, 0.36)
     else:
@@ -423,11 +567,12 @@ def synthesize_score(spec: dict, total_frames: int, fps: int, out_wav: Path, met
         if end_idx <= start_idx:
             continue
 
-        rendered = render_era_window(era, start_idx / SR, end_idx / SR, total_sec)
+        is_final_seg = idx + 1 == len(segments)
+        rendered = render_era_window(era, start_idx / SR, end_idx / SR, total_sec, is_final=is_final_seg)
         seg_len = min(len(rendered), end_idx - start_idx)
         rendered = rendered[:seg_len] * gain_lin
 
-        # Equal-power cosine crossfade weights
+        # Equal-power cosine crossfade weights + smooth natural tail decay on final cadence
         weights = np.ones(seg_len, dtype=np.float64)
         if idx > 0 and half_xfade > 0.005:
             fi_len = min(seg_len, int(round(half_xfade * 2.0 * SR)))
@@ -435,7 +580,7 @@ def synthesize_score(spec: dict, total_frames: int, fps: int, out_wav: Path, met
                 theta = np.linspace(0.0, math.pi * 0.5, fi_len)
                 weights[:fi_len] *= np.sin(theta)
         elif idx == 0:
-            fi_len = min(seg_len, int(round(0.25 * SR)))
+            fi_len = min(seg_len, int(round(0.22 * SR)))
             if fi_len > 1:
                 weights[:fi_len] *= np.sin(np.linspace(0.0, math.pi * 0.5, fi_len))
 
@@ -444,10 +589,12 @@ def synthesize_score(spec: dict, total_frames: int, fps: int, out_wav: Path, met
             if fo_len > 1:
                 theta = np.linspace(0.0, math.pi * 0.5, fo_len)
                 weights[-fo_len:] *= np.cos(theta)
-        elif idx + 1 == len(segments):
-            fo_len = min(seg_len, int(round(1.2 * SR)))
+        elif is_final_seg:
+            tail_sec = min(1.15, max(0.35, (to_sec - from_sec) * 0.34))
+            fo_len = min(seg_len, int(round(tail_sec * SR)))
             if fo_len > 1:
-                weights[-fo_len:] *= np.cos(np.linspace(0.0, math.pi * 0.5, fo_len))
+                u = np.linspace(0.0, 1.0, fo_len)
+                weights[-fo_len:] *= (0.5 + 0.5 * np.cos(math.pi * u)) ** 1.25
 
         rendered *= weights[:, None]
         mix[start_idx : start_idx + seg_len] += rendered

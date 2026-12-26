@@ -2,6 +2,7 @@ import React from 'react';
 import {
   FONT_MONO,
   FONT_NUM,
+  FONT_SANS,
   clamp01,
   seg,
   wavefrontCascade,
@@ -9,6 +10,18 @@ import {
 } from '../../../core';
 import {PrismMediaPlate, resolvePrismMedia, type PrismMediaSlot} from '../media';
 import {PRISM_COLORS} from '../palette';
+
+const CJK_RE = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+
+export function estimatePrismTextUnits(text: string, cjkEm = 1.06, latinEm = 0.68): number {
+  let units = 0;
+  for (const ch of text) {
+    if (CJK_RE.test(ch)) units += cjkEm;
+    else if (/\s/.test(ch)) units += 0.34;
+    else units += latinEm;
+  }
+  return Math.max(1, units);
+}
 
 export interface BentoKpiTileProps {
   rect: LayoutRect;
@@ -72,17 +85,31 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
               />
             </div>
           )}
-          <div style={{position: 'relative', fontFamily: FONT_MONO, fontSize: 14, fontWeight: 700, color: 'rgba(255,255,255,0.94)'}}>
+          <div
+            style={{
+              position: 'relative',
+              fontFamily: FONT_MONO,
+              fontSize: 14,
+              fontWeight: 700,
+              color: 'rgba(255,255,255,0.94)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
             {kpiLabel}
           </div>
           {(() => {
             const numFloor = Number.isInteger(kpiValue) && kpiValue > 0 ? Math.max(1, Math.round(kpiRoll)) : kpiRoll;
             const numStr = Number.isInteger(kpiValue) ? String(Math.round(numFloor)) : numFloor.toFixed(1);
             const unitTrim = kpiUnit.trim();
-            const isWordUnit = unitTrim.length >= 2 && /[A-Za-z\u4e00-\u9fff]/.test(unitTrim);
+            const hasCjkUnit = CJK_RE.test(unitTrim);
+            const isWordUnit = unitTrim.length >= 2 || hasCjkUnit;
             const innerW = Math.max(120, kpiR.w - 60);
-            const estUnits = numStr.length * 0.88 + (isWordUnit ? unitTrim.length * 0.46 + 0.3 : unitTrim.length * 0.84);
-            const numSize = Math.max(40, Math.min(74, Math.floor(innerW / Math.max(1, estUnits))));
+            const maxByHeight = Math.max(36, Math.floor((kpiR.h - 92) * 0.68));
+            const unitEm = estimatePrismTextUnits(unitTrim, 1.08, 0.78);
+            const estUnits = numStr.length * 0.88 + (unitTrim ? (isWordUnit ? unitEm * 0.5 + 0.35 : unitEm * 0.86) : 0);
+            const numSize = Math.max(36, Math.min(74, maxByHeight, Math.floor(innerW / Math.max(1, estUnits))));
             const unitSize = isWordUnit ? Math.max(20, Math.round(numSize * 0.46)) : numSize;
             return (
               <div
@@ -91,25 +118,43 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
                   display: 'flex',
                   alignItems: 'baseline',
                   gap: isWordUnit ? 10 : 2,
-                  fontFamily: FONT_NUM,
+                  fontFamily: hasCjkUnit ? FONT_SANS : FONT_NUM,
                   fontWeight: 800,
                   color: PRISM_COLORS.white,
-                  lineHeight: 0.95,
+                  lineHeight: 1,
                   whiteSpace: 'nowrap',
+                  flexShrink: 0,
                 }}
               >
-                <span style={{fontSize: numSize}}>{numStr}</span>
+                <span style={{fontFamily: FONT_NUM, fontSize: numSize}}>{numStr}</span>
                 {unitTrim && (
-                  <span style={{fontSize: unitSize, letterSpacing: isWordUnit ? '0.05em' : undefined, opacity: isWordUnit ? 0.94 : 1}}>
+                  <span style={{fontSize: unitSize, letterSpacing: isWordUnit ? '0.04em' : undefined, opacity: isWordUnit ? 0.95 : 1}}>
                     {unitTrim}
                   </span>
                 )}
               </div>
             );
           })()}
-          <div style={{position: 'relative', fontSize: 18, fontWeight: 700, color: PRISM_COLORS.white}}>
-            {kpiCaption}
-          </div>
+          {(() => {
+            const innerW = Math.max(120, kpiR.w - 60);
+            const capSize = Math.max(14, Math.min(18, Math.floor(innerW / estimatePrismTextUnits(kpiCaption, 1.05, 0.62))));
+            return (
+              <div
+                style={{
+                  position: 'relative',
+                  fontSize: capSize,
+                  fontWeight: 700,
+                  lineHeight: 1.15,
+                  color: PRISM_COLORS.white,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {kpiCaption}
+              </div>
+            );
+          })()}
         </div>
       )}
   </>
@@ -224,9 +269,26 @@ export const BentoTelemetryTile: React.FC<BentoTelemetryTileProps> = ({
             </svg>
           )}
 
-          <div style={{fontFamily: FONT_NUM, fontSize: 34, fontWeight: 800, color: PRISM_COLORS.ink}}>
-            {telemetryValue}
-          </div>
+          {(() => {
+            const innerW = Math.max(120, teleR.w - 56);
+            const valSize = Math.max(22, Math.min(34, Math.floor(innerW / estimatePrismTextUnits(telemetryValue, 1.08, 0.72))));
+            return (
+              <div
+                style={{
+                  fontFamily: CJK_RE.test(telemetryValue) ? FONT_SANS : FONT_NUM,
+                  fontSize: valSize,
+                  fontWeight: 800,
+                  lineHeight: 1.1,
+                  color: PRISM_COLORS.ink,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {telemetryValue}
+              </div>
+            );
+          })()}
         </div>
       )}
   </>
@@ -294,16 +356,41 @@ export const BentoChipRibbon: React.FC<BentoChipRibbonProps> = ({
                 </div>
                 <div
                   style={{
-                    fontFamily: FONT_NUM,
-                    fontSize: 26,
+                    fontFamily: CJK_RE.test(chip.title) ? FONT_SANS : FONT_NUM,
+                    fontSize: Math.max(
+                      18,
+                      Math.min(
+                        26,
+                        Math.floor(
+                          Math.max(96, (ribR.w - 44) / Math.max(1, Math.min(4, chips.length)) - 44) /
+                            estimatePrismTextUnits(chip.title, 1.08, 0.72),
+                        ),
+                      ),
+                    ),
                     fontWeight: 800,
+                    lineHeight: 1.15,
                     color: PRISM_COLORS.ink,
                     marginTop: 3,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
                   }}
                 >
                   {chip.title}
                 </div>
-                <div style={{fontFamily: FONT_MONO, fontSize: 14, fontWeight: 600, color: '#4b5565', marginTop: 3}}>
+                <div
+                  style={{
+                    fontFamily: CJK_RE.test(chip.sub) ? FONT_SANS : FONT_MONO,
+                    fontSize: 14,
+                    fontWeight: 600,
+                    lineHeight: 1.2,
+                    color: '#4b5565',
+                    marginTop: 3,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
                   {chip.sub}
                 </div>
               </div>

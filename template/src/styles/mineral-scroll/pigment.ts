@@ -380,35 +380,38 @@ export function drawMineralBackdrop(
     if (godRays) {
       const rng = mulberry32(seed + 409);
       sctx.save();
-      for (let i = 0; i < 7; i++) {
-        const ang = -0.52 + (i / 6) * 1.04 + (rng() - 0.5) * 0.07;
-        const rayLen = Math.max(width, height) * 1.32;
-        const halfW = Math.max(46, sunRadius * (0.55 + rng() * 0.45));
+      // Broad atmospheric twilight bloom diffusing radially from sun across surrounding sky & distant peaks
+      const atmRadius = Math.max(width, height) * 0.78;
+      const atmGrad = sctx.createRadialGradient(sx, sy, sunRadius * 0.35, sx, sy, atmRadius);
+      atmGrad.addColorStop(0, hexRgba(pal.sunCore, 0.24));
+      atmGrad.addColorStop(0.28, hexRgba(pal.sunGlow, 0.14));
+      atmGrad.addColorStop(0.62, hexRgba(pal.cloudRim, 0.055));
+      atmGrad.addColorStop(1, hexRgba(pal.sunGlow, 0));
+      sctx.fillStyle = atmGrad;
+      sctx.fillRect(0, 0, plateW, plateH);
+
+      // Soft layered horizontal & gently inclined mountain twilight mist veils (霞霭云气, zero laser spokes)
+      for (let i = 0; i < 6; i++) {
+        const ox = sx + (rng() - 0.5) * width * 0.42;
+        const oy = sy + (i - 1.6) * sunRadius * 0.62 + (rng() - 0.5) * 32;
+        const rx = Math.max(240, width * (0.26 + rng() * 0.22));
+        const ry = Math.max(48, sunRadius * (0.48 + rng() * 0.38));
+        const tilt = (rng() - 0.5) * 0.12;
         sctx.save();
-        sctx.translate(sx, sy);
-        sctx.rotate(ang);
-        for (const [reachRatio, peakAlpha] of [
-          [0.42, 0.042],
-          [0.72, 0.032],
-          [1.0, 0.022],
-        ] as const) {
-          const beamGrad = sctx.createLinearGradient(-halfW, 0, halfW, 0);
-          beamGrad.addColorStop(0, hexRgba(pal.sunGlow, 0));
-          beamGrad.addColorStop(0.28, hexRgba(pal.sunGlow, peakAlpha * 0.62));
-          beamGrad.addColorStop(0.5, hexRgba(pal.sunCore, peakAlpha));
-          beamGrad.addColorStop(0.72, hexRgba(pal.sunGlow, peakAlpha * 0.62));
-          beamGrad.addColorStop(1, hexRgba(pal.sunGlow, 0));
-          sctx.fillStyle = beamGrad;
-          const yStart = sunRadius * 0.25;
-          const yEnd = rayLen * reachRatio;
-          sctx.beginPath();
-          sctx.moveTo(-halfW * 0.55, yStart);
-          sctx.lineTo(halfW * 0.55, yStart);
-          sctx.lineTo(halfW * (1 + reachRatio * 0.45), yEnd);
-          sctx.lineTo(-halfW * (1 + reachRatio * 0.45), yEnd);
-          sctx.closePath();
-          sctx.fill();
-        }
+        sctx.translate(ox, oy);
+        sctx.rotate(tilt);
+        sctx.scale(1, ry / rx);
+        const veilGrad = sctx.createRadialGradient(0, 0, rx * 0.05, 0, 0, rx);
+        const peak = 0.11 - i * 0.011;
+        const tint = i % 2 === 0 ? pal.sunGlow : pal.cloudRim;
+        veilGrad.addColorStop(0, hexRgba(pal.sunCore, Math.max(0.03, peak)));
+        veilGrad.addColorStop(0.45, hexRgba(tint, Math.max(0.018, peak * 0.56)));
+        veilGrad.addColorStop(0.82, hexRgba(pal.cloudLight, Math.max(0.006, peak * 0.2)));
+        veilGrad.addColorStop(1, hexRgba(tint, 0));
+        sctx.fillStyle = veilGrad;
+        sctx.beginPath();
+        sctx.arc(0, 0, rx, 0, Math.PI * 2);
+        sctx.fill();
         sctx.restore();
       }
       sctx.restore();

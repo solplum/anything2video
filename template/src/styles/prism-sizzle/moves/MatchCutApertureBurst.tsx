@@ -18,6 +18,7 @@ import {
 import {PrismMediaPlate, assertUniqueAudibleVideoSlots, resolvePrismMedia} from '../media';
 import {PRISM_COLORS, type PrismPolarity} from '../palette';
 import {DEFAULT_MATCH_BEATS, type MatchCutBeat} from './shared';
+import {estimatePrismTextUnits} from './bentoTiles';
 
 export type {MatchCutBeat};
 
@@ -71,9 +72,9 @@ export const MatchCutApertureBurst: React.FC<MatchCutApertureBurstProps> = ({
   const cx = width * 0.5;
   const cy = safeBottom * 0.5;
   const reticleR = Math.round(Math.min(width, safeBottom) * 0.23);
-  const stretch = velocityStretch(38 * (1 - clamp01(segLocal / Math.max(1, segLen))), 0, {
-    gain: 0.015,
-    maxStretch: 1.48,
+  const stretch = velocityStretch(28 * (1 - clamp01(segLocal / Math.max(1, segLen))), 0, {
+    gain: 0.012,
+    maxStretch: 1.22,
   });
   const shock = shockwaveRing(segLocal, 0, {
     durationFrames: Math.max(6, Math.round(segLen * 0.8)),
@@ -92,9 +93,11 @@ export const MatchCutApertureBurst: React.FC<MatchCutApertureBurstProps> = ({
           ? PRISM_COLORS.magenta
           : PRISM_COLORS.lime;
   const sub = active.polarity === 'chalk' || active.polarity === 'lime' ? PRISM_COLORS.ink : PRISM_COLORS.white;
-  const baseWordSize = 148;
-  const fittedWordSize = Math.floor((width * 0.82) / Math.max(1, active.word.length * 0.72));
+  const baseWordSize = 144;
+  const wordUnits = estimatePrismTextUnits(active.word, 1.12, 0.8);
+  const fittedWordSize = Math.floor((width * 0.78) / (1.22 * wordUnits));
   const wordSize = Math.max(44, Math.min(baseWordSize, fittedWordSize));
+  const hasCjkWord = /[\u2e80-\u9fff\uf900-\ufaff]/.test(active.word);
 
   return (
     <div style={{position: 'absolute', inset: 0}}>
@@ -170,6 +173,8 @@ export const MatchCutApertureBurst: React.FC<MatchCutApertureBurstProps> = ({
         style={{
           position: 'absolute',
           inset: 0,
+          padding: '0 64px',
+          boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -179,23 +184,26 @@ export const MatchCutApertureBurst: React.FC<MatchCutApertureBurstProps> = ({
       >
         <div
           style={{
-            fontFamily: FONT_MONO,
+            fontFamily: /[\u2e80-\u9fff]/.test(active.tag) ? FONT_SANS : FONT_MONO,
             fontSize: 22,
-            letterSpacing: '0.26em',
+            fontWeight: 700,
+            letterSpacing: '0.22em',
             color: sub,
             marginBottom: 14,
+            whiteSpace: 'nowrap',
           }}
         >
           {active.tag}
         </div>
         <div
           style={{
-            fontFamily: FONT_NUM,
+            fontFamily: hasCjkWord ? FONT_SANS : FONT_NUM,
             fontSize: wordSize,
             fontWeight: 900,
-            letterSpacing: '0.06em',
+            letterSpacing: hasCjkWord ? '0.04em' : '0.06em',
             color: fg,
-            lineHeight: 1,
+            lineHeight: 1.04,
+            whiteSpace: 'nowrap',
           }}
         >
           {active.word}

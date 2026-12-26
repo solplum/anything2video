@@ -5,7 +5,7 @@ import {PlasterHouse} from './architecture';
 import {ModelCar, ModelTree} from './props';
 import type {TurntableTiming} from './plinth';
 
-export {ClaySlab, MiniaturePlinth, type TurntableTiming} from './plinth';
+export {ClaySlab, ClayWedge, MiniaturePlinth, type TurntableTiming} from './plinth';
 export {PlasterHouse} from './architecture';
 export {MiniatureLamp} from './props';
 export type {SurfaceKind} from './textures';

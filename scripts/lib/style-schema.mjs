@@ -835,11 +835,14 @@ export function buildStyleSchema(styleInput) {
     scaffoldUnauthored: false,
   });
 
-  const authoringNotes = [];
+  const authoringNotes = [
+    'Audience-first iron laws: literally animate every mechanism/action described in narration (never park static diagrams), use signature style medium components with distinct wide/close shot-scale progression across acts, keep copy/labels zero-jargon for general viewers with zero line-wrap collisions, and resolve scores cleanly onto a natural cadential tail decay.',
+  ];
   if (id === 'chalkboard') {
     authoringNotes.push(
       'ChalkboardStage world slate spans [0..4800, 0..1700] with a center wooden mullion at x=2388..2412 and chalk tray at y=1700; frame each shot inside left bay (x<2360) or right bay (x>2440) and finish camera pans before next beat start.',
-      'ChalkText with Chinese characters requires registering lines via emitChalkLineEvents(manifest, ...) or manifest.handwriting(...) so hanziData is loaded; pass cam: evalCamera (or cam at endFrame) so manifest.text bounds match zoomed shots.'
+      'ChalkText with Chinese characters requires registering lines via emitChalkLineEvents(manifest, ...) or manifest.handwriting(...) so hanziData is loaded; pass cam: evalCamera (or cam at endFrame) so manifest.text bounds match zoomed shots.',
+      'Physically enact geometric proofs on the slate (e.g. side-by-side plan + cross-section views showing a tilted square dropping down the 1.41D shaft vs a rotating constant-width circle clamping onto load-bearing lip shoulders) rather than holding static outlines.'
     );
   } else if (id === 'guofeng' || id === 'sketch-plotter') {
     authoringNotes.push(
@@ -847,25 +850,32 @@ export function buildStyleSchema(styleInput) {
     );
   } else if (id === 'shadow-puppet') {
     authoringNotes.push(
-      'PuppetLamp x/y use normalized 0..1 stage coordinates (DEFAULT_PUPPET_LAMP = {x: 0.46, y: 0.42, intensity: 1}); carved curtain valance occupies ~95px on sides and ~90px at top, so place OperaBannerPlaque at y>=112 and scale ArticulatedPuppet (~1.0-1.25) to match props/boats.'
+      'PuppetLamp x/y use normalized 0..1 stage coordinates (DEFAULT_PUPPET_LAMP = {x: 0.46, y: 0.42, intensity: 1}); carved curtain valance occupies ~95px on sides and ~90px at top, so place OperaBannerPlaque at y>=112 and scale ArticulatedPuppet (~0.85-1.25) to match props/boats.',
+      'Always cast ArticulatedPuppet characters with visible bamboo control rods (rods=true) and openwork filigree props instead of primitive triangles/boxes, and literally stage narrated actions (e.g. smooth cos(pi*t) bow-turn pivot exposing the opposite side for a second volley, and full-stage downstream sailing).'
     );
   } else if (id === 'prism-sizzle') {
     authoringNotes.push(
-      'Sequence ApertureIntroOverlay before ChromaticSlamTitle (overlap only final 4-6 fade frames) so the closed iris never occludes the title slam.',
-      'For short 10-15s sizzle reels using bgm:upbeat, set score: {track: "bgm:upbeat", sourceStartSec: 72} (with a2v voice --beat-grid) to skip the quiet intro and enter directly on the rhythmic groove.'
+      'Keep opening ApertureIntroOverlay punchy (<0.7s / 18-22 frames) before ChromaticSlamTitle (overlapping only final 3-5 fade frames) so the reel hooks immediately without a dead static pause or closed-iris occlusion.',
+      'Pair fast commercial cuts with high-energy rhythmic scoring via score: {track: "synth:sizzle"} (4-on-the-floor electronic kick, syncopated bass & chord stabs — avoid bgm:upbeat / tapis-615 ambient electric piano on sizzle reels), and write human-readable value propositions instead of cryptic internal abbreviations (no AST / SHA-256 / 0.34s COPY / BT.709).'
     );
   } else if (id === 'mineral-scroll') {
     authoringNotes.push(
-      'drawMineralOcean {amp, speed, foam} are normalized multipliers around 1.0 (e.g. amp: 0.7..1.7, speed: 0.9..2.2, foam: 0.4..1.0), whereas y0 is a pixel Y horizon (e.g. height * 0.68). Keep flying subjects clear of MineralEraMark side gutters (x<250 on left or x>width-250 on right).'
+      'drawMineralOcean {amp, speed, foam} are normalized multipliers around 1.0 (e.g. amp: 0.7..1.7, speed: 0.9..2.2, foam: 0.4..1.0), whereas y0 is a pixel Y horizon (e.g. height * 0.68). Keep flying subjects clear of MineralEraMark side gutters (x<250 on left or x>width-250 on right).',
+      'Contrast camera scale and altitude across acts (e.g. high cloud-sea diagonal plunge -> tight low-angle wave-skimming close-up with foreground rock occlusion wipes -> wide panoramic sunset pull-back) and render at most one scroll era/colophon plaque per shot.'
     );
   } else if (id === 'diorama' || id === 'anatomy' || id === 'popup-book') {
     authoringNotes.push(
       `${profile.primaryStage} mounts {children} inside a React-Three-Fiber <Canvas> (3D <group>/<mesh> namespace only); render 2D HTML/SVG callout or signpost overlays (e.g. DioramaSignpost, AnatomyCallout, PopUpTitlePlaque) as siblings outside <${profile.primaryStage}>.`
     );
+    if (id === 'diorama') {
+      authoringNotes.push(
+        'Use ClayWedge for true trapezoidal arch voussoirs/keystones/ramps and explicit temporary timber centering trusses during construction, and visualize live load transfer (compression highlights & lateral thrust indicators into abutments) when vehicles cross.'
+      );
+    }
   } else if (id === 'war-chronicle') {
     authoringNotes.push(
       'ChronicleMapStage mounts {children} inside the map-space <svg><g> (for TroopFlowRibbon, FrontlineSweep, WargameCounter, SVG paths), whereas 2D HTML components (ChronicleLabel, ChronicleTimelineBar, ChronicleInsetCard) MUST be passed via overlay={...} (position ChronicleLabel in screen space via projectChroniclePoint(pt, chronicleViewAt(frame, keyframes), width, height)).',
-      'Pass full composition width and height (1920, 1080)—not safeBottom—to projectChroniclePoint and projectChronicleBox; ChronicleTimelineBar startYear, endYear, and milestone.year must be nonzero integers (negative for BCE, positive for CE).'
+      'Match ChronicleTimelineBar years strictly to spoken narration (use startYear === endYear with milestone.progress and yearFormat="zh" for single-year Chinese campaigns), pass readable Chinese unit names via WargameCounter label="...", label key mountains/rivers/cities on the map, and offset sequential TroopFlowRibbon endpoints so arrowheads never stack.'
     );
   }
 

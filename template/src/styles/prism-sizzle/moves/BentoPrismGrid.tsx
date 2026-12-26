@@ -17,7 +17,7 @@ import {
 } from '../../../core';
 import {PrismMediaPlate, assertUniqueAudibleVideoSlots, type PrismMediaSlot} from '../media';
 import {PRISM_COLORS} from '../palette';
-import {BentoChipRibbon, BentoKpiTile, BentoTelemetryTile} from './bentoTiles';
+import {BentoChipRibbon, BentoKpiTile, BentoTelemetryTile, estimatePrismTextUnits} from './bentoTiles';
 import {buildBentoLayouts} from './bentoLayout';
 import {resolveBentoHitFrame} from './shared';
 
@@ -270,7 +270,24 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
             borderRadius: heroMedia ? 12 : undefined,
           }}
         >
-          <div style={{fontSize: 46, fontWeight: 800, color: PRISM_COLORS.white}}>{heroTitle}</div>
+          <div
+            style={{
+              fontFamily: FONT_SANS,
+              fontSize: Math.max(
+                24,
+                Math.min(44, Math.floor(Math.max(180, heroR.w - 220) / estimatePrismTextUnits(heroTitle, 1.08, 0.72))),
+              ),
+              fontWeight: 800,
+              lineHeight: 1.12,
+              color: PRISM_COLORS.white,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              minWidth: 0,
+            }}
+          >
+            {heroTitle}
+          </div>
           <span
             style={{
               fontFamily: FONT_MONO,

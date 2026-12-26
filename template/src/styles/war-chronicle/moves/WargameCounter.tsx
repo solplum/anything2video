@@ -1,5 +1,5 @@
 import React from 'react';
-import {clamp01, easeOutCubic, seg, SPRING, springTo, useFilm} from '../../../core';
+import {clamp01, easeOutCubic, FONT_SERIF, seg, SPRING, springTo, useFilm} from '../../../core';
 import type {ChroniclePoint} from '../geo';
 import {CHRONICLE_COLORS as C} from '../palette';
 import {measureRoute, routeAt} from '../paths';
@@ -19,6 +19,8 @@ export type WargameCounterProps = ChronicleFrameSpan & {
   status?: ChronicleUnitStatus;
   actionFrame?: number;
   size?: number;
+  label?: string;
+  labelSide?: 'top' | 'bottom';
 };
 
 const insignia: Record<ChronicleUnitType, string> = {
@@ -55,7 +57,7 @@ function RoutFragments({age, angle, color}: {age: number; angle: number; color: 
 
 export const WargameCounter: React.FC<WargameCounterProps> = ({
   waypoints, unitType, faction = 'crimson', strength = 4, status = 'advance',
-  startFrame, endFrame, actionFrame = endFrame, size = 82,
+  startFrame, endFrame, actionFrame = endFrame, size = 82, label, labelSide = 'bottom',
 }) => {
   const {frame} = useFilm();
   const id = React.useId().replace(/:/g, '');
@@ -108,6 +110,38 @@ export const WargameCounter: React.FC<WargameCounterProps> = ({
       <rect x="-24" y="17" width="48" height="7" fill={C.paper} />
       {Array.from({length: 6}, (_, i) => <circle key={i} cx={i * 7 - 17.5} cy={20.5} r={2.2}
         stroke={C.ridgeInk} strokeWidth={0.8} fill={i < pips ? color : C.lowland} />)}
+      {label && (() => {
+        const charUnits = [...label].reduce((s, ch) => s + (ch.charCodeAt(0) > 255 ? 1.05 : 0.6), 0);
+        const fontSize = 26;
+        const pillW = Math.max(96, Math.round(charUnits * fontSize + 28));
+        const pillH = 38;
+        const yTop = labelSide === 'top' ? -68 : 32;
+        return (
+          <foreignObject x={-pillW / 2} y={yTop} width={pillW} height={pillH} style={{overflow: 'visible'}}>
+            <div
+              style={{
+                width: pillW,
+                height: pillH,
+                boxSizing: 'border-box',
+                borderRadius: 5,
+                backgroundColor: 'rgba(251, 240, 212, 0.94)',
+                border: `2.4px solid ${color}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: FONT_SERIF,
+                fontWeight: 700,
+                fontSize,
+                lineHeight: 1,
+                color: C.ink,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {label}
+            </div>
+          </foreignObject>
+        );
+      })()}
     </g>
   </g>;
 };

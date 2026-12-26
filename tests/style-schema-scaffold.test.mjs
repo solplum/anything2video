@@ -369,3 +369,133 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
     }
   });
 });
+
+test('viewer-audit engine safeguards: ChronicleLabel safeBottom fade, single-year TimelineBar, WargameCounter label, ClayWedge schema, and soft sunset haze', async () => {
+  const React = templateRequire('react');
+  const {renderToStaticMarkup} = templateRequire('react-dom/server');
+  const {loadTemplate} = await import('./fixtures/load-template.mjs');
+
+  let filmCtx = {
+    frame: 60,
+    t: 2,
+    fps: 30,
+    width: 1920,
+    height: 1080,
+    aspect: '16:9',
+    subtitleMode: 'band',
+    safeBottom: 910,
+    time: {beatGrid: null},
+    manifest: {events: [], texts: []},
+    hanziData: {},
+  };
+  const mocks = {
+    react: {
+      ...React,
+      useContext: (ctx) => (ctx?._currentValue === null ? filmCtx : React.useContext(ctx)),
+    },
+  };
+
+  // 1. ChronicleLabel fades out cleanly before safeBottom (910) instead of bleeding half-severed into subtitle band
+  const {ChronicleLabel} = loadTemplate('styles/war-chronicle/typography.tsx', mocks);
+  const insideHtml = renderToStaticMarkup(
+    React.createElement(ChronicleLabel, {text: '汉中 · 南郑', x: 520, y: 420, fontSize: 40, startFrame: 1, endFrame: 10})
+  );
+  assert.match(insideHtml, /opacity:1\b/);
+  const nearBottomHtml = renderToStaticMarkup(
+    React.createElement(ChronicleLabel, {text: '汉中 · 南郑', x: 520, y: 830, fontSize: 40, startFrame: 1, endFrame: 10})
+  );
+  assert.match(nearBottomHtml, /opacity:0\.\d+/);
+  const bleedingBottomHtml = renderToStaticMarkup(
+    React.createElement(ChronicleLabel, {text: '汉中 · 南郑', x: 520, y: 860, fontSize: 40, startFrame: 1, endFrame: 10})
+  );
+  assert.equal(bleedingBottomHtml, '', 'ChronicleLabel overlapping safeBottom must fade to null before clipping');
+
+  // 2. ChronicleTimelineBar single-year campaign (206 BCE) advances cursor and switches intra-year milestones
+  const {ChronicleTimelineBar} = loadTemplate('styles/war-chronicle/ChronicleTimelineBar.tsx', mocks);
+  const milestones = [
+    {year: -206, progress: 0.05, label: '五月 · 明修褒斜'},
+    {year: -206, progress: 0.5, label: '八月 · 暗度陈仓'},
+    {year: -206, progress: 0.8, label: '金秋 · 还定三秦'},
+  ];
+  filmCtx = {...filmCtx, frame: 20};
+  const earlyBar = renderToStaticMarkup(
+    React.createElement(ChronicleTimelineBar, {
+      startYear: -206,
+      endYear: -206,
+      yearFormat: 'zh',
+      startFrame: 1,
+      endFrame: 201,
+      milestones,
+    })
+  );
+  assert.match(earlyBar, /公元前206年/);
+  assert.match(earlyBar, /五月 · 明修褒斜/);
+  assert.match(earlyBar, /width:9\.5%/);
+
+  filmCtx = {...filmCtx, frame: 181};
+  const lateBar = renderToStaticMarkup(
+    React.createElement(ChronicleTimelineBar, {
+      startYear: -206,
+      endYear: -206,
+      yearFormat: 'zh',
+      startFrame: 1,
+      endFrame: 201,
+      milestones,
+    })
+  );
+  assert.match(lateBar, /公元前206年/);
+  assert.match(lateBar, /金秋 · 还定三秦/);
+  assert.match(lateBar, /width:90%/);
+
+  // 3. WargameCounter renders human-readable Chinese unit banner via foreignObject
+  const {WargameCounter} = loadTemplate('styles/war-chronicle/moves/WargameCounter.tsx', mocks);
+  const counterHtml = renderToStaticMarkup(
+    React.createElement(
+      'svg',
+      null,
+      React.createElement(WargameCounter, {
+        startFrame: 1,
+        endFrame: 200,
+        waypoints: [
+          {x: 100, y: 100},
+          {x: 200, y: 120},
+        ],
+        unitType: 'cavalry',
+        faction: 'crimson',
+        label: '韩信 · 汉军主力',
+      })
+    )
+  );
+  assert.match(counterHtml, /<foreignObject\b/);
+  assert.match(counterHtml, /韩信 · 汉军主力/);
+
+  // 4. MatchCutApertureBurst & BentoKpiTile enforce single-line nowrap and horizontal stretch margin
+  filmCtx = {...filmCtx, frame: 100, subtitleMode: 'none', safeBottom: 1080};
+  const {MatchCutApertureBurst} = loadTemplate('styles/prism-sizzle/moves/MatchCutApertureBurst.tsx', mocks);
+  const burstHtml = renderToStaticMarkup(
+    React.createElement(MatchCutApertureBurst, {
+      startFrame: 100,
+      endFrame: 160,
+      beats: [{polarity: 'obsidian', tag: '01 // 满帧', word: '30 FPS', motif: 'grid'}],
+      beatSync: false,
+    })
+  );
+  assert.match(burstHtml, /padding:0 64px/);
+  assert.match(burstHtml, /white-space:nowrap/);
+
+  // 5. Diorama AST schema exposes ClayWedge trapezoidal voussoir primitive & prism-sizzle schema recommends synth:sizzle
+  const dioramaCard = buildStyleSchema('diorama');
+  const wedgeComp = dioramaCard.components.find((c) => c.name === 'ClayWedge');
+  assert.ok(wedgeComp, 'diorama schema must export ClayWedge');
+  assert.deepEqual(
+    ['bottomWidth', 'depth', 'height', 'topWidth'].every((p) => wedgeComp.requiredProps.includes(p)),
+    true
+  );
+  const prismCard = buildStyleSchema('prism-sizzle');
+  assert.ok((prismCard.authoringNotes ?? []).some((n) => n.includes('synth:sizzle')));
+
+  const skillDoc = fs.readFileSync(path.join(REPO_ROOT, 'SKILL.md'), 'utf8');
+  assert.match(skillDoc, /音画动作必须真演/);
+  assert.match(skillDoc, /严禁卡片折行撞字/);
+  assert.match(skillDoc, /配乐能量匹配与片尾自然落点/);
+});

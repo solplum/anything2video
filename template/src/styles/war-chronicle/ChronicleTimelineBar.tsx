@@ -5,13 +5,14 @@ import {TUNABLES} from './tunables';
 
 const T = TUNABLES.furniture;
 
-export type ChronicleMilestone = {year: number; label: string};
+export type ChronicleMilestone = {year: number; label: string; progress?: number};
 export type ChronicleTimelineBarProps = {
   startYear: number;
   endYear: number;
   startFrame: number;
   endFrame: number;
   milestones?: readonly ChronicleMilestone[];
+  yearFormat?: 'en' | 'zh';
   y?: number;
 };
 
@@ -23,28 +24,56 @@ function yearIndex(year: number): number {
 }
 
 export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
-  startYear, endYear, startFrame, endFrame, milestones = [], y = 24,
+  startYear, endYear, startFrame, endFrame, milestones = [], yearFormat = 'en', y = 24,
 }) => {
   const {frame, width, safeBottom} = useFilm();
   const leftYear = yearIndex(startYear);
   const rightYear = yearIndex(endYear);
   const p = seg(frame, startFrame, endFrame);
+  const singleYear = leftYear === rightYear;
   const position = leftYear + p * (rightYear - leftYear);
   const year = Math.round(position);
-  const marks = milestones.map((mark) => ({...mark, at: yearIndex(mark.year)}))
-    .sort((a, b) => b.at - a.at);
-  const active = marks.find((mark) => mark.at <= year);
+  const sameYearMarks = singleYear ? milestones.filter((m) => yearIndex(m.year) === leftYear) : [];
+  const marks = milestones.map((mark) => {
+    const at = yearIndex(mark.year);
+    let t: number;
+    if (singleYear) {
+      if (at !== leftYear) {
+        t = -1;
+      } else if (mark.progress !== undefined && Number.isFinite(mark.progress)) {
+        t = clamp01(mark.progress);
+      } else if (sameYearMarks.length <= 1) {
+        t = 0.5;
+      } else {
+        const idx = sameYearMarks.indexOf(mark);
+        t = idx / sameYearMarks.length;
+      }
+    } else {
+      t = mark.progress !== undefined && Number.isFinite(mark.progress)
+        ? clamp01(mark.progress)
+        : (at - leftYear) / (rightYear - leftYear);
+    }
+    return {...mark, at, t};
+  });
+  const active = singleYear
+    ? [...marks]
+        .filter((m) => m.t >= 0 && m.t <= 1)
+        .sort((a, b) => b.t - a.t)
+        .find((m) => (sameYearMarks.length <= 1 && m.progress === undefined ? true : m.t <= p + 1e-6))
+    : [...marks].sort((a, b) => b.at - a.at).find((mark) => mark.at <= year);
   const margin = T.timelineMarginWide;
-  const railLeft = 310;
-  const railRight = marks.length ? 348 : 26;
+  const railLeft = yearFormat === 'zh' ? 324 : 310;
+  const railRight = marks.length ? 396 : 26;
   const railWidth = width - 2 * margin - railLeft - railRight;
   const tickCount = 24;
   const top = Math.max(0, Math.min(y, safeBottom - T.timelineHeight));
-  const cursor = leftYear === rightYear ? 0.5 : p;
-  const format = year < 0 ? `${-year} BCE` : `${year + 1} CE`;
+  const cursor = singleYear ? (sameYearMarks.length <= 1 && sameYearMarks[0]?.progress === undefined && milestones.length === 1 ? 0.5 : p) : p;
+  const format = yearFormat === 'zh'
+    ? (year < 0 ? `公元前${-year}年` : `公元${year + 1}年`)
+    : (year < 0 ? `${-year} BCE` : `${year + 1} CE`);
   return (
     <div style={{
-      position: 'absolute', left: margin, right: margin, top, height: T.timelineHeight, boxSizing: 'border-box',
+      position: 'absolute', left: margin, right: margin, top, height: T.timelineHeight, zIndex: 4, boxSizing: 'border-box',
       display: 'flex', alignItems: 'center', pointerEvents: 'none',
       color: C.paper, background: `linear-gradient(#4b3724, ${C.bandBg} 24% 78%, #423120)`,
       border: `1px solid ${C.bronze}`, boxShadow: 'inset 0 0 0 3px #2c2117, inset 0 0 0 4px #967348, 1px 4px 0 #38231670',
@@ -55,8 +84,16 @@ export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
         boxShadow: '1px 1px 0 #100e08',
       }} />)}
       <div style={{
-        paddingLeft: 23, font: `600 40px/1 ${FONT_MONO}`, fontVariantNumeric: 'tabular-nums',
-        width: railLeft - 24, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+        paddingLeft: 23,
+        fontFamily: yearFormat === 'zh' ? FONT_SERIF : FONT_MONO,
+        fontWeight: 700,
+        fontSize: yearFormat === 'zh' ? 34 : 40,
+        lineHeight: 1.1,
+        fontVariantNumeric: 'tabular-nums',
+        width: railLeft - 24,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
       }} title={format}>{format}</div>
       <div aria-hidden="true" style={{position: 'absolute', left: railLeft, width: railWidth, height: 34}}>
         <div style={{position: 'absolute', inset: '18px 0 auto', height: 1, background: '#ae9973'}} />
@@ -69,7 +106,7 @@ export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
           height: i % 2 ? 4 : i % 4 ? 8 : 13, boxShadow: '1px 1px 0 #070503', background: '#ae9973',
         }} />)}
         {marks.map((mark, i) => {
-          const t = rightYear === leftYear ? (mark.at === leftYear ? 0.5 : -1) : (mark.at - leftYear) / (rightYear - leftYear);
+          const t = mark.t;
           if (t < 0 || t > 1) return null;
           const age = frame - (startFrame + t * (endFrame - startFrame));
           const stamp = Math.sin(Math.PI * clamp01(age / T.stampFrames));
@@ -89,8 +126,8 @@ export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
         }} />
       </div>
       {active && <div style={{
-        position: 'absolute', right: 23, left: railLeft + railWidth + 18,
-        textAlign: 'right', font: `700 40px/1.12 ${FONT_SERIF}`,
+        position: 'absolute', right: 30, left: railLeft + railWidth + 16,
+        textAlign: 'right', fontFamily: FONT_SERIF, fontWeight: 700, fontSize: active.label.length > 8 ? 27 : 30, lineHeight: 1.15,
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
       }} title={active.label}>{active.label}</div>}
     </div>

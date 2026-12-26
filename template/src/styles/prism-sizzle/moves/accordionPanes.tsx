@@ -10,6 +10,7 @@ import {
 } from '../../../core';
 import {PrismMediaPlate, type PrismMediaSlot} from '../media';
 import {PRISM_COLORS} from '../palette';
+import {estimatePrismTextUnits} from './bentoTiles';
 
 export interface AccordionKpiPaneProps {
   rect: LayoutRect;
@@ -72,23 +73,43 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
           <div style={{fontFamily: FONT_MONO, fontSize: 17, fontWeight: 700, color: PRISM_COLORS.ink}}>
             {paneTitles?.[0] ?? '01 // VELOCITY'}
           </div>
-          <div>
-            <div
-              style={{
-                fontFamily: FONT_NUM,
-                fontSize: 84,
-                fontWeight: 900,
-                lineHeight: 0.95,
-                color: PRISM_COLORS.ink,
-              }}
-            >
-              {kpiRoll.toFixed(1)}
-              {kpiUnit}
-            </div>
-            <div style={{fontSize: 28, fontWeight: 800, color: PRISM_COLORS.ink, marginTop: 8}}>
-              {kpiCaption}
-            </div>
-          </div>
+          {(() => {
+            const valText = `${kpiRoll.toFixed(1)}${kpiUnit}`;
+            const innerW = Math.max(120, panes[0].w - 68);
+            const kpiFontSize = Math.max(40, Math.min(84, Math.floor(innerW / estimatePrismTextUnits(valText, 1.08, 0.8))));
+            const capSize = Math.max(18, Math.min(28, Math.floor(innerW / estimatePrismTextUnits(kpiCaption, 1.08, 0.68))));
+            return (
+              <div>
+                <div
+                  style={{
+                    fontFamily: /[\u2e80-\u9fff]/.test(kpiUnit) ? FONT_SANS : FONT_NUM,
+                    fontSize: kpiFontSize,
+                    fontWeight: 900,
+                    lineHeight: 0.98,
+                    color: PRISM_COLORS.ink,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <span style={{fontFamily: FONT_NUM}}>{kpiRoll.toFixed(1)}</span>
+                  {kpiUnit}
+                </div>
+                <div
+                  style={{
+                    fontSize: capSize,
+                    fontWeight: 800,
+                    lineHeight: 1.15,
+                    color: PRISM_COLORS.ink,
+                    marginTop: 8,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {kpiCaption}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {pane0Media && pane0MediaW >= 60 && pane0MediaH >= 60 && (
@@ -265,10 +286,17 @@ export const AccordionSpecPane: React.FC<AccordionSpecPaneProps> = ({
                 <div style={{fontFamily: FONT_MONO, fontSize: 13, color: PRISM_COLORS.mutedLight}}>{row.label}</div>
                 <div
                   style={{
-                    fontFamily: FONT_NUM,
-                    fontSize: 34,
+                    fontFamily: /[\u2e80-\u9fff]/.test(row.value) ? FONT_SANS : FONT_NUM,
+                    fontSize: Math.max(
+                      20,
+                      Math.min(34, Math.floor(Math.max(110, panes[2].w - 68) / estimatePrismTextUnits(row.value, 1.08, 0.76))),
+                    ),
                     fontWeight: 800,
+                    lineHeight: 1.12,
                     color: PRISM_COLORS.ink,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
                   }}
                 >
                   {row.value}

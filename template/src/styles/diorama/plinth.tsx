@@ -1,5 +1,5 @@
 import {useMemo, type ReactNode} from 'react';
-import type {Vector3Tuple} from 'three';
+import {Shape, type Vector3Tuple} from 'three';
 import {EASE, seg, useFilm} from '../../core';
 import {extrusion, localUV, slabProfile} from './geometry';
 import {ContactShade} from './lighting';
@@ -33,6 +33,54 @@ export function ClaySlab({color = DIORAMA.sand, surface, roughness = 0.88, ...pr
 }) {
   return <FinishedSlab {...props} color={color} roughness={roughness}
     finish={surface ?? (color === DIORAMA.road ? 'asphalt' : 'clay')} />;
+}
+
+export function ClayWedge({
+  topWidth,
+  bottomWidth,
+  height,
+  depth,
+  position,
+  rotation,
+  color = DIORAMA.sand,
+  bevel = 0.035,
+  roughness = 0.86,
+  surface,
+}: {
+  topWidth: number;
+  bottomWidth: number;
+  height: number;
+  depth: number;
+  position?: Vector3Tuple;
+  rotation?: Vector3Tuple;
+  color?: string;
+  bevel?: number;
+  roughness?: number;
+  surface?: SurfaceKind;
+}) {
+  const finish = surface ?? (color === DIORAMA.road ? 'asphalt' : 'clay');
+  const material = useStudioMaterials().get(finish, color, roughness);
+  const edge = Math.min(bevel, Math.min(topWidth, bottomWidth) / 8, height / 6, depth / 8);
+  const shape = useMemo(() => {
+    const s = new Shape();
+    const tw = Math.max(0.02, topWidth - edge * 2) * 0.5;
+    const bw = Math.max(0.02, bottomWidth - edge * 2) * 0.5;
+    const hh = Math.max(0.02, height - edge * 2) * 0.5;
+    s.moveTo(-bw, -hh);
+    s.lineTo(bw, -hh);
+    s.lineTo(tw, hh);
+    s.lineTo(-tw, hh);
+    s.closePath();
+    return s;
+  }, [topWidth, bottomWidth, height, edge]);
+  const options = useMemo(() => extrusion(depth, edge), [depth, edge]);
+  return (
+    <group position={position} rotation={rotation}>
+      <mesh castShadow receiveShadow material={material} position={[0, 0, -depth / 2 + edge]}>
+        <extrudeGeometry args={[shape, options]} onUpdate={localUV} />
+      </mesh>
+    </group>
+  );
 }
 
 export interface TurntableTiming {startFrame: number; endFrame: number}

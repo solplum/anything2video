@@ -18,6 +18,7 @@ import {
 } from '../../../core';
 import {PrismMediaPlate, resolvePrismMedia, type PrismMediaSlot} from '../media';
 import {PRISM_COLORS, type PrismPolarity} from '../palette';
+import {estimatePrismTextUnits} from './bentoTiles';
 
 export interface ChromaticSlamTitleProps {
   startFrame: number;
@@ -59,24 +60,27 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
     : null;
   const beatPulse = pulseState?.pulse ?? 0;
 
-  const evalX = (f: number) => width * 0.5 - (1 - springTo(f, onsetFrame, 0, 1, SPRING.stamp)) * (width * 0.36);
-  const samples = shutterSamples(frame, {shutterAngle: 220, samples: 5});
+  const evalX = (f: number) => width * 0.5 - (1 - springTo(f, onsetFrame, 0, 1, SPRING.stamp)) * (width * 0.08);
+  const samples = shutterSamples(frame, {shutterAngle: 200, samples: 5});
   const chroma = chromaticShiftOffsets(
     9 * (1 - EASE.emphasizedDecel(seg(frame, onsetFrame + 1, onsetFrame + 20))) + beatPulse * 3.5,
     -12,
   );
   const slashProg = EASE.emphasizedDecel(seg(frame, startFrame, Math.max(startFrame + 8, onsetFrame + 14)));
+  const enterAlpha = EASE.emphasizedDecel(seg(frame, startFrame, Math.max(startFrame + 3, onsetFrame + 1)));
   const subAlpha = EASE.emphasizedDecel(seg(frame, onsetFrame + 6, onsetFrame + 18));
   const fadeOut = 1 - EASE.emphasizedAccel(seg(frame, endFrame - 7, endFrame));
 
-  const baseTitleSize = 164;
-  const fittedSize = Math.floor((width * 0.76) / Math.max(1, title.length * 0.84));
+  const hasCjkTitle = /[\u2e80-\u9fff]/.test(title);
+  const titleFont = hasCjkTitle ? FONT_SANS : FONT_NUM;
+  const baseTitleSize = 160;
+  const fittedSize = Math.floor((width * 0.78) / estimatePrismTextUnits(title, 1.12, 0.84));
   const titleSize = Math.max(40, Math.min(baseTitleSize, fittedSize));
-  const titleTracking = title.length > 10 ? '0.04em' : '0.08em';
+  const titleTracking = title.length > 10 || hasCjkTitle ? '0.04em' : '0.08em';
   const titleTop = safeBottom * 0.5 - titleSize * 0.62;
 
   return (
-    <div style={{position: 'absolute', inset: 0, opacity: fadeOut}}>
+    <div style={{position: 'absolute', inset: 0, opacity: enterAlpha * fadeOut}}>
       {backdropMedia && (
         <div style={{position: 'absolute', inset: 0, opacity: 0.42 + beatPulse * 0.12}}>
           <PrismMediaPlate
@@ -127,7 +131,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
                     position: 'absolute',
                     left: chroma.rx,
                     top: chroma.ry,
-                    fontFamily: FONT_NUM,
+                    fontFamily: titleFont,
                     fontSize: titleSize,
                     fontWeight: 900,
                     letterSpacing: titleTracking,
@@ -143,7 +147,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
                     position: 'absolute',
                     left: chroma.bx,
                     top: chroma.by,
-                    fontFamily: FONT_NUM,
+                    fontFamily: titleFont,
                     fontSize: titleSize,
                     fontWeight: 900,
                     letterSpacing: titleTracking,
@@ -157,7 +161,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
                 <span
                   style={{
                     position: 'relative',
-                    fontFamily: FONT_NUM,
+                    fontFamily: titleFont,
                     fontSize: titleSize,
                     fontWeight: 900,
                     letterSpacing: titleTracking,
@@ -171,7 +175,7 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
             ) : (
               <span
                 style={{
-                  fontFamily: FONT_NUM,
+                  fontFamily: titleFont,
                   fontSize: titleSize,
                   fontWeight: 900,
                   letterSpacing: titleTracking,
@@ -193,11 +197,13 @@ export const ChromaticSlamTitle: React.FC<ChromaticSlamTitleProps> = ({
           right: 40,
           top: titleTop + titleSize + 36,
           textAlign: 'center',
-          fontFamily: FONT_MONO,
+          fontFamily: /[\u2e80-\u9fff]/.test(subtitle) ? FONT_SANS : FONT_MONO,
           fontSize: 22,
-          letterSpacing: '0.28em',
+          fontWeight: /[\u2e80-\u9fff]/.test(subtitle) ? 700 : undefined,
+          letterSpacing: /[\u2e80-\u9fff]/.test(subtitle) ? '0.16em' : '0.26em',
           color: PRISM_COLORS.lime,
           opacity: subAlpha,
+          whiteSpace: 'nowrap',
         }}
       >
         {subtitle}
