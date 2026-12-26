@@ -673,7 +673,7 @@ async function checkDelivery({film, runDir, workDir, threshold, strict = false, 
     inputProps: renderMeta.renderProps,
     totalFrames: timeline.totalFrames,
     expectedSelection: renderMeta.selection,
-    ...remotionOptions(film.style),
+    chromiumOptions: remotionOptions(film.style).chromiumOptions,
   });
   if (reference) {
     verifyReplayFrames(reference, detRes);
@@ -779,7 +779,8 @@ async function checkDelivery({film, runDir, workDir, threshold, strict = false, 
       mixed: mixMeta.foleyEventCount,
     },
     render: {renderSec: renderMeta.renderSec, msPerFrame: renderMeta.msPerFrame, generation: renderMeta.generation,
-      ...(renderMeta.incremental && {incremental: renderMeta.incremental})},
+      ...(renderMeta.incremental && {incremental: renderMeta.incremental}),
+      ...(renderMeta.remux && {remux: renderMeta.remux})},
     contactSheet: path.join(runDir, 'contact.jpg'),
     poster: path.join(runDir, 'poster.jpg'),
     violations,

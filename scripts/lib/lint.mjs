@@ -15,23 +15,9 @@ import {loadValidatedScript, VISUAL_DURATION_SECONDS} from './check-script.mjs';
 import {checkReadability, isStylisticReadabilityViolation, measureMotion, MOTION_ACTIVE_RATIO, MOTION_BLANK_STD, MOTION_BLOCK_EPS, MOTION_DEAD_RUN_FRAMES, MOTION_LAG_FRAMES, MOTION_MAX_HOLD_FRAMES, MOTION_MAX_HOLDS, validateEvents, validateHolds} from './check.mjs';
 import {argumentValue} from './init.mjs';
 import {loadAssetsManifest} from './assets.mjs';
-import {bundleAndSelect, createTempPublicDir, remotionOptions, scanSourceHygiene, validateBeatRanges} from './remotion-host.mjs';
+import {bundleAndSelect, createTempPublicDir, loadTemplateModule, remotionOptions, resolveFilmPropsInNode, scanSourceHygiene, validateBeatRanges} from './remotion-host.mjs';
 
 const templateRequire = createRequire(path.join(TEMPLATE_DIR, 'package.json'));
-
-function loadTemplateModule(entryRelToSrc) {
-  const {outputFiles} = templateRequire('esbuild').buildSync({
-    entryPoints: [path.join(TEMPLATE_DIR, 'src', entryRelToSrc)],
-    bundle: true,
-    write: false,
-    format: 'cjs',
-    packages: 'external',
-    platform: 'node',
-  });
-  const mod = {exports: {}};
-  new Function('module', 'exports', 'require', outputFiles[0].text)(mod, mod.exports, templateRequire);
-  return mod.exports;
-}
 
 export function extractFoleyTypesFromPy() {
   const src = fs.readFileSync(path.join(REPO_ROOT, 'scripts/foley.py'), 'utf8');
@@ -142,53 +128,24 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
     }
   }
 
-  const filmFileRel = path.relative(
-    path.join(TEMPLATE_DIR, 'src'),
-    path.resolve(REPO_ROOT, film.filmFile ?? path.join(filmDir, 'Film.tsx'))
-  );
-  if (script && timeline && fs.existsSync(path.join(TEMPLATE_DIR, 'src', filmFileRel))) {
-    const prevFetch = globalThis.fetch;
-    globalThis.fetch = async (url) => {
-      const filename = path.basename(decodeURIComponent(String(url)));
-      const data = templateRequire(`hanzi-writer-data/${filename}`);
-      return new Response(JSON.stringify(data), {
-        status: 200,
-        headers: {'content-type': 'application/json'},
-      });
-    };
+  const filmFileAbs = path.resolve(REPO_ROOT, film.filmFile ?? path.join(filmDir, 'Film.tsx'));
+  if (script && timeline && fs.existsSync(filmFileAbs)) {
     try {
-      const mod = loadTemplateModule(filmFileRel);
-      const {defineFilm} = loadTemplateModule('core/film.tsx');
-      const {VALID_FOLEY_TYPE_SET} = loadTemplateModule('core/foleyTypes.ts');
-      const resolver =
-        typeof mod.resolveProps === 'function'
-          ? mod.resolveProps
-          : typeof mod.Scene === 'function' && typeof mod.buildManifest === 'function'
-            ? defineFilm({
-                style: film.style,
-                slug: film.slug,
-                defaultScript: script,
-                defaultTimeline: timeline,
-                buildManifest: mod.buildManifest,
-                collectHanziChars: mod.collectHanziChars,
-                Component: mod.Scene,
-              }).resolveProps
-            : null;
-      if (!resolver) {
-        violations.push(`film: ${filmFileRel} must export resolveProps (from defineFilm) or Scene + buildManifest`);
-      } else {
-        const contract = filmContractFromConfig(film, getStyleMeta(film.style));
-        const rawAssetsManifest = loadAssetsManifest(runDir);
-        const lintAssetsManifest = rawAssetsManifest.assets.length
-          ? {
-              ...rawAssetsManifest,
-              assets: rawAssetsManifest.assets.map((asset) => ({
-                ...asset,
-                publicPath: asset.publicPath ?? `user-assets/${path.basename(asset.path)}`,
-              })),
-            }
-          : rawAssetsManifest;
-        const resolved = await resolver({
+      const contract = filmContractFromConfig(film, getStyleMeta(film.style));
+      const rawAssetsManifest = loadAssetsManifest(runDir);
+      const lintAssetsManifest = rawAssetsManifest.assets.length
+        ? {
+            ...rawAssetsManifest,
+            assets: rawAssetsManifest.assets.map((asset) => ({
+              ...asset,
+              publicPath: asset.publicPath ?? `user-assets/${path.basename(asset.path)}`,
+            })),
+          }
+        : rawAssetsManifest;
+      const nodeRes = await resolveFilmPropsInNode({
+        film,
+        filmDir,
+        inputProps: {
           style: film.style,
           slug: film.slug,
           script,
@@ -197,8 +154,14 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
           contract,
           aspect: film.aspect ?? '16:9',
           assetsManifest: lintAssetsManifest,
-        });
-        const {manifest} = resolved;
+        },
+      });
+      const {VALID_FOLEY_TYPE_SET} = loadTemplateModule('core/foleyTypes.ts');
+      if (!nodeRes || nodeRes.missingResolver) {
+        const rel = nodeRes?.filmFileRel ?? path.relative(path.join(TEMPLATE_DIR, 'src'), filmFileAbs);
+        violations.push(`film: ${rel} must export resolveProps (from defineFilm) or Scene + buildManifest`);
+      } else {
+        const {manifest} = nodeRes.props;
         const readRes = checkReadability(manifest.texts, 30, timeline.totalFrames, film.aspect ?? '16:9', {
           subtitleMode: contract.subtitleMode,
           narrationMode: contract.narrationMode,
@@ -282,8 +245,6 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
       }
     } catch (err) {
       violations.push(`manifest: ${err.message}`);
-    } finally {
-      globalThis.fetch = prevFetch;
     }
   }
 

@@ -1,6 +1,7 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta} from './catalog.mjs';
 
@@ -9,6 +10,10 @@ import {isDeepStrictEqual} from 'node:util';
 import {stageAssetsToPublic} from './assets.mjs';
 
 const require = createRequire(import.meta.url);
+const templateRequire = createRequire(path.join(TEMPLATE_DIR, 'package.json'));
+
+export const BUNDLER_CACHE_DIR = path.join(REPO_ROOT, '.remotion/bundler-cache');
+export const HEAVY_3D_STYLES = new Set(['popup-book', 'anatomy', 'diorama', 'particle-echo']);
 
 export const FORBIDDEN_SOURCE_PATTERNS = [
   {name: 'A2V_SCAFFOLD_UNAUTHORED', re: /A2V_SCAFFOLD_UNAUTHORED/, raw: true},
@@ -88,11 +93,101 @@ export function defaultGlRenderer() {
   return process.env.A2V_GL || (process.platform === 'linux' ? 'swangle' : 'angle');
 }
 
-export function remotionOptions(style) {
-  return getStyleMeta(style).requires3D ? {chromiumOptions: {gl: defaultGlRenderer()}, concurrency: 2} : {};
+export function remotionOptions(
+  style,
+  {platform = process.platform, arch = process.arch, cpus = os.cpus().length, gl = defaultGlRenderer()} = {}
+) {
+  if (!getStyleMeta(style).requires3D) return {};
+  const heavy = HEAVY_3D_STYLES.has(style) || platform !== 'darwin' || arch !== 'arm64' || gl === 'swangle';
+  const concurrency = heavy ? 2 : Math.min(6, Math.max(2, Math.floor(cpus / 2)));
+  return {chromiumOptions: {gl}, concurrency};
 }
 
-export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = false} = {}) {
+export function loadTemplateModule(entryRelToSrc) {
+  const {outputFiles} = templateRequire('esbuild').buildSync({
+    entryPoints: [path.join(TEMPLATE_DIR, 'src', entryRelToSrc)],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    packages: 'external',
+    platform: 'node',
+  });
+  const mod = {exports: {}};
+  new Function('module', 'exports', 'require', outputFiles[0].text)(mod, mod.exports, templateRequire);
+  return mod.exports;
+}
+
+export async function withLocalHanziFetch(fn) {
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const decoded = decodeURIComponent(String(url));
+    if (decoded.includes('hanzi/') && decoded.endsWith('.json')) {
+      const filename = path.basename(decoded);
+      const data = templateRequire(`hanzi-writer-data/${filename}`);
+      return new Response(JSON.stringify(data), {
+        status: 200,
+        headers: {'content-type': 'application/json'},
+      });
+    }
+    return prevFetch(url, init);
+  };
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+}
+
+export async function resolveFilmPropsInNode({film, filmDir, inputProps}) {
+  const srcRoot = path.join(TEMPLATE_DIR, 'src');
+  const filmFileAbs = path.resolve(REPO_ROOT, film.filmFile ?? path.join(filmDir, 'Film.tsx'));
+  if (!inside(srcRoot, filmFileAbs) || !fs.existsSync(filmFileAbs)) return null;
+  const filmFileRel = path.relative(srcRoot, filmFileAbs);
+  return withLocalHanziFetch(async () => {
+    const mod = loadTemplateModule(filmFileRel);
+    let resolver = null;
+    if (typeof mod.resolveProps === 'function') {
+      resolver = mod.resolveProps;
+    } else if (typeof mod.Root?.resolveProps === 'function') {
+      resolver = mod.Root.resolveProps;
+    } else if (typeof mod.Root === 'function') {
+      const el = mod.Root({});
+      if (typeof el?.props?.calculateMetadata === 'function') {
+        resolver = async (props) => (await el.props.calculateMetadata({props})).props;
+      }
+    } else if (typeof mod.Scene === 'function' && typeof mod.buildManifest === 'function') {
+      const {defineFilm} = loadTemplateModule('core/film.tsx');
+      resolver = defineFilm({
+        style: film.style,
+        slug: film.slug,
+        defaultScript: inputProps.script,
+        defaultTimeline: inputProps.timeline,
+        buildManifest: mod.buildManifest,
+        collectHanziChars: mod.collectHanziChars,
+        Component: mod.Scene,
+      }).resolveProps;
+    }
+    if (!resolver) return {missingResolver: true, filmFileRel};
+    const props = await resolver(inputProps);
+    const {durationInFrames, width, height} = props.manifest;
+    return {id: 'Film', durationInFrames, fps: 30, width, height, props, filmFileRel};
+  });
+}
+
+export function stageHanziChars(pubDir, chars) {
+  const hanziSrc = path.join(TEMPLATE_DIR, 'node_modules/hanzi-writer-data');
+  const hanziDst = path.join(pubDir, 'hanzi');
+  fs.mkdirSync(hanziDst, {recursive: true});
+  for (const ch of new Set(chars)) {
+    const name = `${ch}.json`;
+    component(name, 'hanzi glyph file');
+    const src = path.join(hanziSrc, name);
+    if (!fs.existsSync(src)) throw new Error(`Missing hanzi-writer-data for "${ch}"`);
+    fs.copyFileSync(src, path.join(hanziDst, name), fs.constants.COPYFILE_FICLONE);
+  }
+}
+
+export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = false, hanziChars} = {}) {
   component(tag, 'temporary directory tag');
   const pubDir = fs.mkdtempSync(path.join(runDir, `.pub-${tag}-`));
   try {
@@ -102,8 +197,12 @@ export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = 
       ['hanzi', 'node_modules/hanzi-writer-data'],
     ]) {
       const src = path.join(TEMPLATE_DIR, rel);
-      if (tag === 'render') copyDirRecursive(src, path.join(pubDir, name));
-      else fs.symlinkSync(src, path.join(pubDir, name), process.platform === 'win32' ? 'junction' : 'dir');
+      if (tag === 'render') {
+        if (name === 'hanzi' && hanziChars !== undefined) stageHanziChars(pubDir, hanziChars);
+        else copyDirRecursive(src, path.join(pubDir, name));
+      } else {
+        fs.symlinkSync(src, path.join(pubDir, name), process.platform === 'win32' ? 'junction' : 'dir');
+      }
     }
     const assetsManifest = stageAssetsToPublic(runDir, pubDir);
     execFileSync(
@@ -149,10 +248,18 @@ export async function resolveBrowserExecutable() {
   }
 }
 
-export async function selectBundle(serveUrl, inputProps, chromiumOptions) {
+export async function openRemotionBrowser(chromiumOptions) {
   const renderer = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
   const browserExecutable = await resolveBrowserExecutable();
   const browser = await renderer.openBrowser('chrome', {browserExecutable, chromiumOptions, logLevel: 'error'});
+  return {renderer, browserExecutable, browser};
+}
+
+export async function selectBundle(serveUrl, inputProps, chromiumOptions, {puppeteerInstance} = {}) {
+  const renderer = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
+  const browserExecutable = await resolveBrowserExecutable();
+  const browser =
+    puppeteerInstance ?? (await renderer.openBrowser('chrome', {browserExecutable, chromiumOptions, logLevel: 'error'}));
   try {
     const composition = await renderer.selectComposition({
       serveUrl,
@@ -165,7 +272,7 @@ export async function selectBundle(serveUrl, inputProps, chromiumOptions) {
     });
     return {serveUrl, composition, renderer, browserExecutable, chromiumOptions};
   } finally {
-    await browser.close({silent: true});
+    if (!puppeteerInstance) await browser.close({silent: true});
   }
 }
 
@@ -181,27 +288,39 @@ export function verifySelection(expected, composition) {
     throw new Error('Composition settings or manifest changed between selections');
 }
 
-export async function bundleAndSelect({entryPath, pubDir, inputProps, sourceArchive, chromiumOptions}) {
+export async function bundleAndSelect({
+  entryPath,
+  pubDir,
+  inputProps,
+  sourceArchive,
+  chromiumOptions,
+  enableCaching = true,
+  puppeteerInstance,
+}) {
   const bundler = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/bundler'));
   const outDir = fs.mkdtempSync(path.join(path.dirname(pubDir), '.bundle-'));
-  try {
-    const serveUrl = await bundler.bundle({
+  const runBundle = () =>
+    bundler.bundle({
       entryPoint: entryPath,
       rootDir: TEMPLATE_DIR,
       publicDir: pubDir,
       outDir,
-      enableCaching: false,
+      enableCaching,
       symlinkPublicDir: !sourceArchive,
       webpackOverride(config) {
-        if (sourceArchive)
-          config.plugins.push({
-            apply(compiler) {
+        config.plugins.push({
+          apply(compiler) {
+            if (enableCaching && compiler.options.cache && compiler.options.cache.type === 'filesystem') {
+              fs.mkdirSync(BUNDLER_CACHE_DIR, {recursive: true});
+              compiler.options.cache.cacheDirectory = BUNDLER_CACHE_DIR;
+            }
+            if (sourceArchive) {
               compiler.hooks.afterCompile.tap('ArchiveFilmSources', (compilation) => {
                 for (const file of compilation.fileDependencies) {
                   if (
                     !inside(REPO_ROOT, file) ||
                     file.split(path.sep).includes('node_modules') ||
-                    !fs.statSync(file).isFile()
+                    !fs.statSync(file, {throwIfNoEntry: false})?.isFile()
                   )
                     continue;
                   const dst = path.join(sourceArchive, path.relative(REPO_ROOT, file));
@@ -209,12 +328,23 @@ export async function bundleAndSelect({entryPath, pubDir, inputProps, sourceArch
                   fs.copyFileSync(checkedPath(file), dst);
                 }
               });
-            },
-          });
+            }
+          },
+        });
         return config;
       },
     });
-    return await selectBundle(serveUrl, inputProps, chromiumOptions);
+  try {
+    let serveUrl;
+    try {
+      serveUrl = await runBundle();
+    } catch (err) {
+      if (!enableCaching || !/PackFileCacheStrategy|deserialize|cache/i.test(String(err?.message ?? err))) throw err;
+      fs.rmSync(BUNDLER_CACHE_DIR, {recursive: true, force: true});
+      if (sourceArchive) fs.rmSync(sourceArchive, {recursive: true, force: true});
+      serveUrl = await runBundle();
+    }
+    return await selectBundle(serveUrl, inputProps, chromiumOptions, {puppeteerInstance});
   } catch (error) {
     fs.rmSync(outDir, {recursive: true, force: true});
     throw error;

@@ -1,12 +1,13 @@
 import React from 'react';
 import {staticFile} from 'remotion';
-import {FONT_SERIF, Subtitles} from '../../core';
+import {FONT_SERIF, Subtitles, usePreloadTexture} from '../../core';
 import {COLLAGE_COLORS} from './palette';
 
 export const PaperCollageSubtitles: React.FC<{
   highlights?: Array<{text: string; role: 'A' | 'B'}>;
   emphasis?: string[];
 }> = ({highlights, emphasis}) => {
+  usePreloadTexture('textures/newsprint.png');
   const bandDecor = (
     <>
       <div

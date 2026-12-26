@@ -3,7 +3,7 @@ import {staticFile} from 'remotion';
 import {useFilm} from '../../core/film';
 import {mulberry32} from '../../core/rand';
 import {NarrativeSubtitles} from '../../core/narrative/NarrativeSubtitles';
-import {Vignette} from '../../core/post';
+import {Vignette, usePreloadTexture} from '../../core/post';
 import {epicMoment, type EpicCut, type EpicMoment} from './direction';
 
 const seeds = (() => {
@@ -58,6 +58,7 @@ export interface EpicStageProps {
 
 /** Full bleed on both axes. The child arranges its actors around the 960,540 optical centre. */
 export const EpicStage: React.FC<EpicStageProps> = ({cuts, children, highlights}) => {
+  usePreloadTexture('textures/dust.png');
   const {width, height, frame, aspect} = useFilm();
   const m = epicMoment(frame, cuts);
   const portrait = aspect === '9:16';

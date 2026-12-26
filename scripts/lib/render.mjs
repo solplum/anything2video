@@ -17,7 +17,10 @@ import {
   bundleAndSelect,
   createTempPublicDir,
   resolveFilmInputs,
+  resolveFilmPropsInNode,
   remotionOptions,
+  selectBundle,
+  stageHanziChars,
   validateBeatRanges,
   scanSourceHygiene,
   selectionIdentity,
@@ -108,22 +111,98 @@ export function probeVideoFrames(file) {
   return frames;
 }
 
-function muxScore(videoInput, mix, {outputLocation: file, colorSpace}, timeline) {
-  // Remotion's PNG encode converts to 709 but can leave both H.264 color fields unspecified.
-  const tags = colorSpace === 'bt709' ? ['-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1'] : [];
-  ffmpegLog(['-y', ...videoInput, '-i', mix, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...tags,
-    '-video_track_timescale', '90000', '-movie_timescale', '90000', '-c:a', 'aac', '-b:a', '192k', file]);
-  const frames = probeVideoFrames(file);
+export function videoPacketFramehash(file) {
+  const raw = execFileSync(
+    'ffmpeg',
+    ['-v', 'error', '-i', file, '-map', '0:v:0', '-c:v', 'copy', '-f', 'framehash', '-hash', 'sha256', '-'],
+    {encoding: 'utf8', maxBuffer: 32 * 1024 * 1024}
+  );
+  const packets = raw.split('\n').filter((line) => line.trim() && !line.startsWith('#'));
+  if (packets.length === 0) throw new Error(`No video packets found in framehash for ${file}`);
+  return {raw, packetCount: packets.length};
+}
+
+export function probeVideoPackets(file) {
+  const out = execFileSync(
+    'ffprobe',
+    ['-v', 'error', '-select_streams', 'v:0', '-count_packets', '-show_entries', 'stream=nb_read_packets', '-of', 'json', file],
+    {encoding: 'utf8'}
+  );
+  const packets = Number(JSON.parse(out).streams?.[0]?.nb_read_packets);
+  if (!Number.isInteger(packets) || packets <= 0) throw new Error(`Invalid video packet count: ${file}`);
+  return packets;
+}
+
+export function muxScore(
+  videoInput,
+  mix,
+  {outputLocation: file, colorSpace = 'bt709', applyBitstreamColorTags = true, countPacketsOnly = false},
+  timeline
+) {
+  // Remotion's frame stitcher can leave H.264 VUI color fields unspecified unless tagged in the bitstream.
+  const tags =
+    colorSpace === 'bt709'
+      ? [
+          ...(applyBitstreamColorTags
+            ? ['-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1']
+            : []),
+          '-color_primaries',
+          'bt709',
+          '-color_trc',
+          'bt709',
+          '-colorspace',
+          'bt709',
+        ]
+      : [];
+  ffmpegLog([
+    '-y',
+    ...videoInput,
+    '-i',
+    mix,
+    '-map',
+    '0:v:0',
+    '-map',
+    '1:a:0',
+    '-c:v',
+    'copy',
+    ...tags,
+    '-video_track_timescale',
+    '90000',
+    '-movie_timescale',
+    '90000',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '192k',
+    file,
+  ]);
+  const frames = countPacketsOnly ? probeVideoPackets(file) : probeVideoFrames(file);
   if (frames !== timeline.totalFrames) throw new Error(`Muxed frame count ${frames} != ${timeline.totalFrames}`);
-  const {streams} = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries',
-    'stream=codec_type,start_pts,duration_ts,time_base,color_space,color_primaries,color_transfer', '-of', 'json', file], {encoding: 'utf8'}));
+  const {streams} = JSON.parse(
+    execFileSync(
+      'ffprobe',
+      [
+        '-v',
+        'error',
+        '-show_entries',
+        'stream=codec_type,start_pts,duration_ts,time_base,color_space,color_primaries,color_transfer',
+        '-of',
+        'json',
+        file,
+      ],
+      {encoding: 'utf8'}
+    )
+  );
   for (const kind of ['video', 'audio']) {
     const stream = streams.find((s) => s.codec_type === kind);
     const [n, d] = (stream?.time_base ?? '').split('/').map(Number);
     if (stream?.start_pts !== 0 || stream.duration_ts * n * timeline.fps !== frames * d)
       throw new Error(`Muxed ${kind} does not span exactly ${frames} frames from timestamp zero`);
-    if (kind === 'video' && colorSpace === 'bt709' &&
-        [stream.color_space, stream.color_primaries, stream.color_transfer].some((value) => value !== colorSpace))
+    if (
+      kind === 'video' &&
+      colorSpace === 'bt709' &&
+      [stream.color_space, stream.color_primaries, stream.color_transfer].some((value) => value !== colorSpace)
+    )
       throw new Error('Missing BT.709 color information in muxed video');
   }
 }
@@ -223,15 +302,16 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
   disjoint(filmDir, snapshot);
   const stage = fs.mkdtempSync(path.join(runDir, '.render-'));
   let pubDir;
-  let firstBundle;
   let finalBundle;
   try {
-
     copyDirRecursive(filmDir, path.join(stage, 'film-src'));
     for (const name of ['film.json', 'timeline.json', 'script.json', 'audio_narration.wav']) {
       fs.copyFileSync(checkedPath(path.join(runDir, name)), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
     }
-    const publicFiles = createTempPublicDir(runDir, 'render', timeline.totalFrames / timeline.fps + 1, {withAssets: true});
+    const publicFiles = createTempPublicDir(runDir, 'render', timeline.totalFrames / timeline.fps + 1, {
+      withAssets: true,
+      hanziChars: [],
+    });
     pubDir = publicFiles.pubDir;
     const renderProps = {
       style: film.style,
@@ -246,22 +326,60 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       assetsManifest: publicFiles.assetsManifest,
     };
     const options = {entryPath, inputProps: renderProps, pubDir, chromiumOptions: browserOptions.chromiumOptions};
-    const first = await bundleAndSelect(options);
-    firstBundle = first.serveUrl;
-    const selection = selectionIdentity(first.composition);
-    const {events, texts, holds = []} = selection.manifest;
-    const eventsPath = path.join(stage, 'events.json');
-    writeJson(eventsPath, events);
-    writeJson(path.join(stage, 'texts.json'), texts);
-    writeJson(path.join(stage, 'holds.json'), holds);
-    const {wavPath} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath});
-    fs.copyFileSync(wavPath, path.join(pubDir, 'audio.wav'));
-
     const sourceArchive = path.join(stage, 'source');
-    const selected = await bundleAndSelect({...options, sourceArchive});
-    finalBundle = selected.serveUrl;
-    setPhase('render-selection');
-    verifySelection(selection, selected.composition);
+    const nodeResolved = await resolveFilmPropsInNode({film, filmDir, inputProps: renderProps});
+    if (nodeResolved?.missingResolver) {
+      throw new Error(
+        `Film ${nodeResolved.filmFileRel} must export resolveProps (from defineFilm) or Scene + buildManifest`
+      );
+    }
+
+    let selection;
+    let selected;
+    let wavPath;
+    if (nodeResolved) {
+      stageHanziChars(pubDir, Object.keys(nodeResolved.props.hanziData ?? {}));
+      const preSelection = selectionIdentity(nodeResolved);
+      const {events, texts, holds = []} = preSelection.manifest;
+      const eventsPath = path.join(stage, 'events.json');
+      writeJson(eventsPath, events);
+      writeJson(path.join(stage, 'texts.json'), texts);
+      writeJson(path.join(stage, 'holds.json'), holds);
+      ({wavPath} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath}));
+      fs.copyFileSync(wavPath, path.join(pubDir, 'audio.wav'), fs.constants.COPYFILE_FICLONE);
+
+      selected = await bundleAndSelect({...options, sourceArchive});
+      finalBundle = selected.serveUrl;
+      setPhase('render-selection');
+      verifySelection(
+        selectionIdentity({
+          ...selected.composition,
+          durationInFrames: nodeResolved.durationInFrames,
+          fps: nodeResolved.fps,
+          width: nodeResolved.width,
+          height: nodeResolved.height,
+          props: nodeResolved.props,
+        }),
+        selected.composition
+      );
+      selection = selectionIdentity(selected.composition);
+    } else {
+      const first = await bundleAndSelect({...options, sourceArchive});
+      finalBundle = first.serveUrl;
+      selection = selectionIdentity(first.composition);
+      const {events, texts, holds = []} = selection.manifest;
+      const eventsPath = path.join(stage, 'events.json');
+      writeJson(eventsPath, events);
+      writeJson(path.join(stage, 'texts.json'), texts);
+      writeJson(path.join(stage, 'holds.json'), holds);
+      ({wavPath} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath}));
+      fs.copyFileSync(wavPath, path.join(pubDir, 'audio.wav'), fs.constants.COPYFILE_FICLONE);
+      fs.copyFileSync(wavPath, path.join(finalBundle, 'public/audio.wav'), fs.constants.COPYFILE_FICLONE);
+      setPhase('render-selection');
+      selected = await selectBundle(finalBundle, renderProps, browserOptions.chromiumOptions);
+      verifySelection(selection, selected.composition);
+    }
+    const {events, texts} = selection.manifest;
     if (treeDigest(filmDir) !== treeDigest(path.join(stage, 'film-src')))
       throw new Error('Film source changed during render setup');
     if (selection.durationInFrames !== timeline.totalFrames || selection.fps !== timeline.fps)
@@ -275,8 +393,9 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     const particleEcho = film.style === 'particle-echo';
     const mediaOptions = {
       ...browserOptions,
-      // Keep fine glints off JPEG blocks and give players an explicit matrix for the gold against black.
-      ...(particleEcho ? {imageFormat: 'png', colorSpace: 'bt709', crf: 14} : {}),
+      colorSpace: 'bt709',
+      // Keep fine glints off JPEG blocks on high-contrast particle fields.
+      ...(particleEcho ? {imageFormat: 'png', crf: 14} : {}),
       composition: selected.composition,
       serveUrl: finalBundle,
       inputProps: renderProps,
@@ -287,14 +406,20 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       logLevel: 'warn',
     };
     let incremental;
-    if (plan) incremental = await renderIncremental(plan, selected, mediaOptions, stage, wavPath, timeline);
-    else if (particleEcho) {
-      // Keep the wavefronts locked to the score. Remotion's intermediate AAC adds two silent packets.
+    if (plan) {
+      incremental = await renderIncremental(plan, selected, mediaOptions, stage, wavPath, timeline);
+    } else {
+      // Remotion's intermediate AAC mux adds two silent priming packets; always render muted picture and mux directly.
       const video = path.join(stage, 'picture.mp4');
-      await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline), muted: true, outputLocation: video});
+      await selected.renderer.renderMedia({
+        ...mediaOptions,
+        ffmpegOverride: beatKeyframes(timeline),
+        muted: true,
+        outputLocation: video,
+      });
       muxScore(['-i', video], wavPath, mediaOptions, timeline);
       fs.unlinkSync(video);
-    } else await selected.renderer.renderMedia({...mediaOptions, ffmpegOverride: beatKeyframes(timeline)});
+    }
     const elapsed = performance.now() - start;
     setPhase('render-speed');
     const {msPerFrame, speedWarning} = checkRenderSpeed(elapsed, timeline.totalFrames);
@@ -354,7 +479,7 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     );
     return meta;
   } finally {
-    for (const dir of [pubDir, firstBundle, finalBundle, stage])
+    for (const dir of [pubDir, finalBundle, stage])
       if (dir) fs.rmSync(dir, {recursive: true, force: true});
   }
 }

@@ -3,11 +3,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {resolveFilmContext, getStyleMeta} from './catalog.mjs';
 import {filmContractFromConfig} from './contract.mjs';
-import {bundleAndSelect, createTempPublicDir, resolveFilmInputs, scanSourceHygiene, remotionOptions} from './remotion-host.mjs';
+import {
+  bundleAndSelect,
+  createTempPublicDir,
+  openRemotionBrowser,
+  resolveFilmInputs,
+  scanSourceHygiene,
+  remotionOptions,
+} from './remotion-host.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
 import {argumentValue} from './init.mjs';
+
+export function parseStillScale(raw) {
+  const scale = Number(raw);
+  if (!Number.isFinite(scale) || scale <= 0 || scale > 2) {
+    throw new Error(`Invalid --scale "${raw}"; expected a finite number in (0, 2]`);
+  }
+  return scale;
+}
 
 export async function runStills(argv) {
   let filmArg;
@@ -15,13 +30,16 @@ export async function runStills(argv) {
   let outDirArg = 'stills';
   let prefix = 'still';
   let aspectArg;
+  let scale = 1;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
-    if (k === '--film') filmArg = argv[++i];
-    else if (k === '--times') timesArg = argv[++i];
-    else if (k === '--outdir') outDirArg = argv[++i];
-    else if (k === '--prefix') prefix = argv[++i];
+    if (k === '--film') filmArg = argumentValue(argv, i++);
+    else if (k === '--times') timesArg = argumentValue(argv, i++);
+    else if (k === '--outdir') outDirArg = argumentValue(argv, i++);
+    else if (k === '--prefix') prefix = argumentValue(argv, i++);
     else if (k === '--aspect') aspectArg = argumentValue(argv, i++);
+    else if (k === '--half') scale = 0.5;
+    else if (k === '--scale') scale = parseStillScale(argumentValue(argv, i++));
     else throw new Error(`Unknown flag for stills: ${k}`);
   }
 
@@ -32,14 +50,17 @@ export async function runStills(argv) {
     .filter((n) => Number.isFinite(n) && n >= 0);
   if (times.length === 0) throw new Error('--times must contain at least one valid timestamp in seconds');
 
-  return renderStills(resolveFilmContext(filmArg), {outDirArg, prefix, aspectArg}, (composition) => {
+  return renderStills(resolveFilmContext(filmArg), {outDirArg, prefix, aspectArg, scale}, (composition) => {
     const fps = composition.fps || 30;
     const maxFrame = Math.max(0, composition.durationInFrames - 1);
     return times.map((sec) => ({sec, frame: Math.min(maxFrame, Math.round(sec * fps))}));
   });
 }
 
-export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg}, selectFrames) {
+export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg, scale = 1}, selectFrames) {
+  if (!Number.isFinite(scale) || scale <= 0 || scale > 2) {
+    throw new Error(`Invalid still scale: ${scale}`);
+  }
   const {entryPath, filmDir, script, timeline} = resolveFilmInputs(film, runDir);
   const contract = filmContractFromConfig(film, getStyleMeta(film.style));
   const {aspect, stillW, stillH} = getAspectSpec(aspectArg ?? film.aspect);
@@ -55,13 +76,17 @@ export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg
 
   const {pubDir, assetsManifest} = createTempPublicDir(runDir, 'stills', 2, {withAssets: true});
   let serveUrl;
+  let browser;
   const outputs = [];
 
   try {
+    const session = await openRemotionBrowser(chromiumOptions);
+    browser = session.browser;
     const sel = await bundleAndSelect({
       entryPath,
       pubDir,
       chromiumOptions,
+      puppeteerInstance: browser,
       inputProps: {
         style: film.style,
         slug: film.slug,
@@ -89,6 +114,8 @@ export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg
         inputProps: composition.props,
         browserExecutable,
         chromiumOptions,
+        puppeteerInstance: browser,
+        ...(scale !== 1 && {scale}),
         overwrite: true,
         logLevel: 'error',
       });
@@ -114,9 +141,10 @@ export async function renderStills({film, runDir}, {outDirArg, prefix, aspectArg
       });
     }
 
-    console.log(`[stills] rendered ${outputs.length} PNG(s) + ${check480}`);
-    return {outputs, check480, outDir, rows, cols, samples};
+    console.log(`[stills] rendered ${outputs.length} PNG(s)${scale !== 1 ? ` (scale=${scale})` : ''} + ${check480}`);
+    return {outputs, check480, outDir, rows, cols, samples, scale};
   } finally {
+    if (browser) await browser.close({silent: true});
     if (serveUrl) fs.rmSync(serveUrl, {recursive: true, force: true});
     fs.rmSync(pubDir, {recursive: true, force: true});
   }

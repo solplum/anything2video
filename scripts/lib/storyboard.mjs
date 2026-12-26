@@ -6,7 +6,7 @@ import {resolveFilmContext} from './catalog.mjs';
 import {argumentValue} from './init.mjs';
 import {lockDirectory} from './lock.mjs';
 import {resolveFilmInputs, validateBeatRanges} from './remotion-host.mjs';
-import {renderStills} from './stills.mjs';
+import {parseStillScale, renderStills} from './stills.mjs';
 
 const META = 'storyboard.meta.json';
 
@@ -60,14 +60,21 @@ export function storyboardShots(timeline, shotStarts = []) {
 }
 
 export async function runStoryboard(argv) {
-  const args = {};
+  const args = {scale: 1};
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--approve') args.approve = true;
-    else if (argv[i] === '--film') args.film = argumentValue(argv, i++);
+    else if (argv[i] === '--half') {
+      args.scale = 0.5;
+      args.scaled = true;
+    } else if (argv[i] === '--scale') {
+      args.scale = parseStillScale(argumentValue(argv, i++));
+      args.scaled = true;
+    } else if (argv[i] === '--film') args.film = argumentValue(argv, i++);
     else if (argv[i] === '--times') args.times = argumentValue(argv, i++);
     else throw new Error(`Unknown flag for storyboard: ${argv[i]}`);
   }
-  if (args.approve && args.times !== undefined) throw new Error('--times cannot be combined with --approve');
+  if (args.approve && (args.times !== undefined || args.scaled))
+    throw new Error('--times/--half/--scale cannot be combined with --approve');
   const {film, runDir} = resolveFilmContext(args.film);
   const metaPath = checkedPath(path.join(runDir, META));
   const unlock = lockDirectory(runDir);
@@ -108,7 +115,7 @@ export async function runStoryboard(argv) {
     const storyboardPath = checkedPath(path.join(runDir, 'storyboard.json'));
     const stage = fs.mkdtempSync(path.join(runDir, '.storyboard-'));
     try {
-      const stills = await renderStills({film, runDir}, {outDirArg: stage, prefix: 'beat'}, (composition) => {
+      const stills = await renderStills({film, runDir}, {outDirArg: stage, prefix: 'beat', scale: args.scale}, (composition) => {
         if (composition.fps !== timeline.fps || composition.durationInFrames !== timeline.totalFrames)
           throw new Error('Storyboard composition disagrees with timeline');
         return manual ?? storyboardShots(timeline, composition.props.manifest.shotStarts);

@@ -49,14 +49,14 @@ const SUBCOMMAND_HELP = {
   'generate-asset': 'node scripts/a2v.mjs generate-asset --film <runDir> --id <id> --prompt <text> [--provider openai|gemini] [--aspect 16:9|9:16]',
   'check-script': 'node scripts/a2v.mjs check-script --film <runDir>',
   voice: 'node scripts/a2v.mjs voice --film <runDir> [--force] [--tts <engine>] [--voice-file <wav>] [--beat-align|--no-beat-align] [--beat-grid] [--beat-grid-file <json>]',
-  music: 'node scripts/a2v.mjs music --film <runDir> [--events <path>]',
-  storyboard: 'node scripts/a2v.mjs storyboard --film <runDir> [--times <secList>] [--approve]',
+  music: 'node scripts/a2v.mjs music --film <runDir> [--events <path>] [--remux]',
+  storyboard: 'node scripts/a2v.mjs storyboard --film <runDir> [--times <secList>] [--half|--scale <num>] [--approve]',
   render: 'node scripts/a2v.mjs render --film <runDir> [--no-subtitles] [--beats B01,B02] [--approved]',
   'patch-beat': 'node scripts/a2v.mjs patch-beat --film <runDir> --beat <id> [--narration <txt>|--narration-file <path>] [--intent <txt>] [--visual <txt>] [--no-render]',
   lint: 'node scripts/a2v.mjs lint [--repo] [--film <runDir>] [--motion] [--strict] [--no-typecheck] [--json]',
   schema: 'node scripts/a2v.mjs schema [all|script|contracts|foley|styles|aspect|readability|motion]',
   check: 'node scripts/a2v.mjs check --film <runDir-or-film.json> [--richness-threshold <num>] [--strict]',
-  stills: 'node scripts/a2v.mjs stills --film <runDir> [--aspect 16:9|9:16] [--times 2,12,24] [--outdir <dir>] [--prefix <name>]',
+  stills: 'node scripts/a2v.mjs stills --film <runDir> [--aspect 16:9|9:16] [--times 2,12,24] [--outdir <dir>] [--prefix <name>] [--half|--scale <num>]',
 };
 
 async function main(argv) {

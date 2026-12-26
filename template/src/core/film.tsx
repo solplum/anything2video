@@ -63,8 +63,13 @@ export interface DefineFilmOptions {
   Component: React.FC;
 }
 
+export type FilmRootComponent = React.FC<{compositionId?: string}> & {
+  resolveProps: (props?: Partial<FilmProps>) => Promise<ResolvedFilmProps>;
+  defaultProps: FilmProps;
+};
+
 export function defineFilm(options: DefineFilmOptions): {
-  Root: React.FC<{compositionId?: string}>;
+  Root: FilmRootComponent;
   FilmView: React.FC<ResolvedFilmProps>;
   resolveProps: (props?: Partial<FilmProps>) => Promise<ResolvedFilmProps>;
   defaultProps: FilmProps;
@@ -153,7 +158,7 @@ export function defineFilm(options: DefineFilmOptions): {
     );
   };
 
-  const Root: React.FC<{compositionId?: string}> = ({compositionId = 'Film'} = {}) => (
+  const RootComponent: React.FC<{compositionId?: string}> = ({compositionId = 'Film'} = {}) => (
     <Composition
       id={compositionId}
       component={FilmView}
@@ -169,6 +174,7 @@ export function defineFilm(options: DefineFilmOptions): {
       }}
     />
   );
+  const Root: FilmRootComponent = Object.assign(RootComponent, {resolveProps, defaultProps});
 
   return {Root, FilmView, resolveProps, defaultProps};
 }

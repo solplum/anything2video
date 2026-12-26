@@ -1,9 +1,16 @@
 import {execFileSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import {isDeepStrictEqual} from 'node:util';
+import {validateEvents} from './check.mjs';
+import {filmContractFromConfig} from './contract.mjs';
 import {ffmpegLog} from './ffmpeg.mjs';
+import {generationDir, renderDigests} from './provenance.mjs';
+import {loadTemplateModule, resolveFilmInputs} from './remotion-host.mjs';
+import {muxScore, videoPacketFramehash} from './render.mjs';
 import {assertOwner, withRunLock, withRunStage} from './run-state.mjs';
-import {checkedPath, component, fileDigest} from './files.mjs';
+import {checkedPath, component, copyDirRecursive, fileDigest, readJson, treeDigest, writeJson} from './files.mjs';
 import {BGM_DIR, MOOD_TO_BGM, getStyleMeta, REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, sha256} from './catalog.mjs';
 
 export function parseMusicSegments(manifestPath) {
@@ -645,16 +652,19 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
 export function runMusic(argv) {
   let filmArg;
   let eventsArg;
+  let remux = false;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--film') filmArg = argv[++i];
+    else if (k === '--remux') remux = true;
     else if (k === '--events') {
       eventsArg = argv[++i];
       if (!eventsArg || eventsArg.startsWith('--')) throw new Error('--events requires a path');
     } else throw new Error(`Unknown flag for music: ${k}`);
   }
+  const eventsPath = eventsArg && path.resolve(eventsArg);
   return withRunStage(filmArg, 'music', (ctx) =>
-    publishMix({...ctx, eventsPath: eventsArg && path.resolve(eventsArg)})
+    remux ? remuxMix({...ctx, eventsPath}) : publishMix({...ctx, eventsPath})
   );
 }
 
@@ -676,5 +686,196 @@ function publishMix({film, runDir, owner, eventsPath}) {
     return {wavPath: path.join(runDir, 'audio_mix.wav'), mixMeta};
   } finally {
     fs.rmSync(workDir, {recursive: true, force: true});
+  }
+}
+
+function stripTimelineAudioMeta({fps, totalFrames, beats, sentences}) {
+  return {fps, totalFrames, beats, sentences};
+}
+
+function stripAudioScriptFields(script) {
+  return {
+    ...script,
+    mood: undefined,
+    beats: Array.isArray(script?.beats) ? script.beats.map(({score: _score, ...rest}) => rest) : script?.beats,
+  };
+}
+
+function remuxMix({film, runDir, owner, eventsPath, setPhase}) {
+  assertOwner(owner, runDir);
+  const styleMeta = getStyleMeta(component(film.style, 'style'));
+  component(film.slug, 'slug');
+  const metaFile = path.join(runDir, 'render.meta.json');
+  if (!fs.existsSync(metaFile)) {
+    throw new Error('--remux requires a previous render generation; run a2v render first');
+  }
+  const prevMeta = readJson(metaFile);
+  if (!prevMeta.generation || !prevMeta.digests?.files || !prevMeta.renderProps) {
+    throw new Error('--remux requires a previous render generation; run a2v render first');
+  }
+  const prevArchive = generationDir(runDir, prevMeta.generation);
+  if (!isDeepStrictEqual(readJson(path.join(prevArchive, 'render.meta.json')), prevMeta)) {
+    throw new Error('Previous render metadata differs from archived generation');
+  }
+
+  const {filmDir, script, timeline} = resolveFilmInputs(film, runDir);
+  const base = `${film.slug}-${film.style}`;
+  const mp4Name = `${base}.mp4`;
+  const srtName = `${base}.srt`;
+  const prevMp4 = path.join(prevArchive, mp4Name);
+  for (const file of [prevMp4, path.join(prevArchive, 'timeline.json')]) {
+    if (fileDigest(file) !== prevMeta.digests.files[path.basename(file)]) {
+      throw new Error(`Previous render artifact digest mismatch: ${file}`);
+    }
+  }
+  if (treeDigest(filmDir) !== prevMeta.digests.filmSource) {
+    throw new Error('Cannot --remux after film source changed; run a2v render');
+  }
+  const contract = filmContractFromConfig(film, styleMeta);
+  const prevAspect = prevMeta.renderProps.aspect ?? '16:9';
+  const prevSubtitleMode =
+    prevMeta.renderProps.subtitleMode ?? (prevMeta.renderProps.noSubtitles ? 'none' : 'band');
+  const requestedSubtitleMode = prevMeta.noSubtitles ? 'none' : contract.subtitleMode;
+  if ((film.aspect ?? '16:9') !== prevAspect || requestedSubtitleMode !== prevSubtitleMode) {
+    throw new Error('Cannot --remux after changing aspect or subtitleMode; run a2v render');
+  }
+  const prevTimeline = readJson(path.join(prevArchive, 'timeline.json'));
+  if (!isDeepStrictEqual(stripTimelineAudioMeta(timeline), stripTimelineAudioMeta(prevTimeline))) {
+    throw new Error('Cannot --remux after timeline frames, beats, or subtitle cues changed; run a2v render');
+  }
+  const prevScript = readJson(path.join(prevArchive, 'script.json'));
+  if (!isDeepStrictEqual(stripAudioScriptFields(script), stripAudioScriptFields(prevScript))) {
+    throw new Error('Cannot --remux after non-music script fields changed; run a2v render');
+  }
+
+  const evSource = eventsPath ?? path.join(runDir, 'events.json');
+  if (eventsPath && !fs.existsSync(evSource)) {
+    throw new Error(`Missing events input: ${evSource}`);
+  }
+  const evList = fs.existsSync(evSource) ? readJson(evSource) : readJson(path.join(prevArchive, 'events.json'));
+  validateEvents(evList, timeline.totalFrames);
+  const {VALID_FOLEY_TYPE_SET} = loadTemplateModule('core/foleyTypes.ts');
+  for (const ev of evList) {
+    if (!VALID_FOLEY_TYPE_SET.has(ev.type)) {
+      throw new Error(`Unsupported foley type "${ev.type}" at frame ${ev.frame}`);
+    }
+  }
+
+  const generation = randomUUID();
+  const archive = generationDir(runDir, generation);
+  const stage = fs.mkdtempSync(path.join(runDir, '.remux-'));
+  try {
+    setPhase('music-stage');
+    copyDirRecursive(path.join(prevArchive, 'film-src'), path.join(stage, 'film-src'));
+    copyDirRecursive(path.join(prevArchive, 'source'), path.join(stage, 'source'));
+    fs.rmSync(path.join(stage, 'source/mix-input'), {recursive: true, force: true});
+    copyDirRecursive(path.join(prevArchive, 'bundle'), path.join(stage, 'bundle'));
+    for (const name of ['film.json', 'timeline.json', 'script.json', 'audio_narration.wav']) {
+      fs.copyFileSync(checkedPath(path.join(runDir, name)), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
+    }
+    for (const name of ['texts.json', 'holds.json', srtName]) {
+      fs.copyFileSync(checkedPath(path.join(prevArchive, name)), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
+    }
+    const stagedEventsPath = path.join(stage, 'events.json');
+    writeJson(stagedEventsPath, evList);
+
+    setPhase('music-mix');
+    const {wavPath, mixMeta} = mixAudio({
+      film,
+      runDir,
+      owner,
+      workDir: stage,
+      inputDir: stage,
+      eventsPath: stagedEventsPath,
+    });
+    fs.copyFileSync(wavPath, path.join(stage, 'bundle/public/audio.wav'), fs.constants.COPYFILE_FICLONE);
+
+    setPhase('music-remux');
+    const {streams: prevStreams} = JSON.parse(
+      execFileSync(
+        'ffprobe',
+        [
+          '-v',
+          'error',
+          '-select_streams',
+          'v:0',
+          '-show_entries',
+          'stream=color_space,color_primaries,color_transfer',
+          '-of',
+          'json',
+          prevMp4,
+        ],
+        {encoding: 'utf8'}
+      )
+    );
+    const prevVideo = prevStreams?.[0] ?? {};
+    const prevHasBt709 = [prevVideo.color_space, prevVideo.color_primaries, prevVideo.color_transfer].every(
+      (v) => v === 'bt709'
+    );
+    const stageMp4 = path.join(stage, mp4Name);
+    const remuxStart = performance.now();
+    muxScore(
+      ['-i', prevMp4],
+      wavPath,
+      {
+        outputLocation: stageMp4,
+        colorSpace: prevHasBt709 ? 'bt709' : null,
+        applyBitstreamColorTags: false,
+        countPacketsOnly: true,
+      },
+      timeline
+    );
+    const beforeHash = videoPacketFramehash(prevMp4);
+    const afterHash = videoPacketFramehash(stageMp4);
+    if (beforeHash.raw !== afterHash.raw) {
+      throw new Error('Remux altered compressed video packets (framehash mismatch)');
+    }
+    const remuxSec = (performance.now() - remuxStart) / 1000;
+    const framehashSha256 = sha256(afterHash.raw);
+    const remux = {
+      baseGeneration: prevMeta.generation,
+      videoPackets: afterHash.packetCount,
+      framehashSha256,
+      remuxSec,
+    };
+
+    setPhase('music-publication');
+    const meta = {
+      ...prevMeta,
+      generation,
+      remux,
+      mp4Path: path.join(runDir, mp4Name),
+      srtPath: path.join(runDir, srtName),
+      eventCount: evList.length,
+      digests: renderDigests(stage, stage, film),
+    };
+    const outputs = [
+      mp4Name,
+      srtName,
+      'audio_mix.wav',
+      'audio_raw_mix.wav',
+      'audio_foley.wav',
+      'foley.meta.json',
+      'mix.meta.json',
+      'events.json',
+      'texts.json',
+      'holds.json',
+    ];
+    for (const name of outputs) checkedPath(path.join(runDir, name));
+    writeJson(path.join(stage, 'render.meta.json'), meta);
+    fs.mkdirSync(path.dirname(archive), {recursive: true});
+    fs.renameSync(stage, archive);
+    fs.mkdirSync(stage);
+    for (const name of outputs) {
+      fs.copyFileSync(path.join(archive, name), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
+      fs.renameSync(path.join(stage, name), path.join(runDir, name));
+    }
+    writeJson(path.join(runDir, 'render.meta.json'), meta);
+    console.log(
+      `[music] remuxed ${meta.mp4Path} generation=${generation} packets=${afterHash.packetCount} framehash=${framehashSha256.slice(0, 12)} (${(remuxSec * 1000).toFixed(0)} ms)`
+    );
+    return {wavPath: path.join(runDir, 'audio_mix.wav'), mixMeta, mp4Path: meta.mp4Path, generation, remux};
+  } finally {
+    fs.rmSync(stage, {recursive: true, force: true});
   }
 }
