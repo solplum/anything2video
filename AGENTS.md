@@ -16,7 +16,8 @@ Applies to all new style expansions and existing style optimizations:
 npm --prefix template run typecheck
 node scripts/a2v.mjs lint --repo
 node scripts/a2v.mjs lint --film <runDir> [--motion]
-node scripts/a2v.mjs schema [script|contracts|foley|styles|aspect|readability|motion]
+node scripts/a2v.mjs lookdev --film <runDir>
+node scripts/a2v.mjs schema [script|contracts|foley|styles|aspect|readability|motion|style <id>]
 node --test tests/*.test.mjs
 ./template/.venv/bin/python -m unittest discover -s tests -p "test_*.py" -v
 ```

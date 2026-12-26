@@ -404,11 +404,11 @@ export function buildStyleFilmSource({
 
   let stageBlock;
   if (profile.stageKind === 'camera-children') {
-    stageBlock = `  const {frame, width, safeBottom} = useFilm();
+    stageBlock = `  const {frame, width, height} = useFilm();
   const driftX = ((frame - 1) / 180) * width * 0.02;
   return (
     <>
-      <${profile.primaryStage} cam={{cx: width / 2 + driftX, cy: safeBottom / 2, zoom: 1}}>
+      <${profile.primaryStage} cam={{cx: width / 2 + driftX, cy: height / 2, zoom: 1}}>
         <g data-shot={SHOTS[0].id} />
       </${profile.primaryStage}>${subtitlesLine}
     </>

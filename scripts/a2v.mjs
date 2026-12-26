@@ -17,6 +17,7 @@ import {runCast} from './lib/cast.mjs';
 import {runGenerateAsset} from './lib/image-gen.mjs';
 import {runStoryboard} from './lib/storyboard.mjs';
 import {runPatchBeat} from './lib/patch-beat.mjs';
+import {runLookdev} from './lib/lookdev.mjs';
 
 const COMMANDS = {
   doctor: async () => runDoctor(),
@@ -30,6 +31,7 @@ const COMMANDS = {
   voice: async (args) => runVoice(args),
   music: async (args) => runMusic(args),
   storyboard: async (args) => runStoryboard(args),
+  lookdev: async (args) => runLookdev(args),
   render: async (args) => runRender(args),
   'patch-beat': async (args) => runPatchBeat(args),
   lint: async (args) => runLint(args),
@@ -51,6 +53,7 @@ const SUBCOMMAND_HELP = {
   voice: 'node scripts/a2v.mjs voice --film <runDir> [--force] [--tts <engine>] [--voice-file <wav>] [--beat-align|--no-beat-align] [--beat-grid] [--beat-grid-file <json>]',
   music: 'node scripts/a2v.mjs music --film <runDir> [--events <path>] [--remux]',
   storyboard: 'node scripts/a2v.mjs storyboard --film <runDir> [--times <secList>] [--half|--scale <num>] [--approve]',
+  lookdev: 'node scripts/a2v.mjs lookdev --film <runDir> [--aspect 16:9|9:16] [--out <path>] [--json]',
   render: 'node scripts/a2v.mjs render --film <runDir> [--no-subtitles] [--beats B01,B02] [--approved]',
   'patch-beat': 'node scripts/a2v.mjs patch-beat --film <runDir> --beat <id> [--narration <txt>|--narration-file <path>] [--intent <txt>] [--visual <txt>] [--no-render]',
   lint: 'node scripts/a2v.mjs lint [--repo] [--film <runDir>] [--motion] [--strict] [--no-typecheck] [--json]',
