@@ -16,6 +16,7 @@ import {checkReadability, isStylisticReadabilityViolation, measureMotion, MOTION
 import {argumentValue} from './init.mjs';
 import {loadAssetsManifest} from './assets.mjs';
 import {bundleAndSelect, createTempPublicDir, loadTemplateModule, remotionOptions, resolveFilmPropsInNode, scanSourceHygiene, validateBeatRanges} from './remotion-host.mjs';
+import {buildAllStyleSchemas, buildStyleSchema} from './style-schema.mjs';
 
 const templateRequire = createRequire(path.join(TEMPLATE_DIR, 'package.json'));
 
@@ -82,6 +83,33 @@ export function lintRepo() {
     } catch (err) {
       violations.push(`catalog contract error (${s.id}): ${err.message}`);
     }
+    for (const docField of ['styleDoc', 'demoDoc']) {
+      if (s[docField] !== undefined) {
+        const docAbs = path.join(REPO_ROOT, String(s[docField]));
+        if (!fs.existsSync(docAbs) || !fs.statSync(docAbs).isFile() || fs.statSync(docAbs).size === 0) {
+          violations.push(`catalog dangling or empty ${docField} for "${s.id}": ${s[docField]}`);
+        }
+      }
+    }
+  }
+  try {
+    const cards = buildAllStyleSchemas();
+    if (cards.length !== catalogStyles.length) {
+      violations.push(`style schema count ${cards.length} != catalog count ${catalogStyles.length}`);
+    }
+    for (const card of cards) {
+      if (!card.primaryStage || !Array.isArray(card.components) || card.components.length === 0) {
+        violations.push(`style schema (${card.id}): missing primaryStage or exported components`);
+      }
+      if (!Array.isArray(card.topFoleyEvents) || card.topFoleyEvents.length === 0) {
+        violations.push(`style schema (${card.id}): missing topFoleyEvents`);
+      }
+      if (typeof card.minimalExample !== 'string' || !card.minimalExample.includes(`from '../../styles/${card.id}'`)) {
+        violations.push(`style schema (${card.id}): invalid minimalExample`);
+      }
+    }
+  } catch (err) {
+    violations.push(`style schema error: ${err.message}`);
   }
   return {passed: violations.length === 0, violations};
 }
@@ -297,6 +325,21 @@ export async function runLint(argv) {
 
 export function runSchema(argv) {
   const target = argv[0] ?? 'all';
+  if (target === 'style') {
+    const styleArg = argv[1];
+    if (!styleArg || styleArg.startsWith('--')) {
+      throw new Error('Usage: node scripts/a2v.mjs schema style <id>');
+    }
+    if (argv.length > 2) {
+      throw new Error(`Unexpected extra argument for schema style: ${argv[2]}`);
+    }
+    const card = buildStyleSchema(styleArg);
+    console.log(JSON.stringify(card, null, 2));
+    return card;
+  }
+  if (argv.length > 1) {
+    throw new Error(`Unexpected extra argument for schema ${target}: ${argv[1]}`);
+  }
   const {VALID_FOLEY_TYPES} = loadTemplateModule('core/foleyTypes.ts');
   const catalog = loadCatalog();
   const schemas = {
@@ -362,7 +405,7 @@ export function runSchema(argv) {
     return schemas;
   }
   if (!Object.hasOwn(schemas, target)) {
-    throw new Error(`Unknown schema "${target}". Available: all, ${Object.keys(schemas).join(', ')}`);
+    throw new Error(`Unknown schema "${target}". Available: all, ${Object.keys(schemas).join(', ')}, style <id>`);
   }
   console.log(JSON.stringify(schemas[target], null, 2));
   return schemas[target];

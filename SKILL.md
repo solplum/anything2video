@@ -20,9 +20,16 @@ metadata:
 ## 权威来源（按需读取）
 
 - 仓库不变量与校验命令：[AGENTS.md](AGENTS.md)
+- 单风格零漫游 AST 契约卡（写 `Film.tsx` 前必调一次，直接获取 `contract` / `safeBottom`、导出组件与精简 Props 签名、色板常量、高频拟音与最小可编译示例，替代跨目录翻阅几千行引擎源码）：`node scripts/a2v.mjs schema style <id>`
 - 机器可读契约、脚本 v3、拟音、风格契约与启发式参考阈值：`node scripts/a2v.mjs schema [script|contracts|foley|styles|aspect|readability|motion]`
 - 风格目录与默认参数：[styles/catalog.json](styles/catalog.json)
-- 各风格视觉原语与示范片源码：`template/src/styles/<id>/index.ts`、`template/src/demos/<id>/Film.tsx`
+- 深入自定义底层绘制或参考长片编排时再按需查看：`template/src/styles/<id>/index.ts`、`template/src/demos/<id>/Film.tsx`
+
+## 镜头构图硬准则（写 `Film.tsx` 必守）
+
+1. **单镜头唯一主角**：每个镜头（Shot）只允许一个视觉焦点主角，严禁多组同权重图文并列抢戏；切焦或换主角必须通过镜头运动或声明式 `SHOTS` 切镜完成。
+2. **主角 / 辅件 / 底景三级反差权重**：严格拉开明度、饱和度、线宽或体量层级——主角占最高对比与清晰轮廓，标注/引线等辅件退居次级，底景仅提供材质与空间纵深，禁止底景纹理吞没前景字形或主体边缘。
+3. **呼吸留白与有效运动幅度**：每帧在 `safeBottom` 安全区内保留至少 **25% 至 33%** 带介质肌理（黑板粉尘、宣纸纤维、胶片暗角、深空场域等，非死黑死白纯色块）的呼吸留白区；关键主体或镜头的有效运动位移不小于 **1% 画幅宽**（16:9 下 `>= 19.2px`，9:16 下 `>= 10.8px`），杜绝肉眼不可辨的伪微动与满屏堆砌。
 
 ## 标准制作流
 
@@ -30,4 +37,4 @@ metadata:
    `node scripts/a2v.mjs cast --topic "<主题>"` → `node scripts/a2v.mjs init --topic "<主题>" [--style <id>] [--aspect 16:9|9:16] [--duration short|standard|long] [--tts auto|none|...] [--subtitle-mode band|none] [--music auto|beat-segments|none|<文件>]`
    诡异怪谈、玄幻异象或巨物尺度反转可选 [粒子显影](styles/particle-echo/STYLE.md)（`particle-echo`）。4.5 到 20 秒的纯视觉作品可显式指定 `--duration short`，仅支持 `visual-only`。默认 `standard` 保持原时长限制。
 2. 收集素材（`ingest` / `research`），撰写 `treatment.md` 与 `script.json`，执行 `node scripts/a2v.mjs check-script --film <runDir>`。
-3. 生成时间轴与音频（`voice`），按 `a2v schema` 与目标风格原语编写 `Film.tsx`，执行 `node scripts/a2v.mjs lint --film <runDir> [--motion] [--strict]` 预检，再运行 `render`（需先审分镜时先走 `storyboard`。有段内切镜时在 `buildManifest` 用 `manifest.shotStarts(...plan.shots.map(shot => shot.fromFrame))` 登记各镜头首帧，从 1 开始。这里调用 `getMatchCutBoundaries` 会自动登记快切），并用 `node scripts/a2v.mjs check --film <runDir> [--strict]` 完成底线校验后，**必须通过 `stills` / `contact.jpg` / `poster.jpg` 或实片播放做肉眼效果验收**（以最终成片观感为准）。
+3. 生成时间轴与音频（`voice`），先运行一次 `node scripts/a2v.mjs schema style <id>` 读取目标风格 AST 契约卡，再基于 `a2v init` 预填的 `Stage` / `Subtitles`、声明式 `SHOTS` 分镜表与 `buildManifest` 骨架编写 `Film.tsx`（写完移除 `A2V_SCAFFOLD_UNAUTHORED`），执行 `node scripts/a2v.mjs lint --film <runDir> [--motion] [--strict]` 预检，再运行 `render`（需先审分镜时先走 `storyboard`；仅调混音或拟音而画面未变时可用 `node scripts/a2v.mjs music --film <runDir> --remux` 秒级无损换轨。有段内切镜时在 `buildManifest` 用 `manifest.shotStarts(...SHOTS.map(...))` 登记各镜头首帧，从 1 开始；调用 `getMatchCutBoundaries` 会自动登记快切），并用 `node scripts/a2v.mjs check --film <runDir> [--strict]` 完成底线校验后，**必须通过 `stills` / `contact.jpg` / `poster.jpg` 或实片播放做肉眼效果验收**（以最终成片观感为准）。

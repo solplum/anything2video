@@ -30,19 +30,19 @@ test('catalog v9 registers 25 styles across eight worlds and each has complete a
 
   for (const s of catalog.styles) {
     assert.equal(s.implemented, true, s.id);
-    const styleMd = path.join(REPO_ROOT, s.styleDoc);
-    const demoMd = path.join(REPO_ROOT, s.demoDoc);
     const engineDir = path.join(REPO_ROOT, s.engineDir);
     const demoDir = path.join(REPO_ROOT, s.demoDir);
 
     assert.ok(fs.existsSync(path.join(engineDir, 'index.ts')), `Missing engine index.ts for ${s.id}`);
     assert.ok(fs.existsSync(path.join(demoDir, 'Film.tsx')), `Missing demo Film.tsx for ${s.id}`);
     assert.ok(fs.existsSync(path.join(demoDir, 'entry.tsx')), `Missing demo entry.tsx for ${s.id}`);
-    if (fs.existsSync(styleMd)) {
-      assert.ok(fs.statSync(styleMd).size > 0, `Empty STYLE.md for ${s.id}`);
+    if (s.styleDoc !== undefined) {
+      const styleMd = path.join(REPO_ROOT, s.styleDoc);
+      assert.ok(fs.existsSync(styleMd) && fs.statSync(styleMd).size > 0, `Missing or empty STYLE.md for ${s.id}`);
     }
-    if (fs.existsSync(demoMd)) {
-      assert.ok(fs.statSync(demoMd).size > 0, `Empty DEMO.md for ${s.id}`);
+    if (s.demoDoc !== undefined) {
+      const demoMd = path.join(REPO_ROOT, s.demoDoc);
+      assert.ok(fs.existsSync(demoMd) && fs.statSync(demoMd).size > 0, `Missing or empty DEMO.md for ${s.id}`);
     }
 
     assert.equal(s.poster, `posters/${s.id}.jpg`);

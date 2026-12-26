@@ -8,6 +8,7 @@ import {getAspectSpec} from './aspect.mjs';
 import {NARRATION_MODES, SUBTITLE_MODES, resolveFilmContract} from './contract.mjs';
 import {component, checkedPath, disjoint} from './files.mjs';
 import {parseMusicSegments} from './music.mjs';
+import {buildStyleFilmSource} from './style-schema.mjs';
 
 export const TTS_ENGINES = ['auto', 'minimax', 'edge', 'openai', 'elevenlabs', 'audio', 'none'];
 export const IMAGE_PROVIDERS = ['auto', 'gemini', 'openai'];
@@ -195,45 +196,14 @@ export function runInit(argv) {
 
   const filmTsxPath = path.join(filmDir, 'Film.tsx');
   if (!fs.existsSync(filmTsxPath)) {
-    const scaffold = `// A2V_SCAFFOLD_UNAUTHORED
-// Replace this entire file with your authored film for "${args.topic}" in style "${args.style}".
-import React from 'react';
-import {defineFilm} from '../../core';
-import type {ScriptJson, Timeline} from '../../core';
-
-export const A2V_SCAFFOLD_UNAUTHORED = true;
-
-const DEFAULT_SCRIPT: ScriptJson = {
-  version: 3,
-  topic: ${JSON.stringify(args.topic)},
-  title: ${JSON.stringify(args.topic)},
-  mood: 'knowledge',
-  sources: [],
-  beats: [],
-};
-
-const DEFAULT_TIMELINE: Timeline = {
-  fps: 30,
-  totalFrames: 90,
-  sentences: [],
-  beats: [],
-};
-
-const UnauthoredScene: React.FC = () => {
-  throw new Error('A2V_SCAFFOLD_UNAUTHORED: Film.tsx must be authored before rendering.');
-};
-
-export const {Root} = defineFilm({
-  style: ${JSON.stringify(args.style)},
-  slug: ${JSON.stringify(args.slug)},
-  defaultScript: DEFAULT_SCRIPT,
-  defaultTimeline: DEFAULT_TIMELINE,
-${args.aspect === '9:16' ? "  defaultAspect: '9:16',\n" : ''}  buildManifest: () => {
-    throw new Error('A2V_SCAFFOLD_UNAUTHORED: buildManifest must be authored before rendering.');
-  },
-  Component: UnauthoredScene,
-});
-`;
+    const scaffold = buildStyleFilmSource({
+      style: args.style,
+      slug: args.slug,
+      topic: args.topic,
+      aspect: args.aspect,
+      contract: args.contract,
+      scaffoldUnauthored: true,
+    });
     fs.writeFileSync(filmTsxPath, scaffold);
   }
 

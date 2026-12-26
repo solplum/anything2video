@@ -74,8 +74,6 @@
       ],
       "defaultMood": "knowledge",
       "poster": "posters/chalkboard.jpg",
-      "styleDoc": "styles/chalkboard/STYLE.md",
-      "demoDoc": "styles/chalkboard/DEMO.md",
       "engineDir": "template/src/styles/chalkboard",
       "demoDir": "template/src/demos/chalkboard"
     },
@@ -121,8 +119,6 @@
       ],
       "defaultMood": "calm",
       "poster": "posters/paper-collage.jpg",
-      "styleDoc": "styles/paper-collage/STYLE.md",
-      "demoDoc": "styles/paper-collage/DEMO.md",
       "engineDir": "template/src/styles/paper-collage",
       "demoDir": "template/src/demos/paper-collage"
     },
@@ -146,8 +142,6 @@
       ],
       "defaultMood": "epic",
       "poster": "posters/popup-book.jpg",
-      "styleDoc": "styles/popup-book/STYLE.md",
-      "demoDoc": "styles/popup-book/DEMO.md",
       "engineDir": "template/src/styles/popup-book",
       "demoDir": "template/src/demos/popup-book"
     },
@@ -166,8 +160,6 @@
       ],
       "defaultMood": "epic",
       "poster": "posters/guofeng.jpg",
-      "styleDoc": "styles/guofeng/STYLE.md",
-      "demoDoc": "styles/guofeng/DEMO.md",
       "engineDir": "template/src/styles/guofeng",
       "demoDir": "template/src/demos/guofeng"
     },
@@ -186,8 +178,6 @@
       ],
       "defaultMood": "epic",
       "poster": "posters/shadow-puppet.jpg",
-      "styleDoc": "styles/shadow-puppet/STYLE.md",
-      "demoDoc": "styles/shadow-puppet/DEMO.md",
       "engineDir": "template/src/styles/shadow-puppet",
       "demoDir": "template/src/demos/shadow-puppet"
     },
@@ -198,7 +188,15 @@
       "implemented": true,
       "requires3D": false,
       "summary": "石青石绿与朱砂构成的东方矿物重彩绘卷，立体层叠山海、急加速俯冲与冲击震颤、前景掠过转场及跨时代匹配剪辑",
-      "aliases": ["青绿重彩", "矿彩绘卷", "矿物重彩", "青绿绘卷", "重彩动画", "动势绘卷", "mineral-scroll"],
+      "aliases": [
+        "青绿重彩",
+        "矿彩绘卷",
+        "矿物重彩",
+        "青绿绘卷",
+        "重彩动画",
+        "动势绘卷",
+        "mineral-scroll"
+      ],
       "defaultMood": "epic",
       "poster": "posters/mineral-scroll.jpg",
       "styleDoc": "styles/mineral-scroll/STYLE.md",
@@ -223,8 +221,6 @@
       ],
       "defaultMood": "upbeat",
       "poster": "posters/jojo.jpg",
-      "styleDoc": "styles/jojo/STYLE.md",
-      "demoDoc": "styles/jojo/DEMO.md",
       "engineDir": "template/src/styles/jojo",
       "demoDir": "template/src/demos/jojo"
     },
@@ -246,8 +242,6 @@
       ],
       "defaultMood": "upbeat",
       "poster": "posters/pixel-rpg.jpg",
-      "styleDoc": "styles/pixel-rpg/STYLE.md",
-      "demoDoc": "styles/pixel-rpg/DEMO.md",
       "engineDir": "template/src/styles/pixel-rpg",
       "demoDir": "template/src/demos/pixel-rpg"
     },
@@ -272,8 +266,6 @@
       ],
       "defaultMood": "upbeat",
       "poster": "posters/cel-cartoon.jpg",
-      "styleDoc": "styles/cel-cartoon/STYLE.md",
-      "demoDoc": "styles/cel-cartoon/DEMO.md",
       "engineDir": "template/src/styles/cel-cartoon",
       "demoDir": "template/src/demos/cel-cartoon"
     },
@@ -293,8 +285,6 @@
       ],
       "defaultMood": "upbeat",
       "poster": "posters/kinetic-type.jpg",
-      "styleDoc": "styles/kinetic-type/STYLE.md",
-      "demoDoc": "styles/kinetic-type/DEMO.md",
       "engineDir": "template/src/styles/kinetic-type",
       "demoDir": "template/src/demos/kinetic-type"
     },
@@ -319,8 +309,6 @@
       ],
       "defaultMood": "knowledge",
       "poster": "posters/sketch-plotter.jpg",
-      "styleDoc": "styles/sketch-plotter/STYLE.md",
-      "demoDoc": "styles/sketch-plotter/DEMO.md",
       "engineDir": "template/src/styles/sketch-plotter",
       "demoDir": "template/src/demos/sketch-plotter"
     },
@@ -344,8 +332,6 @@
       ],
       "defaultMood": "tech",
       "poster": "posters/anatomy.jpg",
-      "styleDoc": "styles/anatomy/STYLE.md",
-      "demoDoc": "styles/anatomy/DEMO.md",
       "engineDir": "template/src/styles/anatomy",
       "demoDir": "template/src/demos/anatomy"
     },
@@ -370,8 +356,6 @@
       ],
       "defaultMood": "tech",
       "poster": "posters/math-field.jpg",
-      "styleDoc": "styles/math-field/STYLE.md",
-      "demoDoc": "styles/math-field/DEMO.md",
       "engineDir": "template/src/styles/math-field",
       "demoDir": "template/src/demos/math-field"
     },
@@ -394,8 +378,6 @@
       ],
       "defaultMood": "calm",
       "poster": "posters/diorama.jpg",
-      "styleDoc": "styles/diorama/STYLE.md",
-      "demoDoc": "styles/diorama/DEMO.md",
       "engineDir": "template/src/styles/diorama",
       "demoDir": "template/src/demos/diorama"
     },
@@ -437,8 +419,6 @@
       ],
       "defaultMood": "tech",
       "poster": "posters/glass-product.jpg",
-      "styleDoc": "styles/glass-product/STYLE.md",
-      "demoDoc": "styles/glass-product/DEMO.md",
       "engineDir": "template/src/styles/glass-product",
       "demoDir": "template/src/demos/glass-product"
     },
@@ -461,8 +441,6 @@
       ],
       "defaultMood": "epic",
       "poster": "posters/noir-cinema.jpg",
-      "styleDoc": "styles/noir-cinema/STYLE.md",
-      "demoDoc": "styles/noir-cinema/DEMO.md",
       "engineDir": "template/src/styles/noir-cinema",
       "demoDir": "template/src/demos/noir-cinema"
     },
@@ -533,8 +511,6 @@
       ],
       "defaultMood": "epic",
       "poster": "posters/war-chronicle.jpg",
-      "styleDoc": "styles/war-chronicle/STYLE.md",
-      "demoDoc": "styles/war-chronicle/DEMO.md",
       "engineDir": "template/src/styles/war-chronicle",
       "demoDir": "template/src/demos/war-chronicle"
     },
@@ -578,8 +554,6 @@
       ],
       "defaultMood": "epic",
       "poster": "posters/archival-parallax.jpg",
-      "styleDoc": "styles/archival-parallax/STYLE.md",
-      "demoDoc": "styles/archival-parallax/DEMO.md",
       "engineDir": "template/src/styles/archival-parallax",
       "demoDir": "template/src/demos/archival-parallax"
     },
@@ -616,8 +590,6 @@
         ]
       },
       "poster": "posters/epoch-gallery.jpg",
-      "styleDoc": "styles/epoch-gallery/STYLE.md",
-      "demoDoc": "styles/epoch-gallery/DEMO.md",
       "engineDir": "template/src/styles/epoch-gallery",
       "demoDir": "template/src/demos/epoch-gallery"
     },
@@ -638,8 +610,6 @@
       ],
       "defaultMood": "epic",
       "poster": "posters/silhouette-cinema.jpg",
-      "styleDoc": "styles/silhouette-cinema/STYLE.md",
-      "demoDoc": "styles/silhouette-cinema/DEMO.md",
       "engineDir": "template/src/styles/silhouette-cinema",
       "demoDir": "template/src/demos/silhouette-cinema"
     },
@@ -661,8 +631,6 @@
       ],
       "defaultMood": "tech",
       "poster": "posters/sci-fi-chronicle.jpg",
-      "styleDoc": "styles/sci-fi-chronicle/STYLE.md",
-      "demoDoc": "styles/sci-fi-chronicle/DEMO.md",
       "engineDir": "template/src/styles/sci-fi-chronicle",
       "demoDir": "template/src/demos/sci-fi-chronicle"
     },
@@ -683,8 +651,6 @@
       ],
       "defaultMood": "calm",
       "poster": "posters/storybook-life.jpg",
-      "styleDoc": "styles/storybook-life/STYLE.md",
-      "demoDoc": "styles/storybook-life/DEMO.md",
       "engineDir": "template/src/styles/storybook-life",
       "demoDir": "template/src/demos/storybook-life"
     },
@@ -733,11 +699,17 @@
       "implemented": true,
       "requires3D": false,
       "summary": "从风雨中的见证者切入，借眨眼转场和瞳中倒影引出人物，再用冷暖交替的群像与动态题图收尾",
-      "aliases": ["国漫史诗", "国漫燃剪", "国漫人物PV", "东方史诗", "燃系国漫", "epic-donghua", "donghua-pv"],
+      "aliases": [
+        "国漫史诗",
+        "国漫燃剪",
+        "国漫人物PV",
+        "东方史诗",
+        "燃系国漫",
+        "epic-donghua",
+        "donghua-pv"
+      ],
       "defaultMood": "epic",
       "poster": "posters/epic-donghua.jpg",
-      "styleDoc": "styles/epic-donghua/STYLE.md",
-      "demoDoc": "styles/epic-donghua/DEMO.md",
       "engineDir": "template/src/styles/epic-donghua",
       "demoDir": "template/src/demos/epic-donghua"
     }

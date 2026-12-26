@@ -54,7 +54,7 @@ const SUBCOMMAND_HELP = {
   render: 'node scripts/a2v.mjs render --film <runDir> [--no-subtitles] [--beats B01,B02] [--approved]',
   'patch-beat': 'node scripts/a2v.mjs patch-beat --film <runDir> --beat <id> [--narration <txt>|--narration-file <path>] [--intent <txt>] [--visual <txt>] [--no-render]',
   lint: 'node scripts/a2v.mjs lint [--repo] [--film <runDir>] [--motion] [--strict] [--no-typecheck] [--json]',
-  schema: 'node scripts/a2v.mjs schema [all|script|contracts|foley|styles|aspect|readability|motion]',
+  schema: 'node scripts/a2v.mjs schema [all|script|contracts|foley|styles|aspect|readability|motion|style <id>]',
   check: 'node scripts/a2v.mjs check --film <runDir-or-film.json> [--richness-threshold <num>] [--strict]',
   stills: 'node scripts/a2v.mjs stills --film <runDir> [--aspect 16:9|9:16] [--times 2,12,24] [--outdir <dir>] [--prefix <name>] [--half|--scale <num>]',
 };

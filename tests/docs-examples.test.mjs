@@ -134,7 +134,8 @@ test('any remaining style doc examples compile and produce readable manifests', 
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
 
   for (const {id, styleDoc} of STYLES) {
-    if (!exists(styleDoc)) continue;
+    if (!styleDoc) continue;
+    assert.ok(exists(styleDoc), `${id} declares missing styleDoc: ${styleDoc}`);
     const md = read(styleDoc);
     const source = exampleOrNull(md, 'tsx');
     if (!source) continue;
