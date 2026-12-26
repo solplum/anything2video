@@ -121,6 +121,21 @@ test('a2v voice --beat-grid populates timeline.beatGrid for silent visual-only f
   assert.equal(tl.beatGrid.bpm, tapisGrid.bpm);
   assert.deepEqual(tl.beatGrid.downbeats_s, tapisGrid.downbeats_s);
 
+  // Pure synth:* beat-segments (e.g. synth:sizzle) resolves deterministic 108 BPM synth beatGrid with --beat-grid
+  const synthScript = {
+    ...script,
+    beats: script.beats.map((b) => ({...b, score: {track: 'synth:sizzle'}})),
+  };
+  writeJson(p('script.json'), synthScript);
+  execFileSync(process.execPath, ['scripts/a2v.mjs', 'voice', '--film', dir, '--beat-grid'], {cwd: REPO_ROOT, stdio: 'pipe'});
+  const synthTl = readJson(p('timeline.json'));
+  assert.equal(synthTl.beatGrid.track, 'synth:sizzle');
+  assert.equal(synthTl.beatGrid.bpm, 108);
+  assert.equal(synthTl.beatGrid.reliable, true);
+  assert.equal(synthTl.beatGrid.downbeats_s[0], 0);
+  assert.equal(synthTl.beatGrid.downbeats_s[1], Number((4 * (60 / 108)).toFixed(4)));
+  writeJson(p('script.json'), script);
+
   // Custom --beat-grid-file overrides cleanly and invalidates voice cache signature
   const customGrid = p('custom_grid.json');
   writeJson(customGrid, {

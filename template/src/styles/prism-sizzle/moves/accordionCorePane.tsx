@@ -10,6 +10,7 @@ export interface AccordionCorePaneProps {
   useGrid: unknown;
   beatPulse: number;
   paneTitle?: string;
+  centerBadge?: string;
   media?: PrismMediaSlot;
   showcaseTop: number;
   showcaseW: number;
@@ -29,6 +30,7 @@ export const AccordionCorePane: React.FC<AccordionCorePaneProps> = ({
   useGrid,
   beatPulse,
   paneTitle,
+  centerBadge = 'OPTICAL SYNC',
   media: pane1Media,
   showcaseTop: pane1ShowcaseTop,
   showcaseW: pane1ShowcaseW,
@@ -123,14 +125,16 @@ export const AccordionCorePane: React.FC<AccordionCorePaneProps> = ({
             right: 28,
             display: 'flex',
             justifyContent: 'space-between',
+            gap: 12,
             fontFamily: FONT_MONO,
             fontSize: 16,
             color: PRISM_COLORS.lime,
             letterSpacing: '0.14em',
+            whiteSpace: 'nowrap',
           }}
         >
-          <span>{paneTitles?.[1] ?? '02 // PRISM CORE'}</span>
-          <span style={{color: PRISM_COLORS.goldHot}}>OPTICAL SYNC</span>
+          <span style={{overflow: 'hidden', textOverflow: 'ellipsis'}}>{paneTitles?.[1] ?? '02 // PRISM CORE'}</span>
+          <span style={{color: PRISM_COLORS.goldHot, flexShrink: 0}}>{centerBadge}</span>
         </div>
 
         {/* 16-bar beat spectrum */}

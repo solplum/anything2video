@@ -1,5 +1,7 @@
 import {LACQUER_GRADIENT_STOPS, SHADOW_COLORS as colors, type LacquerTone} from '../palette';
 import {TUNABLES} from '../tunables';
+import {SCHOLAR_CROWN_CUTS, SCHOLAR_CROWN_OUTLINE, SCHOLAR_RIBBON_OUTLINE, type PuppetHeadwear} from './Head';
+import {FAN_BLADE_CUTS, FAN_BLADE_OUTLINE, type PuppetHandProp} from './Limbs';
 import {breastCuts, diamond, helmetCuts, skirtCuts} from './ornaments';
 import {foreLength, torsoPin, upperLength, type Point, type ResolvedPose} from './pose';
 
@@ -16,6 +18,8 @@ export interface PuppetDrawOptions {
   pose: ResolvedPose;
   rods: boolean;
   flags: boolean;
+  headwear?: PuppetHeadwear;
+  handProp?: PuppetHandProp;
   softness: number;
   weight: number;
   spread: number;
@@ -219,7 +223,7 @@ function drawRods(ctx: CanvasRenderingContext2D, rods: ResolvedPose['rods'], sof
 }
 
 function drawSilhouette(ctx: CanvasRenderingContext2D, brush: Brush | null, o: PuppetDrawOptions) {
-  const {pose, flags, rods, softness} = o;
+  const {pose, flags, rods, headwear = 'general', handProp = 'none', softness} = o;
   if (flags) {
     for (const {side, wave} of pose.flags) {
       ctx.save();
@@ -253,7 +257,7 @@ function drawSilhouette(ctx: CanvasRenderingContext2D, brush: Brush | null, o: P
     drawRivet(ctx, brush);
     ctx.restore();
   }
-  const drawArm = (arm: ResolvedPose['left'], tone: 'main' | 'accent') => {
+  const drawArm = (arm: ResolvedPose['left'], tone: 'main' | 'accent', prop: PuppetHandProp = 'none') => {
     const {shoulder: [x, y], rotation, elbow, wrist, drag} = arm;
     ctx.save();
     ctx.translate(x, y); ctx.rotate(rotation * Math.PI / 180);
@@ -272,6 +276,46 @@ function drawSilhouette(ctx: CanvasRenderingContext2D, brush: Brush | null, o: P
     drawHide(ctx, brush, 'M-10-7 Q0-12 10-7 L9 44 L5 55 H-6 L-10 44 Z', 'M-4 14 L1 10 L5 19 L0 25 Z M-3 31 L1 27 L4 34 L0 39 Z', tone, hide.limbOpacity, [-10, -12, 20, 67]);
     if (brush) { ctx.save(); ctx.strokeStyle = colors.brass; ctx.lineWidth = 1.4; ctx.stroke(new Path2D('M-7 44 V40 H-2 V43 H2 V40 H7 V44')); ctx.restore(); }
     ctx.save(); ctx.translate(0, foreLength); ctx.rotate(wrist * Math.PI / 180);
+    if (prop === 'fan') {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = brush ? colors.wood : colors.ink;
+      ctx.lineWidth = 3.4;
+      ctx.stroke(new Path2D('M2 4 L4 22'));
+      const fanPath = new Path2D(`${FAN_BLADE_OUTLINE} ${FAN_BLADE_CUTS}`);
+      if (!brush) {
+        ctx.fillStyle = colors.ink;
+        ctx.fill(fanPath, 'evenodd');
+        ctx.stroke(fanPath);
+      } else {
+        ctx.save();
+        ctx.globalAlpha *= 0.92;
+        ctx.fillStyle = colors.paper;
+        ctx.fill(fanPath, 'evenodd');
+        ctx.restore();
+        ctx.strokeStyle = colors.ink;
+        ctx.lineWidth = 1.8;
+        ctx.stroke(fanPath);
+        ctx.strokeStyle = colors.brass;
+        ctx.lineWidth = 1.6;
+        ctx.stroke(new Path2D('M4 18 L3 58'));
+      }
+      ctx.restore();
+    } else if (prop === 'drumstick') {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = brush ? colors.wood : colors.ink;
+      ctx.lineWidth = 3.8;
+      ctx.stroke(new Path2D('M2 4 L5 46'));
+      ctx.fillStyle = brush ? makeTone(ctx, 'crimson', [-3, 42, 16, 16], brush.fx, brush.fy, brush.glow) : colors.ink;
+      ctx.strokeStyle = colors.ink;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(5, 50, 7.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     drawHide(ctx, brush, 'M-5-14 L-6-4 L-9 2 L-4 9 L1 12 L7 8 L13 -1 L11 -6 L6 -2 L5 -14 Z', '', 'gold', hide.faceOpacity, [-9, -14, 22, 26]);
     if (brush) { ctx.save(); ctx.strokeStyle = colors.ink; ctx.lineWidth = 1; ctx.stroke(new Path2D('M-4 9 L-1 6 M0 11 L3 8 M6-2 L5 2')); ctx.restore(); }
     ctx.restore();
@@ -297,23 +341,36 @@ function drawSilhouette(ctx: CanvasRenderingContext2D, brush: Brush | null, o: P
     ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(-6, -35, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
-  for (let i = 0; i < 2; i++) {
-    const bend = i ? pose.plume * 1.35 + 12 : pose.plume;
-    const p = new Path2D(`M-26-96 Q${-66 - bend * 0.45} ${-140 + bend * 0.3} ${-116 - bend} ${-128 + i * 20 + bend * 0.45}`);
-    ctx.save(); ctx.strokeStyle = colors.ink; ctx.lineCap = 'round'; ctx.lineWidth = 4.2; ctx.stroke(p);
-    if (brush) { ctx.strokeStyle = colors.brassHighlight; ctx.lineWidth = 1.8; ctx.setLineDash([9, 7]); ctx.stroke(p); }
-    ctx.restore();
-  }
-  drawHide(ctx, brush, 'M-32-46 Q-43-64 -35-80 Q-56-88 -62-112 L-36-96 Q-49-114 -37-130 Q-29-102 -15-96 Q-6-122 12-129 L8-100 Q37-118 48-106 L31-85 L34-65 Q10-80 -16-64 L-21-44 Z', helmetCuts, 'crimson', hide.armorOpacity, [-62, -130, 110, 86]);
-  if (brush) {
-    ctx.save();
-    ctx.strokeStyle = colors.brassHighlight; ctx.lineWidth = 1.8; ctx.stroke(new Path2D('M-31-66 Q-6-84 31-71 M-38-117 Q-35-98 -24-94 M-27-61 L-27-50'));
-    ctx.save(); ctx.strokeStyle = colors.brass; ctx.setLineDash([1, 4]); ctx.lineCap = 'round'; ctx.stroke(new Path2D('M-22-84 Q-14-103 -1-91 T28-91')); ctx.restore();
-    ctx.fillStyle = brush.brass; ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(7, -124, 5.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = makeTone(ctx, brush.accentTone, [-7, -86, 16, 15], brush.fx, brush.fy, brush.glow);
-    ctx.strokeStyle = colors.brass; ctx.lineWidth = 1.5;
-    const gem = new Path2D('M-5-76 Q-7-86 0-86 Q9-84 5-76 L0-71 Z'); ctx.fill(gem); ctx.stroke(gem);
-    ctx.restore();
+  if (headwear === 'scholar') {
+    drawHide(ctx, brush, SCHOLAR_RIBBON_OUTLINE, '', 'accent', hide.sleeveOpacity, [-60, -56, 38, 36]);
+    drawHide(ctx, brush, SCHOLAR_CROWN_OUTLINE, SCHOLAR_CROWN_CUTS, 'main', hide.armorOpacity, [-34, -114, 64, 62]);
+    if (brush) {
+      ctx.save();
+      ctx.strokeStyle = colors.brassHighlight; ctx.lineWidth = 2.2; ctx.stroke(new Path2D('M-27-61 Q3-78 28-65'));
+      ctx.fillStyle = makeTone(ctx, brush.accentTone, [4, -77, 9, 9], brush.fx, brush.fy, brush.glow);
+      ctx.strokeStyle = colors.brass; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(8, -73, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    for (let i = 0; i < 2; i++) {
+      const bend = i ? pose.plume * 1.35 + 12 : pose.plume;
+      const p = new Path2D(`M-26-96 Q${-66 - bend * 0.45} ${-140 + bend * 0.3} ${-116 - bend} ${-128 + i * 20 + bend * 0.45}`);
+      ctx.save(); ctx.strokeStyle = colors.ink; ctx.lineCap = 'round'; ctx.lineWidth = 4.2; ctx.stroke(p);
+      if (brush) { ctx.strokeStyle = colors.brassHighlight; ctx.lineWidth = 1.8; ctx.setLineDash([9, 7]); ctx.stroke(p); }
+      ctx.restore();
+    }
+    drawHide(ctx, brush, 'M-32-46 Q-43-64 -35-80 Q-56-88 -62-112 L-36-96 Q-49-114 -37-130 Q-29-102 -15-96 Q-6-122 12-129 L8-100 Q37-118 48-106 L31-85 L34-65 Q10-80 -16-64 L-21-44 Z', helmetCuts, 'crimson', hide.armorOpacity, [-62, -130, 110, 86]);
+    if (brush) {
+      ctx.save();
+      ctx.strokeStyle = colors.brassHighlight; ctx.lineWidth = 1.8; ctx.stroke(new Path2D('M-31-66 Q-6-84 31-71 M-38-117 Q-35-98 -24-94 M-27-61 L-27-50'));
+      ctx.save(); ctx.strokeStyle = colors.brass; ctx.setLineDash([1, 4]); ctx.lineCap = 'round'; ctx.stroke(new Path2D('M-22-84 Q-14-103 -1-91 T28-91')); ctx.restore();
+      ctx.fillStyle = brush.brass; ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(7, -124, 5.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = makeTone(ctx, brush.accentTone, [-7, -86, 16, 15], brush.fx, brush.fy, brush.glow);
+      ctx.strokeStyle = colors.brass; ctx.lineWidth = 1.5;
+      const gem = new Path2D('M-5-76 Q-7-86 0-86 Q9-84 5-76 L0-71 Z'); ctx.fill(gem); ctx.stroke(gem);
+      ctx.restore();
+    }
   }
   ctx.restore();
   drawHide(ctx, brush, 'M-39 2 L-13-12 Q0 2 13-12 L41 4 L27 66 L57 139 Q34 157 18 148 Q0 162 -18 148 Q-36 158 -58 141 L-26 65 Z', breastCuts + skirtCuts, 'main', hide.armorOpacity, [-58, -12, 115, 174]);
@@ -338,7 +395,7 @@ function drawSilhouette(ctx: CanvasRenderingContext2D, brush: Brush | null, o: P
     ctx.restore();
     drawRivet(ctx, brush, torsoPin);
   }
-  drawArm(pose.right, 'main');
+  drawArm(pose.right, 'main', handProp);
 }
 
 export function drawPuppet(ctx: CanvasRenderingContext2D, o: PuppetDrawOptions) {

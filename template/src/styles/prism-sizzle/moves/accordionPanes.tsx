@@ -19,6 +19,7 @@ export interface AccordionKpiPaneProps {
   beatPulse: number;
   useGrid: unknown;
   kpiRoll: number;
+  kpiDecimals?: number;
   kpiUnit: string;
   kpiCaption: string;
   paneTitle?: string;
@@ -37,6 +38,7 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
   beatPulse,
   useGrid,
   kpiRoll,
+  kpiDecimals = 1,
   kpiUnit,
   kpiCaption,
   paneTitle,
@@ -74,10 +76,11 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
             {paneTitles?.[0] ?? '01 // VELOCITY'}
           </div>
           {(() => {
-            const valText = `${kpiRoll.toFixed(1)}${kpiUnit}`;
-            const innerW = Math.max(120, panes[0].w - 68);
-            const kpiFontSize = Math.max(40, Math.min(84, Math.floor(innerW / estimatePrismTextUnits(valText, 1.08, 0.8))));
-            const capSize = Math.max(18, Math.min(28, Math.floor(innerW / estimatePrismTextUnits(kpiCaption, 1.08, 0.68))));
+            const numText = kpiDecimals === 0 ? String(Math.max(1, Math.round(kpiRoll))) : kpiRoll.toFixed(kpiDecimals);
+            const valText = `${numText}${kpiUnit}`;
+            const innerW = Math.max(88, panes[0].w - 68);
+            const kpiFontSize = Math.max(24, Math.min(84, Math.floor(innerW / estimatePrismTextUnits(valText, 1.08, 0.82))));
+            const capSize = Math.max(15, Math.min(28, Math.floor(innerW / estimatePrismTextUnits(kpiCaption, 1.08, 0.68))));
             return (
               <div>
                 <div
@@ -90,7 +93,7 @@ export const AccordionKpiPane: React.FC<AccordionKpiPaneProps> = ({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  <span style={{fontFamily: FONT_NUM}}>{kpiRoll.toFixed(1)}</span>
+                  <span style={{fontFamily: FONT_NUM}}>{numText}</span>
                   {kpiUnit}
                 </div>
                 <div

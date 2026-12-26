@@ -205,6 +205,34 @@ function extendBeatGridForDuration(grid, trackDurationSec, filmDurationSec, offs
   };
 }
 
+const SYNTH_SCORE_BPM = 108;
+const VALID_SYNTH_ERAS = new Set([
+  'prologue',
+  'ancient',
+  'ink',
+  'shadow',
+  'woodblock',
+  'noir',
+  'chiptune',
+  'code',
+  'sizzle',
+  'finale',
+]);
+
+function buildSynthBeatGrid(trackName, durationSec) {
+  const beatSec = 60 / SYNTH_SCORE_BPM;
+  const horizonSec = Math.max(120, durationSec + 16);
+  const totalBeats = Math.max(8, Math.ceil(horizonSec / beatSec));
+  const beats_s = [];
+  const downbeats_s = [];
+  for (let k = 0; k <= totalBeats; k++) {
+    const t = Number((k * beatSec).toFixed(4));
+    beats_s.push(t);
+    if (k % 4 === 0) downbeats_s.push(t);
+  }
+  return gridRecord({file: trackName, bpm: SYNTH_SCORE_BPM, reliable: true, beats_s, downbeats_s}, trackName);
+}
+
 export function resolveStaticBeatGrid(mood, bgmDir = BGM_DIR) {
   const track = MOOD_TO_BGM[mood ?? 'knowledge'];
   if (!track || !Object.hasOwn(MOOD_TO_BGM, mood ?? 'knowledge')) throw new Error(`Unknown mood for auto music: ${mood}`);
@@ -287,11 +315,26 @@ export function resolveFilmBeatGrid({
         totalFrames: Math.max(1, cursor - 1),
       };
       const entries = resolveBeatScoreEntries(script, synthTimeline, bgmDir, runDir);
+      const synthEntries = entries.filter((e) => e.kind === 'synth');
+      if (synthEntries.length === entries.length && synthEntries.length > 0) {
+        for (const e of synthEntries) {
+          if (!VALID_SYNTH_ERAS.has(e.era)) {
+            throw new Error(`Beat ${e.beatId}: unknown synth era "${e.era}" (expected one of ${[...VALID_SYNTH_ERAS].join(', ')})`);
+          }
+        }
+        const uniqueSynthTracks = [...new Set(synthEntries.map((e) => e.track))];
+        const synthTrackName = uniqueSynthTracks.length === 1 ? uniqueSynthTracks[0] : 'synth:score';
+        const rawSynthGrid = buildSynthBeatGrid(synthTrackName, synthTimeline.totalFrames / 30 + offsetSec);
+        const projected = projectGridTimes(rawSynthGrid, offsetSec);
+        return deferCustom
+          ? {grid: projected, trackDurationSec: null, offsetSec, deferredAudio: null}
+          : projected;
+      }
       const fileEntries = entries.filter((e) => e.kind === 'file');
       const uniquePaths = [...new Set(fileEntries.map((e) => e.path))];
       if (fileEntries.length !== entries.length || uniquePaths.length !== 1) {
         throw new Error(
-          `--beat-grid supports single-track beat-segments only; got ${entries.length - fileEntries.length} synth and ${uniquePaths.length} unique file tracks (pass --beat-grid-file <json> for custom mixes)`,
+          `--beat-grid supports single-track file or pure synth beat-segments; got ${entries.length - fileEntries.length} synth and ${uniquePaths.length} unique file tracks (pass --beat-grid-file <json> for custom mixes)`,
         );
       }
       audioPath = uniquePaths[0];

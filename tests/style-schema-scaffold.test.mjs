@@ -409,8 +409,12 @@ test('viewer-audit engine safeguards: ChronicleLabel safeBottom fade, single-yea
     React.createElement(ChronicleLabel, {text: '汉中 · 南郑', x: 520, y: 860, fontSize: 40, startFrame: 1, endFrame: 10})
   );
   assert.equal(bleedingBottomHtml, '', 'ChronicleLabel overlapping safeBottom must fade to null before clipping');
+  const bleedingTopHtml = renderToStaticMarkup(
+    React.createElement(ChronicleLabel, {text: '陈仓古渡', x: 520, y: 56, fontSize: 40, startFrame: 1, endFrame: 10})
+  );
+  assert.equal(bleedingTopHtml, '', 'ChronicleLabel colliding with top ChronicleTimelineBar (y=24..76) must fade to null');
 
-  // 2. ChronicleTimelineBar single-year campaign (206 BCE) advances cursor and switches intra-year milestones
+  // 2. ChronicleTimelineBar single-year campaign (206 BCE & 208 CE) advances cursor and switches intra-year milestones
   const {ChronicleTimelineBar} = loadTemplate('styles/war-chronicle/ChronicleTimelineBar.tsx', mocks);
   const milestones = [
     {year: -206, progress: 0.05, label: '五月 · 明修褒斜'},
@@ -447,6 +451,19 @@ test('viewer-audit engine safeguards: ChronicleLabel safeBottom fade, single-yea
   assert.match(lateBar, /金秋 · 还定三秦/);
   assert.match(lateBar, /width:90%/);
 
+  const ceZhBar = renderToStaticMarkup(
+    React.createElement(ChronicleTimelineBar, {
+      startYear: 208,
+      endYear: 208,
+      yearFormat: 'zh',
+      startFrame: 1,
+      endFrame: 201,
+      milestones: [{year: 208, progress: 0.5, label: '冬 · 赤壁草船借箭'}],
+    })
+  );
+  assert.match(ceZhBar, /公元208年/);
+  assert.match(ceZhBar, /冬 · 赤壁草船借箭/);
+
   // 3. WargameCounter renders human-readable Chinese unit banner via foreignObject
   const {WargameCounter} = loadTemplate('styles/war-chronicle/moves/WargameCounter.tsx', mocks);
   const counterHtml = renderToStaticMarkup(
@@ -469,7 +486,7 @@ test('viewer-audit engine safeguards: ChronicleLabel safeBottom fade, single-yea
   assert.match(counterHtml, /<foreignObject\b/);
   assert.match(counterHtml, /韩信 · 汉军主力/);
 
-  // 4. MatchCutApertureBurst & BentoKpiTile enforce single-line nowrap and horizontal stretch margin
+  // 4. MatchCutApertureBurst & BentoKpiTile enforce single-line nowrap, stretch margin, and wide W/M + emoji fitting
   filmCtx = {...filmCtx, frame: 100, subtitleMode: 'none', safeBottom: 1080};
   const {MatchCutApertureBurst} = loadTemplate('styles/prism-sizzle/moves/MatchCutApertureBurst.tsx', mocks);
   const burstHtml = renderToStaticMarkup(
@@ -482,6 +499,60 @@ test('viewer-audit engine safeguards: ChronicleLabel safeBottom fade, single-yea
   );
   assert.match(burstHtml, /padding:0 64px/);
   assert.match(burstHtml, /white-space:nowrap/);
+
+  const {BentoKpiTile, estimatePrismTextUnits} = loadTemplate('styles/prism-sizzle/moves/bentoTiles.tsx', mocks);
+  assert.ok(
+    estimatePrismTextUnits('100% WWW ⚡') > estimatePrismTextUnits('100.0 iii .') * 1.25,
+    'estimatePrismTextUnits must weight wide W/M/% glyphs and emoji above narrow ASCII',
+  );
+  const narrowTileHtml = renderToStaticMarkup(
+    React.createElement(BentoKpiTile, {
+      rect: {x: 0, y: 0, w: 230, h: 190, r: 20},
+      kpiLabel: 'PEAK THROUGHPUT',
+      kpiValue: 100,
+      kpiRoll: 100,
+      kpiUnit: '% WWW ⚡',
+      kpiCaption: 'WIDE GLYPH & EMOJI GUARD',
+      local: 40,
+      span: 90,
+      startFrame: 60,
+      endFrame: 150,
+      beatPulse: 0,
+      shock: {active: false, radius: 0, alpha: 0},
+      hitOriginX: 0,
+      hitOriginY: 0,
+    })
+  );
+  assert.match(narrowTileHtml, /font-size:2[2-9]px/);
+
+  // 4b. ArticulatedPuppet scholar headwear & handProp="fan" render scholar crown and feather fan without warrior helmet
+  const {Silhouette} = loadTemplate('styles/shadow-puppet/puppet/Silhouette.tsx', mocks);
+  const {resolvePose} = loadTemplate('styles/shadow-puppet/puppet/pose.ts', mocks);
+  const scholarSvg = renderToStaticMarkup(
+    React.createElement(
+      'svg',
+      null,
+      React.createElement(Silhouette, {
+        pose: resolvePose(30, 500, 820, {}),
+        flags: false,
+        rods: true,
+        headwear: 'scholar',
+        handProp: 'fan',
+        softness: 0.1,
+        paint: {
+          main: '#1e8c84',
+          accent: '#e4b84a',
+          crimson: '#b62f28',
+          gold: '#e4b84a',
+          ink: '#1a120c',
+          brass: '#d49a38',
+          trim: '#f4d58d',
+        },
+      })
+    )
+  );
+  assert.match(scholarSvg, /data-prop="feather-fan"/);
+  assert.doesNotMatch(scholarSvg, /stroke-dasharray="9 7"/);
 
   // 5. Diorama AST schema exposes ClayWedge trapezoidal voussoir primitive & prism-sizzle schema recommends synth:sizzle
   const dioramaCard = buildStyleSchema('diorama');
@@ -497,5 +568,5 @@ test('viewer-audit engine safeguards: ChronicleLabel safeBottom fade, single-yea
   const skillDoc = fs.readFileSync(path.join(REPO_ROOT, 'SKILL.md'), 'utf8');
   assert.match(skillDoc, /音画动作必须真演/);
   assert.match(skillDoc, /严禁卡片折行撞字/);
-  assert.match(skillDoc, /配乐能量匹配与片尾自然落点/);
+  assert.match(skillDoc, /配乐能量匹配、节拍锁格与片尾自然落点/);
 });

@@ -851,17 +851,17 @@ export function buildStyleSchema(styleInput) {
   } else if (id === 'shadow-puppet') {
     authoringNotes.push(
       'PuppetLamp x/y use normalized 0..1 stage coordinates (DEFAULT_PUPPET_LAMP = {x: 0.46, y: 0.42, intensity: 1}); carved curtain valance occupies ~95px on sides and ~90px at top, so place OperaBannerPlaque at y>=112 and scale ArticulatedPuppet (~0.85-1.25) to match props/boats.',
-      'Always cast ArticulatedPuppet characters with visible bamboo control rods (rods=true) and openwork filigree props instead of primitive triangles/boxes, and literally stage narrated actions (e.g. smooth cos(pi*t) bow-turn pivot exposing the opposite side for a second volley, and full-stage downstream sailing).'
+      'Always cast ArticulatedPuppet characters with visible bamboo control rods (rods=true), match costume headwear/props to character identity (headwear="scholar" + handProp="fan"|"drumstick" for strategists/officials vs headwear="general" + flags=true for military commanders), keep river/battlefield bank geography consistent across acts, and literally stage narrated actions (e.g. smooth cos(pi*t) bow-turn pivot exposing the opposite side for a second volley, and full-stage downstream sailing).'
     );
   } else if (id === 'prism-sizzle') {
     authoringNotes.push(
       'Keep opening ApertureIntroOverlay punchy (<0.7s / 18-22 frames) before ChromaticSlamTitle (overlapping only final 3-5 fade frames) so the reel hooks immediately without a dead static pause or closed-iris occlusion.',
-      'Pair fast commercial cuts with high-energy rhythmic scoring via score: {track: "synth:sizzle"} (4-on-the-floor electronic kick, syncopated bass & chord stabs — avoid bgm:upbeat / tapis-615 ambient electric piano on sizzle reels), and write human-readable value propositions instead of cryptic internal abbreviations (no AST / SHA-256 / 0.34s COPY / BT.709).'
+      'Pair fast commercial cuts with high-energy rhythmic scoring via score: {track: "synth:sizzle"} and run a2v voice --beat-grid so timeline.beatGrid locks slams/match-cuts/accordion shifts onto the 108 BPM 4-on-the-floor kick grid (avoid bgm:upbeat / tapis-615 ambient electric piano on sizzle reels), and write human-readable value propositions instead of cryptic internal abbreviations (no AST / SHA-256 / 0.34s COPY / BT.709).'
     );
   } else if (id === 'mineral-scroll') {
     authoringNotes.push(
-      'drawMineralOcean {amp, speed, foam} are normalized multipliers around 1.0 (e.g. amp: 0.7..1.7, speed: 0.9..2.2, foam: 0.4..1.0), whereas y0 is a pixel Y horizon (e.g. height * 0.68). Keep flying subjects clear of MineralEraMark side gutters (x<250 on left or x>width-250 on right).',
-      'Contrast camera scale and altitude across acts (e.g. high cloud-sea diagonal plunge -> tight low-angle wave-skimming close-up with foreground rock occlusion wipes -> wide panoramic sunset pull-back) and render at most one scroll era/colophon plaque per shot.'
+      'drawMineralOcean {amp, speed, foam} and drawDriftingLeavesOrEmbers {size} are normalized multipliers around 1.0 (e.g. ocean amp: 0.7..1.7, speed: 0.9..2.2; leaf/ember size: 0.35..1.1 on a 40px base petal — NEVER pass pixel radii like 4.0!), whereas y0 is a pixel Y horizon (e.g. height * 0.68). Keep flying subjects clear of MineralEraMark side gutters (x<250 on left or x>width-250 on right).',
+      'Contrast camera scale and altitude across acts (e.g. high cloud-sea diagonal plunge -> tight low-angle wave-skimming close-up with full-frame foreground cliff/cloud occlusion wipes covering 100% of width at the cut frame -> wide panoramic sunset pull-back) and render at most one scroll era/colophon plaque per shot.'
     );
   } else if (id === 'diorama' || id === 'anatomy' || id === 'popup-book') {
     authoringNotes.push(
@@ -869,13 +869,13 @@ export function buildStyleSchema(styleInput) {
     );
     if (id === 'diorama') {
       authoringNotes.push(
-        'Use ClayWedge for true trapezoidal arch voussoirs/keystones/ramps and explicit temporary timber centering trusses during construction, and visualize live load transfer (compression highlights & lateral thrust indicators into abutments) when vehicles cross.'
+        'Use ClayWedge for true trapezoidal arch voussoirs/keystones/ramps and explicit temporary timber centering trusses during construction; assemble bridge decks downward from above onto open-spandrel columns seated flush on the arch crown (never scale from y=0 water level or leave floating air gaps above the keystone), and place abutment thrust indicators on visible front faces unclipped by adjacent riverbanks.'
       );
     }
   } else if (id === 'war-chronicle') {
     authoringNotes.push(
-      'ChronicleMapStage mounts {children} inside the map-space <svg><g> (for TroopFlowRibbon, FrontlineSweep, WargameCounter, SVG paths), whereas 2D HTML components (ChronicleLabel, ChronicleTimelineBar, ChronicleInsetCard) MUST be passed via overlay={...} (position ChronicleLabel in screen space via projectChroniclePoint(pt, chronicleViewAt(frame, keyframes), width, height)).',
-      'Match ChronicleTimelineBar years strictly to spoken narration (use startYear === endYear with milestone.progress and yearFormat="zh" for single-year Chinese campaigns), pass readable Chinese unit names via WargameCounter label="...", label key mountains/rivers/cities on the map, and offset sequential TroopFlowRibbon endpoints so arrowheads never stack.'
+      'ChronicleMapStage mounts {children} inside the map-space <svg><g> (automatically feathered & clipped below topClearance / ChronicleTimelineBar and above safeBottom), whereas 2D HTML components (ChronicleLabel, ChronicleTimelineBar, ChronicleInsetCard) MUST be passed via overlay={...} (render ChronicleTimelineBar after ChronicleLabel in overlay so labels never overlap the bar).',
+      'Match ChronicleTimelineBar years strictly to spoken narration (use startYear === endYear with milestone.progress and yearFormat="zh" for single-year Chinese campaigns), pass readable Chinese unit names via WargameCounter label="...", keep unit trajectories in dedicated corridors clear of river/city/callout plaques, and offset sequential TroopFlowRibbon endpoints so arrowheads never stack.'
     );
   }
 

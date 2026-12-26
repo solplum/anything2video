@@ -63,7 +63,7 @@ export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
     : [...marks].sort((a, b) => b.at - a.at).find((mark) => mark.at <= year);
   const margin = T.timelineMarginWide;
   const railLeft = yearFormat === 'zh' ? 324 : 310;
-  const railRight = marks.length ? 396 : 26;
+  const railRight = marks.length ? (yearFormat === 'zh' ? 396 : 348) : 26;
   const railWidth = width - 2 * margin - railLeft - railRight;
   const tickCount = 24;
   const top = Math.max(0, Math.min(y, safeBottom - T.timelineHeight));
@@ -73,7 +73,7 @@ export const ChronicleTimelineBar: React.FC<ChronicleTimelineBarProps> = ({
     : (year < 0 ? `${-year} BCE` : `${year + 1} CE`);
   return (
     <div style={{
-      position: 'absolute', left: margin, right: margin, top, height: T.timelineHeight, zIndex: 4, boxSizing: 'border-box',
+      position: 'absolute', left: margin, right: margin, top, height: T.timelineHeight, boxSizing: 'border-box',
       display: 'flex', alignItems: 'center', pointerEvents: 'none',
       color: C.paper, background: `linear-gradient(#4b3724, ${C.bandBg} 24% 78%, #423120)`,
       border: `1px solid ${C.bronze}`, boxShadow: 'inset 0 0 0 3px #2c2117, inset 0 0 0 4px #967348, 1px 4px 0 #38231670',

@@ -71,25 +71,27 @@ class TestScoreSynth(unittest.TestCase):
     def test_final_segment_resolves_to_natural_cadence_decay_at_12s_and_18s(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
-            for total_sec, third_from in ((12.0, 8.0), (18.0, 12.0)):
-                spec = {
-                    "segments": [
-                        {"beatId": "B1", "track": "synth:woodblock", "fromSec": 0.0, "toSec": third_from * 0.5, "crossfadeSec": 0.5},
-                        {"beatId": "B2", "track": "synth:ink", "fromSec": third_from * 0.5, "toSec": third_from, "crossfadeSec": 0.5},
-                        {"beatId": "B3", "track": "synth:finale", "fromSec": third_from, "toSec": total_sec, "crossfadeSec": 0.5},
-                    ]
-                }
-                wav_path = tmp_dir / f"cad_{int(total_sec)}.wav"
-                synthesize_score(spec, total_frames=int(total_sec * 30), fps=30, out_wav=wav_path)
-                with wave.open(str(wav_path), "rb") as wf:
-                    pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype="<i2").reshape(-1, 2).astype(np.float64) / 32767.0
-                mono = pcm.mean(axis=1)
-                body_rms = float(np.sqrt(np.mean(mono[int((third_from + 0.4) * SR) : int((total_sec - 1.5) * SR)] ** 2)))
-                tail_mid_rms = float(np.sqrt(np.mean(mono[int((total_sec - 1.0) * SR) : int((total_sec - 0.5) * SR)] ** 2)))
-                tail_end_rms = float(np.sqrt(np.mean(mono[int((total_sec - 0.22) * SR) :] ** 2)))
-                self.assertGreater(body_rms, tail_mid_rms * 1.35, f"expected decay into cadence tail for {total_sec}s")
-                self.assertGreater(tail_mid_rms, tail_end_rms * 3.0, f"expected smooth tail release to silence for {total_sec}s")
-                self.assertLess(float(np.max(np.abs(mono[-int(0.05 * SR) :]))), 0.015, "final 50ms must settle cleanly without abrupt cutoff")
+            for final_track in ("synth:finale", "synth:sizzle"):
+                for total_sec, third_from in ((12.0, 8.0), (18.0, 12.0)):
+                    spec = {
+                        "segments": [
+                            {"beatId": "B1", "track": "synth:woodblock", "fromSec": 0.0, "toSec": third_from * 0.5, "crossfadeSec": 0.5},
+                            {"beatId": "B2", "track": "synth:ink", "fromSec": third_from * 0.5, "toSec": third_from, "crossfadeSec": 0.5},
+                            {"beatId": "B3", "track": final_track, "fromSec": third_from, "toSec": total_sec, "crossfadeSec": 0.5},
+                        ]
+                    }
+                    wav_path = tmp_dir / f"cad_{final_track.split(':')[1]}_{int(total_sec)}.wav"
+                    synthesize_score(spec, total_frames=int(total_sec * 30), fps=30, out_wav=wav_path)
+                    with wave.open(str(wav_path), "rb") as wf:
+                        pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype="<i2").reshape(-1, 2).astype(np.float64) / 32767.0
+                    mono = pcm.mean(axis=1)
+                    body_rms = float(np.sqrt(np.mean(mono[int((third_from + 0.4) * SR) : int((total_sec - 1.5) * SR)] ** 2)))
+                    tail_mid_rms = float(np.sqrt(np.mean(mono[int((total_sec - 1.0) * SR) : int((total_sec - 0.5) * SR)] ** 2)))
+                    tail_end_rms = float(np.sqrt(np.mean(mono[int((total_sec - 0.22) * SR) :] ** 2)))
+                    self.assertGreater(tail_mid_rms, 0.018, f"expected audible sustained tonic ring at T-0.75s for {final_track} {total_sec}s")
+                    self.assertGreater(body_rms, tail_mid_rms * 1.15, f"expected decay into cadence tail for {final_track} {total_sec}s")
+                    self.assertGreater(tail_mid_rms, tail_end_rms * 2.5, f"expected smooth tail release to silence for {final_track} {total_sec}s")
+                    self.assertLess(float(np.max(np.abs(mono[-int(0.05 * SR) :]))), 0.015, "final 50ms must settle cleanly without abrupt cutoff")
 
 
 if __name__ == "__main__":

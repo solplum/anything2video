@@ -36,7 +36,22 @@ export function Leg({leg, paint}: {leg: ResolvedPose['legs'][number]; paint: Pai
   );
 }
 
-export function Arm({arm, paint, tone}: {arm: ResolvedPose['left']; paint: Paint; tone: 'main' | 'accent'}) {
+export type PuppetHandProp = 'none' | 'fan' | 'drumstick';
+
+export const FAN_BLADE_OUTLINE = 'M4 18 C-17 24 -23 50 -6 62 C7 70 22 57 21 38 C21 25 12 19 4 18 Z';
+export const FAN_BLADE_CUTS = 'M1 29 L4 52 L7 29 Z M-8 34 L-2 51 L-3 33 Z M10 32 L11 50 L14 34 Z';
+
+export function Arm({
+  arm,
+  paint,
+  tone,
+  handProp = 'none',
+}: {
+  arm: ResolvedPose['left'];
+  paint: Paint;
+  tone: 'main' | 'accent';
+  handProp?: PuppetHandProp;
+}) {
   const {shoulder: [x, y], rotation, elbow, wrist, drag} = arm;
   return (
     <g transform={`translate(${x} ${y}) rotate(${rotation})`}>
@@ -61,6 +76,26 @@ export function Arm({arm, paint, tone}: {arm: ResolvedPose['left']; paint: Paint
           cuts="M-4 14 L1 10 L5 19 L0 25 Z M-3 31 L1 27 L4 34 L0 39 Z" />
         {paint && <path d="M-7 44 V40 H-2 V43 H2 V40 H7 V44" stroke={colors.brass} fill="none" strokeWidth={1.4} />}
         <g transform={`translate(0 ${foreLength}) rotate(${wrist})`}>
+          {handProp === 'fan' && (
+            <g data-prop="feather-fan">
+              <path d="M2 4 L4 22" fill="none" stroke={paint ? colors.wood : colors.ink} strokeWidth={3.4} strokeLinecap="round" />
+              <path
+                d={`${FAN_BLADE_OUTLINE} ${FAN_BLADE_CUTS}`}
+                fillRule="evenodd"
+                fill={paint ? colors.paper : colors.ink}
+                fillOpacity={paint ? 0.92 : 1}
+                stroke={colors.ink}
+                strokeWidth={1.8}
+              />
+              {paint && <path d="M4 18 L3 58" fill="none" stroke={colors.brass} strokeWidth={1.6} />}
+            </g>
+          )}
+          {handProp === 'drumstick' && (
+            <g data-prop="drumstick">
+              <path d="M2 4 L5 46" fill="none" stroke={paint ? colors.wood : colors.ink} strokeWidth={3.8} strokeLinecap="round" />
+              <circle cx={5} cy={50} r={7.2} fill={paint ? colors.crimson : colors.ink} stroke={colors.ink} strokeWidth={1.8} />
+            </g>
+          )}
           <Hide paint={paint} tone="gold" opacity={hide.faceOpacity}
             outline="M-5-14 L-6-4 L-9 2 L-4 9 L1 12 L7 8 L13 -1 L11 -6 L6 -2 L5 -14 Z" />
           {paint && <path d="M-4 9 L-1 6 M0 11 L3 8 M6-2 L5 2" fill="none" strokeWidth={1} />}

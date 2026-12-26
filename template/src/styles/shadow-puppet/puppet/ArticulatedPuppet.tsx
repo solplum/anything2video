@@ -4,6 +4,8 @@ import {SHADOW_COLORS, type LacquerTone} from '../palette';
 import {usePuppetLight} from '../stage';
 import {TUNABLES} from '../tunables';
 import {drawPuppet, type PuppetDrawOptions} from './drawPuppet';
+import type {PuppetHeadwear} from './Head';
+import type {PuppetHandProp} from './Limbs';
 import {createMaterials, PuppetMaterialDefs} from './materials';
 import {resolvePose, type PuppetPose} from './pose';
 import {resolveProjection} from './projection';
@@ -42,6 +44,8 @@ export const ArticulatedPuppet: React.FC<{
   pose?: PuppetPose;
   rods?: boolean;
   flags?: boolean;
+  headwear?: PuppetHeadwear;
+  handProp?: PuppetHandProp;
 }> = ({
   x,
   y,
@@ -52,6 +56,8 @@ export const ArticulatedPuppet: React.FC<{
   pose,
   rods = true,
   flags = false,
+  headwear = 'general',
+  handProp = 'none',
 }) => {
   const {frame, width, safeBottom} = useFilm();
   const light = usePuppetLight();
@@ -77,6 +83,8 @@ export const ArticulatedPuppet: React.FC<{
         pose={resolvedPose}
         rods={rods}
         flags={flags}
+        headwear={headwear}
+        handProp={handProp}
         softness={projection.softness}
         weight={projection.weight}
         spread={projection.spread}
@@ -87,7 +95,7 @@ export const ArticulatedPuppet: React.FC<{
     );
   }
 
-  const body = {pose: resolvedPose, rods, flags, softness: projection.softness};
+  const body = {pose: resolvedPose, rods, flags, headwear, handProp, softness: projection.softness};
   const paint = createMaterials(uid, lacquer);
   const {outlineWidth} = TUNABLES.hide;
   const {shellWeights} = TUNABLES.projection;

@@ -30,6 +30,7 @@ export interface AccordionSplitStageProps {
   latencyLabel?: string;
   paneMedia?: readonly [PrismMediaSlot | undefined, PrismMediaSlot | undefined, PrismMediaSlot | undefined];
   paneTitles?: readonly [string?, string?, string?];
+  centerBadge?: string;
   paneFooter?: string;
   weightPresets?: readonly (readonly [number, number, number])[];
   beatSync?: boolean;
@@ -62,6 +63,7 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
   latencyLabel = 'ZERO-JITTER CLOCK',
   paneMedia,
   paneTitles,
+  centerBadge = 'OPTICAL SYNC',
   paneFooter = 'PROGRAMMATIC RENDER',
   weightPresets = DEFAULT_ACCORDION_PRESETS,
   beatSync = true,
@@ -155,6 +157,7 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
         beatPulse={beatPulse}
         useGrid={useGrid}
         kpiRoll={kpiRoll}
+        kpiDecimals={Number.isInteger(kpiValue) ? 0 : 1}
         kpiUnit={kpiUnit}
         kpiCaption={kpiCaption}
         paneTitle={paneTitles?.[0]}
@@ -172,6 +175,7 @@ export const AccordionSplitStage: React.FC<AccordionSplitStageProps> = ({
         useGrid={useGrid}
         beatPulse={beatPulse}
         paneTitle={paneTitles?.[1]}
+        centerBadge={centerBadge}
         media={pane1Media}
         showcaseTop={pane1ShowcaseTop}
         showcaseW={pane1ShowcaseW}

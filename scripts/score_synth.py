@@ -133,17 +133,28 @@ def _stereo_hall_reverb(
     return np.stack([buf_l * dry + diff_l * wet, buf_r * dry + diff_r * wet], axis=1)
 
 
-def _bowed_strings(hz: float, t: np.ndarray, harmonics: int = 7, detune_cents: tuple[float, ...] = (-4.5, 0.0, 4.7)) -> np.ndarray:
+def _bowed_strings(
+    hz: float,
+    t: np.ndarray,
+    harmonics: int = 7,
+    detune_cents: tuple[float, ...] = (-4.5, 0.0, 4.7),
+    seed: int = 17,
+) -> np.ndarray:
     out = np.zeros_like(t)
     nyq_guard = SR * 0.42
-    for cents in detune_cents:
+    upper_bloom = 1.0 - np.exp(-t / 0.14)
+    for p_idx, cents in enumerate(detune_cents):
         f0 = hz * (2.0 ** (cents / 1200.0))
-        vib = 1.0 + 0.0022 * np.sin(2 * np.pi * 4.6 * t + cents) * np.minimum(1.0, t / 0.24)
+        vib_rate = 4.15 + (p_idx % 5) * 0.24
+        vib_phase = (seed * 0.37 + p_idx * 1.91) % (2.0 * math.pi)
+        vib = 1.0 + 0.0021 * np.sin(2 * np.pi * vib_rate * t + vib_phase) * np.minimum(1.0, t / 0.26)
         inst_phase = 2 * np.pi * np.cumsum(f0 * vib) / SR
         for k in range(1, harmonics + 1):
             if f0 * k >= nyq_guard:
                 break
-            out += np.sin(k * inst_phase) / (k ** 1.68)
+            phi_k = (seed * 0.53 + p_idx * 1.73 + k * 2.39) % (2.0 * math.pi)
+            env_k = upper_bloom if k >= 3 else 1.0
+            out += env_k * np.sin(k * inst_phase + phi_k) / (k ** 1.92)
     return out / max(1, len(detune_cents))
 
 
@@ -197,7 +208,7 @@ def _synth_note(era: str, role: str, hz: float, dur_s: float, seed: int) -> np.n
                 + 0.09 * np.sin(2 * np.pi * (hz * 3.0) * t) * np.exp(-4.0 * t)
             )
             return _lp(bell_tone, 1750.0) * swell * np.exp(-1.85 * t) * 0.46
-        pad = _bowed_strings(hz, t, harmonics=5, detune_cents=(-5.0, 0.0, 5.2))
+        pad = _bowed_strings(hz, t, harmonics=5, detune_cents=(-5.0, 0.0, 5.2), seed=seed + 5)
         return _lp(pad, 920.0) * (1.0 - np.exp(-t / 0.16)) * np.exp(-0.85 * t) * 0.26
 
     if era == "ancient":
@@ -227,7 +238,7 @@ def _synth_note(era: str, role: str, hz: float, dur_s: float, seed: int) -> np.n
             chiff = _bp(rng.standard_normal(n), max(260.0, hz * 1.3), min(3600.0, hz * 2.9)) * np.exp(-16.0 * t) * 0.075
             zheng = _karplus_pluck(hz, n, seed, brightness=0.46, damping=0.9965) * np.exp(-1.35 * t) * 0.36
             return _lp(xiao * 0.56 + zheng + chiff, 2650.0) * 0.66
-        silk = _bowed_strings(hz, t, harmonics=5, detune_cents=(-4.2, 0.0, 4.4))
+        silk = _bowed_strings(hz, t, harmonics=5, detune_cents=(-4.2, 0.0, 4.4), seed=seed + 9)
         return _lp(silk, 1150.0) * (1.0 - np.exp(-t / 0.22)) * np.exp(-0.72 * t) * 0.25
 
     if era == "shadow":
@@ -344,17 +355,45 @@ def _synth_note(era: str, role: str, hz: float, dur_s: float, seed: int) -> np.n
 
     # finale
     if role == "melody":
-        strings = _bowed_strings(hz, t, harmonics=7, detune_cents=(-5.4, -2.0, 0.0, 2.1, 5.6))
-        swell = (1.0 - np.exp(-t / 0.095)) * np.exp(-0.96 * t)
-        return _lp(strings, 2350.0) * swell * 0.46
+        strings = _bowed_strings(hz, t, harmonics=6, detune_cents=(-5.4, -2.0, 0.0, 2.1, 5.6), seed=seed)
+        chime = 0.14 * np.sin(2 * np.pi * (hz * 2.0) * t) * np.exp(-2.8 * t)
+        swell = (1.0 - np.exp(-t / 0.11)) * np.exp(-0.78 * t)
+        return (_lp(strings, 1880.0) + chime) * swell * 0.44
     if role == "perc":
         rng = np.random.default_rng(seed)
         sweep = 66.0 * np.exp(-8.5 * t) + 43.0
         timp = np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.exp(-6.8 * t)
         mallet = _lp(rng.standard_normal(n), 280.0) * np.exp(-30.0 * t) * 0.20
         return _lp(timp + mallet, 240.0) * 0.38
-    pad = _bowed_strings(hz, t, harmonics=5, detune_cents=(-5.0, -1.5, 1.7, 5.1))
-    return _lp(pad, 1480.0) * (1.0 - np.exp(-t / 0.20)) * np.exp(-0.62 * t) * 0.26
+    pad = _bowed_strings(hz, t, harmonics=5, detune_cents=(-5.0, -1.5, 1.7, 5.1), seed=seed + 11)
+    return _lp(pad, 1360.0) * (1.0 - np.exp(-t / 0.22)) * np.exp(-0.54 * t) * 0.26
+
+
+def _synth_cadence_voice(era: str, role: str, hz: float, dur_s: float, seed: int) -> np.ndarray:
+    """Dedicated sustained cadential voice so final tonic chords bloom and decay naturally across 1.4-2.2s."""
+    n = max(64, int(round(dur_s * SR)))
+    t = np.arange(n, dtype=np.float64) / SR
+    att = np.minimum(1.0, t / 0.018)
+    if era == "sizzle":
+        if role == "bass":
+            sub = 0.80 * np.sin(2 * np.pi * hz * t) + 0.28 * np.sin(2 * np.pi * (hz * 2.0) * t) * np.exp(-1.8 * t)
+            return _lp(sub, 360.0) * att * np.exp(-1.25 * t) * 0.62
+        warm_pad = (
+            0.54 * np.sin(2 * np.pi * hz * t)
+            + 0.32 * np.sin(2 * np.pi * (hz * 1.003) * t)
+            + 0.20 * np.sin(2 * np.pi * (hz * 0.997) * t)
+            + 0.16 * np.sin(2 * np.pi * (hz * 2.0) * t) * np.exp(-2.3 * t)
+        )
+        return _lp(warm_pad, 2200.0) * (1.0 - np.exp(-t / 0.045)) * np.exp(-1.18 * t) * 0.36
+    if era in ("ancient", "ink", "woodblock"):
+        pluck = _karplus_pluck(hz, n, seed, brightness=0.36, damping=0.9975)
+        silk = _bowed_strings(hz, t, harmonics=4, detune_cents=(-3.8, 0.0, 4.0), seed=seed)
+        warm = _lp(pluck * 0.56 + silk * 0.44, 1550.0)
+        return warm * att * np.exp(-0.92 * t) * (0.56 if role == "melody" else 0.40)
+    # finale / prologue / orchestral warm ensemble sustain
+    strings = _bowed_strings(hz, t, harmonics=5, detune_cents=(-5.2, -1.8, 0.0, 1.9, 5.4), seed=seed)
+    bell = (0.14 if role == "melody" else 0.05) * np.sin(2 * np.pi * hz * t) * np.exp(-1.55 * t)
+    return (_lp(strings, 1680.0) + bell) * (1.0 - np.exp(-t / 0.10)) * np.exp(-0.88 * t) * (0.42 if role == "melody" else 0.25)
 
 
 def render_era_window(
@@ -375,11 +414,16 @@ def render_era_window(
     seg_dur = max(0.0, end_sec - start_sec)
     cadence_step: int | None = None
     if is_final and seg_dur >= 1.6 and end_sec >= total_sec - 0.05:
-        tail_hold_sec = min(2.05, max(1.15, seg_dur * 0.44))
+        tail_hold_sec = min(1.85, max(1.25, seg_dur * 0.42))
         min_cad_sec = start_sec + min(0.75, seg_dur * 0.28)
-        max_cad_sec = total_sec - min(1.05, seg_dur * 0.34)
+        max_cad_sec = total_sec - min(1.15, seg_dur * 0.36)
         target_cad_sec = max(min_cad_sec, min(max_cad_sec, total_sec - tail_hold_sec))
-        cadence_step = max(2, int(round(target_cad_sec / (EIGHTH_SEC * 2.0))) * 2)
+        q_step = max(4, int(round(target_cad_sec / (EIGHTH_SEC * 4.0))) * 4)
+        q_sec = q_step * EIGHTH_SEC
+        if min_cad_sec - 0.18 <= q_sec <= max_cad_sec + 0.18:
+            cadence_step = q_step
+        else:
+            cadence_step = max(2, int(round(target_cad_sec / (EIGHTH_SEC * 2.0))) * 2)
 
     first_eighth = max(0, int(math.floor((start_sec - 1.6) / EIGHTH_SEC)))
     last_eighth = int(math.ceil(end_sec / EIGHTH_SEC))
@@ -396,37 +440,40 @@ def render_era_window(
 
         # Final tonic cadence landing: resolve harmony & melody cleanly onto D tonic and let ring out naturally
         if cadence_step is not None and step == cadence_step:
-            ring_dur = max(1.35, min(2.6, (total_sec - t_step) * 0.96))
-            tonic_mel = _synth_note(era, "melody", _midi_hz(62), ring_dur, 7000 + step)
-            _add_voice(buf_l, buf_r, abs_idx, tonic_mel, pan=0.0, gain=0.86)
-            if era in ("finale", "ink", "prologue", "sizzle"):
-                upper_oct = _synth_note(era, "melody", _midi_hz(74), ring_dur * 0.9, 7100 + step)
-                _add_voice(buf_l, buf_r, abs_idx, upper_oct, pan=0.12, gain=0.34)
-            bass_sig = _synth_note(era, "bass", _midi_hz(38), ring_dur, 7200 + step)
-            _add_voice(buf_l, buf_r, abs_idx, bass_sig, pan=0.0, gain=0.72)
-            roll_samples = int(0.05 * SR) if era in ("ancient", "ink", "woodblock") else 0
-            for c_idx, cm in enumerate((50, 57, 62)):
-                csig = _synth_note(era, "chord", _midi_hz(cm), ring_dur * 0.95, 7300 + step + c_idx)
+            ring_dur = max(1.45, min(2.8, total_sec - t_step))
+            tonic_mel = _synth_cadence_voice(era, "melody", _midi_hz(62), ring_dur, 7000 + step)
+            _add_voice(buf_l, buf_r, abs_idx, tonic_mel, pan=0.0, gain=0.88)
+            if era in ("finale", "ink", "prologue", "sizzle", "ancient"):
+                upper_oct = _synth_cadence_voice(era, "melody", _midi_hz(74), ring_dur * 0.96, 7100 + step)
+                _add_voice(buf_l, buf_r, abs_idx, upper_oct, pan=0.14, gain=0.36)
+            bass_sig = _synth_cadence_voice(era, "bass", _midi_hz(38), ring_dur, 7200 + step)
+            _add_voice(buf_l, buf_r, abs_idx, bass_sig, pan=0.0, gain=0.76)
+            roll_samples = int(0.045 * SR) if era in ("ancient", "ink", "woodblock") else 0
+            voicing = (50, 57, 64) if era == "sizzle" else (50, 57, 62)
+            for c_idx, cm in enumerate(voicing):
+                csig = _synth_cadence_voice(era, "chord", _midi_hz(cm), ring_dur * 0.98, 7300 + step + c_idx)
                 _add_voice(
                     buf_l,
                     buf_r,
                     abs_idx + c_idx * roll_samples,
                     csig,
-                    pan=(-0.34 + c_idx * 0.34),
-                    gain=0.44,
+                    pan=(-0.36 + c_idx * 0.36),
+                    gain=0.48,
                 )
             if era in ("ancient", "finale", "sizzle"):
-                psig = _synth_note(era, "perc", 100.0, 0.38, 7400 + (step // 4) * 4)
-                _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.0, gain=0.42)
+                psig = _synth_note(era, "perc", 100.0, 0.42, 7400)
+                _add_voice(buf_l, buf_r, abs_idx, psig, pan=0.0, gain=0.58 if era == "sizzle" else 0.40)
             continue
 
-        # Smooth cadential turn right before final tonic arrival (avoid busy clash on cadence_step - 1)
-        if cadence_step is not None and step == cadence_step - 1:
+        # Smooth cadential turn right before final tonic arrival (avoid busy eighth-note chatter on cadence_step - 1)
+        if cadence_step is not None and step == cadence_step - 1 and era != "sizzle":
             continue
 
         # Melody (eighth-note grid with natural ring & phrased dynamics)
-        if cadence_step is not None and step == cadence_step - 2:
-            midi: int | None = 69 if era in ("ink", "ancient", "shadow", "sizzle") else 64
+        if cadence_step is not None and era != "sizzle" and (cadence_step - step) == 3:
+            midi: int | None = None
+        elif cadence_step is not None and step == cadence_step - 2:
+            midi = 69 if era in ("ink", "ancient", "shadow", "sizzle") else 64
         elif era == "sizzle":
             midi = SIZZLE_HOOK_MIDI[step % len(SIZZLE_HOOK_MIDI)]
         else:
@@ -439,14 +486,14 @@ def render_era_window(
             else:
                 dur = 0.56
             if cadence_step is not None:
-                dur = min(dur, max(0.32, (cadence_step - step) * EIGHTH_SEC + 0.35))
+                dur = min(dur, max(0.38, (cadence_step - step) * EIGHTH_SEC + 0.28))
             hz = _midi_hz(midi)
             sig = _synth_note(era, "melody", hz, dur, 1000 + step)
             pan = 0.18 * math.sin(step * 0.7)
-            mel_gain = 0.52 if era == "sizzle" else 0.88
+            mel_gain = 0.52 if era == "sizzle" else 0.84
             _add_voice(buf_l, buf_r, abs_idx, sig, pan=pan, gain=mel_gain * phrase_swell * metric_vel)
 
-        near_cadence = cadence_step is not None and (cadence_step - step) <= 3
+        near_cadence = cadence_step is not None and (cadence_step - step) <= (1 if era == "sizzle" else 3)
 
         # Driving commercial sizzle groove vs traditional bar-based eras
         if era == "sizzle":
@@ -590,11 +637,11 @@ def synthesize_score(spec: dict, total_frames: int, fps: int, out_wav: Path, met
                 theta = np.linspace(0.0, math.pi * 0.5, fo_len)
                 weights[-fo_len:] *= np.cos(theta)
         elif is_final_seg:
-            tail_sec = min(1.15, max(0.35, (to_sec - from_sec) * 0.34))
+            tail_sec = min(0.92, max(0.36, (to_sec - from_sec) * 0.28))
             fo_len = min(seg_len, int(round(tail_sec * SR)))
             if fo_len > 1:
                 u = np.linspace(0.0, 1.0, fo_len)
-                weights[-fo_len:] *= (0.5 + 0.5 * np.cos(math.pi * u)) ** 1.25
+                weights[-fo_len:] *= (0.5 + 0.5 * np.cos(math.pi * u)) ** 1.20
 
         rendered *= weights[:, None]
         mix[start_idx : start_idx + seg_len] += rendered

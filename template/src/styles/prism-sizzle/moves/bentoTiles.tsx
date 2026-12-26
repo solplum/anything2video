@@ -12,12 +12,20 @@ import {PrismMediaPlate, resolvePrismMedia, type PrismMediaSlot} from '../media'
 import {PRISM_COLORS} from '../palette';
 
 const CJK_RE = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+const EMOJI_OR_SYM_RE = /[\u2600-\u27bf\u{1f300}-\u{1faff}]/u;
+const WIDE_LATIN_RE = /[WM@%&]/;
+const UPPER_OR_DIGIT_RE = /[A-Z0-9]/;
+const NARROW_LATIN_RE = /[il.,:;!|'()[\]]/;
 
 export function estimatePrismTextUnits(text: string, cjkEm = 1.06, latinEm = 0.68): number {
   let units = 0;
   for (const ch of text) {
     if (CJK_RE.test(ch)) units += cjkEm;
+    else if (EMOJI_OR_SYM_RE.test(ch)) units += Math.max(cjkEm, 1.16);
     else if (/\s/.test(ch)) units += 0.34;
+    else if (NARROW_LATIN_RE.test(ch)) units += Math.min(latinEm, 0.42);
+    else if (WIDE_LATIN_RE.test(ch)) units += Math.max(latinEm, 0.96);
+    else if (UPPER_OR_DIGIT_RE.test(ch)) units += Math.max(latinEm, 0.74);
     else units += latinEm;
   }
   return Math.max(1, units);
@@ -105,12 +113,13 @@ export const BentoKpiTile: React.FC<BentoKpiTileProps> = ({
             const unitTrim = kpiUnit.trim();
             const hasCjkUnit = CJK_RE.test(unitTrim);
             const isWordUnit = unitTrim.length >= 2 || hasCjkUnit;
-            const innerW = Math.max(120, kpiR.w - 60);
-            const maxByHeight = Math.max(36, Math.floor((kpiR.h - 92) * 0.68));
-            const unitEm = estimatePrismTextUnits(unitTrim, 1.08, 0.78);
-            const estUnits = numStr.length * 0.88 + (unitTrim ? (isWordUnit ? unitEm * 0.5 + 0.35 : unitEm * 0.86) : 0);
-            const numSize = Math.max(36, Math.min(74, maxByHeight, Math.floor(innerW / Math.max(1, estUnits))));
-            const unitSize = isWordUnit ? Math.max(20, Math.round(numSize * 0.46)) : numSize;
+            const innerW = Math.max(88, kpiR.w - 60);
+            const maxByHeight = Math.max(24, Math.floor((kpiR.h - 92) * 0.68));
+            const numEm = estimatePrismTextUnits(numStr, 1.08, 0.86);
+            const unitEm = estimatePrismTextUnits(unitTrim, 1.08, 0.82);
+            const estUnits = numEm + (unitTrim ? (isWordUnit ? unitEm * 0.52 + 0.38 : unitEm * 0.88) : 0);
+            const numSize = Math.max(22, Math.min(74, maxByHeight, Math.floor(innerW / Math.max(1, estUnits))));
+            const unitSize = isWordUnit ? Math.max(15, Math.round(numSize * 0.46)) : numSize;
             return (
               <div
                 style={{
@@ -270,8 +279,8 @@ export const BentoTelemetryTile: React.FC<BentoTelemetryTileProps> = ({
           )}
 
           {(() => {
-            const innerW = Math.max(120, teleR.w - 56);
-            const valSize = Math.max(22, Math.min(34, Math.floor(innerW / estimatePrismTextUnits(telemetryValue, 1.08, 0.72))));
+            const innerW = Math.max(88, teleR.w - 56);
+            const valSize = Math.max(18, Math.min(34, Math.floor(innerW / estimatePrismTextUnits(telemetryValue, 1.08, 0.74))));
             return (
               <div
                 style={{
