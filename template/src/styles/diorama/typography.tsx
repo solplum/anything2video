@@ -49,7 +49,7 @@ export function DioramaSignpost({text, x, y, width, startFrame, endFrame, size =
       transformOrigin: 'center bottom',
       background: `linear-gradient(96deg, ${DIORAMA.darkWood}, #654b3a 44%, ${DIORAMA.darkWood})`,
       color: DIORAMA.cream, border: `4px solid ${DIORAMA.brass}`, borderRadius: 8,
-      boxShadow: '0 5px 0 #725638, 0 12px 28px #47372f32, inset 0 0 0 1px #e6ccb250',
+      boxShadow: '0 5px 0 #5e452b, 0 14px 30px rgba(34, 24, 18, 0.46), inset 0 0 0 1px rgba(242, 218, 192, 0.42)',
       fontFamily: FONT_SERIF, fontWeight: 700, fontSize: size, lineHeight: 1.2, whiteSpace: 'nowrap'}}>
       {[8, width - 22].map((left) => <span key={left} aria-hidden style={{position: 'absolute', left, top: 'calc(50% - 4px)',
         width: 6, height: 6, borderRadius: '50%', background: DIORAMA.sand, boxShadow: '0 1px 1px #0008'}} />)}

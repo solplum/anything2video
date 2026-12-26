@@ -5,9 +5,10 @@ import {Keeper, Lamp} from './Keeper';
 import {AirLights, Pigments, Procession, Sea, Sky, Town} from './Coast';
 
 export function titleBlock(width: number, safeBottom: number, cut: EpicCut, title: string): TextBlock {
-  const fontSize = width === 1080 ? 116 : 142;
-  const x = width === 1080 ? 877 : 1570;
-  const y = Math.floor(safeBottom * (width === 1080 ? 0.058 : 0.15));
+  void width;
+  const fontSize = 142;
+  const x = 1570;
+  const y = Math.floor(safeBottom * 0.15);
   return {
     id: 'epic-title',
     text: title,
@@ -27,13 +28,8 @@ const Inscription: React.FC<{m: EpicMoment}> = ({m}) => {
     fromFrame,
   } = titleBlock(width, safeBottom, m, script.title);
   const sc = width / 1920;
-  const portrait = width === 1080;
   return (
-    <g
-      transform={
-        portrait ? `translate(${656.25 + x * 0.5625} ${y * 0.5625}) scale(.5625)` : `translate(${x} ${y}) scale(${sc})`
-      }
-    >
+    <g transform={`translate(${x} ${y}) scale(${sc})`}>
       {Array.from(script.title).map((ch, i) => {
         const k = smooth(seg(m.frame, fromFrame + i * 5, fromFrame + i * 5 + 8));
         return (
@@ -45,8 +41,8 @@ const Inscription: React.FC<{m: EpicMoment}> = ({m}) => {
                 fontSize,
                 lineHeight: 1.12,
                 textAlign: 'center',
-                color: portrait ? '#201625' : '#fff2be',
-                textShadow: portrait ? '0 0 10px #ffedba' : '0 4px 9px #341824, 0 1px 4px #341824',
+                color: '#fff2be',
+                textShadow: '0 4px 9px #341824, 0 1px 4px #341824',
                 transform: `rotate(${i === 1 ? 5 : -5}deg)`,
               }}
             >
@@ -63,10 +59,10 @@ const Inscription: React.FC<{m: EpicMoment}> = ({m}) => {
   );
 };
 
-const EyeCut: React.FC<{m: EpicMoment; warm: boolean; portrait: boolean}> = ({m, warm, portrait}) => {
+const EyeCut: React.FC<{m: EpicMoment; warm: boolean}> = ({m, warm}) => {
   const {frame: f, progress: p} = m;
   const shut = warm ? 1 - smooth(seg(p, 0.1, 0.32)) + smooth(seg(p, 0.37, 0.53)) : 1 - smooth(seg(p, 0.79, 1));
-  const k = (portrait ? 0.63 : 1.19) + p * 0.16;
+  const k = 1.19 + p * 0.16;
   return (
     <>
       <rect width="1920" height="1080" fill={warm ? 'url(#skin)' : 'url(#ice)'} />
@@ -123,11 +119,11 @@ const EyeCut: React.FC<{m: EpicMoment; warm: boolean; portrait: boolean}> = ({m,
   );
 };
 
-export const Harbour: React.FC<{m: EpicMoment; portrait: boolean; shot: number}> = ({m, portrait, shot}) => {
+export const Harbour: React.FC<{m: EpicMoment; shot: number}> = ({m, shot}) => {
   const {frame: f, progress: p, heat} = m;
   const last = shot === 8;
   const raised = last ? 1 : smooth(seg(p, 0, 0.63));
-  const size = last ? (portrait ? 0.76 : 1.14) - 0.12 * p : (portrait ? 0.82 : 1.47) + 0.12 * p;
+  const size = last ? 1.14 - 0.12 * p : 1.47 + 0.12 * p;
   return (
     <>
       <Pigments />
@@ -143,7 +139,7 @@ export const Harbour: React.FC<{m: EpicMoment; portrait: boolean; shot: number}>
           <Sea f={f} p={p} lit={shot === 7} />
         </>
       )}
-      {(shot === 1 || shot === 4) && <EyeCut m={m} warm={shot === 4} portrait={portrait} />}
+      {(shot === 1 || shot === 4) && <EyeCut m={m} warm={shot === 4} />}
       {shot === 2 && (
         <>
           <Sky f={f} heat={0} sun={231} cy={541} />
@@ -156,9 +152,7 @@ export const Harbour: React.FC<{m: EpicMoment; portrait: boolean; shot: number}>
       {shot === 3 && (
         <>
           <Sky f={f} heat={heat} sun={470} cy={492} />
-          <g
-            transform={`translate(${1100 + p * 51} ${portrait ? 740 : 835}) scale(${(portrait ? 2.61 : 3.18) + p * 0.23})`}
-          >
+          <g transform={`translate(${1100 + p * 51} 835) scale(${3.18 + p * 0.23})`}>
             <Keeper f={f} lift={0.15} blink={smooth(seg(p, 0, 0.39))} />
           </g>
         </>
@@ -180,11 +174,11 @@ export const Harbour: React.FC<{m: EpicMoment; portrait: boolean; shot: number}>
           <Sky f={f} heat={heat} sun={last ? 392 + 18 * p : 327 + 83 * raised} cy={last ? 448 : 497} />
           {last && <Town f={f} p={1} />}
           <AirLights f={f} amount={last ? 1 : p} />
-          <g transform={`translate(${portrait ? 1050 : 1080} ${last ? 454 : 513}) scale(${size})`}>
+          <g transform={`translate(1080 ${last ? 454 : 513}) scale(${size})`}>
             <Keeper f={f} lift={raised} />
           </g>
           <ellipse
-            cx={portrait ? 823 : 612}
+            cx={612}
             cy={last ? 542 : 612}
             rx="450"
             ry="390"

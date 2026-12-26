@@ -167,7 +167,7 @@ export const ApertureIntroOverlay: React.FC<ApertureIntroOverlayProps> = ({
           top: cy + radius + 40,
           textAlign: 'center',
           fontFamily: FONT_SERIF,
-          fontSize: width < safeBottom ? 34 : 42,
+          fontSize: 42,
           fontWeight: 600,
           letterSpacing: '0.42em',
           color: PRISM_COLORS.goldHot,

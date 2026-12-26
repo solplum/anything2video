@@ -138,7 +138,7 @@ function layoutTokens(tokens: Token[], measure: (text: string) => number, maxWid
 
 function Caption({text, theme, spec}: {text: string; theme: SubtitleTheme; spec: AspectSpec}) {
   const {subtitleContentWidth: contentWidth, maxTwoRowSubtitleFontSize} = spec;
-  const size = Math.max(spec.minSubtitleFontSize, theme.fontSize ?? (spec.aspect === '16:9' ? 58 : spec.minSubtitleFontSize));
+  const size = Math.max(spec.minSubtitleFontSize, theme.fontSize ?? 58);
   if (!Number.isFinite(size)) throw new Error('Subtitle font size must be finite');
   const weight = theme.fontWeight ?? 700;
   const family = theme.fontFamily ?? FONT_SANS;
@@ -146,23 +146,15 @@ function Caption({text, theme, spec}: {text: string; theme: SubtitleTheme; spec:
   const decorations = JSON.stringify([theme.highlights ?? [], theme.emphasis ?? []]);
   const {rows, renderSize} = React.useMemo(() => {
     const ctx = document.createElement('canvas').getContext('2d')!;
-    const setMeasureSize = (fontSize: number) => {
-      ctx.font = `${weight} ${fontSize}px ${family}`;
-      ctx.letterSpacing = `${fontSize * 0.02}px`;
-    };
+    ctx.font = `${weight} ${size}px ${family}`;
+    ctx.letterSpacing = `${size * 0.02}px`;
     const measure = (s: string) => ctx.measureText(s).width;
     const [highlights, emphasis] = JSON.parse(decorations);
     const tokens = tokenize(text, highlights, emphasis);
     const twoRowSize = Math.min(size, maxTwoRowSubtitleFontSize);
-    let layoutSize = size;
-    setMeasureSize(layoutSize);
-    if (spec.aspect === '9:16' && twoRowSize < size && rowWidth(tokens, measure) > contentWidth) {
-      layoutSize = twoRowSize;
-      setMeasureSize(layoutSize);
-    }
     const rows = layoutTokens(tokens, measure, contentWidth);
-    return {rows, renderSize: rows.length > 1 ? twoRowSize : layoutSize};
-  }, [text, size, weight, family, decorations, spec.aspect, contentWidth, maxTwoRowSubtitleFontSize]);
+    return {rows, renderSize: rows.length > 1 ? twoRowSize : size};
+  }, [text, size, weight, family, decorations, contentWidth, maxTwoRowSubtitleFontSize]);
 
   const caption = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {

@@ -147,12 +147,12 @@ test('a2v voice --beat-grid populates timeline.beatGrid for silent visual-only f
     /Cannot combine --beat-grid with --beat-grid-file/,
   );
 
-  // Trailing --aspect without a value fails fast
+  // Trailing --times without a value fails fast
   assert.throws(
-    () => execFileSync(process.execPath, ['scripts/a2v.mjs', 'stills', '--film', dir, '--aspect'], {
+    () => execFileSync(process.execPath, ['scripts/a2v.mjs', 'stills', '--film', dir, '--times'], {
       cwd: REPO_ROOT,
       stdio: 'pipe',
     }),
-    /Missing value for --aspect/,
+    /Missing value for --times/,
   );
 });

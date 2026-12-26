@@ -196,7 +196,67 @@ export function stageHanziChars(pubDir, chars) {
   }
 }
 
-export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = false, hanziChars} = {}) {
+function decodeUnicodeEscapes(text) {
+  return text
+    .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+    })
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)));
+}
+
+function collectHanziCharsFromPaths(scanPaths) {
+  const chars = new Set();
+  const hanziRe = /\p{Script=Han}/gu;
+  const walk = (target) => {
+    let checked;
+    try {
+      checked = checkedPath(target);
+    } catch {
+      return;
+    }
+    const stat = fs.lstatSync(checked, {throwIfNoEntry: false});
+    if (!stat) return;
+    if (stat.isDirectory()) {
+      for (const ent of fs.readdirSync(checked, {withFileTypes: true})) {
+        if (ent.name === 'node_modules' || ent.name === '.generations' || ent.name.startsWith('.')) continue;
+        walk(path.join(checked, ent.name));
+      }
+      return;
+    }
+    if (!stat.isFile() || !/\.(ts|tsx|js|mjs|json)$/.test(checked)) return;
+    const raw = fs.readFileSync(checked, 'utf8');
+    const text = raw.includes('\\u') ? raw + '\n' + decodeUnicodeEscapes(raw) : raw;
+    for (const m of text.matchAll(hanziRe)) chars.add(m[0]);
+  };
+  for (const p of scanPaths) walk(p);
+  return chars;
+}
+
+function stageHanziSubset(hanziSrcDir, dstDir, scanPaths) {
+  fs.mkdirSync(dstDir, {recursive: true});
+  const chars = collectHanziCharsFromPaths(scanPaths);
+  for (const ch of chars) {
+    const srcFile = path.join(hanziSrcDir, `${ch}.json`);
+    if (fs.existsSync(srcFile)) {
+      fs.copyFileSync(srcFile, path.join(dstDir, `${ch}.json`), fs.constants.COPYFILE_FICLONE);
+    }
+  }
+}
+
+export function pruneBundleHanzi(serveUrl, hanziData) {
+  if (!hanziData || typeof hanziData !== 'object') return;
+  const hanziDir = path.join(serveUrl, 'public/hanzi');
+  if (!fs.existsSync(hanziDir)) return;
+  const keep = new Set(Object.keys(hanziData));
+  for (const ent of fs.readdirSync(hanziDir, {withFileTypes: true})) {
+    if (!ent.isFile() || !ent.name.endsWith('.json')) continue;
+    const ch = ent.name.slice(0, -5);
+    if (!keep.has(ch)) fs.unlinkSync(path.join(hanziDir, ent.name));
+  }
+}
+
+export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = false, hanziChars, hanziScanPaths} = {}) {
   component(tag, 'temporary directory tag');
   const pubDir = fs.mkdtempSync(path.join(runDir, `.pub-${tag}-`));
   try {
@@ -206,11 +266,17 @@ export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = 
       ['hanzi', 'node_modules/hanzi-writer-data'],
     ]) {
       const src = path.join(TEMPLATE_DIR, rel);
+      const dst = path.join(pubDir, name);
       if (tag === 'render') {
-        if (name === 'hanzi' && hanziChars !== undefined) stageHanziChars(pubDir, hanziChars);
-        else copyDirRecursive(src, path.join(pubDir, name));
+        if (name === 'hanzi' && hanziChars !== undefined) {
+          stageHanziChars(pubDir, hanziChars);
+        } else if (name === 'hanzi' && Array.isArray(hanziScanPaths) && hanziScanPaths.length > 0) {
+          stageHanziSubset(src, dst, hanziScanPaths);
+        } else {
+          copyDirRecursive(src, dst);
+        }
       } else {
-        fs.symlinkSync(src, path.join(pubDir, name), process.platform === 'win32' ? 'junction' : 'dir');
+        fs.symlinkSync(src, dst, process.platform === 'win32' ? 'junction' : 'dir');
       }
     }
     const assetsManifest = stageAssetsToPublic(runDir, pubDir);
@@ -257,6 +323,18 @@ export async function resolveBrowserExecutable() {
   }
 }
 
+export async function withBrowser(renderer, browserExecutable, chromiumOptions, work) {
+  if (typeof renderer?.openBrowser !== 'function') {
+    return await work(undefined);
+  }
+  const browser = await renderer.openBrowser('chrome', {browserExecutable, chromiumOptions, logLevel: 'error'});
+  try {
+    return await work(browser);
+  } finally {
+    await browser.close({silent: true});
+  }
+}
+
 export async function openRemotionBrowser(chromiumOptions) {
   const renderer = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
   const browserExecutable = await resolveBrowserExecutable();
@@ -264,25 +342,25 @@ export async function openRemotionBrowser(chromiumOptions) {
   return {renderer, browserExecutable, browser};
 }
 
-export async function selectBundle(serveUrl, inputProps, chromiumOptions, {puppeteerInstance} = {}) {
-  const renderer = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
-  const browserExecutable = await resolveBrowserExecutable();
-  const browser =
-    puppeteerInstance ?? (await renderer.openBrowser('chrome', {browserExecutable, chromiumOptions, logLevel: 'error'}));
-  try {
+export async function selectBundle(serveUrl, inputProps, chromiumOptions, opts = {}) {
+  const renderer = opts.renderer ?? require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
+  const browserExecutable = opts.browserExecutable ?? (await resolveBrowserExecutable());
+  const runSelect = async (browser) => {
     const composition = await renderer.selectComposition({
       serveUrl,
       id: 'Film',
       inputProps,
       browserExecutable,
       chromiumOptions,
-      puppeteerInstance: browser,
+      ...(browser ? {puppeteerInstance: browser} : {}),
       logLevel: 'error',
     });
     return {serveUrl, composition, renderer, browserExecutable, chromiumOptions};
-  } finally {
-    if (!puppeteerInstance) await browser.close({silent: true});
+  };
+  if (opts.puppeteerInstance) {
+    return await runSelect(opts.puppeteerInstance);
   }
+  return await withBrowser(renderer, browserExecutable, chromiumOptions, runSelect);
 }
 
 export function selectionIdentity({props, ...settings}) {
@@ -297,16 +375,9 @@ export function verifySelection(expected, composition) {
     throw new Error('Composition settings or manifest changed between selections');
 }
 
-export async function bundleAndSelect({
-  entryPath,
-  pubDir,
-  inputProps,
-  sourceArchive,
-  chromiumOptions,
-  enableCaching = true,
-  puppeteerInstance,
-}) {
+export async function bundleFilm({entryPath, pubDir, sourceArchive, enableCaching = true}) {
   const bundler = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/bundler'));
+  const renderer = require(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
   const outDir = fs.mkdtempSync(path.join(path.dirname(pubDir), '.bundle-'));
   let unlockCache = null;
   let ephemeralCacheDir = null;
@@ -372,13 +443,36 @@ export async function bundleAndSelect({
       if (sourceArchive) fs.rmSync(sourceArchive, {recursive: true, force: true});
       serveUrl = await runBundle();
     }
-    return await selectBundle(serveUrl, inputProps, chromiumOptions, {puppeteerInstance});
+    const browserExecutable = await resolveBrowserExecutable();
+    return {serveUrl, renderer, browserExecutable};
   } catch (error) {
     fs.rmSync(outDir, {recursive: true, force: true});
     throw error;
   } finally {
     unlockCache?.();
     if (ephemeralCacheDir) fs.rmSync(ephemeralCacheDir, {recursive: true, force: true});
+  }
+}
+
+export async function bundleAndSelect({
+  entryPath,
+  pubDir,
+  inputProps,
+  sourceArchive,
+  chromiumOptions,
+  enableCaching = true,
+  puppeteerInstance,
+}) {
+  const bundled = await bundleFilm({entryPath, pubDir, sourceArchive, enableCaching});
+  try {
+    return await selectBundle(bundled.serveUrl, inputProps, chromiumOptions, {
+      puppeteerInstance,
+      renderer: bundled.renderer,
+      browserExecutable: bundled.browserExecutable,
+    });
+  } catch (error) {
+    fs.rmSync(bundled.serveUrl, {recursive: true, force: true});
+    throw error;
   }
 }
 

@@ -205,7 +205,12 @@ export function createPaperSheetCanvas(opts: PaperSheetOptions = {}): HTMLCanvas
   return canvas;
 }
 
+const NORMAL_CACHE = new WeakMap<HTMLCanvasElement, Map<number, HTMLCanvasElement>>();
+
 export function createPaperNormalCanvas(sheet: HTMLCanvasElement, strength = 2.4): HTMLCanvasElement | null {
+  let byStrength = NORMAL_CACHE.get(sheet);
+  const hit = byStrength?.get(strength);
+  if (hit) return hit;
   const w = sheet.width;
   const h = sheet.height;
   const out = createCanvas(w, h);
@@ -240,6 +245,8 @@ export function createPaperNormalCanvas(sheet: HTMLCanvasElement, strength = 2.4
     }
   }
   g.putImageData(img, 0, 0);
+  if (!byStrength) NORMAL_CACHE.set(sheet, byStrength = new Map());
+  byStrength.set(strength, out);
   return out;
 }
 

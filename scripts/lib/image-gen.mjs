@@ -32,7 +32,7 @@ async function generateImage(provider, prompt, aspect, env, fetchFn) {
     : {Authorization: `Bearer ${env.OPENAI_API_KEY.trim()}`};
   const body = gemini
     ? {instances: [{prompt}], parameters: {sampleCount: 1, aspectRatio: aspect, outputOptions: {mimeType: 'image/png'}}}
-    : {model, prompt, n: 1, output_format: 'png', size: aspect === '9:16' ? '1024x1536' : '1536x1024'};
+    : {model, prompt, n: 1, output_format: 'png', size: '1536x1024'};
   const response = await fetchFn(url, {
     method: 'POST',
     headers: {'Content-Type': 'application/json', ...headers},
@@ -50,7 +50,7 @@ async function generateImage(provider, prompt, aspect, env, fetchFn) {
 
 export async function runGenerateAsset(argv, {fetchFn = globalThis.fetch, env = process.env} = {}) {
   const args = {};
-  const flags = {'--film': 'film', '--prompt': 'prompt', '--id': 'id', '--provider': 'provider', '--aspect': 'aspect'};
+  const flags = {'--film': 'film', '--prompt': 'prompt', '--id': 'id', '--provider': 'provider'};
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (!Object.hasOwn(flags, flag)) throw new Error(`Unknown flag for generate-asset: ${flag}`);
@@ -62,7 +62,7 @@ export async function runGenerateAsset(argv, {fetchFn = globalThis.fetch, env = 
   const id = component(args.id, 'asset id');
   const prompt = args.prompt?.trim();
   if (!prompt) throw new Error('--prompt <text> is required');
-  const {aspect} = getAspectSpec(args.aspect ?? film.aspect);
+  const {aspect} = getAspectSpec(film.aspect);
   const provider = resolveProvider(args.provider ?? film.imageProvider ?? 'auto', env);
   const file = checkedPath(path.join(runDir, 'assets', 'ai', `${id}.png`));
   const unlock = lockDirectory(runDir);

@@ -384,7 +384,6 @@ export function buildStyleFilmSource({
   style,
   slug,
   topic,
-  aspect = '16:9',
   mood,
   contract,
   scaffoldUnauthored = false,
@@ -632,7 +631,7 @@ export const {Root, resolveProps} = defineFilm({
   slug: ${JSON.stringify(slug)},
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
-${aspect === '9:16' ? "  defaultAspect: '9:16',\n" : ''}  buildManifest,
+  buildManifest,
   Component: Scene,
 });
 `;
@@ -654,7 +653,6 @@ export function buildStyleSchema(styleInput) {
 
   const contract = normalizeStyleContract(styleMeta);
   const layout16x9 = getLayoutSpec('16:9', contract.subtitleMode);
-  const layout9x16 = getLayoutSpec('9:16', contract.subtitleMode);
 
   const components = [];
   const helpers = [];
@@ -767,7 +765,6 @@ export function buildStyleSchema(styleInput) {
     style: id,
     slug: `example-${id}`,
     topic: `${styleMeta.name}示例`,
-    aspect: '16:9',
     mood: styleMeta.defaultMood,
     contract,
     scaffoldUnauthored: false,
@@ -784,7 +781,6 @@ export function buildStyleSchema(styleInput) {
     contract,
     safeBottom: {
       '16:9': layout16x9.safeBottom,
-      '9:16': layout9x16.safeBottom,
     },
     layout: {
       '16:9': {
@@ -792,12 +788,6 @@ export function buildStyleSchema(styleInput) {
         height: layout16x9.height,
         safeBottom: layout16x9.safeBottom,
         subtitleHeight: layout16x9.subtitleHeight,
-      },
-      '9:16': {
-        width: layout9x16.width,
-        height: layout9x16.height,
-        safeBottom: layout9x16.safeBottom,
-        subtitleHeight: layout9x16.subtitleHeight,
       },
     },
     primaryStage: profile.primaryStage,

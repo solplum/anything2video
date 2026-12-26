@@ -644,17 +644,17 @@ test('Phase 2 pixel-rpg: lifeSim montage film emits physical kinetics events and
   assert.ok(mMult && f920Html.includes(mMult[1]), `expected HUD and MULT badge to agree at f920, got ${mMult?.[1]}`);
 });
 
-test('Phase 2 sci-fi-chronicle: CosmicStage portrait/camera fit, kinetic beam/shield components, and zero SVG <text>', async () => {
+test('Phase 2 sci-fi-chronicle: CosmicStage 16:9 camera fit, kinetic beam/shield components, and zero SVG <text>', async () => {
   const React = templateRequire('react');
   const {renderToStaticMarkup} = templateRequire('react-dom/server');
   let activeFrame = 1;
-  let dims = {width: 1080, height: 1920};
+  const dims = {width: 1920, height: 1080};
   const ctxForFrame = () => ({
     frame: activeFrame,
     fps: 30,
     width: dims.width,
     height: dims.height,
-    safeBottom: dims.height > dims.width ? 1600 : 910,
+    safeBottom: 910,
     time: {totalFrames: 1220, cueAt: () => null, beat: () => ({from: 1, to: 1220}), sentence: () => ({from: 1, to: 1220}), mark: () => 1},
     script: {version: 3, topic: 't', title: 't', mood: 'tech', sources: [], beats: []},
     hanziData: {},
@@ -664,13 +664,12 @@ test('Phase 2 sci-fi-chronicle: CosmicStage portrait/camera fit, kinetic beam/sh
   const sfStage = loadTemplate('styles/sci-fi-chronicle/stage.tsx', {react: reactCtx});
   const sfMoves = loadTemplate('styles/sci-fi-chronicle/moves.tsx', {react: reactCtx});
 
-  const portraitHtml = renderToStaticMarkup(
+  const stageHtml = renderToStaticMarkup(
     React.createElement(sfStage.CosmicStage, {camera: {cx: 1020, cy: 520, zoom: 1.25, rot: 0}}, React.createElement('circle', {cx: 960, cy: 540, r: 50}))
   );
-  assert.ok(portraitHtml.includes('data-stage-fit="portrait-fit"'));
-  assert.ok(portraitHtml.includes('scale(1.2500)'));
+  assert.ok(stageHtml.includes('data-stage-fit="landscape"'));
+  assert.ok(stageHtml.includes('scale(1.2500)'));
 
-  dims = {width: 1920, height: 1080};
   const bpHtml = renderToStaticMarkup(
     React.createElement('svg', null, React.createElement(sfMoves.EngineeringBlueprint, {codeId: 'T-IV', label: '戴森镜阵'}))
   );
@@ -710,7 +709,6 @@ test('Phase 2 sci-fi-chronicle: CosmicStage portrait/camera fit, kinetic beam/sh
   }
 
   // SF-05: rightward pan shifts distant stars left in the same screen direction as foreground
-  dims = {width: 1920, height: 1080};
   const panLeftRef = renderToStaticMarkup(
     React.createElement(sfStage.CosmicStage, {driftSpeed: 0, camera: {cx: 960, cy: 540, zoom: 1, rot: 0}})
   );

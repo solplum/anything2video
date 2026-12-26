@@ -72,7 +72,7 @@ export function AnatomySubtitles({highlights, emphasis}: Pick<SubtitleTheme, 'hi
         accent2TextColor: '#1a1103',
         fontFamily: FONT_SANS,
         fontWeight: 700,
-        fontSize: width < height ? 48 : 56,
+        fontSize: 56,
         highlights,
         emphasis,
         bandDecor,

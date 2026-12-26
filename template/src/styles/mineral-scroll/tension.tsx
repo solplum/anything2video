@@ -63,9 +63,8 @@ export function computeMineralMarkLayout(
   title: string,
   side: 'left' | 'right' = 'left'
 ): {readonly x: number; readonly topY: number; readonly box: [number, number, number, number]} {
-  const isPortrait = width < 1400;
-  const cx = side === 'right' ? (isPortrait ? width - 108 : width - 170) : isPortrait ? 108 : 170;
-  const topY = isPortrait ? 132 : 140;
+  const cx = side === 'right' ? width - 170 : 170;
+  const topY = 140;
   const eraChars = Array.from(era).length;
   const titleChars = Array.from(title).length;
   const boxH = Math.min(safeBottom - topY - 20, eraChars * 64 + 34 + titleChars * 48);

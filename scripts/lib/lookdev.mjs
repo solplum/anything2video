@@ -380,13 +380,11 @@ print(json.dumps({'width': canvas.width, 'height': canvas.height}))
 export async function runLookdev(argv) {
   let filmArg;
   let outArg;
-  let aspectArg;
   let jsonMode = false;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--film') filmArg = argumentValue(argv, i++);
     else if (k === '--out') outArg = argumentValue(argv, i++);
-    else if (k === '--aspect') aspectArg = argumentValue(argv, i++);
     else if (k === '--json') jsonMode = true;
     else throw new Error(`Unknown flag for lookdev: ${k}`);
   }
@@ -401,7 +399,7 @@ export async function runLookdev(argv) {
   }
 
   const contract = filmContractFromConfig(film, getStyleMeta(film.style));
-  const layout = getLayoutSpec(aspectArg ?? film.aspect, contract.subtitleMode);
+  const layout = getLayoutSpec(film.aspect, contract.subtitleMode);
   const {aspect, width, height, safeBottom} = layout;
   const {chromiumOptions} = remotionOptions(film.style);
 
@@ -473,6 +471,7 @@ export async function runLookdev(argv) {
         scale: 0.5,
         overwrite: true,
         logLevel: 'error',
+        timeoutInMilliseconds: 90000,
       });
       tiles.push({...kf, png});
     }
@@ -495,6 +494,7 @@ export async function runLookdev(argv) {
           puppeteerInstance: browser,
           overwrite: true,
           logLevel: 'error',
+          timeoutInMilliseconds: 90000,
         });
         fullFramePngs.set(crop.frame, fullPng);
       }
@@ -503,7 +503,7 @@ export async function runLookdev(argv) {
 
     const tileW = Math.round(width * 0.5);
     const tileH = Math.round(height * 0.5);
-    const cols = aspect === '9:16' ? 4 : 3;
+    const cols = 3;
     const specPath = path.join(stage, 'lookdev_spec.json');
     stagedSheet = path.join(path.dirname(outPath), `.lookdev-${randomUUID()}.jpg`);
     writeJson(specPath, {

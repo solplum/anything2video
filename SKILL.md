@@ -1,6 +1,6 @@
 ---
 name: anything2video
-description: Turn any topic, story, or source material into a bespoke, medium-authentic 16:9 or 9:16 30fps MP4 via agent-authored Remotion code (`scripts/a2v.mjs`).
+description: Turn any topic, story, or source material into a bespoke, medium-authentic 16:9 30fps MP4 via agent-authored Remotion code (`scripts/a2v.mjs`).
 metadata:
   version: "9.1.0"
   author: "solplum"
@@ -29,14 +29,19 @@ metadata:
 
 1. **单镜头唯一主角**：每个镜头（Shot）只允许一个视觉焦点主角，严禁多组同权重图文并列抢戏；切焦或换主角必须通过镜头运动或声明式 `SHOTS` 切镜完成。
 2. **主角 / 辅件 / 底景三级反差权重**：严格拉开明度、饱和度、线宽或体量层级——主角占最高对比与清晰轮廓，标注/引线等辅件退居次级，底景仅提供材质与空间纵深，禁止底景纹理吞没前景字形或主体边缘。
-3. **呼吸留白与有效运动幅度**：每帧在 `safeBottom` 安全区内保留至少 **25% 至 33%** 带介质肌理（黑板粉尘、宣纸纤维、胶片暗角、深空场域等，非死黑死白纯色块）的呼吸留白区；关键主体或镜头的有效运动位移不小于 **1% 画幅宽**（16:9 下 `>= 19.2px`，9:16 下 `>= 10.8px`），杜绝肉眼不可辨的伪微动与满屏堆砌。
+3. **呼吸留白与有效运动幅度**：每帧在 `safeBottom` 安全区内保留至少 **25% 至 33%** 带介质肌理（黑板粉尘、宣纸纤维、胶片暗角、深空场域等，非死黑死白纯色块）的呼吸留白区；关键主体或镜头的有效运动位移不小于 **1% 画幅宽**（16:9 下 `>= 19.2px`），杜绝肉眼不可辨的伪微动与满屏堆砌。
 
 ## 标准制作流
 
 1. 选角与初始化（省略 `--style` 或传 `auto` 自动选角）：
-   `node scripts/a2v.mjs cast --topic "<主题>"` → `node scripts/a2v.mjs init --topic "<主题>" [--style <id>] [--aspect 16:9|9:16] [--duration short|standard|long] [--tts auto|none|...] [--subtitle-mode band|none] [--music auto|beat-segments|none|<文件>]`
+   `node scripts/a2v.mjs cast --topic "<主题>"` → `node scripts/a2v.mjs init --topic "<主题>" [--style <id>] [--duration short|standard|long] [--tts auto|none|...] [--subtitle-mode band|none] [--music auto|beat-segments|none|<文件>]`
    诡异怪谈、玄幻异象或巨物尺度反转可选 [粒子显影](styles/particle-echo/STYLE.md)（`particle-echo`）。4.5 到 20 秒的纯视觉作品可显式指定 `--duration short`，仅支持 `visual-only`。默认 `standard` 保持原时长限制。
 2. 收集素材（`ingest` / `research`），撰写 `treatment.md` 与 `script.json`，执行 `node scripts/a2v.mjs check-script --film <runDir>`。
 3. 生成时间轴与音频（`voice`），先运行一次 `node scripts/a2v.mjs schema style <id>` 读取目标风格 AST 契约卡，再基于 `a2v init` 预填的 `Stage` / `Subtitles`、声明式 `SHOTS` 分镜表与 `buildManifest` 骨架编写 `Film.tsx`（写完移除 `A2V_SCAFFOLD_UNAUTHORED`）。
 4. **全片渲染前的一图流视觉预检**：先执行 `node scripts/a2v.mjs lint --film <runDir> [--motion] [--strict]` 与 `node scripts/a2v.mjs lookdev --film <runDir>`，打开生成的 `runDir/lookdev_sheet.jpg` 肉眼核验 8 至 12 张事件感知关键帧（各镜头入画 `from+2`、文字峰值 `writeEndFrame`、动作峰值帧与收尾帧）以及底部 1 至 2 张 1080p 原生 1:1 `TextBlock` 切片，确认构图层级、留白呼吸区与小字可读性无误后再进全片渲染（需先审分镜时先走 `storyboard`）。
 5. 执行 `node scripts/a2v.mjs render --film <runDir>`（仅调混音/配乐或通过 `events.json` / `--events <path>` 调拟音且 `Film.tsx` 画面源码未变时，可用 `node scripts/a2v.mjs music --film <runDir> [--events <path>] --remux` 秒级无损换轨；有段内切镜时在 `buildManifest` 用 `manifest.shotStarts(...SHOTS.map(...))` 登记各镜头首帧，从 1 开始；调用 `getMatchCutBoundaries` 会自动登记快切），并用 `node scripts/a2v.mjs check --film <runDir> [--strict]` 完成底线校验后，**必须通过 `lookdev_sheet.jpg` / `stills` / `contact.jpg` / `poster.jpg` 或实片播放做肉眼效果验收**（以最终成片观感为准）。
+
+## 渲染性能与确定性准则
+
+- **单次打包与按需汉字**：渲染与静帧流程复用持久化缓存的单一 Webpack bundle 和共享浏览器实例，仅暂存脚本与清单实际绘制的汉字子集，避免无谓的资产复制与冷启动开销。
+- **零画质损耗优化**：大画布 SVG 优先按视口尺寸裁剪折线/图元并使用独立 `<g opacity>`，避免超大 `<feGaussianBlur>`、非必要 `mixBlendMode` 与全屏 `willReadFrequently`；同时避免在旋转/斜切卡片上叠加 `overflow: 'hidden'` 包裹 `clipPath: polygon(...)` 与 `radial-gradient` 网点（会触发 ANGLE/`swangle` 下 Skia Ganesh 瓦片损坏）；3D/`swangle` 场景下全屏暗角优先使用 `inset box-shadow` 替代 CSS/SVG `radial-gradient`（避免顺序暖帧瓦片回绕），Three.js `<group>` 节点优先通过 `visible` / `scale={0}` 保持常驻挂载而非条件返回 `null`（确保透明子节点绘制顺序确定）；所有 WebGL/Canvas 纹理与路径按输入缓存并复用。

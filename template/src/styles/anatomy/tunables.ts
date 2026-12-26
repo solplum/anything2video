@@ -1,5 +1,5 @@
 export const TUNABLES = {
-  camera: {fov: 36, near: 0.1, far: 80, portraitScale: 1.42},
+  camera: {fov: 36, near: 0.1, far: 80},
   studio: {
     exposure: 1.04, pmremSigma: 0.018, panelSize: 256,
     key: {position: [-5.2, 8.6, 4.8], color: '#fff0da', intensity: 2.35},

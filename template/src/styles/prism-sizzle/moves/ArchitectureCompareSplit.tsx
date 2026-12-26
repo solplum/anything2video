@@ -33,7 +33,7 @@ export interface ArchitectureCompareSplitProps {
 }
 
 /**
- * Dual-pane product benchmark comparison (left/right in 16:9, top/bottom in 9:16).
+ * Dual-pane product benchmark comparison.
  */
 export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> = ({
   startFrame,
@@ -51,11 +51,10 @@ export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> =
   rightMedia,
   beatSync = true,
 }) => {
-  const {frame, fps, width, safeBottom, aspect, time, assetsManifest} = useFilm();
+  const {frame, fps, width, safeBottom, time, assetsManifest} = useFilm();
   assertUniqueAudibleVideoSlots(assetsManifest, [leftMedia, rightMedia], fps);
   if (frame < startFrame || frame > endFrame) return null;
 
-  const isPortrait = aspect === '9:16' || width < safeBottom;
   const local = frame - startFrame;
   const span = Math.max(1, endFrame - startFrame);
   const useGrid = beatSync ? time.beatGrid : null;
@@ -67,25 +66,25 @@ export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> =
     : 0;
   const enter = EASE.emphasizedDecel(seg(local, 0, 18));
   const exit = 1 - EASE.emphasizedAccel(seg(frame, endFrame - 7, endFrame));
-  const padX = isPortrait ? 44 : 72;
-  const topY = isPortrait ? 86 : 78;
+  const padX = 72;
+  const topY = 78;
   const bounds: LayoutRect = {
     x: padX,
     y: topY,
     w: width - padX * 2,
-    h: safeBottom - topY - (isPortrait ? 44 : 52),
+    h: safeBottom - topY - 52,
     r: 26,
   };
-  const panes = splitPaneRects([1, 1.18], bounds, 18, isPortrait ? 'vertical' : 'horizontal');
+  const panes = splitPaneRects([1, 1.18], bounds, 18, 'horizontal');
   const barProg = EASE.emphasizedDecel(seg(local, 10, Math.max(24, barPeakLocal)));
-  const mediaH0 = Math.max(60, Math.round(panes[0].h * (isPortrait ? 0.30 : 0.35)));
-  const mediaH1 = Math.max(60, Math.round(panes[1].h * (isPortrait ? 0.30 : 0.36)));
-  const pad0 = isPortrait ? 24 : 36;
-  const pad1 = isPortrait ? 24 : 36;
+  const mediaH0 = Math.max(60, Math.round(panes[0].h * 0.35));
+  const mediaH1 = Math.max(60, Math.round(panes[1].h * 0.36));
+  const pad0 = 36;
+  const pad1 = 36;
 
   return (
     <div style={{position: 'absolute', inset: 0, opacity: enter * exit}}>
-      {/* Left/Top: Legacy baseline */}
+      {/* Left: Legacy baseline */}
       <div
         style={{
           position: 'absolute',
@@ -108,7 +107,7 @@ export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> =
           BEFORE // {leftTitle}
         </div>
         <div>
-          <div style={{fontFamily: FONT_NUM, fontSize: isPortrait ? 62 : 84, fontWeight: 800, color: '#646d82'}}>
+          <div style={{fontFamily: FONT_NUM, fontSize: 84, fontWeight: 800, color: '#646d82'}}>
             {leftMetric}
           </div>
           <div style={{marginTop: 14, height: 16, borderRadius: 8, backgroundColor: '#1f2433', overflow: 'hidden'}}>
@@ -127,10 +126,10 @@ export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> =
             endFrame={endFrame}
           />
         )}
-        <div style={{fontSize: isPortrait ? 20 : 24, color: PRISM_COLORS.mutedDark}}>{leftCaption}</div>
+        <div style={{fontSize: 24, color: PRISM_COLORS.mutedDark}}>{leftCaption}</div>
       </div>
 
-      {/* Right/Bottom: Modern Engine */}
+      {/* Right: Modern Engine */}
       <div
         style={{
           position: 'absolute',
@@ -168,7 +167,7 @@ export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> =
           </span>
         </div>
         <div>
-          <div style={{fontFamily: FONT_NUM, fontSize: isPortrait ? 68 : 92, fontWeight: 900, color: PRISM_COLORS.ink}}>
+          <div style={{fontFamily: FONT_NUM, fontSize: 92, fontWeight: 900, color: PRISM_COLORS.ink}}>
             {rightMetric}
           </div>
           <div style={{marginTop: 14, height: 16, borderRadius: 8, backgroundColor: '#dde2ec', overflow: 'hidden'}}>
@@ -202,7 +201,7 @@ export const ArchitectureCompareSplit: React.FC<ArchitectureCompareSplitProps> =
             gap: 12,
           }}
         >
-          <span style={{fontSize: isPortrait ? 22 : 26, fontWeight: 700, color: PRISM_COLORS.ink}}>
+          <span style={{fontSize: 26, fontWeight: 700, color: PRISM_COLORS.ink}}>
             {rightCaption}
           </span>
           <span

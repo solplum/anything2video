@@ -6,7 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, getStyleMeta} from './catalog.mjs';
 import {filmContractFromConfig} from './contract.mjs';
-import {bundleAndSelect, scanSourceHygiene, selectBundle, verifySelection, remotionOptions} from './remotion-host.mjs';
+import {
+  bundleFilm,
+  resolveBrowserExecutable,
+  scanSourceHygiene,
+  selectBundle,
+  verifySelection,
+  remotionOptions,
+  withBrowser,
+} from './remotion-host.mjs';
 
 import {checkedPath, fileDigest, writeJson} from './files.mjs';
 import {replayReference, verifyProvenance, verifyReplayFrames} from './provenance.mjs';
@@ -259,9 +267,8 @@ export function measureMotion(mp4Path, holds = [], aspect = '16:9', opts = {}) {
   const blankStd = opts.blankStd ?? MOTION_BLANK_STD;
   const subtitleMode = opts.subtitleMode ?? 'band';
   const spec = getLayoutSpec(aspect, subtitleMode);
-  const portrait = spec.height > spec.width;
-  const w = portrait ? 108 : 192;
-  const h = portrait ? 192 : 108;
+  const w = 192;
+  const h = 108;
   const pyBin = VENV_PYTHON;
   const script = `
 import json, subprocess, sys
@@ -378,41 +385,73 @@ export function assessMotion(data, thresholds = {}) {
 }
 
 export async function checkDeterminism({entryPath, pubDir, inputProps, totalFrames, bundle, expectedSelection, chromiumOptions, concurrency}) {
-  const selected = bundle
-    ? await selectBundle(bundle, inputProps, chromiumOptions)
-    : await bundleAndSelect({entryPath, pubDir, inputProps, chromiumOptions});
+  let serveUrl = bundle;
+  let bundled;
   try {
-    if (expectedSelection) verifySelection(expectedSelection, selected.composition);
-    return await compareFrames(selected, inputProps, totalFrames, concurrency);
+    let renderer;
+    let browserExecutable;
+    if (bundle) {
+      const {createRequire} = await import('node:module');
+      renderer = createRequire(import.meta.url)(path.join(TEMPLATE_DIR, 'node_modules/@remotion/renderer'));
+      browserExecutable = await resolveBrowserExecutable();
+    } else {
+      bundled = await bundleFilm({entryPath, pubDir});
+      serveUrl = bundled.serveUrl;
+      renderer = bundled.renderer;
+      browserExecutable = bundled.browserExecutable;
+    }
+    return await withBrowser(renderer, browserExecutable, chromiumOptions, async (browser) => {
+      const selected = await selectBundle(serveUrl, inputProps, chromiumOptions, {
+        puppeteerInstance: browser,
+        renderer,
+        browserExecutable,
+      });
+      if (expectedSelection) verifySelection(expectedSelection, selected.composition);
+      return await compareFrames({...selected, puppeteerInstance: browser}, inputProps, totalFrames, concurrency);
+    });
   } finally {
-    if (!bundle) fs.rmSync(selected.serveUrl, {recursive: true, force: true});
+    if (!bundle && serveUrl) fs.rmSync(serveUrl, {recursive: true, force: true});
   }
 }
 
-export async function compareFrames({composition, renderer, serveUrl, browserExecutable, chromiumOptions}, inputProps, totalFrames, concurrency = 1) {
+export async function compareFrames({composition, renderer, serveUrl, browserExecutable, chromiumOptions, puppeteerInstance}, inputProps, totalFrames, concurrency = 1) {
   const frames = [...new Set([0.18, 0.5, 0.82].map((f) => Math.round((totalFrames - 1) * f)))];
   const warmFrames = [...new Set([0, ...frames.flatMap((f) => [f - 2, f - 1, f])])]
     .filter((f) => f >= 0 && f < totalFrames)
     .sort((a, b) => a - b);
-  const opts = {composition, serveUrl, browserExecutable, chromiumOptions, inputProps, imageFormat: 'png', logLevel: 'error'};
   const digest = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
   const hashes = {},
     warm = {};
-  for (const frame of frames) {
-    const {buffer} = await renderer.renderStill({...opts, frame});
-    hashes[frame] = digest(buffer);
-  }
-  await renderer.renderFrames({
-    ...opts,
-    concurrency,
-    outputDir: null,
-    frames: warmFrames,
-    onStart() {},
-    onFrameUpdate() {},
-    onFrameBuffer(buf, frame) {
-      if (frames.includes(frame)) warm[frame] = digest(buf);
-    },
-  });
+  const runCompare = async (browser) => {
+    const opts = {
+      composition,
+      serveUrl,
+      browserExecutable,
+      chromiumOptions,
+      inputProps,
+      imageFormat: 'png',
+      logLevel: 'error',
+      timeoutInMilliseconds: 90000,
+      ...(browser ? {puppeteerInstance: browser} : {}),
+    };
+    for (const frame of frames) {
+      const {buffer} = await renderer.renderStill({...opts, frame});
+      hashes[frame] = digest(buffer);
+    }
+    await renderer.renderFrames({
+      ...opts,
+      concurrency,
+      outputDir: null,
+      frames: warmFrames,
+      onStart() {},
+      onFrameUpdate() {},
+      onFrameBuffer(buf, frame) {
+        if (frames.includes(frame)) warm[frame] = digest(buf);
+      },
+    });
+  };
+  if (puppeteerInstance) await runCompare(puppeteerInstance);
+  else await withBrowser(renderer, browserExecutable, chromiumOptions, runCompare);
   const mismatches = frames
     .filter((f) => hashes[f] !== warm[f])
     .map((frame) => ({frame, cold: hashes[frame], warm: warm[frame]}));

@@ -41,9 +41,7 @@ export const OnomatopoeiaSlam: React.FC<
   const active = frame >= startFrame && frame <= toFrame;
   const elapsed = frame - startFrame;
   const baseTop = y ?? safeBottom * 0.25;
-  const portrait = height > width;
-  // Keep vertical entry trajectory within visible top bounds when placed near the top edge in 9:16.
-  const entryDropY = portrait && baseTop < 90 ? 18 : -64;
+  const entryDropY = -64;
   const p = active ? seg(frame, startFrame, impactEnd(timing)) : 1;
   const damping = (1 - p) ** 2;
   const joltX = 24 * damping * Math.cos(elapsed * 2.4);

@@ -26,7 +26,7 @@ export function parseInitArgs(argv) {
     imageProvider: null, storyboard: false, engine: 'remotion'};
   const values = {
     '--topic': 'topic', '--style': 'style', '--content': 'content', '--music': 'music', '--out': 'out',
-    '--slug': 'slug', '--aspect': 'aspect', '--duration': 'duration', '--lang': 'lang', '--tts': 'tts',
+    '--slug': 'slug', '--duration': 'duration', '--lang': 'lang', '--tts': 'tts',
     '--subtitle-mode': 'subtitleMode', '--narration-mode': 'narrationMode',
     '--voice-file': 'voiceFile', '--assets-dir': 'assetsDir', '--image-provider': 'imageProvider', '--engine': 'engine',
   };
@@ -78,7 +78,7 @@ export function parseInitArgs(argv) {
   const wantsAutoStyle = !args.style || args.style.trim().toLowerCase() === 'auto';
   let autoCast = null;
   if (wantsAutoStyle) {
-    autoCast = castStyle({topic: args.topic, content: args.content ?? '', aspect: args.aspect});
+    autoCast = castStyle({topic: args.topic, content: args.content ?? ''});
     args.style = autoCast.selected.id;
   }
   const namedDiorama = args.style?.trim().toLowerCase() === 'diorama';
@@ -200,7 +200,6 @@ export function runInit(argv) {
       style: args.style,
       slug: args.slug,
       topic: args.topic,
-      aspect: args.aspect,
       contract: args.contract,
       scaffoldUnauthored: true,
     });

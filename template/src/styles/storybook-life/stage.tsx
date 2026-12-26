@@ -78,13 +78,12 @@ export const StorybookStage: React.FC<StorybookStageProps> = ({
 }) => {
   usePreloadTexture('textures/rice_paper.png');
   const {frame, width, height} = useFilm();
-  const portrait = height > width;
   const mood = resolveActMood(frame, acts);
   const ambientDrift = fbm1('sb-stage-ambient', frame / 160, 2) * 14;
   const bgParallax = camera ? parallaxOffset(camera, 0.35) : ambientDrift * 0.5;
   const farParallax = bgParallax * 0.55;
-  const vbWidth = portrait ? 1080 : 1920;
-  const vbHeight = portrait ? 1920 : 1080;
+  const vbWidth = 1920;
+  const vbHeight = 1080;
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden', backgroundColor: mood.bgTop}}>
@@ -135,10 +134,7 @@ export const StorybookStage: React.FC<StorybookStageProps> = ({
 
         <rect width={vbWidth} height={vbHeight} fill="url(#sb-stage-bg)" />
 
-        <g
-          data-stage-fit={portrait ? 'portrait-fit' : 'landscape'}
-          transform={portrait ? 'translate(0, 520) scale(0.5625)' : undefined}
-        >
+        <g data-stage-fit="landscape">
           <g transform={camera ? svgCameraTransform(camera, 1920, 1080) : undefined}>
             {setting === 'library' && (
               <>
@@ -393,16 +389,6 @@ export const StorybookStage: React.FC<StorybookStageProps> = ({
             )}
           </g>
         </g>
-        {portrait && (
-          <rect
-            x={0}
-            y={1127}
-            width={1080}
-            height={793}
-            fill={setting === 'rainy-street' ? '#0E1422' : setting === 'quiet-room' ? mood.inkShadow : setting === 'campus-dawn' ? '#223442' : STORYBOOK_COLORS.deskDark}
-            opacity={0.94}
-          />
-        )}
       </svg>
       <div
         aria-hidden="true"

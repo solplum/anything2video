@@ -65,11 +65,9 @@ test('auto-casting matches diverse topics to authentic media and suppresses lazy
     assert.ok(families.size >= 2, `Expected >=2 worlds in top3 for "${topic}"`);
   }
 
-  for (const aspect of ['16:9', '9:16']) {
-    assert.equal(castStyle({topic: '雾里的山睁开了眼睛，山脊竟是睫毛', aspect}).selected.id, 'particle-echo');
-    for (const topic of ['声呐原理科普：为什么鲸鱼能靠回声定位', '粒子物理与暗物质', '中国山脉分布', '水母的繁殖周期']) {
-      assert.notEqual(castStyle({topic, aspect}).selected.id, 'particle-echo', topic);
-    }
+  assert.equal(castStyle({topic: '雾里的山睁开了眼睛，山脊竟是睫毛'}).selected.id, 'particle-echo');
+  for (const topic of ['声呐原理科普：为什么鲸鱼能靠回声定位', '粒子物理与暗物质', '中国山脉分布', '水母的繁殖周期']) {
+    assert.notEqual(castStyle({topic}).selected.id, 'particle-echo', topic);
   }
   assert.notEqual(castStyle({topic: '城市轨道线路规划'}).selected.id, 'sci-fi-chronicle');
   for (const topic of ['国漫史诗', '国漫燃剪', '国漫人物PV', '东方史诗', '燃系国漫']) {

@@ -89,7 +89,10 @@ export const DiagonalPanelTear: React.FC<{
           style={{
             position: 'absolute',
             inset: 0,
-            clipPath: `polygon(-100% 0, ${upper.toFixed(1)}px 0, ${lower.toFixed(1)}px 100%, -100% 100%)`,
+            clipPath:
+              lower >= w
+                ? undefined
+                : `polygon(-100% 0, ${upper.toFixed(1)}px 0, ${lower.toFixed(1)}px 100%, -100% 100%)`,
           }}
         >
           <div

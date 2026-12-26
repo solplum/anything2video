@@ -44,7 +44,7 @@ export const PlotterSubtitles: React.FC<Pick<SubtitleTheme, 'highlights' | 'emph
         borderTop: `3px solid ${colors.ink}`,
         fontFamily: FONT_SANS,
         fontWeight: 700,
-        fontSize: width < height ? 48 : 56,
+        fontSize: 56,
         textColor: colors.ink,
         accentColor: colors.yellow,
         accent2Color: colors.mint,

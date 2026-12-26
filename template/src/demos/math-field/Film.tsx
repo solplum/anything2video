@@ -383,7 +383,7 @@ function buildPlan(time: ReturnType<typeof useFilm>['time']) {
         {id: 'lhs', text: 'y(t)', x: 0, tone: 'cyan', italic: true},
         {id: 'eq', text: '=', x: 1.75},
         {id: 't1', text: 'A₁ sin(ω₁ t)', x: 2.8, tone: 'gold'},
-        {id: 't2', text: '+ A₂ sin(ω₂ t)', x: 7.7, tone: 'magenta'},
+        {id: 't2', text: '+ A₂ sin(ω₂ t)', x: 8.65, tone: 'magenta'},
       ],
     },
     {

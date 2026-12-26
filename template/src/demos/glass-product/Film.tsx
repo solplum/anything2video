@@ -726,9 +726,6 @@ const GlassProductFilm: React.FC = () => {
   const cursor = buildCursorTrack(m);
   const code = buildCodeLines(m);
   const camBase = cameraAt(frame, buildCameraKeys(m));
-  const portrait = height > width;
-  const stageScale = portrait ? width / 1920 : 1;
-  const stageTop = portrait ? Math.round((safeBottom - 910 * stageScale) / 2) : 0;
 
   const stageIndex =
     frame <= m.b1.to ? 0 : frame <= m.b2.to ? 1 : frame <= m.b3.to ? 2 : frame <= m.b4.to ? 3 : 4;
@@ -784,20 +781,8 @@ const GlassProductFilm: React.FC = () => {
 
   return (
     <div style={{position: 'relative', width, height, overflow: 'hidden', background: C.studio}}>
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: stageTop,
-          width: portrait ? 1920 : width,
-          height: portrait ? 910 : height,
-          transformOrigin: '0 0',
-          transform: stageScale !== 1 ? `scale(${stageScale.toFixed(6)})` : undefined,
-        }}
-      >
       <GlassSpaceStage
         cam={cam}
-        stageSize={portrait ? {width: 1920, height: 1080, safeBottom: 910} : undefined}
         overlay={
           <>
             <PipelineTopRail activeStage={stageIndex} msValue={globalMs} frame={frame} />
@@ -1671,7 +1656,6 @@ const GlassProductFilm: React.FC = () => {
           </>
         )}
       </GlassSpaceStage>
-      </div>
 
       <GlassSubtitles
         highlights={[

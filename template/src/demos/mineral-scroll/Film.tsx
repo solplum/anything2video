@@ -119,8 +119,7 @@ export function buildManifest({script, manifest, width, height, subtitleMode, sa
   manifest.event({type: 'metal_click', frame: 560, gain: 0.56});
   manifest.event({type: 'ember_whoosh', frame: 740, gain: 0.44});
 
-  const isPortrait = height > width;
-  const spec = getLayoutSpec(isPortrait ? '9:16' : '16:9', subtitleMode ?? 'band');
+  const spec = getLayoutSpec('16:9', subtitleMode ?? 'band');
 
   for (const m of MINERAL_ERA_MARKS) {
     registerMineralMark(manifest, {
@@ -138,7 +137,7 @@ export function buildManifest({script, manifest, width, height, subtitleMode, sa
   manifest.text({
     id: 'title-mineral-scroll',
     text: script.title,
-    fontSize: isPortrait ? 102 : 144,
+    fontSize: 144,
     box: [
       Math.round(spec.width * 0.14),
       Math.round(spec.safeBottom * 0.15),

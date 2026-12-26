@@ -58,21 +58,21 @@ test('inkPv hybrid: InkPortraitLayer boundary strictly rejects procedural policy
   assert.equal(built.events.length, 2);
 });
 
-test('portrait 9:16 framing prevents stage cropping across all 3 narrative styles and paperCut fails fast without WebGL in browser', () => {
+test('16:9 landscape framing renders cleanly across all 3 narrative styles and paperCut fails fast without WebGL in browser', () => {
   const React = templateRequire('react');
   const {renderToStaticMarkup} = templateRequire('react-dom/server');
-  const portraitCtx = {
+  const landscapeCtx = {
     frame: 30,
     fps: 30,
-    width: 1080,
-    height: 1920,
-    safeBottom: 1600,
+    width: 1920,
+    height: 1080,
+    safeBottom: 910,
     time: {totalFrames: 120, cueAt: () => null, beat: () => ({from: 1, to: 120}), sentence: () => ({from: 1, to: 120}), mark: () => 1},
     script: {version: 3, topic: 't', title: 't', mood: 'epic', sources: [], beats: []},
     hanziData: {},
     noSubtitles: true,
   };
-  const reactOverrides = {react: {...React, useContext: () => portraitCtx}};
+  const reactOverrides = {react: {...React, useContext: () => landscapeCtx}};
   const {SilhouetteStage} = loadTemplate('styles/silhouette-cinema/stage.tsx', reactOverrides);
   const {CosmicStage} = loadTemplate('styles/sci-fi-chronicle/stage.tsx', reactOverrides);
   const {StorybookStage} = loadTemplate('styles/storybook-life/stage.tsx', reactOverrides);
@@ -80,8 +80,8 @@ test('portrait 9:16 framing prevents stage cropping across all 3 narrative style
 
   for (const StageComp of [SilhouetteStage, CosmicStage, StorybookStage]) {
     const html = renderToStaticMarkup(React.createElement(StageComp));
-    assert.ok(html.includes('viewBox="0 0 1080 1920"'), `${StageComp.name} missing 9:16 viewBox`);
-    assert.ok(html.includes('data-stage-fit="portrait-fit"'), `${StageComp.name} missing portrait-fit wrapper`);
+    assert.ok(html.includes('viewBox="0 0 1920 1080"'), `${StageComp.name} missing 16:9 viewBox`);
+    assert.ok(html.includes('data-stage-fit="landscape"'), `${StageComp.name} missing landscape wrapper`);
   }
 
   const prevWindow = globalThis.window;

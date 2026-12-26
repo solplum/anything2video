@@ -39,7 +39,7 @@ test('a2v schema style <id> CLI resolves canonical IDs and aliases cleanly and r
   assert.equal(ok.stderr, '');
   const card = JSON.parse(ok.stdout);
   assert.equal(card.id, 'chalkboard');
-  assert.deepEqual(card.safeBottom, {'16:9': 910, '9:16': 1600});
+  assert.deepEqual(card.safeBottom, {'16:9': 910});
   assert.equal(card.primaryStage, 'ChalkboardStage');
   assert.equal(card.primarySubtitles, 'ChalkSubtitles');
   assert.equal(typeof card.palettes.CHALK_COLORS?.white, 'string');
@@ -50,7 +50,7 @@ test('a2v schema style <id> CLI resolves canonical IDs and aliases cleanly and r
   assert.equal(aliasCard.id, 'paper-collage');
 
   const fullBleedCard = buildStyleSchema('prism-sizzle');
-  assert.deepEqual(fullBleedCard.safeBottom, {'16:9': 1080, '9:16': 1920});
+  assert.deepEqual(fullBleedCard.safeBottom, {'16:9': 1080});
 
   for (const badArgs of [
     ['schema', 'style'],
@@ -99,7 +99,6 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
     exampleEntries.push({card, exFile});
 
     const slug = `p1-scaf-${card.id}-${Date.now()}`;
-    const aspect = idx % 2 === 0 ? '16:9' : '9:16';
     const initRes = runInit([
       '--topic',
       `${card.name}脚手架校验`,
@@ -107,8 +106,6 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
       card.id,
       '--slug',
       slug,
-      '--aspect',
-      aspect,
       '--out',
       path.join(tmpRuns, card.id),
     ]);
@@ -120,7 +117,6 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
     assert.match(scafSrc, new RegExp(`\\b${card.primaryStage}\\b`));
     assert.match(scafSrc, /\bconst SHOTS:\s*readonly ShotSpec\[\]/);
     assert.match(scafSrc, /manifest\.shotStarts\(/);
-    if (aspect === '9:16') assert.match(scafSrc, /defaultAspect: '9:16'/);
     assert.deepEqual(hygiene, ['Film.tsx: contains forbidden A2V_SCAFFOLD_UNAUTHORED']);
 
     const scafCopyDir = path.join(workDir, `init-${card.id}`);
@@ -143,7 +139,6 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
             style: s.id,
             slug: `combo-${s.id}-${comboIdx}`,
             topic: '全契约组合编译校验',
-            aspect: comboIdx % 2 === 0 ? '16:9' : '9:16',
             contract: resolved.contract,
             scaffoldUnauthored: true,
           })

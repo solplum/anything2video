@@ -314,7 +314,7 @@ const chalkCamAt = (f: number) =>
   withHandheld(cameraPath(f, CAM_KEYS), 'chalk-cam', f, {amp: 5, rotDeg: 0.35, freq: 0.42});
 
 const ChalkDemoScene: React.FC = () => {
-  const {frame} = useFilm();
+  const {frame, width, height} = useFilm();
   const cam = chalkCamAt(frame);
 
   const lastTick = ZERO_TICKS.filter((tick) => frame >= tick).at(-1);
@@ -527,7 +527,7 @@ const ChalkDemoScene: React.FC = () => {
   const slideDistance = (1 - EASE.glide(seg(frame, HOLD_END.manySolutions + 1, 1382))) * -2390;
 
   return (
-    <div style={{position: 'relative', width: 1920, height: 1080, overflow: 'hidden'}}>
+    <div style={{position: 'relative', width, height, overflow: 'hidden'}}>
       <ChalkboardStage cam={cam} clockHour={9} clockMinute={42}>
         {/* Left half: back board + sliding front panel */}
         <SlidingPanel
@@ -593,7 +593,7 @@ export const {Root} = defineFilm({
   defaultScript: DEFAULT_SCRIPT,
   defaultTimeline: DEFAULT_TIMELINE,
   collectHanziChars: ({manifest}) => manifest.texts.map((line) => line.text),
-  buildManifest: ({timeline, manifest}) => {
+  buildManifest: ({timeline, manifest, width, height}) => {
     const camAt = (f: number) => chalkCamAt(f);
     manifest.event({frame: 12, type: 'bell', gain: 0.35, duration: 0.9});
 
@@ -607,6 +607,8 @@ export const {Root} = defineFilm({
       endFrame: 86,
       toFrame: 1380,
       cam: camAt(120),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'wrong-claim-2',
@@ -618,6 +620,8 @@ export const {Root} = defineFilm({
       endFrame: 136,
       toFrame: 1380,
       cam: camAt(140),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'sub-head',
@@ -629,6 +633,8 @@ export const {Root} = defineFilm({
       endFrame: 198,
       toFrame: HOLD_END.reverse,
       cam: camAt(198),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'div-6-3',
@@ -640,6 +646,8 @@ export const {Root} = defineFilm({
       endFrame: 320,
       toFrame: 790,
       cam: camAt(320),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'sub-6-3',
@@ -651,6 +659,8 @@ export const {Root} = defineFilm({
       endFrame: 390,
       toFrame: 790,
       cam: camAt(420),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'each-0',
@@ -662,6 +672,8 @@ export const {Root} = defineFilm({
       endFrame: 478,
       toFrame: 790,
       cam: camAt(490),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'ruler-title',
@@ -673,6 +685,8 @@ export const {Root} = defineFilm({
       endFrame: 555,
       toFrame: 790,
       cam: camAt(600),
+      screenWidth: width,
+      screenHeight: height,
     });
     for (const frame of ZERO_TICKS) {
       manifest.event({frame, type: 'chalk_tick', gain: 0.5, duration: 0.05, pan: -0.2});
@@ -687,6 +701,8 @@ export const {Root} = defineFilm({
       endFrame: 675,
       toFrame: 790,
       cam: camAt(700),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'no-quotient',
@@ -698,6 +714,8 @@ export const {Root} = defineFilm({
       endFrame: 750,
       toFrame: HOLD_END.quotient,
       cam: camAt(760),
+      screenWidth: width,
+      screenHeight: height,
     });
 
     manifest.event({frame: 798, type: 'panel_slide', gain: 0.75, duration: 1.1, pan: -0.2});
@@ -711,6 +729,8 @@ export const {Root} = defineFilm({
       endFrame: 858,
       toFrame: 1150,
       cam: camAt(850),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'back-eq',
@@ -722,6 +742,8 @@ export const {Root} = defineFilm({
       endFrame: 944,
       toFrame: 1150,
       cam: camAt(950),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'back-none',
@@ -733,6 +755,8 @@ export const {Root} = defineFilm({
       endFrame: 1055,
       toFrame: HOLD_END.noSolution,
       cam: camAt(1065),
+      screenWidth: width,
+      screenHeight: height,
     });
 
     manifest.event({frame: 1102, type: 'chalk_stroke', gain: 0.8, duration: 0.8, pan: 0.1});
@@ -746,6 +770,8 @@ export const {Root} = defineFilm({
       endFrame: 1152,
       toFrame: 1365,
       cam: camAt(1200),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'right-0div0',
@@ -757,6 +783,8 @@ export const {Root} = defineFilm({
       endFrame: 1218,
       toFrame: 1365,
       cam: camAt(1260),
+      screenWidth: width,
+      screenHeight: height,
     });
     emitChalkLineEvents(manifest, {
       id: 'right-inf',
@@ -768,6 +796,8 @@ export const {Root} = defineFilm({
       endFrame: 1298,
       toFrame: HOLD_END.manySolutions,
       cam: camAt(1310),
+      screenWidth: width,
+      screenHeight: height,
     });
 
     manifest.event({frame: HOLD_END.manySolutions + 1, type: 'panel_slide', gain: 0.7, duration: 0.9, pan: 0.2});
@@ -782,6 +812,8 @@ export const {Root} = defineFilm({
       endFrame: 1478,
       toFrame: timeline.totalFrames,
       cam: camAt(1495),
+      screenWidth: width,
+      screenHeight: height,
     });
     manifest.event({frame: 1580, type: 'bell', gain: 0.3, duration: 1.0});
   },

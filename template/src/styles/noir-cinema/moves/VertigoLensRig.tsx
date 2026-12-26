@@ -20,18 +20,17 @@ export const VertigoLensRig: React.FC<
   const stage = React.useContext(StageContext);
   const p = easeInOutCubic(seg(frame, startFrame, endFrame));
   const camera = projectCorridor(direction === 'push' ? p : 1-p);
-  const portrait = height > width*0.6;
   return (
     <div style={{position: 'absolute', left: x, top: y, width, height, overflow: 'hidden',
       background: stage ? undefined : 'radial-gradient(ellipse at 62% 37%, #b4b4b1, #494948 42%, #090909 85%)'}}>
       <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 1000 420"
-        preserveAspectRatio={portrait ? 'xMidYMid slice' : 'none'} style={{position: 'absolute', inset: 0}}>
+        preserveAspectRatio="none" style={{position: 'absolute', inset: 0}}>
         <WetFloor {...camera} />
         <CorridorArchitecture {...camera} />
       </svg>
       <div style={{position: 'absolute', left: subjectX, bottom: '-2.5%',
         transform: `translate(-50%, ${(fbm1('noir-breath', frame * 0.045) * 2.4).toFixed(1)}px)`,
-        height: portrait ? '58%' : '71%', width: portrait ? '44%' : '33%',
+        height: '71%', width: '33%',
         background: 'radial-gradient(ellipse 40% 10% at 50% 98%, #030303cc, transparent)'}}>
         {subject ?? <NoirSilhouette />}
       </div>

@@ -48,7 +48,7 @@ export const PercussionPulseRing: React.FC<{
   if (frame < startFrame || frame >= startFrame + duration + hits[hits.length - 1]) return null;
 
   return (
-    <svg width={width} height={safeBottom} aria-hidden="true" style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+    <svg width={width} height={safeBottom} aria-hidden="true" style={{position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none'}}>
       {hits.flatMap((offset) => {
         const elapsed = frame - startFrame - offset;
         if (elapsed < 0 || elapsed >= duration) return [];

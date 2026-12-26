@@ -16,20 +16,20 @@
 
 ## 在项目根目录复现
 
-先按 [项目安装说明](../../README.md) 准备依赖。下面使用新的制作目录和片名，保留已有作品。演示使用五段调度，在分镜中额外登记了地貌翻转、扫视和锁定三个时刻。竖版将 `--aspect` 改为 `9:16`，也可只运行竖屏抽帧命令进行比较。
+先按 [项目安装说明](../../README.md) 准备依赖。下面使用新的制作目录和片名，保留已有作品。演示使用五段调度，在分镜中额外登记了地貌翻转、扫视和锁定三个时刻。
 
 ```bash
 slug="abyss-$(date +%s)"
 run="runs/$slug/particle-echo"
 film="template/src/films/${slug}__particle-echo"
-node scripts/a2v.mjs init --topic "深渊眨了一下眼" --style particle-echo --duration short --aspect 16:9 --slug "$slug" --out "$run"
+node scripts/a2v.mjs init --topic "深渊眨了一下眼" --style particle-echo --duration short --slug "$slug" --out "$run"
 cp template/src/demos/particle-echo/script.json "$run/script.json"
 printf '%s\n' "export {Root, buildManifest, resolveProps} from '../../demos/particle-echo/Film';" > "$film/Film.tsx"
 node scripts/a2v.mjs check-script --film "$run"
 node scripts/a2v.mjs voice --film "$run"
 node scripts/a2v.mjs lint --film "$run" --strict
 node scripts/a2v.mjs storyboard --film "$run"
-node scripts/a2v.mjs stills --film "$run" --aspect 9:16 --times 0.6,3.4,7.8,9.6,11.4,13.6
+node scripts/a2v.mjs stills --film "$run" --times 0.6,3.4,7.8,9.6,11.4,13.6
 node scripts/a2v.mjs render --film "$run"
 node scripts/a2v.mjs check --film "$run" --strict
 ```

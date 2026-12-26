@@ -241,6 +241,6 @@ test('runLookdev rejects unauthored scaffold, shares one browser session across 
   );
   await assert.rejects(
     runLookdev(['--film', runDir, '--aspect', '9:16']),
-    /disagrees with aspect/
+    /Unknown flag for lookdev: --aspect/
   );
 });

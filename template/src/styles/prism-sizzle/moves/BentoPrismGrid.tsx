@@ -69,11 +69,10 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
   tile2Media,
   beatSync = true,
 }) => {
-  const {frame, fps, width, safeBottom, aspect, time, assetsManifest} = useFilm();
+  const {frame, fps, width, safeBottom, time, assetsManifest} = useFilm();
   assertUniqueAudibleVideoSlots(assetsManifest, [heroMedia, tile1Media, tile2Media], fps);
   if (frame < startFrame || frame > endFrame) return null;
 
-  const isPortrait = aspect === '9:16' || width < safeBottom;
   const local = frame - startFrame;
   const span = Math.max(1, endFrame - startFrame);
   const useGrid = beatSync ? time.beatGrid : null;
@@ -86,7 +85,7 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
     ? evalBeatPulse(frame, startFrame, endFrame, useGrid, {kind: 'beat', decayFrames: 8}).pulse
     : 0;
 
-  const {pillStart, gridRects, focusRects} = buildBentoLayouts(width, safeBottom, isPortrait);
+  const {pillStart, gridRects, focusRects} = buildBentoLayouts(width, safeBottom);
 
   const rects =
     local < hitAt - 12
@@ -271,7 +270,7 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
             borderRadius: heroMedia ? 12 : undefined,
           }}
         >
-          <div style={{fontSize: isPortrait ? 34 : 46, fontWeight: 800, color: PRISM_COLORS.white}}>{heroTitle}</div>
+          <div style={{fontSize: 46, fontWeight: 800, color: PRISM_COLORS.white}}>{heroTitle}</div>
           <span
             style={{
               fontFamily: FONT_MONO,
@@ -308,7 +307,6 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
 
       <BentoKpiTile
         rect={kpiR}
-        isPortrait={isPortrait}
         kpiLabel={kpiLabel}
         kpiValue={kpiValue}
         kpiRoll={kpiRoll}
@@ -323,7 +321,6 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
       />
       <BentoTelemetryTile
         rect={teleR}
-        isPortrait={isPortrait}
         telemetryLabel={telemetryLabel}
         telemetryValue={telemetryValue}
         toggleOn={toggleOn}
@@ -335,7 +332,7 @@ export const BentoPrismGrid: React.FC<BentoPrismGridProps> = ({
         startFrame={startFrame}
         endFrame={endFrame}
       />
-      <BentoChipRibbon rect={ribR} isPortrait={isPortrait} local={local} chips={chips} />
+      <BentoChipRibbon rect={ribR} local={local} chips={chips} />
     </div>
   );
 };

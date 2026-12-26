@@ -24,7 +24,7 @@ export interface AnatomyCameraPose {
   position: Vector3Tuple;
 }
 
-const {portraitScale, ...lens} = TUNABLES.camera;
+const lens = TUNABLES.camera;
 
 export function pose(
   frame: number,
@@ -38,17 +38,15 @@ export function pose(
     startFrame = 1,
     endFrame = 150,
   }: AnatomyCamera = {},
-  portrait = false,
 ): AnatomyCameraPose {
   const raw = seg(frame, startFrame, endFrame);
   const progress = 0.78 * raw + 0.22 * EASE.standard(raw);
   const driftAz = fbm1(13, frame * 0.025) * 0.015;
   const driftEl = fbm1(59, frame * 0.025) * 0.008;
-  const aspectScale = portrait ? portraitScale : 1;
   return {
     target,
     position: orbitPosition(
-      (radius - push * progress) * aspectScale,
+      radius - push * progress,
       azimuth + sweep * progress + driftAz,
       elevation + driftEl,
       target,
@@ -71,7 +69,7 @@ export function projectAnatomyPosePoint(
 }
 
 export function projectAnatomyPoint(point: Vector3Tuple, frame: number, width: number, height: number, view?: AnatomyCamera) {
-  return projectAnatomyPosePoint(point, pose(frame, view, height > width), width, height);
+  return projectAnatomyPosePoint(point, pose(frame, view), width, height);
 }
 
 function BenchCamera({position, target}: AnatomyCameraPose) {
@@ -93,8 +91,7 @@ export function AnatomyThreeStage({children, camera, cameraPose, hudSpec}: {
   hudSpec?: string;
 }) {
   const {frame, width, height, safeBottom} = useFilm();
-  const portrait = height > width;
-  const resolvedPose = cameraPose ?? pose(frame, camera, portrait);
+  const resolvedPose = cameraPose ?? pose(frame, camera);
   const background = {
     position: 'absolute',
     inset: 0,

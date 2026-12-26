@@ -686,9 +686,8 @@ export function drawPerspectiveBridgeDash(
   nightProgress: number,
   mode: 'entry' | 'rush' = 'entry'
 ): {readonly speedScalar: number; readonly focusX: number; readonly focusY: number} {
-  const isPortrait = height > width;
   const minDim = Math.min(width, height);
-  const focalUnit = (minDim / 1080) * (isPortrait ? 1.06 : 1.32);
+  const focalUnit = (minDim / 1080) * 1.32;
   const track = evalDepthTrack(frame, {
     fromFrame,
     toFrame,
@@ -696,17 +695,17 @@ export function drawPerspectiveBridgeDash(
     height,
     startZ: mode === 'rush' ? 30 : 0,
     cx: width * 0.5,
-    cy: isPortrait ? height * 0.37 : height * 0.41,
+    cy: height * 0.41,
     focal: focalUnit,
     zNear: 0.24,
     maxScale: 7.2,
     baseSpeedPerSec: mode === 'rush' ? 6.4 : 4.2,
     rushStartRatio: mode === 'rush' ? 0.25 : 0.72,
     rushExtraZ: mode === 'rush' ? 8.5 : 5.6,
-    altitudeBase: mode === 'rush' ? (isPortrait ? 310 : 255) : isPortrait ? 375 : 315,
+    altitudeBase: mode === 'rush' ? 255 : 315,
     altitudeAmp: mode === 'rush' ? 120 : 155,
     driftAmp: mode === 'rush' ? 95 : 135,
-    rollAmpDeg: isPortrait ? 3.4 : mode === 'rush' ? 5.6 : 4.4,
+    rollAmpDeg: mode === 'rush' ? 5.6 : 4.4,
   });
 
   const {camera, speedScalar} = track;
@@ -938,11 +937,10 @@ export function drawHarborBridge(
   const bctx = harborMirrorBuffer.getContext('2d')!;
   bctx.clearRect(0, 0, width, height);
 
-  const isPortrait = height > width;
-  const waterY = Math.round(height * (isPortrait ? 0.66 : 0.72));
-  const deckY = Math.round(waterY - (isPortrait ? 135 : 155));
-  const pylonCount = isPortrait ? 3 : 5;
-  const pylonScale = isPortrait ? 0.62 : 0.74;
+  const waterY = Math.round(height * 0.72);
+  const deckY = Math.round(waterY - 155);
+  const pylonCount = 5;
+  const pylonScale = 0.74;
   const t = frame / 30;
 
   drawMineralBackdrop(

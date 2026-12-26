@@ -5,7 +5,6 @@ import {PRISM_COLORS} from '../palette';
 
 export interface AccordionCorePaneProps {
   rect: LayoutRect;
-  isPortrait: boolean;
   local: number;
   span: number;
   useGrid: unknown;
@@ -25,7 +24,6 @@ export interface AccordionCorePaneProps {
 
 export const AccordionCorePane: React.FC<AccordionCorePaneProps> = ({
   rect,
-  isPortrait,
   local,
   span,
   useGrid,
@@ -145,13 +143,13 @@ export const AccordionCorePane: React.FC<AccordionCorePaneProps> = ({
             display: 'flex',
             alignItems: 'flex-end',
             gap: 7,
-            height: isPortrait ? 48 : 68,
+            height: 68,
           }}
         >
           {Array.from({length: 16}, (_, i) => {
             const wave = 0.4 + 0.6 * Math.abs(Math.sin(local * 0.22 + i * 0.55));
             const amp = useGrid ? clamp01(wave * 0.62 + beatPulse * (0.58 - (i % 4) * 0.08)) : wave;
-            const h = 12 + (isPortrait ? 34 : 52) * amp;
+            const h = 12 + 52 * amp;
             return (
               <div
                 key={i}

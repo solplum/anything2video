@@ -63,7 +63,7 @@ export function writeRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
         srt,
         status,
         passed: status === 'PASS',
-        aspect: film.aspect === '9:16' || report?.video?.height > report?.video?.width ? '9:16' : '16:9',
+        aspect: '16:9',
         duration: report?.video?.duration,
         incremental,
         lufs: report?.audio?.lufs,
@@ -87,7 +87,7 @@ export function writeRunsIndex(runsRoot = path.join(REPO_ROOT, 'runs')) {
     ].map(([label, file]) => `<a href="${rel}/${encodeURIComponent(file)}" target="_blank" rel="noopener">${label}</a>`).join('');
     return `
     <article class="card ${r.status === 'FAIL' || r.status === 'STALE' ? 'fail' : 'ok'}" data-world="${escapeHtml(r.family)}">
-      <video class="${r.aspect === '9:16' ? 'portrait' : 'landscape'}" controls playsinline preload="metadata" poster="${rel}/poster.jpg" src="${rel}/${encodeURIComponent(r.mp4)}"></video>
+      <video class="landscape" controls playsinline preload="metadata" poster="${rel}/poster.jpg" src="${rel}/${encodeURIComponent(r.mp4)}"></video>
       <div class="head">
         <h2>${escapeHtml(r.topic)}</h2>
         <code>${escapeHtml(r.style)}</code>
@@ -112,7 +112,6 @@ ${galleryCss}
     .meta { margin: 8px 0 10px; font-size: 12px; color: #a9b4c8; }
     video { width: 100%; border-radius: 6px; background: #000; display: block; }
     video.landscape { aspect-ratio: 16/9; }
-    video.portrait { aspect-ratio: 9/16; max-height: 440px; width: auto; max-width: 100%; margin: auto; }
   </style>
 </head>
 <body>

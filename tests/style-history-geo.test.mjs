@@ -58,16 +58,15 @@ test('archival-parallax camera gives nearer planes strictly more scale and paral
   assert.ok(shift(far) < shift(mid) && shift(mid) < shift(fore));
 });
 
-test('archival-parallax projects outward-rounded plane bounds in 16:9 and 9:16', () => {
+test('archival-parallax projects outward-rounded plane bounds in 16:9', () => {
   const {projectPlaneBox} = loadTemplate('styles/archival-parallax/camera.ts');
-  for (const [width, height] of [[1920, 1080], [1080, 1920]]) {
-    const midX = width / 2;
-    const midY = height / 2;
-    const cam = {cx: midX + 10.25, cy: midY - 5.25, zoom: 2};
-    const box = [midX - 90, midY - 60, midX + 90, midY + 60];
-    assert.deepEqual(projectPlaneBox(box, cam, 1, width, height),
-      [midX - 201, midY - 110, midX + 160, midY + 131], `${width}×${height}`);
-  }
+  const [width, height] = [1920, 1080];
+  const midX = width / 2;
+  const midY = height / 2;
+  const cam = {cx: midX + 10.25, cy: midY - 5.25, zoom: 2};
+  const box = [midX - 90, midY - 60, midX + 90, midY + 60];
+  assert.deepEqual(projectPlaneBox(box, cam, 1, width, height),
+    [midX - 201, midY - 110, midX + 160, midY + 131], `${width}×${height}`);
 });
 
 const archivalBounds = {x: 0, y: 0, width: 320, height: 220, startFrame: 1, endFrame: 90};

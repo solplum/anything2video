@@ -50,7 +50,6 @@ export interface DefineFilmOptions {
   style: StyleId;
   slug: string;
   defaultAudioSrc?: string;
-  defaultAspect?: AspectRatio;
   defaultScript: ScriptJson;
   defaultTimeline: Timeline;
   collectHanziChars?: (ctx: {
@@ -74,10 +73,9 @@ export function defineFilm(options: DefineFilmOptions): {
   resolveProps: (props?: Partial<FilmProps>) => Promise<ResolvedFilmProps>;
   defaultProps: FilmProps;
 } {
-  const {style, slug, defaultAspect, defaultScript, defaultTimeline, collectHanziChars, buildManifest, Component} = options;
+  const {style, slug, defaultScript, defaultTimeline, collectHanziChars, buildManifest, Component} = options;
   const styleContract = STYLE_CONTRACTS[style] ?? CLASSIC_STYLE_CONTRACT;
-  const defaultSubtitleMode = options.defaultAspect ? styleContract.subtitleMode : styleContract.subtitleMode;
-  const defaultSpec = getLayoutSpec(defaultAspect, defaultSubtitleMode);
+  const defaultSpec = getLayoutSpec('16:9', styleContract.subtitleMode);
 
   const defaultProps = {
     style,
@@ -93,7 +91,7 @@ export function defineFilm(options: DefineFilmOptions): {
       throw new Error(`Expected style ${style}, received ${props.style}`);
     const script = props.script === undefined ? defaultScript : props.script;
     const timeline = props.timeline === undefined ? defaultTimeline : props.timeline;
-    const aspect = props.aspect ?? defaultAspect ?? '16:9';
+    const aspect = props.aspect ?? '16:9';
     const subtitleMode = resolveEffectiveSubtitleMode({
       subtitleMode: props.subtitleMode,
       contract: props.contract ?? styleContract,

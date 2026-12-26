@@ -151,12 +151,9 @@ export function ParallaxCutout({
       position: 'absolute', left: x, top: y, width, height,
       clipPath: revealClip > 0.2 ? `inset(0 0 ${revealClip.toFixed(1)}% 0)` : undefined,
       transformOrigin: '50% 90%', transform: `translate(${driftX.toFixed(2)}px, ${slideY.toFixed(2)}px) scale(${(0.96 + 0.04 * p).toFixed(4)})`,
-      filter: 'drop-shadow(2px 6px 3px #1a100bd9) drop-shadow(8px 14px 8px #130d0b99)',
+      filter: `drop-shadow(0 0 1px ${contour}) drop-shadow(5px 10px 7px #130d0bb8)`,
     }}>
-      <div style={{
-        width: '100%', height: '100%',
-        filter: `drop-shadow(0 -1px 0 ${contour}) drop-shadow(-1px 1px 0 ${contour}) drop-shadow(2px 1px 0 #8f6d43)`,
-      }}>
+      <div style={{width: '100%', height: '100%'}}>
         {src ? <DeterministicStagedImage src={src} width={width} height={height} fit="meet" /> : children ?? <SealRelief />}
       </div>
     </div>

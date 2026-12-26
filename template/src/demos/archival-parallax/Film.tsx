@@ -1327,15 +1327,14 @@ function direction(time: TimeHelper) {
 type Direction = ReturnType<typeof direction>;
 
 function lettering(d: Direction, width: number, safeBottom: number) {
-  const tall = width < 1600;
   const plaque = (shot: Shot, text: string, startFrame: number, w: number, fontSize: number) => ({
     id: `title-${shot}`, kind: 'plaque' as const, text, startFrame, endFrame: startFrame + 15,
-    toFrame: d.beats[shot].to, x: tall ? 38 : 69, y: 55, width: w, fontSize,
+    toFrame: d.beats[shot].to, x: 69, y: 55, width: w, fontSize,
     boxHeight: Math.ceil(38 + 1.16 * fontSize + 4),
   });
   const strip = (shot: Shot, text: string, startFrame: number, w: number, right = false) => ({
     id: `note-${shot}`, kind: 'strip' as const, text, startFrame, endFrame: startFrame + 13,
-    toFrame: d.beats[shot].to, x: right ? width - w - (tall ? 38 : 76) : (tall ? 38 : 78),
+    toFrame: d.beats[shot].to, x: right ? width - w - 76 : 78,
     y: safeBottom - 140, width: w, fontSize: 44, boxHeight: 81,
   });
   return [
@@ -2326,7 +2325,7 @@ function ArchivalParallaxFilm() {
         <MistCity frame={frame} />
       </DepthPlane>
       {tall && (
-        <DepthPlane depth={.82} opacity={0.85}>
+        <DepthPlane depth={0} opacity={0.92}>
           <div style={{
             position: 'absolute', left: 54, top: safeBottom * 0.64, right: 54, height: safeBottom * 0.24,
             border: '2px solid #c99b4977', padding: 22, boxSizing: 'border-box',

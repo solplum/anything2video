@@ -14,8 +14,9 @@ import {generationDir, renderDigests} from './provenance.mjs';
 import {assertOwner, withRunStage} from './run-state.mjs';
 import {runMusicStage} from './music.mjs';
 import {
-  bundleAndSelect,
+  bundleFilm,
   createTempPublicDir,
+  pruneBundleHanzi,
   resolveFilmInputs,
   resolveFilmPropsInNode,
   remotionOptions,
@@ -25,6 +26,7 @@ import {
   scanSourceHygiene,
   selectionIdentity,
   verifySelection,
+  withBrowser,
 } from './remotion-host.mjs';
 
 function fmtSrtTime(boundary, fps) {
@@ -325,7 +327,6 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       aspect,
       assetsManifest: publicFiles.assetsManifest,
     };
-    const options = {entryPath, inputProps: renderProps, pubDir, chromiumOptions: browserOptions.chromiumOptions};
     const sourceArchive = path.join(stage, 'source');
     const nodeResolved = await resolveFilmPropsInNode({film, filmDir, inputProps: renderProps});
     if (nodeResolved?.missingResolver) {
@@ -334,8 +335,6 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       );
     }
 
-    let selection;
-    let selected;
     let wavPath;
     if (nodeResolved) {
       stageHanziChars(pubDir, Object.keys(nodeResolved.props.hanziData ?? {}));
@@ -346,82 +345,113 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       writeJson(path.join(stage, 'texts.json'), texts);
       writeJson(path.join(stage, 'holds.json'), holds);
       ({wavPath} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath}));
-      fs.copyFileSync(wavPath, path.join(pubDir, 'audio.wav'), fs.constants.COPYFILE_FICLONE);
-
-      selected = await bundleAndSelect({...options, sourceArchive});
-      finalBundle = selected.serveUrl;
-      setPhase('render-selection');
-      verifySelection(
-        selectionIdentity({
-          ...selected.composition,
-          durationInFrames: nodeResolved.durationInFrames,
-          fps: nodeResolved.fps,
-          width: nodeResolved.width,
-          height: nodeResolved.height,
-          props: nodeResolved.props,
-        }),
-        selected.composition
-      );
-      selection = selectionIdentity(selected.composition);
+      fs.copyFileSync(wavPath, checkedPath(path.join(pubDir, 'audio.wav')), fs.constants.COPYFILE_FICLONE);
     } else {
       copyDirRecursive(path.join(TEMPLATE_DIR, 'node_modules/hanzi-writer-data'), path.join(pubDir, 'hanzi'));
-      const first = await bundleAndSelect({...options, sourceArchive});
-      finalBundle = first.serveUrl;
-      selection = selectionIdentity(first.composition);
-      const {events, texts, holds = []} = selection.manifest;
-      const eventsPath = path.join(stage, 'events.json');
-      writeJson(eventsPath, events);
-      writeJson(path.join(stage, 'texts.json'), texts);
-      writeJson(path.join(stage, 'holds.json'), holds);
-      ({wavPath} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath}));
-      fs.copyFileSync(wavPath, path.join(pubDir, 'audio.wav'), fs.constants.COPYFILE_FICLONE);
-      fs.copyFileSync(wavPath, path.join(finalBundle, 'public/audio.wav'), fs.constants.COPYFILE_FICLONE);
-      setPhase('render-selection');
-      selected = await selectBundle(finalBundle, renderProps, browserOptions.chromiumOptions);
-      verifySelection(selection, selected.composition);
     }
-    const {events, texts} = selection.manifest;
-    if (treeDigest(filmDir) !== treeDigest(path.join(stage, 'film-src')))
-      throw new Error('Film source changed during render setup');
-    if (selection.durationInFrames !== timeline.totalFrames || selection.fps !== timeline.fps)
-      throw new Error('Composition disagrees with timeline');
-    if (selection.width !== width || selection.height !== height)
-      throw new Error(`Composition resolution ${selection.width}x${selection.height} disagrees with aspect ${aspect}`);
+
+    const bundled = await bundleFilm({entryPath, pubDir, sourceArchive});
+    finalBundle = bundled.serveUrl;
     const mp4 = base + '.mp4',
       srt = base + '.srt';
-    setPhase('render-encode');
-    const start = performance.now();
-    const particleEcho = film.style === 'particle-echo';
-    const mediaOptions = {
-      ...browserOptions,
-      colorSpace: 'bt709',
-      // Keep fine glints off JPEG blocks on high-contrast particle fields.
-      ...(particleEcho ? {imageFormat: 'png', crf: 14} : {}),
-      composition: selected.composition,
-      serveUrl: finalBundle,
-      inputProps: renderProps,
-      codec: 'h264',
-      audioCodec: 'aac',
-      outputLocation: path.join(stage, mp4),
-      browserExecutable: selected.browserExecutable,
-      logLevel: 'warn',
-    };
-    let incremental;
-    if (plan) {
-      incremental = await renderIncremental(plan, selected, mediaOptions, stage, wavPath, timeline);
-    } else {
-      // Remotion's intermediate AAC mux adds two silent priming packets.
-      const video = path.join(stage, 'picture.mp4');
-      await selected.renderer.renderMedia({
-        ...mediaOptions,
-        ffmpegOverride: beatKeyframes(timeline),
-        muted: true,
-        outputLocation: video,
-      });
-      muxScore(['-i', video], wavPath, mediaOptions, timeline);
-      fs.unlinkSync(video);
-    }
-    const elapsed = performance.now() - start;
+
+    const {selection, elapsed, incremental} = await withBrowser(
+      bundled.renderer,
+      bundled.browserExecutable,
+      browserOptions.chromiumOptions,
+      async (browser) => {
+        let selIdentity;
+        let selected;
+        if (nodeResolved) {
+          selected = await selectBundle(finalBundle, renderProps, browserOptions.chromiumOptions, {
+            puppeteerInstance: browser,
+            renderer: bundled.renderer,
+            browserExecutable: bundled.browserExecutable,
+          });
+          setPhase('render-selection');
+          verifySelection(
+            selectionIdentity({
+              ...selected.composition,
+              durationInFrames: nodeResolved.durationInFrames,
+              fps: nodeResolved.fps,
+              width: nodeResolved.width,
+              height: nodeResolved.height,
+              props: nodeResolved.props,
+            }),
+            selected.composition
+          );
+          selIdentity = selectionIdentity(selected.composition);
+        } else {
+          const first = await selectBundle(finalBundle, renderProps, browserOptions.chromiumOptions, {
+            puppeteerInstance: browser,
+            renderer: bundled.renderer,
+            browserExecutable: bundled.browserExecutable,
+          });
+          selIdentity = selectionIdentity(first.composition);
+          const {events: evs, texts: txts, holds = []} = selIdentity.manifest;
+          const eventsPath = path.join(stage, 'events.json');
+          writeJson(eventsPath, evs);
+          writeJson(path.join(stage, 'texts.json'), txts);
+          writeJson(path.join(stage, 'holds.json'), holds);
+          ({wavPath} = runMusicStage({film, runDir, owner, workDir: stage, inputDir: stage, eventsPath}));
+          fs.copyFileSync(wavPath, checkedPath(path.join(pubDir, 'audio.wav')), fs.constants.COPYFILE_FICLONE);
+          fs.copyFileSync(wavPath, checkedPath(path.join(finalBundle, 'public/audio.wav')), fs.constants.COPYFILE_FICLONE);
+          if (first.composition.props?.hanziData && typeof first.composition.props.hanziData === 'object') {
+            pruneBundleHanzi(finalBundle, first.composition.props.hanziData);
+          }
+          setPhase('render-selection');
+          selected = await selectBundle(finalBundle, renderProps, browserOptions.chromiumOptions, {
+            puppeteerInstance: browser,
+            renderer: bundled.renderer,
+            browserExecutable: bundled.browserExecutable,
+          });
+          verifySelection(selIdentity, selected.composition);
+        }
+
+        if (treeDigest(filmDir) !== treeDigest(path.join(stage, 'film-src')))
+          throw new Error('Film source changed during render setup');
+        if (selIdentity.durationInFrames !== timeline.totalFrames || selIdentity.fps !== timeline.fps)
+          throw new Error('Composition disagrees with timeline');
+        if (selIdentity.width !== width || selIdentity.height !== height)
+          throw new Error(`Composition resolution ${selIdentity.width}x${selIdentity.height} disagrees with aspect ${aspect}`);
+
+        setPhase('render-encode');
+        const start = performance.now();
+        const particleEcho = film.style === 'particle-echo';
+        const mediaOptions = {
+          ...browserOptions,
+          colorSpace: 'bt709',
+          // Keep fine glints off JPEG blocks on high-contrast particle fields.
+          ...(particleEcho ? {imageFormat: 'png', crf: 14} : {}),
+          composition: selected.composition,
+          serveUrl: finalBundle,
+          inputProps: renderProps,
+          codec: 'h264',
+          audioCodec: 'aac',
+          outputLocation: path.join(stage, mp4),
+          browserExecutable: selected.browserExecutable,
+          ...(browser ? {puppeteerInstance: browser} : {}),
+          logLevel: 'warn',
+        };
+        let inc;
+        if (plan) {
+          inc = await renderIncremental(plan, selected, mediaOptions, stage, wavPath, timeline);
+        } else {
+          // Remotion's intermediate AAC mux adds two silent priming packets.
+          const video = path.join(stage, 'picture.mp4');
+          await selected.renderer.renderMedia({
+            ...mediaOptions,
+            ffmpegOverride: beatKeyframes(timeline),
+            muted: true,
+            outputLocation: video,
+          });
+          muxScore(['-i', video], wavPath, mediaOptions, timeline);
+          fs.unlinkSync(video);
+        }
+        return {selection: selIdentity, elapsed: performance.now() - start, incremental: inc};
+      }
+    );
+    const {events, texts} = selection.manifest;
     setPhase('render-speed');
     const {msPerFrame, speedWarning} = checkRenderSpeed(elapsed, timeline.totalFrames);
     if (speedWarning) console.warn(`[render WARN] ${speedWarning}`);

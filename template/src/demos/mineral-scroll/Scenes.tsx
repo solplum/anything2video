@@ -66,7 +66,7 @@ export const MINERAL_ERA_MARKS = [
 const S05_S06_WIPE = {cutFrame: 420, leadFrames: 24, trailFrames: 24, direction: 'left-to-right'} as const;
 const S10_S11_WIPE = {cutFrame: 840, leadFrames: 12, trailFrames: 12, direction: 'right-to-left'} as const;
 
-function s04BirdPose(frame: number, width: number, height: number, isPortrait: boolean): FlightPose {
+function s04BirdPose(frame: number, width: number, height: number): FlightPose {
   const t = frame / 30;
   const diveP = rushCurve(frame, 277, 342, 3.4);
   const progress = seg(frame, 277, 366);
@@ -76,7 +76,7 @@ function s04BirdPose(frame: number, width: number, height: number, isPortrait: b
   return {
     x: bx,
     y: by,
-    scale: (isPortrait ? 0.64 : 0.84) + 0.34 * Math.sin(progress * Math.PI),
+    scale: 0.84 + 0.34 * Math.sin(progress * Math.PI),
     pitchDeg: 68 + 14 * fold,
     yawDeg: -38,
     bankDeg: 26 * Math.cos(t * 4),
@@ -108,10 +108,10 @@ function drawPillarCurtain(
 }
 
 function drawSceneFrame(draw: MineralDrawContext) {
-  const {ctx, moment, aperture, frame, width, height, isPortrait} = draw;
+  const {ctx, moment, aperture, frame, width, height} = draw;
   const {shot, localFrame, progress} = moment;
   const t = frame / 30;
-  const waterY = Math.round(height * (isPortrait ? 0.65 : 0.7));
+  const waterY = Math.round(height * 0.7);
 
   if (shot.id === 'S01') {
     const zoom = 1.02 + 0.16 * rushCurve(frame, 1, 42, 2.2);
@@ -122,7 +122,7 @@ function drawSceneFrame(draw: MineralDrawContext) {
     const fallP = rushCurve(frame, 6, 42, 2.8);
     const sx = width * 0.52 - (frame > 42 ? (frame - 42) * 8 : 0);
     const sy = -height * 0.08 + (waterY + 45 + height * 0.08) * fallP;
-    const stoneR = (isPortrait ? 44 : 56) * (1 + 0.45 * fallP);
+    const stoneR = 56 * (1 + 0.45 * fallP);
     if (frame <= 54) {
       drawCinnabarStone(ctx, sx, sy, stoneR * (frame > 42 ? 1 - (frame - 42) / 14 : 1), frame * 6.5);
     }
@@ -136,9 +136,9 @@ function drawSceneFrame(draw: MineralDrawContext) {
     if (frame > 46) {
       const bp = rushCurve(frame, 46, 75, 1.6);
       drawMythicBird(ctx, frame, {
-        x: width * (isPortrait ? 1.15 - 1.35 * bp : 1.08 - 1.28 * bp),
+        x: width * (1.08 - 1.28 * bp),
         y: height * (0.48 - 0.14 * bp),
-        scale: (isPortrait ? 0.58 : 0.72) + 0.75 * bp,
+        scale: 0.72 + 0.75 * bp,
         pitchDeg: -12,
         yawDeg: -168,
         bankDeg: 32,
@@ -154,13 +154,9 @@ function drawSceneFrame(draw: MineralDrawContext) {
     drawMineralOcean(ctx, {frame, width, height, y0: waterY, speed: 1.7, amp: 1.22});
 
     const p = progress;
-    const bx = isPortrait
-      ? width * (0.18 + 0.68 * powerOut(1.8)(p))
-      : width * (-0.12 + 1.24 * p + 0.06 * Math.sin(t * 2.5));
-    const by = isPortrait
-      ? height * (0.56 - 0.28 * p) + 46 * Math.sin(t * 5.2)
-      : waterY - 165 - 135 * Math.sin(p * Math.PI) + 34 * Math.sin(t * 7);
-    const scale = (isPortrait ? 0.64 : 0.85) + 0.22 * Math.sin(t * 2.4) + 0.65 * rushCurve(frame, 155, 180, 2.2);
+    const bx = width * (-0.12 + 1.24 * p + 0.06 * Math.sin(t * 2.5));
+    const by = waterY - 165 - 135 * Math.sin(p * Math.PI) + 34 * Math.sin(t * 7);
+    const scale = 0.85 + 0.22 * Math.sin(t * 2.4) + 0.65 * rushCurve(frame, 155, 180, 2.2);
 
     drawSprayLine(ctx, bx - 140 * scale, waterY + 12, frame, clamp01(1 - Math.abs(by - (waterY - 130)) / 180));
     drawMythicBird(ctx, frame, {
@@ -168,7 +164,7 @@ function drawSceneFrame(draw: MineralDrawContext) {
       y: by,
       scale,
       pitchDeg: -8 + 12 * Math.sin(t * 4),
-      yawDeg: isPortrait ? -28 : -8 + 18 * Math.sin(t * 2),
+      yawDeg: -8 + 18 * Math.sin(t * 2),
       bankDeg: 22 * Math.cos(t * 3.6),
       grip: 1,
       glide: 0.18,
@@ -181,7 +177,7 @@ function drawSceneFrame(draw: MineralDrawContext) {
     ] as const) {
       const fly = evalFlyby(frame, {fromFrame: f0, toFrame: f1, width, height, direction: dir});
       if (fly.active) {
-        const stackH = height * (isPortrait ? 0.72 : 0.92) * (0.64 + 0.34 * Math.min(2.3, fly.scale));
+        const stackH = height * 0.92 * (0.64 + 0.34 * Math.min(2.3, fly.scale));
         drawSeaStack(ctx, fly.x, height * 1.1, stackH, f0);
       }
     }
@@ -191,24 +187,24 @@ function drawSceneFrame(draw: MineralDrawContext) {
 
   if (shot.id === 'S03') {
     drawMineralBackdrop(ctx, {theme: 'storm', seed: 23, width, height}, frame * 4.8, 1.04);
-    const dragonX = isPortrait ? width * 0.56 : width * (1.06 - 0.34 * powerOut(2.2)(progress));
-    const dragonY = isPortrait ? height * (0.28 + 0.18 * powerOut(2)(progress)) : height * 0.53 + 48 * Math.cos(t * 4);
-    const dragonScale = (isPortrait ? 0.54 : 0.78) + 0.25 * rushCurve(frame, 250, 276, 2);
+    const dragonX = width * (1.06 - 0.34 * powerOut(2.2)(progress));
+    const dragonY = height * 0.53 + 48 * Math.cos(t * 4);
+    const dragonScale = 0.78 + 0.25 * rushCurve(frame, 250, 276, 2);
     const mouth = 0.25 + 0.65 * powerOut(1.8)(seg(frame, 200, 240));
-    drawSeaDragon(ctx, dragonX, dragonY, dragonScale, frame, isPortrait ? 18 : -8 + 10 * Math.sin(t * 3), mouth);
+    drawSeaDragon(ctx, dragonX, dragonY, dragonScale, frame, -8 + 10 * Math.sin(t * 3), mouth);
 
     drawMineralOcean(ctx, {frame, width, height, y0: waterY, speed: 1.6, amp: 1.44});
     if (frame >= 215) {
       drawLightning(ctx, (frame - 215) / 30, width * 0.38, aperture.visibleTop, height * 0.62, 640);
-      drawSurfExplosion(ctx, isPortrait ? width * 0.5 : width * 0.66, waterY + 20, (frame - 215) / 30, 1.1);
+      drawSurfExplosion(ctx, width * 0.66, waterY + 20, (frame - 215) / 30, 1.1);
     }
 
-    const bx = isPortrait ? width * 0.34 + 90 * Math.sin(t * 2.4) : width * 0.26 + 115 * Math.sin(t * 2);
-    const by = isPortrait ? height * 0.64 + 65 * Math.cos(t * 4) : height * 0.48 + 76 * Math.cos(t * 5);
+    const bx = width * 0.26 + 115 * Math.sin(t * 2);
+    const by = height * 0.48 + 76 * Math.cos(t * 5);
     drawMythicBird(ctx, frame, {
       x: bx,
       y: by,
-      scale: isPortrait ? 0.56 : 0.72,
+      scale: 0.72,
       pitchDeg: 14 * Math.sin(t * 5) - 24 * Math.exp(-Math.pow((frame - 235) / 7, 2)),
       yawDeg: -14,
       bankDeg: 24,
@@ -225,16 +221,16 @@ function drawSceneFrame(draw: MineralDrawContext) {
 
     if (frame < 342) {
       drawWindStreaks(ctx, frame, width, height, {speed: 2.45, angleRad: Math.PI * 0.5, count: 118, color: MINERAL_TOKENS.celadon, alpha: 0.7});
-      const birdPose = s04BirdPose(frame, width, height, isPortrait);
+      const birdPose = s04BirdPose(frame, width, height);
       drawMythicBird(ctx, frame, birdPose);
       if (frame >= 328) {
         // Spawn released stone at exact projected beak socket & radius from frame 327 -> continuous impact at frame 342
-        const releaseSocket = getMythicBirdSockets(327, s04BirdPose(327, width, height, isPortrait));
+        const releaseSocket = getMythicBirdSockets(327, s04BirdPose(327, width, height));
         const releaseAnchor = releaseSocket.stoneCenter;
         const dropT = powerIn(1.85)(seg(frame, 328, 342));
         const stoneX = releaseAnchor[0] + (width * 0.5 - releaseAnchor[0]) * dropT;
         const stoneY = releaseAnchor[1] + (waterY + 12 - releaseAnchor[1]) * dropT;
-        const targetR = isPortrait ? 38 : 48;
+        const targetR = 48;
         const stoneR = releaseSocket.stoneRadius + (targetR - releaseSocket.stoneRadius) * dropT;
         drawCinnabarStone(ctx, stoneX, stoneY, stoneR, frame * 14);
       }
@@ -250,7 +246,7 @@ function drawSceneFrame(draw: MineralDrawContext) {
       drawMythicBird(ctx, frame, {
         x: width * (0.5 + 0.42 * outP),
         y: waterY - 60 - height * 0.42 * outP,
-        scale: isPortrait ? 0.65 : 0.82,
+        scale: 0.82,
         pitchDeg: -42,
         yawDeg: 18,
         bankDeg: 14,
@@ -273,7 +269,7 @@ function drawSceneFrame(draw: MineralDrawContext) {
     drawMythicBird(ctx, frame, {
       x: width * (0.76 - 0.52 * climbP),
       y: height * (0.58 - 0.34 * climbP),
-      scale: (isPortrait ? 0.62 : 0.78) * (1 - 0.18 * climbP),
+      scale: 0.78 * (1 - 0.18 * climbP),
       pitchDeg: -26,
       yawDeg: -158,
       bankDeg: 22,
@@ -290,7 +286,7 @@ function drawSceneFrame(draw: MineralDrawContext) {
     drawMineralOcean(ctx, {frame, width, height, y0: waterY, speed: 1.15, amp: 0.75});
     const closeP = seg(frame, 424, 468);
     const recoil = impactKick(frame, 468) * 18;
-    drawArchBridge(ctx, width * 0.5, waterY + 35, width * (isPortrait ? 0.86 : 0.76), closeP, recoil);
+    drawArchBridge(ctx, width * 0.5, waterY + 35, width * 0.76, closeP, recoil);
     if (frame >= 468) {
       const dt = (frame - 468) / 30;
       drawImpactFlash(ctx, width * 0.5, waterY - width * 0.16, width * 0.32, Math.exp(-dt * 8.5), '#FFE098');
@@ -299,8 +295,8 @@ function drawSceneFrame(draw: MineralDrawContext) {
       drawWaterRipples(ctx, width * 0.68, waterY + 25, dt, 0.8);
     }
     const bx = width * (1.1 - 1.25 * powerOut(1.6)(progress));
-    const by = height * (isPortrait ? 0.32 : 0.38) + 42 * Math.sin(t * 4);
-    drawMythicBird(ctx, frame, {x: bx, y: by, scale: isPortrait ? 0.45 : 0.58, pitchDeg: 10, yawDeg: -165, bankDeg: 18, grip: 0, glide: 0.35});
+    const by = height * 0.38 + 42 * Math.sin(t * 4);
+    drawMythicBird(ctx, frame, {x: bx, y: by, scale: 0.58, pitchDeg: 10, yawDeg: -165, bankDeg: 18, grip: 0, glide: 0.35});
     drawDriftingLeavesOrEmbers(ctx, frame, width, height, {count: 42, color: '#FFEDCD', speed: 0.9, size: 0.72});
     const wipeOut = evalSweepWipe(frame, {...S05_S06_WIPE, width, height});
     drawFoamWall(ctx, wipeOut, width, height, false);
@@ -309,7 +305,7 @@ function drawSceneFrame(draw: MineralDrawContext) {
 
   if (shot.id === 'S07') {
     drawMineralBackdrop(ctx, {theme: 'forge', seed: 73, width, height, showMountains: false}, frame * 3.8, 1.08);
-    drawIronChainForge(ctx, width * 0.5, height * (isPortrait ? 0.48 : 0.54), isPortrait ? 0.72 : 1.08, localFrame, [538, 560], frame);
+    drawIronChainForge(ctx, width * 0.5, height * 0.54, 1.08, localFrame, [538, 560], frame);
     drawWindStreaks(ctx, frame, width, height, {speed: 2.15, angleRad: 0.08, count: 64, color: MINERAL_TOKENS.amber, alpha: 0.52});
     drawDriftingLeavesOrEmbers(ctx, frame, width, height, {count: 76, color: '#FF6A28', speed: 1.75, size: 0.92});
     return {focusX: width * 0.5, focusY: height * 0.48};
@@ -320,10 +316,10 @@ function drawSceneFrame(draw: MineralDrawContext) {
     drawMineralOcean(ctx, {frame, width, height, y0: waterY, speed: 1.35, amp: 0.92});
     const dropP = seg(frame, 594, 640);
     const recoil = impactKick(frame, 640) * 16;
-    drawModernGantryHoist(ctx, width * 0.5, waterY + 30, width * (isPortrait ? 0.88 : 0.74), dropP, recoil);
+    drawModernGantryHoist(ctx, width * 0.5, waterY + 30, width * 0.74, dropP, recoil);
     if (frame >= 640) {
       const dt = (frame - 640) / 30;
-      const halfSpan = width * (isPortrait ? 0.38 : 0.32);
+      const halfSpan = width * 0.32;
       for (const side of [-1, 1] as const) {
         drawImpactFlash(ctx, width * 0.5 + side * halfSpan, waterY - 194, width * 0.24, Math.exp(-dt * 8), '#FFC772');
         drawBallisticBurst(ctx, width * 0.5 + side * halfSpan, waterY - 194, dt, {strength: 1.1, color: '#FFC772', count: 70, seed: 112 + side});
@@ -332,8 +328,8 @@ function drawSceneFrame(draw: MineralDrawContext) {
     }
     drawMythicBird(ctx, frame, {
       x: width * (0.1 + 0.9 * progress),
-      y: height * (isPortrait ? 0.24 : 0.3) + 34 * Math.sin(t * 5),
-      scale: isPortrait ? 0.42 : 0.54,
+      y: height * 0.3 + 34 * Math.sin(t * 5),
+      scale: 0.54,
       pitchDeg: 8,
       yawDeg: -10,
       bankDeg: 14 * Math.sin(t * 4),
@@ -353,12 +349,12 @@ function drawSceneFrame(draw: MineralDrawContext) {
       ? width * (0.52 + 0.14 * Math.cos(t * 4.2))
       : width * 0.5 + width * 0.12 * Math.sin(t * 2.8);
     const by = isRush
-      ? height * (isPortrait ? 0.42 : 0.38) + 32 * Math.sin(t * 5)
-      : height * (isPortrait ? 0.48 : 0.45) + 46 * Math.cos(t * 4);
+      ? height * 0.38 + 32 * Math.sin(t * 5)
+      : height * 0.45 + 46 * Math.cos(t * 4);
     drawMythicBird(ctx, frame, {
       x: bx,
       y: by,
-      scale: isRush ? (isPortrait ? 0.56 : 0.72) + 0.28 * rushCurve(frame, 800, 840, 2.2) : isPortrait ? 0.48 : 0.64,
+      scale: isRush ? 0.72 + 0.28 * rushCurve(frame, 800, 840, 2.2) : 0.64,
       pitchDeg: isRush ? -14 + 10 * Math.sin(t * 5) : -9 + 14 * Math.sin(t * 4),
       yawDeg: isRush ? -64 + 18 * Math.sin(t * 3.1) : -86 + 18 * Math.cos(t * 2.2),
       bankDeg: isRush ? -24 + 18 * Math.sin(t * 4.5) : 28 * Math.cos(t * 4),
@@ -383,13 +379,13 @@ function drawSceneFrame(draw: MineralDrawContext) {
 
   // S11: Twilight harbor bridge + 64-strip water reflection + empty-beak glide well below upper title corridor
   drawHarborBridge(ctx, frame, width, height);
-  drawBirdFlock(ctx, frame, width * (-0.1 + 1.15 * progress), height * 0.44, isPortrait ? 0.55 : 0.72, 9, '#091B27');
+  drawBirdFlock(ctx, frame, width * (-0.1 + 1.15 * progress), height * 0.44, 0.72, 9, '#091B27');
   const bx = width * (0.12 + 0.78 * powerOut(1.5)(progress));
-  const by = height * (isPortrait ? 0.45 : 0.49) - 52 * progress + 18 * Math.sin(t * 3);
+  const by = height * 0.49 - 52 * progress + 18 * Math.sin(t * 3);
   drawMythicBird(ctx, frame, {
     x: bx,
     y: by,
-    scale: (isPortrait ? 0.48 : 0.68) * (1 - 0.44 * progress),
+    scale: 0.68 * (1 - 0.44 * progress),
     pitchDeg: 6 * Math.sin(t * 3),
     yawDeg: -38 + 26 * progress,
     bankDeg: 20 * Math.sin(t * 2.8),
@@ -411,7 +407,7 @@ export const MineralDemoScenes: React.FC<{readonly title?: string}> = ({title}) 
       highlights={['石头', '桥', '沧海', '归']}
       drawScene={drawSceneFrame}
     >
-      {(moment: MineralMoment, aperture: ApertureSpec) => {
+      {(moment: MineralMoment, _aperture: ApertureSpec) => {
         const {frame} = moment;
         const isNotanFlash = frame === 342 || frame === 343;
         const titleP = seg(frame, MINERAL_DEMO_TITLE_WINDOW.fromFrame, MINERAL_DEMO_TITLE_WINDOW.fromFrame + 18);
@@ -432,7 +428,7 @@ export const MineralDemoScenes: React.FC<{readonly title?: string}> = ({title}) 
                   position: 'absolute',
                   left: 0,
                   right: 0,
-                  top: aperture.isPortrait ? '19%' : '16%',
+                  top: '16%',
                   display: 'flex',
                   justifyContent: 'center',
                   alignItems: 'center',
@@ -453,7 +449,7 @@ export const MineralDemoScenes: React.FC<{readonly title?: string}> = ({title}) 
                   <span
                     style={{
                       fontFamily: 'STXingkai, KaiTi, "Noto Serif SC", serif',
-                      fontSize: aperture.isPortrait ? 102 : 144,
+                      fontSize: 144,
                       fontWeight: 800,
                       letterSpacing: '0.12em',
                       color: MINERAL_TOKENS.pearl,

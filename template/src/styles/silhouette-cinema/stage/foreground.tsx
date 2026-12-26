@@ -1,7 +1,7 @@
 import React from 'react';
 import type {ActMoodSpec} from '../../../core';
 
-export function Foreground({mood, portrait}: {mood: ActMoodSpec; portrait: boolean}) {
+export function Foreground({mood}: {mood: ActMoodSpec}) {
   return (
     <g>
       <path
@@ -18,7 +18,6 @@ export function Foreground({mood, portrait}: {mood: ActMoodSpec; portrait: boole
       />
       <path d="M510 840L656 846L764 845L868 850L963 843L863 853L794 851L659 849Z"
         fill={mood.rimLight} opacity={0.43} />
-      {portrait && <rect x={-280} y={1070} width={2560} height={1500} fill={mood.inkShadow} />}
       <path
         d="M-280 828 L45 832 L165 824 L310 838 L465 836 L555 852"
         fill="none"

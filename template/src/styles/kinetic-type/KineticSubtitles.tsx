@@ -83,7 +83,7 @@ export const KineticSubtitles: React.FC<{
         accent2Color: pal.fg,
         fontFamily: FONT_SANS,
         fontWeight: 800,
-        fontSize: width < height ? 48 : 58,
+        fontSize: 58,
         highlights,
         emphasis,
         bandDecor,
