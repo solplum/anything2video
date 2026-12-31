@@ -79,7 +79,8 @@ export function worker(engine, name, args, cwd) {
     process.env['A2V_STUDIO_'+engine.toUpperCase()+'_PYTHON'] ||
     path.join(engines,runtime,'.venv',process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'));
   if (!fs.existsSync(python)) throw new Error('Missing local ' + engine + ' runtime at ' + python);
-  execFileSync(python, ['-B', studioWorker(name), ...args], {
+  const entry = name === 'speech' && process.platform === 'win32' ? 'speech_windows' : name;
+  execFileSync(python, ['-B', studioWorker(entry), ...args], {
     cwd, stdio: 'inherit', windowsHide: true, env: {
       ...process.env, PYTHONUTF8: '1', PYTHONNOUSERSITE: '1', HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1',
       HF_HOME: path.join(engines, 'hf'), NLTK_DATA: path.join(engines, 'align/cache/nltk'),

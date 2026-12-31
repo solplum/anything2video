@@ -171,7 +171,7 @@ export const {Root, resolveProps} = defineFilm({
   // Break safeBottom (> 910 in 16:9) and check fast failure.
   fs.writeFileSync(
     path.join(filmDir, 'Film.tsx'),
-    fs.readFileSync(path.join(filmDir, 'Film.tsx'), 'utf8').replace('890', '960')
+    fs.readFileSync(path.join(filmDir, 'Film.tsx'), 'utf8').replace('box: [80, 720, 300, 890]', 'box: [80, 720, 300, 960]')
   );
   const badRes = spawnSync(process.execPath, ['scripts/a2v.mjs', 'lint', '--film', runDir, '--no-typecheck'], {
     cwd: REPO_ROOT,

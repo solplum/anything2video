@@ -20,9 +20,9 @@ test('catalog lists all 26 implemented demo films for determinism verification',
 for (const s of implemented) {
   test(`demo film ${s.id} renders deterministically across cold stills and a sequential warm page`, async () => {
     const entryPath = path.join(REPO_ROOT, s.demoDir, 'entry.tsx');
-    // Windows hardware ANGLE can round the anatomy demo by one RGB level across WebGL contexts.
+    // Windows hardware ANGLE can rasterize edge pixels differently across WebGL contexts.
     // Keep exact hashes and the production renderer unchanged.
-    const gl = process.platform === 'win32' && s.id === 'anatomy' && !process.env.A2V_GL
+    const gl = process.platform === 'win32' && ['anatomy', 'diorama'].includes(s.id) && !process.env.A2V_GL
       ? 'swangle'
       : defaultGlRenderer();
     const det = await checkDeterminism({
