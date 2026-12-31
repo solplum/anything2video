@@ -27,6 +27,11 @@ export const STYLE_CONTRACTS: Record<StyleId, StyleContract> = {
     supportedSubtitleModes: ['none', 'band'],
     supportedNarrationModes: ['visual-only', 'silent-cards', 'spoken'],
   },
+  'studio-host': {
+    ...CLASSIC_STYLE_CONTRACT,
+    subtitleMode: 'overlay',
+    supportedSubtitleModes: ['overlay', 'band', 'none'],
+  },
   'war-chronicle': CLASSIC_STYLE_CONTRACT,
   'archival-parallax': CLASSIC_STYLE_CONTRACT,
   'epoch-gallery': {

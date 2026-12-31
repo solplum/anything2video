@@ -115,6 +115,21 @@ export function validateScript(script, researchSources = [], options = {}) {
     } else if (isSpoken && b.narration.length === 0) {
       errors.push(`${pfx}: narration must be a non-empty array of lines`);
     } else {
+      if (b.translation !== undefined) {
+        if (!Array.isArray(b.translation) || b.translation.length !== b.narration.length) {
+          errors.push(pfx + '.translation must match the narration line count');
+        } else {
+          b.translation.forEach((line, li) => {
+            const original = b.narration[li];
+            const parts = typeof line === 'string' ? line.split('|') : [];
+            if (typeof original !== 'string' || !parts.length || parts.length !== original.split('|').length
+                || parts.length !== spokenChunks(original).length || parts.some(part => !part.trim())
+                || /[\r\n\u0085\u2028\u2029\v\f\x1c-\x1e]/u.test(line)) {
+              errors.push(pfx + '.translation[' + li + '] requires one nonempty translation per narration segment');
+            }
+          });
+        }
+      }
       b.narration.forEach((line, li) => {
         if (typeof line !== 'string' || !line.trim()) {
           errors.push(`${pfx}.narration[${li}]: empty line`);

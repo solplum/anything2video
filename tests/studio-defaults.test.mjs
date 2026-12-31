@@ -25,14 +25,14 @@ function studioAssets(t) {
   return requests;
 }
 
-test('all 25 catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
+test('all 26 catalog roots resolve empty Studio props and standalone Film overrides', async (t) => {
   studioAssets(t);
   const {Root} = loadTemplate('Root.tsx');
   const demos = Root({}).props.children.map((element) => element.type(element.props).props);
   const ids = loadCatalog()
     .styles.filter((s) => s.implemented)
     .map((s) => s.id);
-  assert.equal(new Set(demos.map((d) => d.id)).size, 25);
+  assert.equal(new Set(demos.map((d) => d.id)).size, 26);
   assert.deepEqual(
     demos.map((d) => d.id),
     ids
@@ -50,21 +50,26 @@ test('all 25 catalog roots resolve empty Studio props and standalone Film overri
       assert.equal(createTimeHelper(props.timeline).mark(fixture.mark), fixture.markFrame);
     }
     assert.equal(digest(JSON.stringify([props.script, props.timeline])), fixture.inputsSha256, id);
-    assert.equal(props.audioSrc, `demo-audio/${id}.mp3`);
     assert.equal(demo.defaultProps.audioSrc, props.audioSrc);
-    const audioPath = path.join(TEMPLATE_DIR, 'public', props.audioSrc);
-    assert.equal(digest(fs.readFileSync(audioPath)), fixture.audioSha256, id);
-    const pcm = execFileSync('ffmpeg', [
-      '-v', 'error', '-i', audioPath, '-map', '0:a:0', '-ac', '1', '-ar', '8000', '-f', 's16le', '-',
-    ], {maxBuffer: 2 * 1024 * 1024});
-    const samples = pcm.length / 2;
-    assert.ok(Math.abs(samples / 8000 - durationInFrames / 30) <= 1 / 30, id + ' audio duration');
-    const speech = props.timeline.sentences[0];
-    const start = speech ? Math.floor(((speech.from - 1) / 30) * 8000) : Math.floor(0.5 * 8000);
-    const end = speech ? Math.floor((speech.to / 30) * 8000) : Math.floor((durationInFrames / 30 - 0.5) * 8000);
-    let energy = 0;
-    for (let i = start; i < end; i++) energy += (pcm.readInt16LE(i * 2) / 32768) ** 2;
-    assert.ok(Math.sqrt(energy / (end - start)) > 0.01, id + ' audio track is silent');
+    if (id === 'studio-host') {
+      assert.equal(props.audioSrc, '');
+      assert.ok(props.timeline.sentences.flatMap(sentence => sentence.subs).every(sub => sub.secondaryText && sub.words?.length));
+    } else {
+      assert.equal(props.audioSrc, `demo-audio/${id}.mp3`);
+      const audioPath = path.join(TEMPLATE_DIR, 'public', props.audioSrc);
+      assert.equal(digest(fs.readFileSync(audioPath)), fixture.audioSha256, id);
+      const pcm = execFileSync('ffmpeg', [
+        '-v', 'error', '-i', audioPath, '-map', '0:a:0', '-ac', '1', '-ar', '8000', '-f', 's16le', '-',
+      ], {maxBuffer: 2 * 1024 * 1024});
+      const samples = pcm.length / 2;
+      assert.ok(Math.abs(samples / 8000 - durationInFrames / 30) <= 1 / 30, id + ' audio duration');
+      const speech = props.timeline.sentences[0];
+      const start = speech ? Math.floor(((speech.from - 1) / 30) * 8000) : Math.floor(0.5 * 8000);
+      const end = speech ? Math.floor((speech.to / 30) * 8000) : Math.floor((durationInFrames / 30 - 0.5) * 8000);
+      let energy = 0;
+      for (let i = start; i < end; i++) energy += (pcm.readInt16LE(i * 2) / 32768) ** 2;
+      assert.ok(Math.sqrt(energy / (end - start)) > 0.01, id + ' audio track is silent');
+    }
     assert.equal(props.manifest.slug, props.slug);
     assert.equal(props.manifest.style, id);
     assert.equal(props.manifest.durationInFrames, durationInFrames);
@@ -154,7 +159,12 @@ test('resolved glyph data draws the authored scenes at the start, middle and end
   for (const element of Root({}).props.children) {
     const demo = element.type(element.props).props;
     const {props} = await demo.calculateMetadata({props: {noSubtitles: true}});
-    assert.equal(demo.component(props).props.children[0].props.src, '/' + props.audioSrc, demo.id);
+    if (demo.id === 'studio-host') {
+      assert.equal(demo.component(props).props.children[0], null);
+      assert.equal(demo.component({...props, audioSrc: 'audio.wav'}).props.children[0].props.src, '/audio.wav');
+    } else {
+      assert.equal(demo.component(props).props.children[0].props.src, '/' + props.audioSrc, demo.id);
+    }
     for (const beat of props.timeline.beats) {
       for (const frame of [beat.from, Math.round((beat.from + beat.to) / 2), beat.to]) {
         physical = frame - 1;
@@ -216,7 +226,7 @@ test('chalk keeps settled lettering on the visible board for the entire reading 
   }
 });
 
-test('Chromium registers and selects all 25 aggregate compositions with the Studio public directory', async (t) => {
+test('Chromium registers and selects all 26 aggregate compositions with the Studio public directory', async (t) => {
   const {defaultGlRenderer, resolveBrowserExecutable} = await import('../scripts/lib/remotion-host.mjs');
   const browserExecutable = await resolveBrowserExecutable();
   const renderer = templateRequire('@remotion/renderer');
@@ -233,13 +243,15 @@ test('Chromium registers and selects all 25 aggregate compositions with the Stud
   });
   t.after(() => fs.rmSync(serveUrl, {recursive: true, force: true}));
   const all = await renderer.getCompositions(serveUrl, {inputProps: {}, puppeteerInstance: browser, browserExecutable, chromiumOptions});
-  assert.equal(new Set(all.map(({id}) => id)).size, 25);
+  assert.equal(new Set(all.map(({id}) => id)).size, 26);
   for (const composition of all) {
     const {id, props, durationInFrames} = composition;
     assert.equal(id, props.style);
     assert.equal(props.manifest.durationInFrames, durationInFrames);
     assert.equal(props.timeline.totalFrames, durationInFrames);
-    assert.equal(props.audioSrc, `demo-audio/${id}.mp3`);
+    const narration = `demo-audio/${id}.mp3`;
+    const silentDemo = id === 'studio-host' && !fs.existsSync(path.join(TEMPLATE_DIR, 'public', narration));
+    assert.equal(props.audioSrc, silentDemo ? '' : narration);
     const frames = [...new Set([0, Math.floor(durationInFrames / 2), durationInFrames - 1])];
     const seen = new Map();
     await renderer.renderFrames({

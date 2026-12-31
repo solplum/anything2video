@@ -8,7 +8,7 @@ import {pathToFileURL} from 'node:url';
 import {REPO_ROOT, STYLES, VALID_STYLE_IDS, loadCatalog, resolveStyleId} from '../scripts/lib/catalog.mjs';
 import {loadTemplate} from './fixtures/load-template.mjs';
 
-test('catalog v9 registers 25 styles across eight worlds and each has complete assets', () => {
+test('catalog v9 registers 26 styles across eight worlds and each has complete assets', () => {
   const catalog = loadCatalog();
   const expected = {
     handcraft: ['chalkboard', 'paper-collage', 'popup-book'],
@@ -16,12 +16,12 @@ test('catalog v9 registers 25 styles across eight worlds and each has complete a
     'toon-game': ['jojo', 'pixel-rpg', 'cel-cartoon'],
     'typo-retro': ['kinetic-type', 'sketch-plotter'],
     'engineering-3d': ['anatomy', 'math-field', 'diorama'],
-    'real-cinema': ['glass-product', 'noir-cinema', 'prism-sizzle'],
+    'real-cinema': ['glass-product', 'noir-cinema', 'prism-sizzle', 'studio-host'],
     'history-geo': ['war-chronicle', 'archival-parallax', 'epoch-gallery'],
     'story-drama': ['silhouette-cinema', 'sci-fi-chronicle', 'storybook-life', 'particle-echo', 'epic-donghua'],
   };
   assert.equal(catalog.version, 9);
-  assert.equal(STYLES.length, 25);
+  assert.equal(STYLES.length, 26);
   assert.deepEqual(catalog.worlds.map(({id}) => id), Object.keys(expected));
   assert.deepEqual([...VALID_STYLE_IDS], Object.values(expected).flat());
   for (const [world, ids] of Object.entries(expected)) {
@@ -45,9 +45,19 @@ test('catalog v9 registers 25 styles across eight worlds and each has complete a
       assert.ok(fs.existsSync(demoMd) && fs.statSync(demoMd).size > 0, `Missing or empty DEMO.md for ${s.id}`);
     }
 
-    assert.equal(s.poster, `posters/${s.id}.jpg`);
-    for (const asset of [`samples/${s.poster}`, `template/public/demo-audio/${s.id}.mp3`]) {
-      assert.ok(fs.statSync(path.join(REPO_ROOT, asset)).size > 0, asset);
+    if (s.id === 'studio-host') {
+      assert.equal(s.poster, 'posters/studio-host.svg');
+      const diagram = fs.readFileSync(path.join(REPO_ROOT, 'samples', s.poster), 'utf8');
+      assert.match(diagram, /viewBox="0 0 960 540"/);
+      assert.doesNotMatch(diagram, /<(?:script|image|foreignObject)\b|(?:href|onload)=|data:/i);
+      for (const file of ['script.json', 'timeline.json']) {
+        assert.ok(fs.statSync(path.join(demoDir, file)).size > 0, file);
+      }
+    } else {
+      assert.equal(s.poster, `posters/${s.id}.jpg`);
+      for (const asset of [`samples/${s.poster}`, `template/public/demo-audio/${s.id}.mp3`]) {
+        assert.ok(fs.statSync(path.join(REPO_ROOT, asset)).size > 0, asset);
+      }
     }
   }
   const {VALID_STYLE_IDS: TS_STYLE_IDS} = loadTemplate('core/styleIds.ts');

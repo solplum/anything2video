@@ -1,6 +1,6 @@
 ---
 name: anything2video
-description: Turn any topic, story, or source material into a bespoke, medium-authentic 16:9 30fps MP4 via agent-authored Remotion code (`scripts/a2v.mjs`).
+description: Turn any topic, story, or source material into a bespoke 16:9 30fps MP4 with Remotion (scripts/a2v.mjs). Use for explainer films, stories, digital presenters, bilingual software walkthroughs, 数字人口播, or requests like 用 D 做一期教程.
 metadata:
   version: "9.1.0"
   author: "solplum"
@@ -36,11 +36,15 @@ metadata:
 7. **严禁卡片折行撞字、贴边裁切与晦涩内部缩写**：Bento / 三分屏 / 快切大字面向真实观众传达直观价值主张，严禁堆砌内部工程缩写或命令行术语（如 `AST`、`SHA-256`、`0.34s COPY`、`BT.709`、`极速换轨`）；数值+单位与标题必须单行自适应字号（含宽大写字母与符号宽度余量）并留足安全边距，杜绝折行压副标题或字尾贴边裁切。
 8. **配乐能量匹配、节拍锁格与片尾自然落点**：商业快剪片必须配强律动高能节拍（使用 `score: {track: "synth:sizzle"}` 并执行 `a2v voice --beat-grid` 锁定 108 BPM 四四拍电子鼓点，禁用无鼓点舒缓电钢琴 `tapis-615`），且所有配乐与 `beat-segments` 合成尾段必须在片尾归于长延音主音终止式并自然混响衰减至落幕，严禁旋律半句硬断或尾段提前一秒死寂。
 
+## 数字人教程调度
+
+“用 D 做一期……”、数字人讲解或讲师与软件实操穿插的横屏教程，直接运行 `node scripts/a2v.mjs studio guide`，按[制作指南](styles/studio-host/TUTORIAL.md)完成策划、实操取证、口播、镜头、混音、打包与验收。此分支使用现有 `studio-host`，跳过下面的通用选角。默认讲师 D，当前工作流按 16:9 英文口播配中英字幕编排。其他语言或画幅先核对支持范围。时长按用户要求，设计随选题变化。优先复用本地素材，新增 Flow 积分消耗前先说明原因、预计点数并取得确认。其他请求沿用标准制作流。
+
 ## 标准制作流
 
 1. 选角与初始化（省略 `--style` 或传 `auto` 自动选角）：
-   `node scripts/a2v.mjs cast --topic "<主题>"` → `node scripts/a2v.mjs init --topic "<主题>" [--style <id>] [--duration short|standard|long] [--tts auto|none|...] [--subtitle-mode band|none] [--music auto|beat-segments|none|<文件>]`
-   诡异怪谈、玄幻异象或巨物尺度反转可选 [粒子显影](styles/particle-echo/STYLE.md)（`particle-echo`）。4.5 到 20 秒的纯视觉作品可显式指定 `--duration short`，仅支持 `visual-only`。默认 `standard` 保持原时长限制。
+   `node scripts/a2v.mjs cast --topic "<主题>"` → `node scripts/a2v.mjs init --topic "<主题>" [--style <id>] [--duration short|standard|long] [--tts auto|none|...] [--subtitle-mode band|overlay|none] [--music auto|beat-segments|none|<文件>]`
+   字幕模式以各风格的 `schema styles` 为准。诡异怪谈、玄幻异象或巨物尺度反转可选 [粒子显影](styles/particle-echo/STYLE.md)（`particle-echo`）。4.5 到 20 秒的纯视觉作品可显式指定 `--duration short`，仅支持 `visual-only`。默认 `standard` 保持原时长限制。
 2. 收集素材（`ingest` / `research`），撰写 `treatment.md` 与 `script.json`，执行 `node scripts/a2v.mjs check-script --film <runDir>`。
 3. 生成时间轴与音频（`voice`），先运行一次 `node scripts/a2v.mjs schema style <id>` 读取目标风格 AST 契约卡，再基于 `a2v init` 预填的 `Stage` / `Subtitles`、声明式 `SHOTS` 分镜表与 `buildManifest` 骨架编写 `Film.tsx`（写完移除 `A2V_SCAFFOLD_UNAUTHORED`）。
 4. **全片渲染前的一图流视觉预检**：先执行 `node scripts/a2v.mjs lint --film <runDir> [--motion] [--strict]` 与 `node scripts/a2v.mjs lookdev --film <runDir>`，打开生成的 `runDir/lookdev_sheet.jpg` 肉眼核验 8 至 12 张事件感知关键帧（各镜头入画 `from+2`、文字峰值 `writeEndFrame`、动作峰值帧与收尾帧）以及底部 1 至 2 张 1080p 原生 1:1 `TextBlock` 切片，确认构图层级、留白呼吸区与小字可读性无误后再进全片渲染（需先审分镜时先走 `storyboard`）。

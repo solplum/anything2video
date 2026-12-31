@@ -1,0 +1,113 @@
+{
+  "version": 3,
+  "topic": "Choosing a dsh profile for an AI task",
+  "title": "Which dsh command do I need?",
+  "mood": "tech",
+  "sources": [
+    {
+      "id": "launcher",
+      "title": "DeepSeek Harness CLI help",
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/tests/expected/launcher-help.txt"
+    }
+  ],
+  "beats": [
+    {
+      "id": "intro",
+      "intent": "Choose a profile",
+      "visual": "Host in the wide studio shot. The caption area stays clear.",
+      "sourceIds": [
+        "launcher"
+      ],
+      "narration": [
+        "Which command opens the right version of your AI assistant?",
+        "With dsh, the answer depends on where you want to work."
+      ],
+      "translation": [
+        "哪条命令能打开你想用的 AI 助手界面？",
+        "用 dsh 时，先想好要在哪里工作。"
+      ]
+    },
+    {
+      "id": "help",
+      "intent": "Read the built-in help",
+      "visual": "Closer host shot. A compact card shows the help flag.",
+      "sourceIds": [
+        "launcher"
+      ],
+      "narration": [
+        "Open a terminal and type dsh, a space, then two dashes and help.",
+        "Look under Examples.|Each name selects a different profile."
+      ],
+      "translation": [
+        "打开终端，输入 dsh、一个空格，再输入 --help。",
+        "找到 Examples 示例区。|每个名称都对应一种启动配置。"
+      ]
+    },
+    {
+      "id": "choose",
+      "intent": "Browser or terminal",
+      "visual": "A single request travels down two paths to a browser and a terminal.",
+      "sourceIds": [
+        "launcher"
+      ],
+      "narration": [
+        "Choose web to work in a browser window.",
+        "Choose tui to keep the conversation in your terminal."
+      ],
+      "translation": [
+        "想在浏览器里操作，就选 web。",
+        "想留在终端里对话，就选 tui。"
+      ]
+    },
+    {
+      "id": "once",
+      "intent": "Run a single request",
+      "visual": "Reuse the glass terminal. Type the quoted request and show the host at lower right.",
+      "sourceIds": [
+        "launcher"
+      ],
+      "narration": [
+        "For one task, use headless.|Try asking it to run the tests.",
+        "Put the request in quotes so the shell keeps the words together.",
+        "The assistant prints the result and exits."
+      ],
+      "translation": [
+        "只做一件事时，用 headless。|试着让它运行测试。",
+        "给请求加上引号，让命令行把整句话当成一个参数。",
+        "助手会打印结果，然后退出。"
+      ]
+    },
+    {
+      "id": "verify",
+      "intent": "Check the flags",
+      "visual": "Keep the terminal in frame. Reveal the help command for the web profile.",
+      "sourceIds": [
+        "launcher"
+      ],
+      "narration": [
+        "To see options for just one profile, add help after its name.",
+        "For example, type dsh web, followed by two dashes and help."
+      ],
+      "translation": [
+        "要查看某个配置的选项，把 --help 放在配置名后面。",
+        "例如，输入 dsh web，再加上 --help。"
+      ]
+    },
+    {
+      "id": "recap",
+      "intent": "Pick by task",
+      "visual": "Return to a centered presenter with one quiet recap card.",
+      "sourceIds": [
+        "launcher"
+      ],
+      "narration": [
+        "Pick web for a browser, tui for a chat in the terminal,",
+        "and headless when you want one answer and a clean exit."
+      ],
+      "translation": [
+        "要用浏览器就选 web，在终端对话就选 tui，",
+        "只想得到一次答复并退出，就选 headless。"
+      ]
+    }
+  ]
+}

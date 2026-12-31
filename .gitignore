@@ -19,6 +19,9 @@ out/
 .remotion/
 template/public/audio.wav
 template/public/audio-*.wav
+template/public/demo-audio/studio-host.mp3
+styles/studio-host/host-candidates/
+samples/posters/studio-host.jpg
 template/src/films/
 
 # Audio (unverified / local non-bundled tracks stay untracked)

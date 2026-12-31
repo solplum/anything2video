@@ -26,14 +26,14 @@ test('parseInitArgs fails fast on missing topic, unknown style, or unknown flags
   assert.throws(() => preflightMusicArg('/non/existent/bgm.mp3'), /Music file not found/);
 });
 
-test('resolveStyleId maps all 25 canonical IDs, names, merged aliases and rejects retired sand', () => {
+test('resolveStyleId maps all 26 canonical IDs, names, merged aliases and rejects retired sand', () => {
   const names = {
     chalkboard: '板书讲解', 'paper-collage': '纸艺拼贴', 'popup-book': '手工立体书',
     guofeng: '水墨', 'shadow-puppet': '皮影戏', 'mineral-scroll': '青绿重彩绘卷',
     jojo: '硬派漫画', 'pixel-rpg': '像素风', 'cel-cartoon': '扁平图形',
     'kinetic-type': '大字排版', 'sketch-plotter': '线稿图解',
     anatomy: '精密结构拆解', 'math-field': '暗色科技', diorama: '微缩沙盘',
-    'glass-product': '产品实演', 'noir-cinema': '黑白电影', 'prism-sizzle': '棱镜展映',
+    'glass-product': '产品实演', 'noir-cinema': '黑白电影', 'prism-sizzle': '棱镜展映', 'studio-host': '演播室数字人',
     'war-chronicle': '史图兵推', 'archival-parallax': '史画视差', 'epoch-gallery': '策展展廊',
     'silhouette-cinema': '光影剪影剧场', 'sci-fi-chronicle': '星海文明推演', 'storybook-life': '现实绘本故事',
     'particle-echo': '粒子显影', 'epic-donghua': '国漫史诗',

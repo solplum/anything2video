@@ -149,7 +149,7 @@ test('single-bundle render stages only used hanzi glyphs, enforces BT.709, share
       {id: 'B3', intent: '收束结论', from: 121, to: 180, sentenceStartIdx: 2, sentenceCount: 1},
     ],
     sentences: [
-      {id: 's1', beatId: 'B1', from: 1, to: 60, text: 'a', subs: [{from: 1, to: 60, text: 'a', chars: [1]}]},
+      {id: 's1', beatId: 'B1', from: 1, to: 60, text: 'a', subs: [{from: 1, to: 60, text: 'a', secondaryText: '甲', chars: [1]}]},
       {id: 's2', beatId: 'B2', from: 61, to: 120, text: 'b', subs: [{from: 61, to: 120, text: 'b', chars: [61]}]},
       {id: 's3', beatId: 'B3', from: 121, to: 180, text: 'c', subs: [{from: 121, to: 180, text: 'c', chars: [121]}]},
     ],
@@ -319,6 +319,12 @@ export const {Root} = defineFilm({
   assert.equal(stillStream.width, 960);
   assert.equal(stillStream.height, 540);
 
+  const firstMeta = readJson(path.join(runDir, 'render.meta.json'));
+  const {bilingualSrtPath} = firstMeta;
+  const bilingualDigest = fileDigest(bilingualSrtPath);
+  assert.match(fs.readFileSync(bilingualSrtPath, 'utf8'), /a\n甲/);
+  assert.doesNotMatch(fs.readFileSync(firstMeta.srtPath, 'utf8'), /甲/);
+  fs.unlinkSync(bilingualSrtPath);
   const gen1VideoHash = videoPacketFramehash(gen1.mp4Path);
   const gen1AudioDigest = fileDigest(path.join(runDir, 'audio_mix.wav'));
 
@@ -336,6 +342,11 @@ export const {Root} = defineFilm({
   assert.notEqual(remuxRes.generation, gen1.generation);
   assert.equal(remuxRes.remux.baseGeneration, gen1.generation);
   assert.equal(remuxRes.remux.videoPackets, gen1VideoHash.packetCount);
+  assert.equal(fileDigest(bilingualSrtPath), bilingualDigest);
+  const sidecar = path.basename(bilingualSrtPath);
+  const archive = path.join(runDir, '.generations', remuxRes.generation);
+  assert.equal(fileDigest(path.join(archive, sidecar)), bilingualDigest);
+  assert.equal(readJson(path.join(archive, 'render.meta.json')).digests.files[sidecar], bilingualDigest);
   assert.ok(fs.existsSync(path.join(runDir, 'film-src/Film.tsx')), 'music --remux must republish film-src snapshot');
 
   const gen2VideoHash = videoPacketFramehash(remuxRes.mp4Path);

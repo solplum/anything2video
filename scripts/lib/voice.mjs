@@ -7,10 +7,11 @@ import {filmContractFromConfig} from './contract.mjs';
 import {loadValidatedScript, spokenChunks} from './check-script.mjs';
 import {checkedPath, copyDirRecursive, fileDigest, readJson, writeJson} from './files.mjs';
 import {assertOwner, withRunStage} from './run-state.mjs';
+import {publishVoice} from './voice-files.mjs';
 
 import {getAspectSpec} from './aspect.mjs';
 import {argumentValue, TTS_ENGINES} from './init.mjs';
-import {validateBeatRanges} from './remotion-host.mjs';
+import {loadTemplateModule, validateBeatRanges} from './remotion-host.mjs';
 import {resolveBeatScoreEntries, resolveMusicTrack} from './music.mjs';
 
 const python = VENV_PYTHON;
@@ -49,6 +50,7 @@ export function voiceIdentity(beats, env = process.env, options = {}) {
       audio: {voiceFile: options.voiceFile ?? null, voiceFileSha: options.voiceFile ? fileDigest(options.voiceFile) : null},
       none: {silent: true, pace: 'subtitle-v1'},
     };
+    if (options.timelineFile) config.audio.timelineSha = fileDigest(options.timelineFile);
     if (engine === 'minimax') settings.group = env.MINIMAX_GROUP_ID?.trim() || '';
     else settings = {...overrides, lang, fx: settings.fx, prosody: settings.prosody, ...config[engine]};
     Object.assign(settings, {TTS_ENGINE: engine, langTag: options.lang ?? 'auto',
@@ -59,10 +61,11 @@ export function voiceIdentity(beats, env = process.env, options = {}) {
     revision.push(fileDigest(aligner));
   const sig = sha256(
     JSON.stringify({
-      beats: beats.map(({id, intent, narration, durationSec}) => ({
+      beats: beats.map(({id, intent, narration, translation, durationSec}) => ({
         id,
         intent,
         narration,
+        translation,
         ...(durationSec !== undefined && {durationSec}),
       })),
       settings,
@@ -358,7 +361,7 @@ export function resolveFilmBeatGrid({
 
 function voiceOptions(argv) {
   const args = {force: false};
-  const flags = {'--film': 'film', '--tts': 'tts', '--voice-file': 'voiceFile', '--beat-grid-file': 'beatGridFile'};
+  const flags = {'--film': 'film', '--tts': 'tts', '--voice-file': 'voiceFile', '--timeline-file': 'timelineFile', '--beat-grid-file': 'beatGridFile'};
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === '--force') args.force = true;
@@ -378,6 +381,9 @@ export function runVoice(argv) {
 export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
   assertOwner(owner, runDir);
   const {script} = loadValidatedScript(film, runDir);
+  if (args.timelineFile !== undefined && (args.tts !== 'audio' || !args.voiceFile))
+    throw new Error('--timeline-file requires --tts audio --voice-file <wav>');
+  const timelineFile = args.timelineFile && checkedPath(args.timelineFile);
   const configuredFile = args.voiceFile ?? film.voiceFile;
   const voiceFile = configuredFile && checkedPath(args.voiceFile ? configuredFile : path.resolve(runDir, configuredFile));
   const contract = filmContractFromConfig(film, getStyleMeta(film.style));
@@ -433,11 +439,12 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
   const overrides = {
     ...(args.tts !== undefined && {tts: args.tts}),
     ...(args.voiceFile !== undefined && {voiceFile}),
+    ...(timelineFile && {timelineFile}),
     ...(args.beatAlign !== undefined && {beatAlign: args.beatAlign}),
     ...(args.beatGrid !== undefined && {beatGrid: args.beatGrid}),
     ...(args.beatGridFile !== undefined && {beatGridFile: checkedPath(args.beatGridFile)}),
   };
-  const identity = voiceIdentity(script.beats, process.env, {tts, voiceFile, lang: film.lang, beatTrack, beatGridSha});
+  const identity = voiceIdentity(script.beats, process.env, {tts, voiceFile, timelineFile, lang: film.lang, beatTrack, beatGridSha});
   const {settings} = identity;
   const sig = Object.keys(overrides).length ? sha256(JSON.stringify([identity.sig, overrides])) : identity.sig;
   const cached = !args.force && cachedVoice(runDir, sig);
@@ -483,10 +490,13 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
       writeJson(gridFile, {file, ...data});
     }
     const {wavFile, timeline} = tts === 'audio'
-      ? alignVoice({runDir, vp, voiceFile, settings})
+      ? alignVoice({runDir, vp, voiceFile, settings, timelineFile})
       : tts === 'none'
         ? synthesizeSilentVoice({script, vp, settings})
         : synthesizeVoice({film, script, runDir, vp, sig, settings, gridFile: canUseGrid && beatGrid ? gridFile : undefined, patch});
+    if (timelineFile || script.beats.some(b => b.translation)) {
+      validateSpokenTimeline(script.beats, timeline, settings.lang, Boolean(timelineFile));
+    }
     if (beatGrid) {
       const filmDurSec = timeline.totalFrames / (timeline.fps || 30);
       timeline.beatGrid = extendBeatGridForDuration(beatGrid, trackDurationSec, filmDurSec, gridOffsetSec);
@@ -497,12 +507,7 @@ export function buildVoice({film, runDir, owner, invalidate}, args = {}) {
       sig, settings, ...(Object.keys(overrides).length && {overrides}), wav: fileDigest(wavFile), timeline: fileDigest(timelinePath),
       slug: film.slug, style: film.style, voiceSec: (performance.now() - started) / 1000,
     };
-    const publishedWav = checkedPath(path.join(runDir, 'audio_narration.wav'));
-    const publishedTimeline = checkedPath(path.join(runDir, 'timeline.json'));
-    const publishedMeta = checkedPath(path.join(runDir, 'voice.meta.json'));
-    fs.renameSync(wavFile, publishedWav);
-    fs.renameSync(timelinePath, publishedTimeline);
-    writeJson(publishedMeta, meta);
+    publishVoice(runDir, vp, wavFile, meta);
     console.log(`[voice] ${timeline.totalFrames} frames -> ${runDir}`);
     return timeline;
   } finally {
@@ -719,8 +724,59 @@ function synthesizeSilentVoice({script, vp, settings}) {
   return {wavFile, timeline};
 }
 
-function alignVoice({runDir, vp, voiceFile, settings}) {
+export function validateSpokenTimeline(beats, timeline, lang, imported) {
+  if (timeline.beats.length !== beats.length) throw new Error('Timeline beat count differs from script');
+  const ids = new Set();
+  for (const [i, beat] of beats.entries()) {
+    const range = timeline.beats[i];
+    if (range.id !== beat.id || range.sentenceCount !== beat.narration.length)
+      throw new Error('Timeline beat differs from script: ' + beat.id);
+    for (const [line, raw] of beat.narration.entries()) {
+      const sentence = timeline.sentences[range.sentenceStartIdx + line];
+      const parts = spokenChunks(raw);
+      if (!sentence?.id || ids.has(sentence.id) || typeof sentence.id !== 'string' ||
+          sentence.text !== parts.join(lang === 'en' ? ' ' : '') || sentence.subs.length !== parts.length)
+        throw new Error('Timeline sentence disagrees with narration in ' + beat.id);
+      ids.add(sentence.id);
+      const translation = beat.translation?.[line].split('|').map(s => s.trim());
+      for (const [index, sub] of sentence.subs.entries()) {
+        if (sub.text !== parts[index]) throw new Error('Timeline subtitle disagrees with narration in ' + beat.id);
+        if (!translation) continue;
+        if (imported && sub.secondaryText !== undefined && sub.secondaryText !== translation[index])
+          throw new Error('Timeline secondaryText disagrees with translation in ' + beat.id);
+        sub.secondaryText = translation[index];
+      }
+    }
+  }
+  validateBeatRanges(timeline);
+  loadTemplateModule('core/time.ts').createTimeHelper(timeline);
+}
+
+export function validateWavDuration(wavFile, timeline) {
+  const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0',
+    '-show_entries', 'stream=duration_ts,time_base:format=format_name', '-of', 'json', wavFile],
+    {encoding:'utf8', stdio:'pipe'}));
+  const stream = probe.streams?.[0];
+  const [n, d] = (stream?.time_base ?? '').split('/').map(Number);
+  const samples = Number(stream?.duration_ts);
+  if (probe.format?.format_name !== 'wav' || !Number.isSafeInteger(samples) || samples <= 0 || !(n > 0 && d > 0))
+    throw new Error('--voice-file must contain a WAV audio stream with a known duration');
+  if (Math.abs(samples * n * 30 - timeline.totalFrames * d) > 3 * d)
+    throw new Error('WAV duration differs from timeline by more than 0.1 seconds');
+}
+
+function alignVoice({runDir, vp, voiceFile, settings, timelineFile}) {
   const wavFile = path.join(vp, 'audio_narration.wav');
+  if (timelineFile) {
+    const bytes = fs.readFileSync(timelineFile);
+    const timeline = JSON.parse(bytes);
+    validateBeatRanges(timeline);
+    fs.copyFileSync(voiceFile, wavFile, fs.constants.COPYFILE_FICLONE);
+    if (sha256(bytes) !== settings.timelineSha || fileDigest(wavFile) !== settings.voiceFileSha)
+      throw new Error('Voice inputs changed while importing');
+    validateWavDuration(wavFile, timeline);
+    return {wavFile, timeline};
+  }
   const timelinePath = path.join(vp, 'aligned.json');
   const lang = settings.langTag.split('-')[0];
   const producerArgs = [aligner, '--audio', voiceFile, '--script', path.join(runDir, 'script.json'),

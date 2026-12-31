@@ -44,6 +44,7 @@ export interface BuildManifestContext {
   subtitleMode: SubtitleMode;
   safeBottom: number;
   manifest: ManifestBuilder;
+  assetsManifest?: FilmProps['assetsManifest'];
 }
 
 export interface DefineFilmOptions {
@@ -101,7 +102,7 @@ export function defineFilm(options: DefineFilmOptions): {
     const time = createTimeHelper(timeline);
     const builder = new ManifestBuilder();
     builder.collect(time.totalFrames, () =>
-      buildManifest({script, timeline, time, fps: time.fps, width, height, subtitleMode, safeBottom, manifest: builder})
+      buildManifest({script, timeline, time, fps: time.fps, width, height, subtitleMode, safeBottom, manifest: builder, assetsManifest: props.assetsManifest})
     );
     const meta = {style, slug: resolvedSlug, durationInFrames: time.totalFrames, width, height};
     const additional = collectHanziChars?.({script, timeline, time, manifest: builder.declaredManifest(meta)}) ?? [];
@@ -146,9 +147,10 @@ export function defineFilm(options: DefineFilmOptions): {
       [props, remotionFrame, frame, fps, width, height, aspect, subtitleMode, safeBottom, time, manifest, hanziData]
     );
 
+    const audioSrc = props.audioSrc ?? defaultProps.audioSrc;
     return (
       <FilmContext.Provider value={value}>
-        <Audio src={staticFile(props.audioSrc ?? defaultProps.audioSrc)} />
+        {audioSrc ? <Audio src={staticFile(audioSrc)} /> : null}
         <Fonts>
           <Component />
         </Fonts>

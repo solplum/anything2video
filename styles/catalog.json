@@ -491,6 +491,29 @@
       "demoDir": "template/src/demos/prism-sizzle"
     },
     {
+      "id": "studio-host",
+      "name": "演播室数字人",
+      "family": "real-cinema",
+      "implemented": true,
+      "requires3D": false,
+      "summary": "英文讲师出镜讲解科普与 AI 工具，双语浮层逐词点亮，实拍、概念镜头与终端操作按讲解切换。",
+      "aliases": ["数字人口播", "演播室讲师", "双语口播", "studio host", "talking host"],
+      "defaultMood": "tech",
+      "contract": {
+        "subtitleMode": "overlay",
+        "narrationMode": "spoken",
+        "defaultTts": "auto",
+        "defaultMusicMode": "auto",
+        "supportedSubtitleModes": ["overlay", "band", "none"],
+        "supportedNarrationModes": ["spoken", "silent-cards", "visual-only"]
+      },
+      "poster": "posters/studio-host.svg",
+      "styleDoc": "styles/studio-host/STYLE.md",
+      "demoDoc": "styles/studio-host/DEMO.md",
+      "engineDir": "template/src/styles/studio-host",
+      "demoDir": "template/src/demos/studio-host"
+    },
+    {
       "id": "war-chronicle",
       "name": "史图兵推",
       "family": "history-geo",

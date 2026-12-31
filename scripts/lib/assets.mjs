@@ -40,7 +40,19 @@ function withPolicy(manifest) {
 
 export function loadAssetsManifest(runDir) {
   const file = checkedPath(path.join(runDir, MANIFEST));
-  return withPolicy(fs.existsSync(file) ? validateManifest(readJson(file)) : {version: 1, assets: []});
+  const manifest = withPolicy(fs.existsSync(file) ? validateManifest(readJson(file)) : {version: 1, assets: []});
+  if (manifest.assets.some(a => a.kind === 'video')) {
+    const config = checkedPath(path.join(runDir, 'film.json'));
+    const film = fs.existsSync(config) && readJson(config);
+    if (film.style === 'studio-host') {
+      if (film.allowRealAssets !== true && !film.assetsDir) throw new Error('Studio videos require --allow-real-assets');
+      for (const a of manifest.assets) {
+        if (a.kind === 'video' && a.fps === undefined)
+          Object.assign(a, probeVideoAsset(checkedPath(path.resolve(runDir, a.path)), true));
+      }
+    }
+  }
+  return manifest;
 }
 
 export function saveAssetsManifest(runDir, manifest) {
@@ -49,12 +61,12 @@ export function saveAssetsManifest(runDir, manifest) {
   return value;
 }
 
-export function probeVideoAsset(abs) {
+export function probeVideoAsset(abs, includeFps = false) {
   let raw;
   try {
     raw = execFileSync(
       'ffprobe',
-      ['-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration:format=duration', '-of', 'json', abs],
+      ['-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration,avg_frame_rate:format=duration', '-of', 'json', abs],
       {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']},
     );
   } catch (err) {
@@ -98,7 +110,10 @@ export function probeVideoAsset(abs) {
   } catch (err) {
     throw new Error(`Corrupt or undecodable video stream: ${abs}${err?.stderr ? ` (${err.stderr.trim()})` : ''}`);
   }
+  const [n, d] = (video.avg_frame_rate ?? '').split('/').map(Number);
+  if (includeFps && !(n > 0 && d > 0)) throw new Error(`Cannot determine video frame rate: ${abs}`);
   return {
+    ...(includeFps && {fps: n / d}),
     width: video.width,
     height: video.height,
     durationSec: Number(dur.toFixed(4)),
@@ -106,11 +121,11 @@ export function probeVideoAsset(abs) {
   };
 }
 
-export function assetRecord(file, {id, kind = assetKind(file), relPath, source, license = 'unknown', ...details}) {
+export function assetRecord(file, {id, kind = assetKind(file), relPath, source, license = 'unknown', includeFps = false, ...details}) {
   const abs = checkedPath(file);
   if (!kind) throw new Error(`Unsupported asset type: ${abs}`);
   if (!fs.statSync(abs, {throwIfNoEntry: false})?.isFile()) throw new Error(`Asset file not found: ${abs}`);
-  const videoMeta = kind === 'video' ? probeVideoAsset(abs) : {};
+  const videoMeta = kind === 'video' ? probeVideoAsset(abs, includeFps) : {};
   return {
     ...details,
     ...videoMeta,
@@ -182,7 +197,8 @@ export function runAssets(argv) {
   const unlock = lockDirectory(runDir);
   try {
     const file = path.resolve(args.file);
-    const asset = registerAsset(runDir, {id: args.id ?? path.parse(file).name, path: file, license: args.license});
+    const asset = registerAsset(runDir, {id: args.id ?? path.parse(file).name, path: file, license: args.license,
+      includeFps: film.style === 'studio-host'});
     console.log(`[assets] registered ${asset.id} -> ${asset.path}`);
     return asset;
   } finally {

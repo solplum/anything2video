@@ -8,6 +8,7 @@ import {validateEvents} from './check.mjs';
 import {filmContractFromConfig} from './contract.mjs';
 import {ffmpegLog} from './ffmpeg.mjs';
 import {generationDir, renderDigests} from './provenance.mjs';
+import {withReplay} from './studio/replay.mjs';
 import {loadTemplateModule, resolveFilmInputs} from './remotion-host.mjs';
 import {muxScore, videoPacketFramehash} from './render.mjs';
 import {assertOwner, withRunLock, withRunStage} from './run-state.mjs';
@@ -270,6 +271,7 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
 
   const musicSpec = resolveMusicTrack(film.music, script, BGM_DIR, timeline, runDir);
   let effectiveTts = film.tts;
+  let narrationFilter = 'aresample=48000,pan=stereo|c0=c0|c1=c1';
   const voiceMetaPath = path.join(runDir, 'voice.meta.json');
   if (fs.existsSync(voiceMetaPath)) {
     let vm;
@@ -283,6 +285,10 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
     }
     if (typeof vm.settings?.TTS_ENGINE === 'string' && vm.settings.TTS_ENGINE.trim()) {
       effectiveTts = vm.settings.TTS_ENGINE.trim();
+      if (vm.settings.timelineSha) {
+        const samples = timeline.totalFrames * (48000 / timeline.fps);
+        narrationFilter = `aresample=48000,aformat=channel_layouts=stereo,apad=whole_len=${samples},atrim=end_sample=${samples}`;
+      }
     }
   }
   const hasNarration = effectiveTts !== 'none';
@@ -487,7 +493,7 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
 
   if (musicSpec.mode === 'none') {
     const filter = [
-      `[0:a]aresample=48000,pan=stereo|c0=c0|c1=c1[nar]`,
+      `[0:a]${narrationFilter}[nar]`,
       `[1:a]aresample=48000,volume=0.85[fol]`,
       `[nar][fol]amix=inputs=2:duration=first:normalize=0[out]`,
     ].join(';');
@@ -565,11 +571,11 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
       chains.push(`[1:a]aresample=48000,volume=0.85[fol]`);
       chains.push(`[fol][bgm_base]amix=inputs=2:duration=first:normalize=0[out]`);
     } else if (!duckByNarration) {
-      chains.push(`[0:a]aresample=48000,pan=stereo|c0=c0|c1=c1[nar]`);
+      chains.push(`[0:a]${narrationFilter}[nar]`);
       chains.push(`[1:a]aresample=48000,volume=0.85[fol]`);
       chains.push(`[nar][fol][bgm_base]amix=inputs=3:duration=first:normalize=0[out]`);
     } else {
-      chains.push(`[0:a]aresample=48000,pan=stereo|c0=c0|c1=c1,asplit=2[nar][nar_sc]`);
+      chains.push(`[0:a]${narrationFilter},asplit=2[nar][nar_sc]`);
       chains.push(`[1:a]aresample=48000,volume=0.85[fol]`);
       chains.push(`[bgm_base][nar_sc]sidechaincompress=threshold=0.015:ratio=3:attack=50:release=1400[bgm_duck]`);
       chains.push(`[nar][fol][bgm_duck]amix=inputs=3:duration=first:normalize=0[out]`);
@@ -595,7 +601,7 @@ function mixAudio({film, runDir, eventsPath, workDir, owner, inputDir = runDir})
           `[fol][bgm_base]amix=inputs=2:duration=first:normalize=0[out]`,
         ].join(';')
       : [
-          `[0:a]aresample=48000,pan=stereo|c0=c0|c1=c1[nar_raw]`,
+          `[0:a]${narrationFilter}[nar_raw]`,
           `[nar_raw]asplit=2[nar][nar_sc]`,
           `[1:a]aresample=48000,volume=0.85[fol]`,
           bgmInDucked,
@@ -725,9 +731,12 @@ function remuxMix({film, runDir, owner, eventsPath, setPhase}) {
   const base = `${film.slug}-${film.style}`;
   const mp4Name = `${base}.mp4`;
   const srtName = `${base}.srt`;
+  const subtitles = [srtName];
+  if (prevMeta.digests.files[`${base}.bilingual.srt`]) subtitles.push(`${base}.bilingual.srt`);
   const prevMp4 = path.join(prevArchive, mp4Name);
-  for (const file of [prevMp4, path.join(prevArchive, 'timeline.json')]) {
-    if (fileDigest(file) !== prevMeta.digests.files[path.basename(file)]) {
+  for (const name of [mp4Name, 'timeline.json', ...subtitles]) {
+    const file = path.join(prevArchive, name);
+    if (fileDigest(file) !== prevMeta.digests.files[name]) {
       throw new Error(`Previous render artifact digest mismatch: ${file}`);
     }
   }
@@ -785,11 +794,11 @@ function remuxMix({film, runDir, owner, eventsPath, setPhase}) {
     copyDirRecursive(path.join(prevArchive, 'film-src'), path.join(stage, 'film-src'));
     copyDirRecursive(path.join(prevArchive, 'source'), path.join(stage, 'source'));
     fs.rmSync(path.join(stage, 'source/mix-input'), {recursive: true, force: true});
-    copyDirRecursive(path.join(prevArchive, 'bundle'), path.join(stage, 'bundle'));
+    withReplay(prevArchive, film, null, bundle => copyDirRecursive(bundle, path.join(stage, 'bundle')));
     for (const name of ['film.json', 'timeline.json', 'script.json', 'audio_narration.wav']) {
       fs.copyFileSync(checkedPath(path.join(runDir, name)), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
     }
-    for (const name of ['texts.json', 'holds.json', srtName]) {
+    for (const name of ['texts.json', 'holds.json', ...subtitles]) {
       fs.copyFileSync(checkedPath(path.join(prevArchive, name)), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
     }
     const stagedEventsPath = path.join(stage, 'events.json');
@@ -867,7 +876,7 @@ function remuxMix({film, runDir, owner, eventsPath, setPhase}) {
     };
     const outputs = [
       mp4Name,
-      srtName,
+      ...subtitles,
       'audio_mix.wav',
       'audio_raw_mix.wav',
       'audio_foley.wav',

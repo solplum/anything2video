@@ -38,14 +38,15 @@ function fmtSrtTime(boundary, fps) {
   return `${h}:${m}:${s},${rem}`;
 }
 
-export function writeSrt(timeline, outPath) {
+export function writeSrt(timeline, outPath, {bilingual = false} = {}) {
   if (timeline.fps !== 30) throw new Error('SRT requires a 30 fps timeline');
   const blocks = [];
   let n = 1;
   for (const s of timeline.sentences) {
     for (const sub of s.subs) {
+      const text = bilingual && sub.secondaryText ? sub.text + '\n' + sub.secondaryText : sub.text;
       blocks.push(
-        `${n++}\n${fmtSrtTime(sub.from - 1, timeline.fps)} --> ${fmtSrtTime(sub.to, timeline.fps)}\n${sub.text}\n`
+        `${n++}\n${fmtSrtTime(sub.from - 1, timeline.fps)} --> ${fmtSrtTime(sub.to, timeline.fps)}\n${text}\n`
       );
     }
   }
@@ -327,6 +328,10 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       aspect,
       assetsManifest: publicFiles.assetsManifest,
     };
+    if (plan && film.style === 'studio-host' && (!isDeepStrictEqual(plan.baseProps, renderProps) ||
+        treeDigest(filmDir) !== treeDigest(path.join(generationDir(runDir, plan.baseGeneration), 'film-src')))) {
+      for (const segment of plan.segments) segment.reuse = null;
+    }
     const sourceArchive = path.join(stage, 'source');
     const nodeResolved = await resolveFilmPropsInNode({film, filmDir, inputProps: renderProps});
     if (nodeResolved?.missingResolver) {
@@ -417,12 +422,12 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
 
         setPhase('render-encode');
         const start = performance.now();
-        const particleEcho = film.style === 'particle-echo';
+        const losslessFrames = film.style === 'particle-echo' || film.style === 'studio-host';
         const mediaOptions = {
           ...browserOptions,
           colorSpace: 'bt709',
-          // Keep fine glints off JPEG blocks on high-contrast particle fields.
-          ...(particleEcho ? {imageFormat: 'png', crf: 14} : {}),
+          // Protect high-contrast particles, captions and captured UI from JPEG artifacts.
+          ...(losslessFrames ? {imageFormat: 'png', crf: 14} : {}),
           composition: selected.composition,
           serveUrl: finalBundle,
           inputProps: renderProps,
@@ -457,6 +462,9 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     if (speedWarning) console.warn(`[render WARN] ${speedWarning}`);
     setPhase('render-publication');
     writeSrt(timeline, path.join(stage, srt));
+    const bilingual = timeline.sentences.some(s => s.subs.some(sub => sub.secondaryText));
+    const sidecar = base + '.bilingual.srt';
+    if (bilingual) writeSrt(timeline, path.join(stage, sidecar), {bilingual: true});
     fs.renameSync(finalBundle, path.join(stage, 'bundle'));
     finalBundle = null;
     const deps = path.join(sourceArchive, 'template');
@@ -477,6 +485,7 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       msPerFrame,
       mp4Path: path.join(runDir, mp4),
       srtPath: path.join(runDir, srt),
+      ...(bilingual && {bilingualSrtPath: path.join(runDir, sidecar)}),
       eventCount: events.length,
       textBlockCount: texts.length,
       digests: renderDigests(stage, stage, film),
@@ -484,6 +493,7 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
     const outputs = [
       mp4,
       srt,
+      ...(bilingual ? [sidecar] : []),
       'audio_mix.wav',
       'audio_raw_mix.wav',
       'audio_foley.wav',
@@ -503,6 +513,11 @@ export async function renderFilm({film, runDir, owner, setPhase}, args = {}) {
       fs.copyFileSync(path.join(archive, name), path.join(stage, name), fs.constants.COPYFILE_FICLONE);
       fs.renameSync(path.join(stage, name), path.join(runDir, name));
     }
+    const previous = path.join(runDir, 'render.meta.json');
+    const priorSidecar = path.join(runDir, sidecar);
+    if (!bilingual && fs.existsSync(priorSidecar) && fs.existsSync(previous) &&
+        readJson(previous).digests?.files?.[sidecar] === fileDigest(priorSidecar))
+      fs.rmSync(checkedPath(priorSidecar));
     copyDirRecursive(path.join(archive, 'film-src'), snapshot);
     writeJson(path.join(runDir, 'render.meta.json'), meta);
     console.log(

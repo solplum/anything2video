@@ -7,12 +7,22 @@ export type {FoleyType} from './foleyTypes';
 
 export type Mood = 'tech' | 'upbeat' | 'knowledge' | 'epic' | 'calm';
 
+/** Code points [startChar, endChar), authored frames [from, to]. */
+export interface WordTiming {
+  startChar: number;
+  endChar: number;
+  from: number;
+  to: number;
+}
+
 /** Authored spans include both endpoints. chars holds one onset per Unicode code point. */
 export interface TimelineSub {
   from: number;
   to: number;
   text: string;
   chars: number[];
+  secondaryText?: string;
+  words?: WordTiming[];
 }
 
 export interface TimelineSentence {
@@ -53,6 +63,7 @@ export interface ScriptBeat {
   id: string;
   intent: string;
   narration: string[];
+  translation?: string[];
   sourceIds: string[];
   visual: string;
   durationSec?: number;
@@ -139,6 +150,7 @@ export interface AssetRecord {
   height?: number;
   durationSec?: number;
   hasAudio?: boolean;
+  fps?: number;
 }
 
 export interface AssetsManifest {

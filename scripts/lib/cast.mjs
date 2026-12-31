@@ -167,6 +167,17 @@ export const CAST_PROFILES = {
     motionSignature: 'SPRING.snappy 悬浮窗口景深推拉 + 平滑指针弧线点击波纹 + 高光玻璃折射',
     rationale: '聚焦数字产品、代码架构、终端交互与工程工具流，模拟真实的光学工作台窗口调度。',
   },
+  'studio-host': {
+    archetype: '固定机位英文讲师，双语字幕与终端画中画',
+    baseScore: 45,
+    strongSignals: ['studio-host', 'studio host', '数字人口播', '数字人讲师', '数字人讲解', '演播室数字人', '双语口播', 'talking host', 'english presenter', '演播室讲师', 'dsh'],
+    mediumSignals: ['英文科普', '英文教程', '双语字幕', 'ai tutorial', 'cli tutorial', '口播'],
+    supportSignals: ['英文', '讲师', '教程', 'cli', '工具'],
+    antiSignals: ['商业引流', '广告', '品牌宣传', '促销', '带货', 'promo', 'advertisement'],
+    moodAffinity: ['knowledge', 'tech'],
+    motionSignature: '定机位讲师切微近景，发声词高亮，终端和概念镜头接力。',
+    rationale: '英文科普和工具教学需要清楚的唇形、双语字幕和可读的操作步骤。',
+  },
   'noir-cinema': {
     archetype: '高反差黑白胶片电影：百叶窗光柱、胶片纹理呼吸、默片插卡与蒙太奇剪辑',
     baseScore: 44,
@@ -313,10 +324,14 @@ export function scoreStylesForTopic({topic, content = '', mood = null} = {}) {
       throw new Error(`Missing CAST_PROFILES entry for catalog style "${style.id}"`);
     }
 
+    const isStudio = style.id === 'studio-host';
     const strongHits = profile.strongSignals.filter((t) => matchesToken(haystackLower, haystackRaw, t));
+    if (isStudio && /用\s*d\s*做一期|(?:^|[^a-z])d\s*号讲师/i.test(haystackRaw)) strongHits.push('讲师 D');
     const mediumHits = profile.mediumSignals.filter((t) => matchesToken(haystackLower, haystackRaw, t));
     const supportHits = profile.supportSignals.filter((t) => matchesToken(haystackLower, haystackRaw, t));
     const antiHits = profile.antiSignals.filter((t) => matchesToken(haystackLower, haystackRaw, t));
+
+    if (isStudio && (!strongHits.length || antiHits.length)) return null;
 
     let raw = profile.baseScore;
     raw += diminishedSum(strongHits, [16, 12, 8]);
@@ -349,7 +364,7 @@ export function scoreStylesForTopic({topic, content = '', mood = null} = {}) {
       rationale: profile.rationale,
       catalogIndex,
     };
-  });
+  }).filter(Boolean);
 
   scored.sort((a, b) => b.score - a.score || a.catalogIndex - b.catalogIndex);
   return scored.map(({catalogIndex, ...rest}) => rest);

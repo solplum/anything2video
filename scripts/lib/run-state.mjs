@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, resolveFilmContext, resolveFilmPath} from './catalog.mjs';
 import {lockDirectory} from './lock.mjs';
+import {recoverVoice} from './voice-files.mjs';
 import {checkedPath, component, copyDirRecursive, disjoint, readJson, writeJson} from './files.mjs';
 import {invalidateRunsIndex, isRunsIndex, writeRunsIndex} from './index-html.mjs';
 
@@ -29,6 +30,7 @@ function archiveBaseline(dir, previous) {
     for (const name of [
       base + '.mp4',
       base + '.srt',
+      base + '.bilingual.srt',
       'film.json',
       'script.json',
       'timeline.json',
@@ -82,6 +84,7 @@ export function withRunLock(dir, stage, work) {
   };
   let pending = false;
   try {
+    recoverVoice(runDir);
     const invalidate = () => {
       const file = path.join(runDir, 'report.json');
       const previous = fs.existsSync(file) ? readJson(file) : null;

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">Studio host · 双语教程布局示意</title>
+  <desc id="desc">左侧为命令行示例，右侧为演播室话筒，下方为当前词带下划线的双语字幕。</desc>
+  <defs>
+    <linearGradient id="stage" x2=".9" y2=".85">
+      <stop stop-color="#294842"/>
+      <stop offset="1" stop-color="#101c25"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#07181a" stop-opacity="0"/>
+      <stop offset="1" stop-color="#050e14"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#stage)"/>
+  <g fill="#fff" font-family="Arial, sans-serif">
+    <circle cx="75" cy="65" r="7" fill="#8ce5cd"/>
+    <text x="97" y="72" font-size="20" font-weight="700" letter-spacing="4">STUDIO HOST</text>
+    <text x="888" y="72" text-anchor="end" fill="#b2d6cd" font-size="20" letter-spacing="3">01 / CLI</text>
+    <rect x="64" y="116" width="546" height="236" rx="20" fill="#091a22" stroke="#5a777b" stroke-width="2"/>
+    <g fill="#799394">
+      <circle cx="99" cy="147" r="6"/>
+      <circle cx="121" cy="147" r="6"/>
+      <circle cx="143" cy="147" r="6"/>
+    </g>
+    <path d="M65 177H609" stroke="#385055"/>
+    <text x="101" y="254" font-family="monospace" font-size="46"><tspan fill="#8ce5cd">$</tspan> dsh --help</text>
+    <path d="M105 303h110m24 0h144m24 0h58" fill="none" stroke="#5e8387" stroke-width="10" stroke-linecap="round"/>
+    <g fill="none" stroke="#8ce5cd" stroke-width="10" stroke-linecap="round">
+      <rect x="730" y="119" width="92" height="146" rx="46"/>
+      <path d="M696 216v6a80 80 0 0 0 160 0v-6m-80 86v47m-51 0h102"/>
+      <path d="M759 171h34m-34 28h34m-34 28h34" stroke-width="6"/>
+    </g>
+    <rect y="350" width="960" height="190" fill="url(#shade)"/>
+    <g text-anchor="middle">
+      <text x="480" y="442" font-size="38" font-weight="700">Start with the <tspan fill="#fbbf24" text-decoration="underline">help</tspan> command.</text>
+      <text x="480" y="491" fill="#d5e1e3" font-size="27" lang="zh">先运行帮助命令。</text>
+    </g>
+  </g>
+</svg>

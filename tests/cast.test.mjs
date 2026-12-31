@@ -8,9 +8,9 @@ import {REPO_ROOT, STYLES} from '../scripts/lib/catalog.mjs';
 import {CAST_PROFILES, castStyle, scoreStylesForTopic} from '../scripts/lib/cast.mjs';
 import {parseInitArgs, runInit} from '../scripts/lib/init.mjs';
 
-test('CAST_PROFILES covers all 25 catalog styles completely', () => {
-  assert.equal(STYLES.length, 25);
-  assert.equal(Object.keys(CAST_PROFILES).length, 25);
+test('CAST_PROFILES covers all 26 catalog styles completely', () => {
+  assert.equal(STYLES.length, 26);
+  assert.equal(Object.keys(CAST_PROFILES).length, 26);
   for (const s of STYLES) {
     const p = CAST_PROFILES[s.id];
     assert.ok(p, `Missing CAST_PROFILES for ${s.id}`);
@@ -23,8 +23,17 @@ test('CAST_PROFILES covers all 25 catalog styles completely', () => {
   }
 });
 
+test('presenter routing leaves unrelated and promotional requests alone', () => {
+  for (const topic of ['电影中的数字人技术', '普通 CLI 工具实操', '数字人讲师广告带货', 'D 号讲师品牌宣传']) {
+    assert.ok(!scoreStylesForTopic({topic}).some(style => style.id === 'studio-host'), topic);
+  }
+});
+
 test('auto-casting matches diverse topics to authentic media and suppresses lazy defaults', () => {
   const cases = [
+    ['用 D 做一期 Claude Code 入门教程，英文口播，中英双语字幕，5 分钟左右，可以自由发挥。', 'studio-host'],
+    ['用数字人讲师做一期 AI 工具的英文口播教程，带中英双语字幕', 'studio-host'],
+    ['请 D 号讲师介绍命令行', 'studio-host'],
     ['深渊眨了一下眼', 'particle-echo'],
     ['深海怪谈，巨鲸唤醒了倒悬的山脉', 'particle-echo'],
     ['古井里的回声比我先开口，山村志怪', 'particle-echo'],

@@ -116,7 +116,7 @@ export function checkReadability(texts, fps = 30, durationInFrames = null, aspec
   return {passed: violations.length === 0, count: texts.length, violations};
 }
 
-export function checkSrt(contents, timeline) {
+export function checkSrt(contents, timeline, {bilingual = false} = {}) {
   if (timeline.fps !== 30) throw new Error('SRT requires a 30 fps timeline');
   const cues = timeline.sentences.flatMap((sentence) => sentence.subs);
   const body = contents.replace(/\r\n/g, '\n').replace(/\n+$/, '');
@@ -134,7 +134,7 @@ export function checkSrt(contents, timeline) {
     if (
       number !== String(index + 1) ||
       bounds.length !== 2 ||
-      lines.join('\n') !== cue.text ||
+      lines.join('\n') !== (bilingual && cue.secondaryText ? cue.text + '\n' + cue.secondaryText : cue.text) ||
       start !== Math.round(((cue.from - 1) * 1000) / timeline.fps) ||
       end !== Math.round((cue.to * 1000) / timeline.fps) ||
       start < previousEnd ||
@@ -594,7 +594,7 @@ async function checkDelivery({film, runDir, workDir, threshold, strict = false, 
   const spec = getAspectSpec(film.aspect);
   const contract = filmContractFromConfig(film, getStyleMeta(film.style));
   setPhase('provenance');
-  const {meta: renderMeta, archive} = verifyProvenance(runDir, film);
+  const {meta: renderMeta, archive, bundle} = verifyProvenance(runDir, film, undefined, workDir);
   const subtitleMode = renderMeta.renderProps?.subtitleMode ?? (renderMeta.renderProps?.noSubtitles ? 'none' : contract.subtitleMode);
   const timeline = JSON.parse(fs.readFileSync(path.join(runDir, 'timeline.json'), 'utf8'));
   const outBase = `${film.slug}-${film.style}`;
@@ -612,6 +612,10 @@ async function checkDelivery({film, runDir, workDir, threshold, strict = false, 
 
   setPhase('subtitles');
   checkSrt(fs.readFileSync(path.join(runDir, outBase + '.srt'), 'utf8'), timeline);
+
+  if (timeline.sentences.some(s => s.subs.some(sub => sub.secondaryText))) {
+    checkSrt(fs.readFileSync(path.join(runDir, outBase + '.bilingual.srt'), 'utf8'), timeline, {bilingual: true});
+  }
 
   setPhase('streams');
   const probeRaw = execFileSync('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', mp4Path], {
@@ -708,7 +712,7 @@ async function checkDelivery({film, runDir, workDir, threshold, strict = false, 
   const runtimeLock = fileDigest(path.join(TEMPLATE_DIR, 'package-lock.json'));
   const reference = replayReference(archive, renderMeta, runtimeLock);
   const detRes = await checkDeterminism({
-    bundle: path.join(archive, 'bundle'),
+    bundle,
     inputProps: renderMeta.renderProps,
     totalFrames: timeline.totalFrames,
     expectedSelection: renderMeta.selection,

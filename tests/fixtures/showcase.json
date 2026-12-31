@@ -182,6 +182,16 @@
     "audioSha256": "cf6cb15e59041d26a0f36dd929c62a3047687ee4597909fb8adfc7a5e6c81135",
     "eventsSha256": "2e22e7ec028f424f0fc056e5ae51fade9d1aa57e7c430943392f98433d91a3fd"
   },
+  "studio-host": {
+    "title": "Which dsh command do I need?",
+    "frames": 1530,
+    "mark": "For one task",
+    "markFrame": 691,
+    "events": 6,
+    "texts": 11,
+    "inputsSha256": "8b578774610799e10c3d79654828448dbf789227d204b6705a2d333a6c3c3d33",
+    "eventsSha256": "91b565a8eb67802d39cb305b5eaa3347cf40a2cb75c8a8a2a44ebc032c3da926"
+  },
   "war-chronicle": {
     "title": "四十二万大军如何沿一条线消失",
     "frames": 1758,

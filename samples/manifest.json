@@ -1,6 +1,6 @@
 {
   "version": 9,
-  "count": 25,
+  "count": 26,
   "worlds": [
     {
       "id": "handcraft",
@@ -429,6 +429,25 @@
       "summary": "多格手风琴快剪、极性色散破屏、Bento 模块化信息网格与光学光圈扫光转场，融合潮流 Showreel 爆发力与商业发布会密度",
       "engineDir": "template/src/styles/prism-sizzle",
       "poster": "posters/prism-sizzle.jpg",
+      "posterExists": true,
+      "implemented": true
+    },
+    {
+      "id": "studio-host",
+      "name": "演播室数字人",
+      "family": "real-cinema",
+      "aliases": [
+        "数字人口播",
+        "演播室讲师",
+        "双语口播",
+        "studio host",
+        "talking host"
+      ],
+      "requires3D": false,
+      "supportsBlender": false,
+      "summary": "英文讲师出镜讲解科普与 AI 工具，双语浮层逐词点亮，实拍、概念镜头与终端操作按讲解切换。",
+      "engineDir": "template/src/styles/studio-host",
+      "poster": "posters/studio-host.svg",
       "posterExists": true,
       "implemented": true
     },

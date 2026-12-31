@@ -37,6 +37,7 @@ export function GlassCodeLine({text, visible = Infinity}: {text: string; visible
 
 export const CodeStreamWindow: React.FC<GlassBounds & {
   lines: readonly CodeStreamLine[];
+  selectedLine?: number;
   title?: string;
   size?: number;
   startFrame?: number;
@@ -44,9 +45,9 @@ export const CodeStreamWindow: React.FC<GlassBounds & {
   depth?: number;
   impactFrames?: readonly number[];
   packetArrivalFrames?: readonly number[];
-}> = ({lines, size = 42, title, ...window}) => {
+}> = ({lines, selectedLine, size = 42, title, ...window}) => {
   const {frame} = useFilm();
-  const activeIdx = lines.reduce(
+  const activeIdx = selectedLine ?? lines.reduce(
     (best, ln, idx) => (frame >= ln.startFrame ? idx : best),
     -1,
   );
@@ -64,12 +65,14 @@ export const CodeStreamWindow: React.FC<GlassBounds & {
           const visible = Math.floor(Array.from(text).length * eased);
           const rowSpring = springStep((frame - startFrame) / 30, SPRING.snappy);
           const isCurrent = index === activeIdx;
-          const blinkOn = frame < endFrame || Math.sin(frame * 0.24) > 0;
+          const selected = index === selectedLine;
+          const blinkOn = !selected && (frame < endFrame || Math.sin(frame * 0.24) > 0);
           return (
             <div key={index} style={{
               display: 'flex', gap: 20, minHeight: '1.38em',
               borderRadius: 8, padding: '0 8px',
               background: isCurrent ? 'rgba(76, 228, 246, 0.08)' : 'transparent',
+              boxShadow: selected ? 'inset 4px 0 ' + C.cyan + ', inset 0 0 0 2px ' + C.cyan : undefined,
               transform: `translateY(${((1 - rowSpring) * 10).toFixed(1)}px)`,
               opacity: Math.min(1, 0.35 + rowSpring * 0.65),
             }}>

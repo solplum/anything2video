@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
+import {withReplay} from './studio/replay.mjs';
 import {checkedPath, component, fileDigest, readJson, treeDigest} from './files.mjs';
 
 export function generationDir(runDir, generation) {
@@ -8,6 +9,10 @@ export function generationDir(runDir, generation) {
 }
 
 export function renderDigests(runDir, archive, film) {
+  return withReplay(archive, film, null, (bundle) => digestsForBundle(runDir, archive, film, bundle));
+}
+
+function digestsForBundle(runDir, archive, film, bundle) {
   const base = component(film.slug, 'slug') + '-' + component(film.style, 'style');
   const files = [
     'film.json',
@@ -17,6 +22,7 @@ export function renderDigests(runDir, archive, film) {
     'audio_mix.wav',
     base + '.mp4',
     base + '.srt',
+    ...(fs.existsSync(path.join(archive, base + '.bilingual.srt')) ? [base + '.bilingual.srt'] : []),
     'events.json',
     'texts.json',
     'holds.json',
@@ -27,7 +33,7 @@ export function renderDigests(runDir, archive, film) {
     filmSource: treeDigest(path.join(runDir, 'film-src')),
     dependencyLock: fileDigest(path.join(archive, 'source/template/package-lock.json')),
     sources: treeDigest(path.join(archive, 'source')),
-    bundle: treeDigest(path.join(archive, 'bundle')),
+    bundle: treeDigest(bundle),
   };
 }
 
@@ -64,18 +70,25 @@ export function verifyReplayFrames(reference, replay) {
     throw new Error('Replay frame hashes differ from the certified generation');
 }
 
-export function verifyProvenance(runDir, film, report) {
+export function verifyProvenance(runDir, film, report, workspace) {
   const meta = readJson(path.join(runDir, 'render.meta.json'));
   if (!meta.generation || !meta.digests || !meta.renderProps)
     throw new Error('Render generation required for certification');
   const archive = generationDir(runDir, meta.generation);
   if (!isDeepStrictEqual(meta, readJson(path.join(archive, 'render.meta.json'))))
     throw new Error('Render metadata differs from archived generation');
-  const actual = renderDigests(runDir, archive, film);
+  return withReplay(archive, film, workspace, (bundle) => {
+    verifyArtifacts(runDir, archive, film, report, meta, bundle);
+    return workspace ? {meta, archive, bundle} : {meta, archive};
+  });
+}
+
+function verifyArtifacts(runDir, archive, film, report, meta, bundle) {
+  const actual = digestsForBundle(runDir, archive, film, bundle);
   for (const key of Object.keys(actual.files)) {
     if (actual.files[key] !== meta.digests.files?.[key]) throw new Error(`Artifact digest mismatch: ${key}`);
   }
-  if (fileDigest(path.join(archive, 'bundle/public/audio.wav')) !== actual.files['audio_mix.wav'])
+  if (fileDigest(path.join(bundle, 'public/audio.wav')) !== actual.files['audio_mix.wav'])
     throw new Error('Replay audio differs from final mix');
   if (!isDeepStrictEqual(actual, meta.digests)) throw new Error('Render source or bundle digest mismatch');
   if (report) {
@@ -85,7 +98,6 @@ export function verifyProvenance(runDir, film, report) {
         throw new Error(`QA image digest mismatch: ${name}`);
     }
   }
-  return {meta, archive};
 }
 
 export function indexStatus(runDir, film, report) {

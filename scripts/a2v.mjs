@@ -20,6 +20,7 @@ import {runPatchBeat} from './lib/patch-beat.mjs';
 import {runLookdev} from './lib/lookdev.mjs';
 
 const COMMANDS = {
+  studio: async args => (await import('./lib/studio/index.mjs')).runStudio(args),
   doctor: async () => runDoctor(),
   cast: async (args) => runCast(args),
   init: async (args) => runInit(args),
@@ -43,14 +44,15 @@ const COMMANDS = {
 };
 
 const SUBCOMMAND_HELP = {
+  studio: 'node scripts/a2v.mjs studio <init|record|voice|prepare|preview|build|check> --project <dir> [--use-project-art] [init: --storage library|project --retention compact|full] | compact --project <dir> [--dry-run] [--history] | restore --project <dir> --generation <uuid> | presenters | enroll --from <dir> | guide',
   cast: 'node scripts/a2v.mjs cast --topic "<topic>" [--content <input>] [--json]',
-  init: 'node scripts/a2v.mjs init --topic "<topic>" [--style <id|auto>] [--slug <slug>] [--out <dir>] [--duration short|standard|long] [--lang <tag>] [--tts auto|minimax|edge|openai|elevenlabs|audio|none] [--subtitle-mode band|overlay|none] [--narration-mode spoken|silent-cards|visual-only] [--music auto|beat-segments|none|<file>] [--storyboard]',
+  init: 'node scripts/a2v.mjs init --topic "<topic>" [--style <id|auto>] [--slug <slug>] [--out <dir>] [--duration short|standard|long] [--lang <tag>] [--tts auto|minimax|edge|openai|elevenlabs|audio|none] [--subtitle-mode band|overlay|none] [--narration-mode spoken|silent-cards|visual-only] [--music auto|beat-segments|none|<file>] [--allow-real-assets] [--storyboard]',
   research: 'node scripts/a2v.mjs research --film <runDir> [--terms "a,b"] [--force]',
   ingest: 'node scripts/a2v.mjs ingest --film <runDir> --content <input> [--content <input2>] [--assets-dir <dir>]',
   assets: 'node scripts/a2v.mjs assets --film <runDir> [--add <file> --id <id> --license <lic>] | list --film <runDir>',
   'generate-asset': 'node scripts/a2v.mjs generate-asset --film <runDir> --id <id> --prompt <text> [--provider openai|gemini]',
   'check-script': 'node scripts/a2v.mjs check-script --film <runDir>',
-  voice: 'node scripts/a2v.mjs voice --film <runDir> [--force] [--tts <engine>] [--voice-file <wav>] [--beat-align|--no-beat-align] [--beat-grid] [--beat-grid-file <json>]',
+  voice: 'node scripts/a2v.mjs voice --film <runDir> [--force] [--tts <engine>] [--voice-file <wav>] [--timeline-file <path> (requires --tts audio --voice-file <wav>)] [--beat-align|--no-beat-align] [--beat-grid] [--beat-grid-file <json>]',
   music: 'node scripts/a2v.mjs music --film <runDir> [--events <path>] [--remux]',
   storyboard: 'node scripts/a2v.mjs storyboard --film <runDir> [--times <secList>] [--half|--scale <num>] [--approve]',
   lookdev: 'node scripts/a2v.mjs lookdev --film <runDir> [--out <path>] [--json]',

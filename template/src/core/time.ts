@@ -1,4 +1,4 @@
-import type {BeatGrid, Timeline, TimelineBeat, TimelineSub} from './types';
+import type {BeatGrid, Timeline, TimelineBeat, TimelineSub, WordTiming} from './types';
 
 export const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
@@ -68,11 +68,7 @@ export interface BeatHandle extends TimelineBeat {
   progress: (frame: number) => number;
 }
 
-export interface CueMatch {
-  text: string;
-  from: number;
-  to: number;
-  chars: number[];
+export interface CueMatch extends TimelineSub {
   sentenceId: string;
   beatId: string;
 }
@@ -98,6 +94,42 @@ type TimedChar = {ch: string; sub: TimelineSub; offset: number};
 function checkSpan(span: {from: number; to: number}, first: number, last: number, label: string) {
   if (![span.from, span.to].every(Number.isInteger) || !(first <= span.from && span.from <= span.to && span.to <= last))
     throw new Error(`Invalid ${label} span [${span.from},${span.to}] within [${first},${last}]`);
+}
+
+export function resolveWordSpans(sub: TimelineSub): WordTiming[] {
+  if (sub.words !== undefined) return sub.words;
+  const spans: WordTiming[] = [];
+  let offset = 0;
+  const tokens = /[\p{L}\p{N}][\p{L}\p{M}\p{N}_]*(?:['’\-][\p{L}\p{N}][\p{L}\p{M}\p{N}_]*)*|./gsu;
+  for (const [token] of sub.text.matchAll(tokens)) {
+    const startChar = offset;
+    offset += Array.from(token).length;
+    if (!/^[\p{L}\p{N}]/u.test(token)) continue;
+    const last = sub.chars[offset - 1];
+    let next = offset;
+    while (next < sub.chars.length && sub.chars[next] === last) next++;
+    spans.push({startChar, endChar: offset, from: sub.chars[startChar], to: (sub.chars[next] ?? sub.to + 1) - 1});
+  }
+  return spans;
+}
+
+function validateCueExtras(sub: TimelineSub, id: string, points: string[]) {
+  if (sub.secondaryText !== undefined && (typeof sub.secondaryText !== 'string' || !sub.secondaryText.trim()
+      || /[\r\n\u0085\u2028\u2029]/u.test(sub.secondaryText)))
+    throw new Error('Invalid secondaryText in ' + id);
+  if (sub.words === undefined) return;
+  if (!Array.isArray(sub.words)) throw new Error('Invalid words in ' + id);
+  let firstChar = 0;
+  let firstFrame = sub.from;
+  for (const word of sub.words) {
+    if (!word || !Number.isInteger(word.startChar) || !Number.isInteger(word.endChar)
+        || word.startChar < firstChar || word.startChar >= word.endChar || word.endChar > points.length
+        || points.slice(word.startChar, word.endChar).some(ch => /\s/u.test(ch)))
+      throw new Error('Invalid word offsets in ' + id);
+    checkSpan(word, firstFrame, sub.to, 'word in ' + id);
+    firstChar = word.endChar;
+    firstFrame = word.to + 1;
+  }
 }
 
 export function createTimeHelper(timeline: Timeline): TimeHelper {
@@ -135,6 +167,7 @@ export function createTimeHelper(timeline: Timeline): TimeHelper {
       const points = Array.from(sub.text);
       if (points.length !== sub.chars.length)
         throw new Error(`Expected one timestamp per code point in ${sent.id}: ${sub.text}`);
+      validateCueExtras(sub, sent.id, points);
       let lastOnset = sub.from;
       points.forEach((ch, offset) => {
         const onset = sub.chars[offset];

@@ -363,7 +363,7 @@ export function runSchema(argv) {
       beatRecord: {
         requiredStrings: ['id', 'intent', 'visual'],
         requiredArrays: ['sourceIds', 'narration'],
-        optionalFields: ['durationSec', 'score', 'era'],
+        optionalFields: ['durationSec', 'score', 'era', 'translation'],
       },
     },
     contracts: {

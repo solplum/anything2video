@@ -2,7 +2,7 @@
 
 **用代码把一个故事、一篇文档或一段产品演示做成动画。** AI Agent 写脚本，用 Remotion 逐镜头编排画面和声音，导出 16:9（1920 × 1080）30 fps 的高清 MP4。
 
-[本地试看](#开始体验) · [23 种风格](#8-个视觉世界--23-种风格) · [审分镜](#正式渲染前审分镜) · [Agent 用法](SKILL.md)
+[本地试看](#开始体验) · [风格目录](#style-catalog) · [数字人教程](styles/studio-host/TUTORIAL.md) · [审分镜](#正式渲染前审分镜) · [Agent 用法](SKILL.md)
 
 <p align="center">
   <a href="https://raw.githubusercontent.com/solplum/anything2video/main/samples/previews/particle-echo.mp4" title="下载 720p 有声预览 · 14 秒"><img src="samples/previews/particle-echo.webp" width="84%" alt="《深渊眨了一下眼》动画。鲸鸣照亮海底石笋，黑暗中睁开一只巨眼。"></a>
@@ -16,9 +16,9 @@
 
 ## 开始体验
 
-### 在本地试看 23 部示范片
+### 在本地试看内置示范片
 
-安装 Git 和 Node.js。建议使用 Node.js 22.12 或更高版本，使用 20.x 时请选择 20.19 或更高的小版本。首次使用时运行以下命令，无需 API Key。已有仓库的读者可在仓库根目录直接运行最后两行。
+安装 Git 和 Node.js。建议使用 Node.js 22.12 或更高版本，使用 20.x 时请选择 20.19 或更高的小版本。首次安装可运行以下命令，无需 API Key。已有依赖时，在源码目录执行最后一行即可。若要预览特定分支，请给下方的 `git clone` 增加 `--branch <分支名>`。
 
 ```bash
 git clone --depth 1 https://github.com/solplum/anything2video.git
@@ -26,6 +26,8 @@ cd anything2video
 npm ci --prefix template
 npm --prefix template run studio
 ```
+
+Windows 上若打包时出现 `EPERM realpath`，先检查 `template/public/hanzi`。它应当是指向 `../node_modules/hanzi-writer-data` 的目录符号链接。若 Git 在依赖安装前创建了文件链接，请在安装完成后按原目标重建目录链接，保留字库。
 
 在 Remotion Studio 左侧选择风格 ID，播放或拖动时间轴。可以从这三部开始。
 
@@ -51,7 +53,10 @@ node scripts/a2v.mjs doctor
 ```text
 /anything2video 为什么天空是蓝色的 [chalkboard]
 /anything2video 古井里的回声总比我先开口，做成一支没有旁白的短片
+/anything2video 用 D 做一期照片取色教程，英文口播，中英双语字幕，配背景音乐
 ```
+
+用 `studio-host` 制作横屏数字人教程。先运行 `node scripts/a2v.mjs studio guide` 查看[制作指南](styles/studio-host/TUTORIAL.md)，再用 `node scripts/a2v.mjs studio presenters` 核对本机讲师。D 是默认的本地讲师 ID，公开仓库不含人物素材或模型权重。还没配置讲师时，可以先在 Remotion Studio 中查看[离线双语字幕演示](styles/studio-host/DEMO.md)。
 
 只想看推荐结果时，在命令行运行下面的命令。`cast` 会给出推荐理由，这个例子会选中 `particle-echo`。制作新片时，Agent 会按题材另写脚本和 `Film.tsx`。
 
@@ -63,7 +68,7 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口"
 <summary>画幅、配音、配乐和素材选项</summary>
 
 - **画幅与时长**　标准画幅为 1920 × 1080（16:9，30 fps）。标准口播通常为 45 到 60 秒，长片可选 `--duration long`。4.5 到 20 秒的纯视觉短片使用 `--duration short --narration-mode visual-only`。
-- **旁白与字幕**　支持多语言。口播可用联网的 Edge TTS、MiniMax、OpenAI、ElevenLabs 或 `--voice-file` 自带干声。自动选择配音时，配置了 `MINIMAX_API_KEY` 就优先使用 MiniMax，否则使用 Edge TTS。也可以用 `--tts none` 关闭配音，纯视觉片仍可保留音乐和拟音。
+- **旁白与字幕**　支持多语言。口播可用联网的 Edge TTS、MiniMax、OpenAI、ElevenLabs 或在 `voice` 阶段用 `--tts audio --voice-file <wav>` 导入干声。已有配套时间轴时可加 `--timeline-file <path>`。自动选择配音时，配置了 `MINIMAX_API_KEY` 就优先使用 MiniMax，否则使用 Edge TTS。也可以用 `--tts none` 关闭配音，纯视觉片仍可保留音乐和拟音。
 - **配乐与拟音**　可按情绪从随库曲目中选曲，用 `--music <segments.json>` 指定分段，或通过 `beat-segments` 和 `script.beats[*].score` 让配乐跟随段落。支持 `synth:<era>`、`bgm:<mood>` 和外部音轨。口播时可压低背景音乐。
 - **自带素材**　截图、录屏等可用 `--allow-real-assets --assets-dir <dir>` 导入。[棱镜展映](styles/prism-sizzle/STYLE.md)支持视频片段和鼓点同步。水墨国风与史画视差可使用分层立绘，生成配图需显式开启 `--allow-ai-images`。
 
@@ -72,7 +77,7 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口"
 <details>
 <summary>编写镜头与检查成片</summary>
 
-- **镜头**　新片复用[风格组件](template/src/styles/)，按当前帧号计算动作。可直接参考[鲸的运动轨迹](template/src/demos/particle-echo/paths.ts)、[水母的伞盖和触须](template/src/styles/particle-echo/medusa.ts)以及[示范片镜头代码](template/src/demos/particle-echo/Film.tsx)。
+- **镜头**　新片复用[风格组件](template/src/styles/)，按当前帧号计算动作。可直接参考[鲸的运动轨迹](template/src/demos/particle-echo/paths.ts)、[水母的伞盖和触须](template/src/styles/particle-echo/presets/medusa.ts)以及[示范片镜头代码](template/src/demos/particle-echo/Film.tsx)。
 - **叙事**　[共用组件](template/src/core/narrative/)提供时地标记、剧情简报、分幕调色、遮挡转场和动作停顿。各风格的字幕、旁白及音乐默认值见 [StyleContract](template/src/core/styleContracts.ts)。
 - **验收**　`node scripts/a2v.mjs check --film <runDir>` 对导出的文件做 9 项检查，覆盖音画同步、响度、字幕可读性、画面停滞和抽帧一致性等。报告会区分错误和提示，`--strict` 会将提示也作为失败处理。最后仍需观看成片，确认角色动作和镜头节奏。
 
@@ -80,8 +85,10 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口"
 
 </details>
 
+<a id="style-catalog"></a>
+
 <!-- style-catalog:start -->
-## 8 个视觉世界 · 25 种风格
+## 8 个视觉世界 · 26 种风格
 
 ### 手造物理介质（3 个）
 
@@ -122,13 +129,14 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口"
 | <img src="samples/posters/math-field.jpg" width="260" alt="深空数理 预览"> | **深空数理** | 极净深空画布上的坐标网格形变、公式项平滑迁移与向量场、波形和概率分布实时演化 | `math-field` | [index.ts](template/src/styles/math-field/index.ts) |
 | <img src="samples/posters/diorama.jpg" width="260" alt="微缩沙盘 预览"> | **微缩沙盘** | Remotion + Three.js 移轴景深微缩模型世界，磨砂粘土与柔和顶光，可选 Blender 写实底片 | `diorama` | [index.ts](template/src/styles/diorama/index.ts) |
 
-### 真实媒介与电影叙事（3 个）
+### 真实媒介与电影叙事（4 个）
 
 | 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
 | <img src="samples/posters/glass-product.jpg" width="260" alt="产品实演 预览"> | **产品实演** | 光学玻璃空间、悬浮窗口推拉、鼠标聚光灯、代码高亮与数据流联动，支持嵌入真实截图与 CRT 终端皮肤 | `glass-product` | [index.ts](template/src/styles/glass-product/index.ts) |
 | <img src="samples/posters/noir-cinema.jpg" width="260" alt="胶片电影 预览"> | **胶片电影** | 高反差黑白光影、百叶窗光柱、老胶片颗粒划痕、默片插卡字幕、宽银幕遮幅与蒙太奇剪辑 | `noir-cinema` | [index.ts](template/src/styles/noir-cinema/index.ts) |
 | <img src="samples/posters/prism-sizzle.jpg" width="260" alt="棱镜展映 预览"> | **棱镜展映** | 多格手风琴快剪、极性色散破屏、Bento 模块化信息网格与光学光圈扫光转场，融合潮流 Showreel 爆发力与商业发布会密度 | `prism-sizzle` | [index.ts](template/src/styles/prism-sizzle/index.ts) |
+| <img src="samples/posters/studio-host.svg" width="260" alt="演播室数字人 预览"> | **演播室数字人** | 英文讲师出镜讲解科普与 AI 工具，双语浮层逐词点亮，实拍、概念镜头与终端操作按讲解切换。 | `studio-host` | [index.ts](template/src/styles/studio-host/index.ts) |
 
 ### 历史与地缘叙事（3 个）
 
@@ -165,11 +173,11 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口"
 
 ## 输出文件与机器规范
 
-默认输出目录为 `runs/<slug>/<style>/`。其中包括 MP4、同名 `.srt` 字幕、`poster.jpg`、`contact.jpg`、`richness_strip.jpg` 和 `report.json`，也可在此保存创作提纲 `treatment.md` 和脚本。
+通用制作流默认写入 `runs/<slug>/<style>/`，包括 MP4、同名 `.srt` 主字幕、`poster.jpg`、`contact.jpg`、`richness_strip.jpg` 和 `report.json`。时间轴含译文时另存 `.bilingual.srt`。`studio build --project <目录>` 的交付文件直接放在该工程顶层，渲染目录以初始化时的输出为准。Windows 新工程默认放在私有库 `render-cache` 下，原工程仍用 `work/film/`。新建数字人教程通过验收后默认精简渲染包，复验时自动重建并核对原始摘要。要保留完整展开的基准，建项时用 `--retention full`。旧工程可用 `studio compact --project <目录> --dry-run` 预览，详见[归档与恢复](styles/studio-host/TUTORIAL.md#验收后精简)。
 
 **复验旧片时请保留完整制作目录，包括隐藏的 `.generations/`。** 更新依赖后运行 `npm ci --prefix template`，再执行 `node scripts/a2v.mjs check --film <runDir>`。从 Remotion 4.0.507 升至 4.0.540 后，可复验使用上一版锁文件且已通过验收的归档。复验会核对原始文件、合成设置和历史抽帧的 SHA-256。未验证过的锁文件组合、缺少原验收报告或抽帧不一致都会导致跨版本复验失败。
 
-在渲染前运行 `node scripts/a2v.mjs lint --film <runDir>` 预检。完整参数可用 `node scripts/a2v.mjs --help`、`node scripts/a2v.mjs <cmd> --help` 和 `node scripts/a2v.mjs schema` 查询。
+在渲染前运行 `node scripts/a2v.mjs lint --film <runDir>` 预检。运行 `node scripts/a2v.mjs --help` 查看命令列表，`node scripts/a2v.mjs schema` 查看契约。例如，`node scripts/a2v.mjs studio --help` 列出教程命令。`doctor`、`catalog`、`index` 直接执行，不接受参数。
 
 ## 许可
 

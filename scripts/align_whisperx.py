@@ -5,6 +5,7 @@ from difflib import SequenceMatcher
 import json
 import math
 import os
+import re
 from pathlib import Path
 import subprocess
 import unicodedata
@@ -31,11 +32,21 @@ def read_script(path):
         lines = beat.get('narration')
         if not isinstance(lines, list) or not lines or not all(isinstance(line, str) for line in lines):
             raise ValueError(f'Beat {beat_id} requires narration lines')
-        for line in lines:
+        if 'translation' in beat:
+            translations = beat['translation']
+            if not isinstance(translations, list) or len(translations) != len(lines):
+                raise ValueError(f'Beat {beat_id} requires one translation per line')
+        for line_index, line in enumerate(lines):
             raw, refs = _strip_sentence_anchors(line, anchors)
             chunks = [part.strip() for part in raw.split('|') if part.strip()]
             if not chunks or not all(any(ch.isalnum() for ch in part) for part in chunks):
                 raise ValueError(f'Beat {beat_id} has a subtitle without spoken text: {line!r}')
+            if 'translation' in beat:
+                target = beat['translation'][line_index]
+                if (not isinstance(target, str) or len(target.splitlines()) != 1 or
+                        len(target.split('|')) != len(chunks) or len(raw.split('|')) != len(chunks) or
+                        any(not part.strip() for part in target.split('|'))):
+                    raise ValueError(f'Beat {beat_id} has mismatched translation segments')
             sentences.append((beat_id, chunks, refs))
     return beats, sentences
 
@@ -109,14 +120,20 @@ def build_timeline(beats, authored, times, fps, total, lang, fx_report):
             stamps = [times.get(position + i) for i in range(len(chunk))]
             voiced = [stamp for stamp in stamps if stamp is not None]
             start = min(total, round(voiced[0][0] * fps) + 1)
-            end = max(start, round(voiced[-1][1] * fps))
+            end = min(total, max(start, round(voiced[-1][1] * fps)))
             chars = []
             frame = start
             for stamp in stamps:
                 if stamp is not None:
                     frame = min(end, round(stamp[0] * fps) + 1)
                 chars.append(frame)
-            subs.append({'from': start, 'to': end, 'text': chunk, 'chars': chars})
+            words = []
+            for match in re.finditer(r"[^\W_]+(?:['_’-][^\W_]+)*", chunk):
+                first, stop = match.span()
+                last = stamps[stop - 1]
+                words.append({'startChar': first, 'endChar': stop, 'from': chars[first],
+                              'to': max(chars[first], round(last[1] * fps))})
+            subs.append({'from': start, 'to': end, 'text': chunk, 'chars': chars, 'words': words})
             position += len(chunk) + len(sep)
         for sub, following in zip(subs, subs[1:]):
             sub['to'] = following['from'] - 1
@@ -127,6 +144,14 @@ def build_timeline(beats, authored, times, fps, total, lang, fx_report):
 
     fix_subtitles(sentences, clamp_chars=True)
     for sentence in sentences:
+        for sub in sentence['subs']:
+            limit = sub['to']
+            for word in reversed(sub['words']):
+                word['to'] = min(word['to'], limit)
+                word['from'] = min(word['from'], word['to'])
+                if word['from'] < sub['from']:
+                    raise ValueError(f"Not enough frames for words in {sub['text']!r}")
+                limit = word['from'] - 1
         sentence['from'] = sentence['subs'][0]['from']
         sentence['to'] = sentence['subs'][-1]['to']
 
@@ -134,6 +159,9 @@ def build_timeline(beats, authored, times, fps, total, lang, fx_report):
     cursor = 0
     for beat in beats:
         count = len(beat['narration'])
+        for index, translation in enumerate(beat.get('translation', [])):
+            for sub, text in zip(sentences[cursor + index]['subs'], translation.split('|'), strict=True):
+                sub['secondaryText'] = text.strip()
         projected.append({'id': beat['id'], 'intent': beat.get('intent', ''),
                           'from': sentences[cursor]['from'] if cursor else 1, 'to': total,
                           'sentenceStartIdx': cursor, 'sentenceCount': count})

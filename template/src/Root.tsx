@@ -17,6 +17,7 @@ import {Root as DioramaDemoRoot} from './demos/diorama/Film';
 import {Root as GlassProductDemoRoot} from './demos/glass-product/Film';
 import {Root as NoirCinemaDemoRoot} from './demos/noir-cinema/Film';
 import {Root as PrismSizzleDemoRoot} from './demos/prism-sizzle/Film';
+import {Root as StudioHostDemoRoot} from './demos/studio-host/Film';
 import {Root as WarChronicleDemoRoot} from './demos/war-chronicle/Film';
 import {Root as ArchivalParallaxDemoRoot} from './demos/archival-parallax/Film';
 import {Root as EpochGalleryDemoRoot} from './demos/epoch-gallery/Film';
@@ -44,6 +45,7 @@ const demos: Record<string, React.FC<{compositionId?: string}>> = {
   'glass-product': GlassProductDemoRoot,
   'noir-cinema': NoirCinemaDemoRoot,
   'prism-sizzle': PrismSizzleDemoRoot,
+  'studio-host': StudioHostDemoRoot,
   'war-chronicle': WarChronicleDemoRoot,
   'archival-parallax': ArchivalParallaxDemoRoot,
   'epoch-gallery': EpochGalleryDemoRoot,

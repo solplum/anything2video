@@ -130,6 +130,14 @@ export const STYLE_SCAFFOLD_PROFILES = Object.freeze({
     stageKind: 'children',
     primaryFoley: 'camera_shutter',
   },
+  'studio-host': {
+    primaryStage: 'StudioStage',
+    primarySubtitles: null,
+    builtInSubtitles: true,
+    paletteExport: 'STUDIO_COLORS',
+    stageKind: 'studio-host',
+    primaryFoley: 'ui_whoosh',
+  },
   'war-chronicle': {
     primaryStage: 'ChronicleMapStage',
     primarySubtitles: 'ChronicleSubtitles',
@@ -509,6 +517,14 @@ export function buildStyleFilmSource({
       </${profile.primaryStage}>${subtitlesLine}
     </>
   );`;
+  } else if (profile.stageKind === 'studio-host') {
+    stageBlock = `  const {time} = useFilm();
+  const studioShots = [
+    {...time.beat('B01'), kind: 'host' as const, concept: {label: 'Lesson 01', title: SHOTS[0].label}},
+    {...time.beat('B02'), kind: 'host' as const, zoom: 1.08, concept: {label: 'Core idea', title: SHOTS[1].label}},
+    {...time.beat('B03'), kind: 'host' as const, concept: {label: 'Recap', title: SHOTS[2].label}},
+  ];
+  return <${profile.primaryStage} shots={studioShots} />;`;
   } else if (profile.stageKind === 'mineral') {
     stageBlock = `  const {timeline} = useFilm();
   const shots = mineralCuts(
@@ -876,6 +892,11 @@ export function buildStyleSchema(styleInput) {
     authoringNotes.push(
       'ChronicleMapStage mounts {children} inside the map-space <svg><g> (automatically feathered & clipped below topClearance / ChronicleTimelineBar and above safeBottom), whereas 2D HTML components (ChronicleLabel, ChronicleTimelineBar, ChronicleInsetCard) MUST be passed via overlay={...} (render ChronicleTimelineBar after ChronicleLabel in overlay so labels never overlap the bar).',
       'Match ChronicleTimelineBar years strictly to spoken narration (use startYear === endYear with milestone.progress and yearFormat="zh" for single-year Chinese campaigns), pass readable Chinese unit names via WargameCounter label="...", keep unit trajectories in dedicated corridors clear of river/city/callout plaques, and offset sequential TroopFlowRibbon endpoints so arrowheads never stack.'
+    );
+  } else if (id === 'studio-host') {
+    authoringNotes.push(
+      'StudioStage is a 16:9-only host/b-roll/procedural compositor with built-in overlay subtitles; keep host face protection inside STUDIO_LAYOUT and use shots that cover the complete timeline contiguously.',
+      'Pass avatarAssetId or a shot take/b-roll assetId only after the asset is staged in assetsManifest with real-assets or hybrid policy; missing or non-30fps video assets fail fast instead of falling back to a placeholder. Omitting avatarAssetId intentionally selects the deterministic procedural studio desk.'
     );
   }
 

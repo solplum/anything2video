@@ -9,6 +9,7 @@ import {checkedPath, component, checkTree, copyDirRecursive, disjoint, inside} f
 import {lockDirectory} from './lock.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {stageAssetsToPublic} from './assets.mjs';
+import {stageStudioFrames} from './studio/frames.mjs';
 
 const require = createRequire(import.meta.url);
 const templateRequire = createRequire(path.join(TEMPLATE_DIR, 'package.json'));
@@ -280,6 +281,9 @@ export function createTempPublicDir(runDir, tag, durationSec = 2, {withAssets = 
       }
     }
     const assetsManifest = stageAssetsToPublic(runDir, pubDir);
+    for (const asset of assetsManifest.assets) {
+      if (asset.studioFrames !== undefined) stageStudioFrames(pubDir, asset);
+    }
     execFileSync(
       'ffmpeg',
       [

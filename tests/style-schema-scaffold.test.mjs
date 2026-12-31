@@ -25,7 +25,7 @@ test('styles/catalog.json contains zero dangling styleDoc or demoDoc references 
       assert.ok(fs.existsSync(path.join(REPO_ROOT, s.demoDoc)), `Dangling demoDoc on ${s.id}: ${s.demoDoc}`);
     }
   }
-  assert.equal(styleDocCount, 3);
+  assert.equal(styleDocCount, 4);
   const res = lintRepo();
   assert.equal(res.passed, true, res.violations.join('\n'));
 });
@@ -225,9 +225,9 @@ test('a2v schema style <id> CLI resolves canonical IDs and aliases cleanly and r
   }
 });
 
-test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typecheck via tsc and resolve valid manifests', async (t) => {
+test('all 26 style schema minimalExamples and all 26 a2v init scaffolds typecheck via tsc and resolve valid manifests', async (t) => {
   const cards = buildAllStyleSchemas();
-  assert.equal(cards.length, 25);
+  assert.equal(cards.length, 26);
   const {VALID_FOLEY_TYPE_SET} = loadTemplateModule('core/foleyTypes.ts');
 
   const srcRoot = path.join(TEMPLATE_DIR, 'src');
@@ -250,6 +250,14 @@ test('all 25 style schema minimalExamples and all 25 a2v init scaffolds typechec
     assert.ok(card.topFoleyEvents.length > 0, `${card.id} should report topFoleyEvents`);
     for (const ev of card.topFoleyEvents) {
       assert.ok(VALID_FOLEY_TYPE_SET.has(ev.type), `${card.id} topFoleyEvent ${ev.type} not in VALID_FOLEY_TYPES`);
+    }
+    if (card.id === 'studio-host') {
+      assert.equal(card.primaryStage, 'StudioStage');
+      assert.equal(card.primarySubtitles, null);
+      assert.equal(card.builtInSubtitles, true);
+      assert.deepEqual(card.safeBottom, {'16:9': 1080});
+      assert.ok(card.components.some((component) => component.name === 'StudioStage'));
+      assert.ok((card.authoringNotes ?? []).some((note) => note.includes('assetId')));
     }
 
     const exDir = path.join(workDir, `ex-${card.id}`);

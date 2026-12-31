@@ -1,0 +1,1869 @@
+{
+  "fps": 30,
+  "totalFrames": 1530,
+  "beats": [
+    {
+      "id": "intro",
+      "intent": "Choose a profile",
+      "from": 1,
+      "to": 239,
+      "sentenceStartIdx": 0,
+      "sentenceCount": 2
+    },
+    {
+      "id": "help",
+      "intent": "Read the built-in help",
+      "from": 240,
+      "to": 521,
+      "sentenceStartIdx": 2,
+      "sentenceCount": 2
+    },
+    {
+      "id": "choose",
+      "intent": "Browser or terminal",
+      "from": 522,
+      "to": 690,
+      "sentenceStartIdx": 4,
+      "sentenceCount": 2
+    },
+    {
+      "id": "once",
+      "intent": "Run a single request",
+      "from": 691,
+      "to": 1029,
+      "sentenceStartIdx": 6,
+      "sentenceCount": 3
+    },
+    {
+      "id": "verify",
+      "intent": "Check the flags",
+      "from": 1030,
+      "to": 1315,
+      "sentenceStartIdx": 9,
+      "sentenceCount": 2
+    },
+    {
+      "id": "recap",
+      "intent": "Pick by task",
+      "from": 1316,
+      "to": 1530,
+      "sentenceStartIdx": 11,
+      "sentenceCount": 2
+    }
+  ],
+  "sentences": [
+    {
+      "id": "S01",
+      "beatId": "intro",
+      "from": 9,
+      "to": 97,
+      "text": "Which command opens the right version of your AI assistant?",
+      "subs": [
+        {
+          "text": "Which command opens the right version of your AI assistant?",
+          "secondaryText": "哪条命令能打开你想用的 AI 助手界面？",
+          "from": 9,
+          "to": 97,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 5,
+              "from": 9,
+              "to": 13
+            },
+            {
+              "startChar": 6,
+              "endChar": 13,
+              "from": 17,
+              "to": 29
+            },
+            {
+              "startChar": 14,
+              "endChar": 19,
+              "from": 35,
+              "to": 42
+            },
+            {
+              "startChar": 20,
+              "endChar": 23,
+              "from": 44,
+              "to": 46
+            },
+            {
+              "startChar": 24,
+              "endChar": 29,
+              "from": 48,
+              "to": 53
+            },
+            {
+              "startChar": 30,
+              "endChar": 37,
+              "from": 55,
+              "to": 64
+            },
+            {
+              "startChar": 38,
+              "endChar": 40,
+              "from": 66,
+              "to": 67
+            },
+            {
+              "startChar": 41,
+              "endChar": 45,
+              "from": 69,
+              "to": 71
+            },
+            {
+              "startChar": 46,
+              "endChar": 48,
+              "from": 74,
+              "to": 81
+            },
+            {
+              "startChar": 49,
+              "endChar": 58,
+              "from": 83,
+              "to": 97
+            }
+          ],
+          "chars": [
+            9,
+            10,
+            11,
+            12,
+            13,
+            13,
+            17,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            29,
+            35,
+            36,
+            38,
+            39,
+            41,
+            42,
+            44,
+            45,
+            46,
+            46,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            55,
+            56,
+            57,
+            59,
+            60,
+            62,
+            63,
+            64,
+            66,
+            67,
+            67,
+            69,
+            69,
+            70,
+            71,
+            71,
+            74,
+            78,
+            81,
+            83,
+            84,
+            86,
+            88,
+            89,
+            91,
+            93,
+            94,
+            96,
+            97
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "beatId": "intro",
+      "from": 118,
+      "to": 217,
+      "text": "With dsh, the answer depends on where you want to work.",
+      "subs": [
+        {
+          "text": "With dsh, the answer depends on where you want to work.",
+          "secondaryText": "用 dsh 时，先想好要在哪里工作。",
+          "from": 118,
+          "to": 217,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 4,
+              "from": 118,
+              "to": 122
+            },
+            {
+              "startChar": 5,
+              "endChar": 8,
+              "from": 125,
+              "to": 146
+            },
+            {
+              "startChar": 10,
+              "endChar": 13,
+              "from": 161,
+              "to": 163
+            },
+            {
+              "startChar": 14,
+              "endChar": 20,
+              "from": 167,
+              "to": 174
+            },
+            {
+              "startChar": 21,
+              "endChar": 28,
+              "from": 176,
+              "to": 187
+            },
+            {
+              "startChar": 29,
+              "endChar": 31,
+              "from": 191,
+              "to": 193
+            },
+            {
+              "startChar": 32,
+              "endChar": 37,
+              "from": 195,
+              "to": 199
+            },
+            {
+              "startChar": 38,
+              "endChar": 41,
+              "from": 200,
+              "to": 202
+            },
+            {
+              "startChar": 42,
+              "endChar": 46,
+              "from": 204,
+              "to": 206
+            },
+            {
+              "startChar": 47,
+              "endChar": 49,
+              "from": 209,
+              "to": 209
+            },
+            {
+              "startChar": 50,
+              "endChar": 54,
+              "from": 212,
+              "to": 217
+            }
+          ],
+          "chars": [
+            118,
+            119,
+            120,
+            121,
+            122,
+            125,
+            132,
+            140,
+            146,
+            146,
+            161,
+            162,
+            163,
+            163,
+            167,
+            168,
+            169,
+            171,
+            172,
+            173,
+            174,
+            176,
+            177,
+            179,
+            181,
+            182,
+            184,
+            186,
+            187,
+            191,
+            192,
+            193,
+            195,
+            196,
+            197,
+            198,
+            199,
+            199,
+            200,
+            201,
+            202,
+            202,
+            204,
+            204,
+            205,
+            206,
+            206,
+            209,
+            209,
+            209,
+            212,
+            213,
+            215,
+            216,
+            217
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "beatId": "help",
+      "from": 240,
+      "to": 372,
+      "text": "Open a terminal and type dsh, a space, then two dashes and help.",
+      "subs": [
+        {
+          "text": "Open a terminal and type dsh, a space, then two dashes and help.",
+          "secondaryText": "打开终端，输入 dsh、一个空格，再输入 --help。",
+          "from": 240,
+          "to": 372,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 4,
+              "from": 240,
+              "to": 245
+            },
+            {
+              "startChar": 5,
+              "endChar": 6,
+              "from": 248,
+              "to": 248
+            },
+            {
+              "startChar": 7,
+              "endChar": 15,
+              "from": 250,
+              "to": 262
+            },
+            {
+              "startChar": 16,
+              "endChar": 19,
+              "from": 266,
+              "to": 267
+            },
+            {
+              "startChar": 20,
+              "endChar": 24,
+              "from": 271,
+              "to": 277
+            },
+            {
+              "startChar": 25,
+              "endChar": 28,
+              "from": 280,
+              "to": 300
+            },
+            {
+              "startChar": 30,
+              "endChar": 31,
+              "from": 305,
+              "to": 306
+            },
+            {
+              "startChar": 32,
+              "endChar": 37,
+              "from": 308,
+              "to": 319
+            },
+            {
+              "startChar": 39,
+              "endChar": 43,
+              "from": 331,
+              "to": 334
+            },
+            {
+              "startChar": 44,
+              "endChar": 47,
+              "from": 338,
+              "to": 342
+            },
+            {
+              "startChar": 48,
+              "endChar": 54,
+              "from": 345,
+              "to": 358
+            },
+            {
+              "startChar": 55,
+              "endChar": 58,
+              "from": 362,
+              "to": 363
+            },
+            {
+              "startChar": 59,
+              "endChar": 63,
+              "from": 366,
+              "to": 372
+            }
+          ],
+          "chars": [
+            240,
+            241,
+            243,
+            244,
+            245,
+            248,
+            248,
+            250,
+            251,
+            253,
+            254,
+            256,
+            258,
+            259,
+            261,
+            262,
+            266,
+            266,
+            267,
+            267,
+            271,
+            272,
+            274,
+            276,
+            277,
+            280,
+            287,
+            295,
+            300,
+            300,
+            305,
+            306,
+            308,
+            310,
+            312,
+            315,
+            317,
+            319,
+            319,
+            331,
+            332,
+            333,
+            334,
+            334,
+            338,
+            339,
+            341,
+            342,
+            345,
+            347,
+            349,
+            352,
+            354,
+            356,
+            358,
+            362,
+            362,
+            363,
+            363,
+            366,
+            367,
+            369,
+            371,
+            372
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "beatId": "help",
+      "from": 395,
+      "to": 501,
+      "text": "Look under Examples. Each name selects a different profile.",
+      "subs": [
+        {
+          "text": "Look under Examples.",
+          "secondaryText": "找到 Examples 示例区。",
+          "from": 395,
+          "to": 442,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 4,
+              "from": 395,
+              "to": 400
+            },
+            {
+              "startChar": 5,
+              "endChar": 10,
+              "from": 402,
+              "to": 406
+            },
+            {
+              "startChar": 11,
+              "endChar": 19,
+              "from": 409,
+              "to": 423
+            }
+          ],
+          "chars": [
+            395,
+            396,
+            398,
+            399,
+            400,
+            402,
+            403,
+            404,
+            405,
+            406,
+            406,
+            409,
+            410,
+            412,
+            414,
+            416,
+            418,
+            420,
+            422,
+            423
+          ]
+        },
+        {
+          "text": "Each name selects a different profile.",
+          "secondaryText": "每个名称都对应一种启动配置。",
+          "from": 443,
+          "to": 501,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 4,
+              "from": 443,
+              "to": 448
+            },
+            {
+              "startChar": 5,
+              "endChar": 9,
+              "from": 452,
+              "to": 458
+            },
+            {
+              "startChar": 10,
+              "endChar": 17,
+              "from": 461,
+              "to": 472
+            },
+            {
+              "startChar": 18,
+              "endChar": 19,
+              "from": 475,
+              "to": 475
+            },
+            {
+              "startChar": 20,
+              "endChar": 29,
+              "from": 477,
+              "to": 484
+            },
+            {
+              "startChar": 30,
+              "endChar": 37,
+              "from": 487,
+              "to": 501
+            }
+          ],
+          "chars": [
+            443,
+            444,
+            446,
+            447,
+            448,
+            452,
+            453,
+            455,
+            457,
+            458,
+            461,
+            462,
+            464,
+            466,
+            467,
+            469,
+            471,
+            472,
+            475,
+            475,
+            477,
+            477,
+            478,
+            479,
+            480,
+            481,
+            482,
+            483,
+            484,
+            484,
+            487,
+            489,
+            491,
+            493,
+            495,
+            497,
+            499,
+            501
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "beatId": "choose",
+      "from": 522,
+      "to": 579,
+      "text": "Choose web to work in a browser window.",
+      "subs": [
+        {
+          "text": "Choose web to work in a browser window.",
+          "secondaryText": "想在浏览器里操作，就选 web。",
+          "from": 522,
+          "to": 579,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 6,
+              "from": 522,
+              "to": 529
+            },
+            {
+              "startChar": 7,
+              "endChar": 10,
+              "from": 531,
+              "to": 537
+            },
+            {
+              "startChar": 11,
+              "endChar": 13,
+              "from": 540,
+              "to": 541
+            },
+            {
+              "startChar": 14,
+              "endChar": 18,
+              "from": 544,
+              "to": 549
+            },
+            {
+              "startChar": 19,
+              "endChar": 21,
+              "from": 552,
+              "to": 553
+            },
+            {
+              "startChar": 22,
+              "endChar": 23,
+              "from": 555,
+              "to": 555
+            },
+            {
+              "startChar": 24,
+              "endChar": 31,
+              "from": 557,
+              "to": 568
+            },
+            {
+              "startChar": 32,
+              "endChar": 38,
+              "from": 570,
+              "to": 579
+            }
+          ],
+          "chars": [
+            522,
+            523,
+            524,
+            526,
+            527,
+            528,
+            529,
+            531,
+            533,
+            535,
+            537,
+            540,
+            541,
+            541,
+            544,
+            545,
+            547,
+            548,
+            549,
+            552,
+            553,
+            553,
+            555,
+            555,
+            557,
+            558,
+            560,
+            562,
+            563,
+            565,
+            567,
+            568,
+            570,
+            571,
+            573,
+            575,
+            576,
+            578,
+            579
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "beatId": "choose",
+      "from": 601,
+      "to": 670,
+      "text": "Choose tui to keep the conversation in your terminal.",
+      "subs": [
+        {
+          "text": "Choose tui to keep the conversation in your terminal.",
+          "secondaryText": "想留在终端里对话，就选 tui。",
+          "from": 601,
+          "to": 670,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 6,
+              "from": 601,
+              "to": 607
+            },
+            {
+              "startChar": 7,
+              "endChar": 10,
+              "from": 609,
+              "to": 622
+            },
+            {
+              "startChar": 11,
+              "endChar": 13,
+              "from": 624,
+              "to": 624
+            },
+            {
+              "startChar": 14,
+              "endChar": 18,
+              "from": 626,
+              "to": 630
+            },
+            {
+              "startChar": 19,
+              "endChar": 22,
+              "from": 632,
+              "to": 633
+            },
+            {
+              "startChar": 23,
+              "endChar": 35,
+              "from": 636,
+              "to": 653
+            },
+            {
+              "startChar": 36,
+              "endChar": 38,
+              "from": 655,
+              "to": 655
+            },
+            {
+              "startChar": 39,
+              "endChar": 43,
+              "from": 657,
+              "to": 659
+            },
+            {
+              "startChar": 44,
+              "endChar": 52,
+              "from": 661,
+              "to": 670
+            }
+          ],
+          "chars": [
+            601,
+            602,
+            603,
+            604,
+            605,
+            606,
+            607,
+            609,
+            613,
+            620,
+            622,
+            624,
+            624,
+            624,
+            626,
+            627,
+            628,
+            629,
+            630,
+            632,
+            632,
+            633,
+            633,
+            636,
+            637,
+            639,
+            640,
+            642,
+            643,
+            645,
+            646,
+            648,
+            649,
+            651,
+            652,
+            653,
+            655,
+            655,
+            655,
+            657,
+            657,
+            658,
+            659,
+            659,
+            661,
+            662,
+            663,
+            664,
+            666,
+            667,
+            668,
+            669,
+            670
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "beatId": "once",
+      "from": 691,
+      "to": 807,
+      "text": "For one task, use headless. Try asking it to run the tests.",
+      "subs": [
+        {
+          "text": "For one task, use headless.",
+          "secondaryText": "只做一件事时，用 headless。",
+          "from": 691,
+          "to": 761,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 3,
+              "from": 691,
+              "to": 693
+            },
+            {
+              "startChar": 4,
+              "endChar": 7,
+              "from": 698,
+              "to": 700
+            },
+            {
+              "startChar": 8,
+              "endChar": 12,
+              "from": 703,
+              "to": 712
+            },
+            {
+              "startChar": 14,
+              "endChar": 17,
+              "from": 724,
+              "to": 728
+            },
+            {
+              "startChar": 18,
+              "endChar": 26,
+              "from": 730,
+              "to": 742
+            }
+          ],
+          "chars": [
+            691,
+            692,
+            693,
+            693,
+            698,
+            699,
+            700,
+            700,
+            703,
+            705,
+            708,
+            710,
+            712,
+            712,
+            724,
+            725,
+            727,
+            728,
+            730,
+            731,
+            733,
+            734,
+            736,
+            738,
+            739,
+            741,
+            742
+          ]
+        },
+        {
+          "text": "Try asking it to run the tests.",
+          "secondaryText": "试着让它运行测试。",
+          "from": 762,
+          "to": 807,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 3,
+              "from": 762,
+              "to": 766
+            },
+            {
+              "startChar": 4,
+              "endChar": 10,
+              "from": 771,
+              "to": 779
+            },
+            {
+              "startChar": 11,
+              "endChar": 13,
+              "from": 781,
+              "to": 783
+            },
+            {
+              "startChar": 14,
+              "endChar": 16,
+              "from": 785,
+              "to": 786
+            },
+            {
+              "startChar": 17,
+              "endChar": 20,
+              "from": 789,
+              "to": 792
+            },
+            {
+              "startChar": 21,
+              "endChar": 24,
+              "from": 793,
+              "to": 795
+            },
+            {
+              "startChar": 25,
+              "endChar": 30,
+              "from": 796,
+              "to": 807
+            }
+          ],
+          "chars": [
+            762,
+            763,
+            765,
+            766,
+            771,
+            772,
+            774,
+            775,
+            777,
+            778,
+            779,
+            781,
+            782,
+            783,
+            785,
+            786,
+            786,
+            789,
+            790,
+            791,
+            792,
+            793,
+            794,
+            795,
+            795,
+            796,
+            798,
+            800,
+            803,
+            805,
+            807
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "beatId": "once",
+      "from": 829,
+      "to": 920,
+      "text": "Put the request in quotes so the shell keeps the words together.",
+      "subs": [
+        {
+          "text": "Put the request in quotes so the shell keeps the words together.",
+          "secondaryText": "给请求加上引号，让命令行把整句话当成一个参数。",
+          "from": 829,
+          "to": 920,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 3,
+              "from": 829,
+              "to": 832
+            },
+            {
+              "startChar": 4,
+              "endChar": 7,
+              "from": 834,
+              "to": 836
+            },
+            {
+              "startChar": 8,
+              "endChar": 15,
+              "from": 838,
+              "to": 847
+            },
+            {
+              "startChar": 16,
+              "endChar": 18,
+              "from": 850,
+              "to": 852
+            },
+            {
+              "startChar": 19,
+              "endChar": 25,
+              "from": 855,
+              "to": 863
+            },
+            {
+              "startChar": 26,
+              "endChar": 28,
+              "from": 870,
+              "to": 873
+            },
+            {
+              "startChar": 29,
+              "endChar": 32,
+              "from": 875,
+              "to": 878
+            },
+            {
+              "startChar": 33,
+              "endChar": 38,
+              "from": 880,
+              "to": 887
+            },
+            {
+              "startChar": 39,
+              "endChar": 44,
+              "from": 890,
+              "to": 896
+            },
+            {
+              "startChar": 45,
+              "endChar": 48,
+              "from": 898,
+              "to": 900
+            },
+            {
+              "startChar": 49,
+              "endChar": 54,
+              "from": 902,
+              "to": 908
+            },
+            {
+              "startChar": 55,
+              "endChar": 63,
+              "from": 910,
+              "to": 920
+            }
+          ],
+          "chars": [
+            829,
+            830,
+            831,
+            832,
+            834,
+            835,
+            836,
+            836,
+            838,
+            839,
+            840,
+            842,
+            843,
+            845,
+            846,
+            847,
+            850,
+            851,
+            852,
+            855,
+            856,
+            858,
+            859,
+            861,
+            862,
+            863,
+            870,
+            872,
+            873,
+            875,
+            876,
+            877,
+            878,
+            880,
+            881,
+            883,
+            884,
+            886,
+            887,
+            890,
+            891,
+            892,
+            894,
+            895,
+            896,
+            898,
+            899,
+            900,
+            900,
+            902,
+            903,
+            904,
+            906,
+            907,
+            908,
+            910,
+            911,
+            912,
+            914,
+            915,
+            916,
+            918,
+            919,
+            920
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S09",
+      "beatId": "once",
+      "from": 941,
+      "to": 1007,
+      "text": "The assistant prints the result and exits.",
+      "subs": [
+        {
+          "text": "The assistant prints the result and exits.",
+          "secondaryText": "助手会打印结果，然后退出。",
+          "from": 941,
+          "to": 1007,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 3,
+              "from": 941,
+              "to": 943
+            },
+            {
+              "startChar": 4,
+              "endChar": 13,
+              "from": 945,
+              "to": 957
+            },
+            {
+              "startChar": 14,
+              "endChar": 20,
+              "from": 960,
+              "to": 967
+            },
+            {
+              "startChar": 21,
+              "endChar": 24,
+              "from": 970,
+              "to": 971
+            },
+            {
+              "startChar": 25,
+              "endChar": 31,
+              "from": 973,
+              "to": 984
+            },
+            {
+              "startChar": 32,
+              "endChar": 35,
+              "from": 991,
+              "to": 994
+            },
+            {
+              "startChar": 36,
+              "endChar": 41,
+              "from": 997,
+              "to": 1007
+            }
+          ],
+          "chars": [
+            941,
+            942,
+            943,
+            943,
+            945,
+            946,
+            947,
+            949,
+            950,
+            952,
+            953,
+            955,
+            956,
+            957,
+            960,
+            961,
+            962,
+            964,
+            965,
+            966,
+            967,
+            970,
+            970,
+            971,
+            971,
+            973,
+            975,
+            977,
+            979,
+            981,
+            983,
+            984,
+            991,
+            992,
+            993,
+            994,
+            997,
+            999,
+            1001,
+            1003,
+            1005,
+            1007
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S10",
+      "beatId": "verify",
+      "from": 1030,
+      "to": 1133,
+      "text": "To see options for just one profile, add help after its name.",
+      "subs": [
+        {
+          "text": "To see options for just one profile, add help after its name.",
+          "secondaryText": "要查看某个配置的选项，把 --help 放在配置名后面。",
+          "from": 1030,
+          "to": 1133,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 2,
+              "from": 1030,
+              "to": 1032
+            },
+            {
+              "startChar": 3,
+              "endChar": 6,
+              "from": 1034,
+              "to": 1038
+            },
+            {
+              "startChar": 7,
+              "endChar": 14,
+              "from": 1042,
+              "to": 1050
+            },
+            {
+              "startChar": 15,
+              "endChar": 18,
+              "from": 1053,
+              "to": 1055
+            },
+            {
+              "startChar": 19,
+              "endChar": 23,
+              "from": 1058,
+              "to": 1064
+            },
+            {
+              "startChar": 24,
+              "endChar": 27,
+              "from": 1068,
+              "to": 1070
+            },
+            {
+              "startChar": 28,
+              "endChar": 35,
+              "from": 1072,
+              "to": 1086
+            },
+            {
+              "startChar": 37,
+              "endChar": 40,
+              "from": 1099,
+              "to": 1103
+            },
+            {
+              "startChar": 41,
+              "endChar": 45,
+              "from": 1105,
+              "to": 1110
+            },
+            {
+              "startChar": 46,
+              "endChar": 51,
+              "from": 1113,
+              "to": 1119
+            },
+            {
+              "startChar": 52,
+              "endChar": 55,
+              "from": 1121,
+              "to": 1124
+            },
+            {
+              "startChar": 56,
+              "endChar": 60,
+              "from": 1126,
+              "to": 1133
+            }
+          ],
+          "chars": [
+            1030,
+            1031,
+            1032,
+            1034,
+            1035,
+            1037,
+            1038,
+            1042,
+            1043,
+            1044,
+            1045,
+            1047,
+            1048,
+            1049,
+            1050,
+            1053,
+            1054,
+            1055,
+            1055,
+            1058,
+            1059,
+            1061,
+            1063,
+            1064,
+            1068,
+            1069,
+            1070,
+            1070,
+            1072,
+            1074,
+            1076,
+            1078,
+            1080,
+            1082,
+            1084,
+            1086,
+            1086,
+            1099,
+            1100,
+            1102,
+            1103,
+            1105,
+            1106,
+            1108,
+            1109,
+            1110,
+            1113,
+            1114,
+            1115,
+            1117,
+            1118,
+            1119,
+            1121,
+            1122,
+            1123,
+            1124,
+            1126,
+            1128,
+            1130,
+            1132,
+            1133
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S11",
+      "beatId": "verify",
+      "from": 1156,
+      "to": 1294,
+      "text": "For example, type dsh web, followed by two dashes and help.",
+      "subs": [
+        {
+          "text": "For example, type dsh web, followed by two dashes and help.",
+          "secondaryText": "例如，输入 dsh web，再加上 --help。",
+          "from": 1156,
+          "to": 1294,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 3,
+              "from": 1156,
+              "to": 1158
+            },
+            {
+              "startChar": 4,
+              "endChar": 11,
+              "from": 1160,
+              "to": 1173
+            },
+            {
+              "startChar": 13,
+              "endChar": 17,
+              "from": 1186,
+              "to": 1193
+            },
+            {
+              "startChar": 18,
+              "endChar": 21,
+              "from": 1195,
+              "to": 1215
+            },
+            {
+              "startChar": 22,
+              "endChar": 25,
+              "from": 1218,
+              "to": 1224
+            },
+            {
+              "startChar": 27,
+              "endChar": 35,
+              "from": 1237,
+              "to": 1247
+            },
+            {
+              "startChar": 36,
+              "endChar": 38,
+              "from": 1250,
+              "to": 1253
+            },
+            {
+              "startChar": 39,
+              "endChar": 42,
+              "from": 1258,
+              "to": 1263
+            },
+            {
+              "startChar": 43,
+              "endChar": 49,
+              "from": 1266,
+              "to": 1279
+            },
+            {
+              "startChar": 50,
+              "endChar": 53,
+              "from": 1284,
+              "to": 1286
+            },
+            {
+              "startChar": 54,
+              "endChar": 58,
+              "from": 1289,
+              "to": 1294
+            }
+          ],
+          "chars": [
+            1156,
+            1157,
+            1158,
+            1158,
+            1160,
+            1162,
+            1164,
+            1166,
+            1168,
+            1170,
+            1172,
+            1173,
+            1173,
+            1186,
+            1188,
+            1190,
+            1192,
+            1193,
+            1195,
+            1203,
+            1211,
+            1215,
+            1218,
+            1220,
+            1222,
+            1224,
+            1224,
+            1237,
+            1238,
+            1239,
+            1241,
+            1242,
+            1243,
+            1245,
+            1246,
+            1247,
+            1250,
+            1252,
+            1253,
+            1258,
+            1260,
+            1262,
+            1263,
+            1266,
+            1268,
+            1270,
+            1273,
+            1275,
+            1277,
+            1279,
+            1284,
+            1285,
+            1286,
+            1286,
+            1289,
+            1290,
+            1292,
+            1293,
+            1294
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "beatId": "recap",
+      "from": 1316,
+      "to": 1405,
+      "text": "Pick web for a browser, tui for a chat in the terminal,",
+      "subs": [
+        {
+          "text": "Pick web for a browser, tui for a chat in the terminal,",
+          "secondaryText": "要用浏览器就选 web，在终端对话就选 tui，",
+          "from": 1316,
+          "to": 1405,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 4,
+              "from": 1316,
+              "to": 1320
+            },
+            {
+              "startChar": 5,
+              "endChar": 8,
+              "from": 1322,
+              "to": 1327
+            },
+            {
+              "startChar": 9,
+              "endChar": 12,
+              "from": 1329,
+              "to": 1331
+            },
+            {
+              "startChar": 13,
+              "endChar": 14,
+              "from": 1334,
+              "to": 1334
+            },
+            {
+              "startChar": 15,
+              "endChar": 22,
+              "from": 1335,
+              "to": 1346
+            },
+            {
+              "startChar": 24,
+              "endChar": 27,
+              "from": 1360,
+              "to": 1372
+            },
+            {
+              "startChar": 28,
+              "endChar": 31,
+              "from": 1374,
+              "to": 1377
+            },
+            {
+              "startChar": 32,
+              "endChar": 33,
+              "from": 1379,
+              "to": 1379
+            },
+            {
+              "startChar": 34,
+              "endChar": 38,
+              "from": 1382,
+              "to": 1388
+            },
+            {
+              "startChar": 39,
+              "endChar": 41,
+              "from": 1390,
+              "to": 1391
+            },
+            {
+              "startChar": 42,
+              "endChar": 45,
+              "from": 1392,
+              "to": 1394
+            },
+            {
+              "startChar": 46,
+              "endChar": 54,
+              "from": 1395,
+              "to": 1405
+            }
+          ],
+          "chars": [
+            1316,
+            1317,
+            1318,
+            1319,
+            1320,
+            1322,
+            1324,
+            1326,
+            1327,
+            1329,
+            1330,
+            1331,
+            1331,
+            1334,
+            1334,
+            1335,
+            1336,
+            1338,
+            1340,
+            1341,
+            1343,
+            1345,
+            1346,
+            1346,
+            1360,
+            1365,
+            1370,
+            1372,
+            1374,
+            1375,
+            1376,
+            1377,
+            1379,
+            1379,
+            1382,
+            1383,
+            1385,
+            1387,
+            1388,
+            1390,
+            1391,
+            1391,
+            1392,
+            1393,
+            1394,
+            1394,
+            1395,
+            1396,
+            1397,
+            1399,
+            1400,
+            1401,
+            1403,
+            1404,
+            1405
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S13",
+      "beatId": "recap",
+      "from": 1431,
+      "to": 1517,
+      "text": "and headless when you want one answer and a clean exit.",
+      "subs": [
+        {
+          "text": "and headless when you want one answer and a clean exit.",
+          "secondaryText": "只想得到一次答复并退出，就选 headless。",
+          "from": 1431,
+          "to": 1517,
+          "words": [
+            {
+              "startChar": 0,
+              "endChar": 3,
+              "from": 1431,
+              "to": 1434
+            },
+            {
+              "startChar": 4,
+              "endChar": 12,
+              "from": 1436,
+              "to": 1448
+            },
+            {
+              "startChar": 13,
+              "endChar": 17,
+              "from": 1453,
+              "to": 1456
+            },
+            {
+              "startChar": 18,
+              "endChar": 21,
+              "from": 1457,
+              "to": 1459
+            },
+            {
+              "startChar": 22,
+              "endChar": 26,
+              "from": 1461,
+              "to": 1465
+            },
+            {
+              "startChar": 27,
+              "endChar": 30,
+              "from": 1469,
+              "to": 1471
+            },
+            {
+              "startChar": 31,
+              "endChar": 37,
+              "from": 1475,
+              "to": 1484
+            },
+            {
+              "startChar": 38,
+              "endChar": 41,
+              "from": 1491,
+              "to": 1493
+            },
+            {
+              "startChar": 42,
+              "endChar": 43,
+              "from": 1496,
+              "to": 1496
+            },
+            {
+              "startChar": 44,
+              "endChar": 49,
+              "from": 1499,
+              "to": 1505
+            },
+            {
+              "startChar": 50,
+              "endChar": 54,
+              "from": 1509,
+              "to": 1517
+            }
+          ],
+          "chars": [
+            1431,
+            1432,
+            1433,
+            1434,
+            1436,
+            1437,
+            1439,
+            1440,
+            1442,
+            1444,
+            1445,
+            1447,
+            1448,
+            1453,
+            1454,
+            1455,
+            1456,
+            1456,
+            1457,
+            1458,
+            1459,
+            1459,
+            1461,
+            1462,
+            1463,
+            1464,
+            1465,
+            1469,
+            1470,
+            1471,
+            1471,
+            1475,
+            1476,
+            1478,
+            1480,
+            1481,
+            1483,
+            1484,
+            1491,
+            1492,
+            1493,
+            1493,
+            1496,
+            1496,
+            1499,
+            1500,
+            1501,
+            1503,
+            1504,
+            1505,
+            1509,
+            1511,
+            1513,
+            1515,
+            1517
+          ]
+        }
+      ]
+    }
+  ],
+  "engine": "whisperx",
+  "lang": "en"
+}

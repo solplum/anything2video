@@ -118,6 +118,7 @@ const expected = {
   'glass-product': [['code-0', 'code-1'], 'ui_whoosh'],
   'noir-cinema': [['intertitle'], 'noir_sting'],
   'prism-sizzle': [['prism-title'], 'camera_shutter'],
+  'studio-host': [['concept-1', 'concept-240', 'concept-1316', 'once', 'once-0', 'verify', 'verify-0', 'verify-1'], 'code_type'],
   'war-chronicle': [['west-pass', 'east-ford'], 'horn_call'],
   'archival-parallax': [['gate-title', 'gate-detail'], 'parchment_turn'],
   'epoch-gallery': [['gallery-card'], 'page_turn'],
@@ -171,14 +172,27 @@ test('any remaining style doc examples compile and produce readable manifests', 
   });
   for (const {id, scene, totalFrames} of cases) {
     await t.test(id, async () => {
-      const {Scene, buildManifest, collectHanziChars} = loadTemplate(path.relative(src, scene));
-      assert.equal(typeof Scene, 'function');
-      const film = defineFilm({
-        style: id, slug: 'docs', Component: Scene, buildManifest, collectHanziChars,
-        defaultScript: CANONICAL_SCRIPT,
-        defaultTimeline: {fps: 30, totalFrames, beats: [], sentences: []},
-      });
-      const {manifest} = await film.resolveProps();
+      const example = loadTemplate(path.relative(src, scene));
+      let manifest;
+      if (id === 'studio-host') {
+        await assert.rejects(example.resolveProps(), /unlocked staged video: concepts/);
+        const assets = ['presenter', 'concepts'].map(name => ({
+          id: name, kind: 'video', publicPath: 'user-assets/' + name + '.mp4', durationSec: totalFrames / 30, fps: 30,
+        }));
+        await assert.rejects(example.resolveProps({assetsManifest: {policy: 'real-assets', assets: assets.slice(1)}}),
+          /unlocked staged video: presenter/);
+        ({manifest} = await example.resolveProps({assetsManifest: {policy: 'real-assets', assets}}));
+        assert.equal(manifest.durationInFrames, totalFrames);
+      } else {
+        const {Scene, buildManifest, collectHanziChars} = example;
+        assert.equal(typeof Scene, 'function');
+        const film = defineFilm({
+          style: id, slug: 'docs', Component: Scene, buildManifest, collectHanziChars,
+          defaultScript: CANONICAL_SCRIPT,
+          defaultTimeline: {fps: 30, totalFrames, beats: [], sentences: []},
+        });
+        ({manifest} = await film.resolveProps());
+      }
       const [ids, move] = expected[id];
       assert.deepEqual(manifest.texts.map(({id}) => id).sort(), [...ids].sort());
       assert.ok(manifest.texts.every((block) => !block.pass), 'All example labels must be readable');
