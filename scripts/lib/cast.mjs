@@ -290,6 +290,25 @@ export const CAST_PROFILES = {
   },
 };
 
+// Observation is a direction inside sci-fi-chronicle. Only the relevant brief
+// gets these signals, so the original fleet and engineering profiles stay intact.
+const observationSignals = [
+  '天文观测', '日食追踪', '协和逐日', '日全食', '人工日食', '人造日食', '双重日食',
+  '日冕仪', '日食观测', '观测日食', '追逐日食', '追逐月影', '追上月影', 'proba-3', 'solar eclipse',
+];
+
+export function observationDirection(topic, content = '') {
+  const text = [topic, content].join('\n').toLowerCase();
+  const cues = observationSignals.filter(term => text.includes(term));
+  if (!cues.length || /舰队|星际战争|太空战舰|戴森球|吞食者/.test(text)) return null;
+  return {
+    cues,
+    archetype: '星海文明推演 · 天文观测',
+    rationale: '从地面仪器的动作切入观测视野，再回到人的尺度。按史料区分自然遮掩和人工遮光。',
+    motionSignature: '按音乐落点锁定光轴，光圈用 8 帧收紧，停留时冕流仍在运动。双食才加入独立月轮。见 styles/sci-fi-chronicle/STYLE.md',
+  };
+}
+
 function matchesToken(haystackLower, haystackRaw, token) {
   const q = token.toLowerCase();
   if (/^[a-z0-9*._-]+$/i.test(q)) {
@@ -325,8 +344,11 @@ export function scoreStylesForTopic({topic, content = '', mood = null} = {}) {
     }
 
     const isStudio = style.id === 'studio-host';
+    const observation = style.id === 'sci-fi-chronicle' ? observationDirection(topic, content) : null;
+    const direction = observation ?? profile;
     const strongHits = profile.strongSignals.filter((t) => matchesToken(haystackLower, haystackRaw, t));
     if (isStudio && /用\s*d\s*做一期|(?:^|[^a-z])d\s*号讲师/i.test(haystackRaw)) strongHits.push('讲师 D');
+    if (observation) strongHits.push(...observation.cues);
     const mediumHits = profile.mediumSignals.filter((t) => matchesToken(haystackLower, haystackRaw, t));
     const supportHits = profile.supportSignals.filter((t) => matchesToken(haystackLower, haystackRaw, t));
     const antiHits = profile.antiSignals.filter((t) => matchesToken(haystackLower, haystackRaw, t));
@@ -359,9 +381,9 @@ export function scoreStylesForTopic({topic, content = '', mood = null} = {}) {
       score,
       matchedSignals,
       antiSignals: antiHits,
-      archetype: profile.archetype,
-      motionSignature: profile.motionSignature,
-      rationale: profile.rationale,
+      archetype: direction.archetype,
+      motionSignature: direction.motionSignature,
+      rationale: direction.rationale,
       catalogIndex,
     };
   }).filter(Boolean);

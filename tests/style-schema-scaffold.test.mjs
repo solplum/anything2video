@@ -25,7 +25,7 @@ test('styles/catalog.json contains zero dangling styleDoc or demoDoc references 
       assert.ok(fs.existsSync(path.join(REPO_ROOT, s.demoDoc)), `Dangling demoDoc on ${s.id}: ${s.demoDoc}`);
     }
   }
-  assert.equal(styleDocCount, 4);
+  assert.equal(styleDocCount, 5);
   const res = lintRepo();
   assert.equal(res.passed, true, res.violations.join('\n'));
 });
