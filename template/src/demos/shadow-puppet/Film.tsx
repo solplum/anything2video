@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   SPRING,
+  directAction,
   clamp01,
   defineFilm,
   easeInOutCubic,
@@ -912,7 +913,8 @@ const ShadowPuppetDemoScene: React.FC = () => {
     * (1 - easeInOutCubic(seg(frame, m.general - 14, m.general + 12)));
   const rodRock = (fbm1('rod-rock', frame / 14, 2) * 10 + Math.sin((frame - m.threeRods) * 0.14) * 5)
     * (1 - seg(frame, m.general - 10, m.general + 10));
-  const rodLift = (frame >= m.liftHand - 4 ? springStep((frame - (m.liftHand - 4)) / fps, SPRING.bouncy) : 0) * 34;
+  const pull = directAction(frame, m.liftHand, 'shadow-puppet', {prep:11, settle:15});
+  const rodLift = 53*pull.pose + 12*(pull.pose-pull.follow);
   const leadEnter = frame >= m.general - 18 ? springStep((frame - (m.general - 18)) / fps * 0.9, SPRING.gentle) : 0;
   const turnWave = seg(frame, m.turnBody, m.turnBody + 28);
   const b1Facing: 'left' | 'right' = turnWave > 0.35 && turnWave < 0.8 ? 'left' : 'right';
@@ -1012,7 +1014,7 @@ const ShadowPuppetDemoScene: React.FC = () => {
             );
           })}
 
-          <ThreeRodsHandOverlay rise={handRise} rockDeg={rodRock} rodLift={rodLift} cx={960} />
+          <ThreeRodsHandOverlay rise={handRise} rockDeg={rodRock + 7*(pull.follow-pull.pose)} rodLift={rodLift} cx={960} />
 
           {/* Lead general stepping under the lamp */}
           {leadEnter > 0.01 && (
@@ -1024,9 +1026,10 @@ const ShadowPuppetDemoScene: React.FC = () => {
               facing={b1Facing}
               distance={26}
               lacquer="crimson"
+              actionContactFrame={m.underLamp}
               pose={{
                 head: 4 * Math.sin(frame * 0.14),
-                rightArm: -56 - 24 * easeInOutCubic(seg(frame, m.liftHand, m.liftHand + 25)) + 10 * Math.sin(frame * 0.18),
+                rightArm: -56 + 10 * Math.sin(frame * 0.18),
                 rightElbow: -42 + 12 * Math.sin(frame * 0.2),
                 leftArm: 22 + 10 * Math.sin(frame * 0.16),
                 leftLeg: (1 - leadEnter) * 26 * Math.sin(frame * 0.35),

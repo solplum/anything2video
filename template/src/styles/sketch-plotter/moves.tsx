@@ -36,14 +36,17 @@ export const PlotterPathDraw: React.FC<PlotterFrames & {
   stroke?: string;
   strokeWidth?: number;
   carriage?: {railX?: number; railY?: number};
+  /** Override normalized arc length to synchronize gantry, motor and ink. */
+  travel?: number;
   eased?: boolean;
-}> = ({points, startFrame, endFrame, stroke = colors.ink, strokeWidth = 1.6, carriage, eased = false}) => {
+}> = ({points, startFrame, endFrame, stroke = colors.ink, strokeWidth = 1.6, carriage, travel, eased = false}) => {
   const {frame} = useFilm();
   const {ends, total} = React.useMemo(() => preparePath(points), [points]);
   if (frame < startFrame) return null;
 
   const raw = seg(frame, startFrame, endFrame);
-  const progress = eased ? 0.42 * raw + 0.58 * easeInOutCubic(raw) : raw;
+  const progress = travel === undefined ? (eased ? .42*raw + .58*easeInOutCubic(raw) : raw)
+    : Math.min(1, Math.max(0,travel));
   const target = progress * total;
   const segment = ends.findIndex(end => end >= target);
   const segmentStart = ends[segment - 1] ?? 0;

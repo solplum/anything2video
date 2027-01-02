@@ -5,6 +5,7 @@ import {
   FONT_SANS,
   clamp01,
   defineFilm,
+  directAction,
   fbm1,
   seg,
   springClosed,
@@ -31,6 +32,7 @@ import {
   emitDioramaTextEvents,
   emitFocusEvents,
   emitTurntableEvents,
+  evalVehiclePath,
   type DioramaCamera,
   type DioramaCameraPose,
   type DioramaLabel,
@@ -407,26 +409,8 @@ function BusStopShelter({position}: {position: Vector3Tuple}) {
   );
 }
 
-function isLegActive(a: Vector3Tuple, b: Vector3Tuple): boolean {
-  return Math.hypot(b[0] - a[0], b[2] - a[2]) > 1e-4;
-}
-
 function evalWaypointsLinear(frame: number, pts: readonly VehicleWaypoint[]): Vector3Tuple {
-  const next = pts.findIndex((p) => p.frame > frame);
-  const idx = next === -1 ? pts.length - 1 : Math.max(0, next - 1);
-  const a = pts[idx];
-  const b = pts[idx + 1] ?? a;
-  const dx = b.position[0] - a.position[0];
-  const dy = b.position[1] - a.position[1];
-  const dz = b.position[2] - a.position[2];
-  const raw = seg(frame, a.frame, b.frame);
-  const prevMoves = idx > 0 && isLegActive(pts[idx - 1].position, a.position);
-  const nextMoves = idx + 2 < pts.length && isLegActive(b.position, pts[idx + 2].position);
-  let p = raw;
-  if (!prevMoves && !nextMoves) p = EASE.standard(raw);
-  else if (!prevMoves) p = 0.55 * raw + 0.45 * raw * raw;
-  else if (!nextMoves) p = 1 - (0.55 * (1 - raw) + 0.45 * (1 - raw) * (1 - raw));
-  return [a.position[0] + dx * p, a.position[1] + dy * p, a.position[2] + dz * p];
+  return evalVehiclePath(frame, pts).position;
 }
 
 function wrapAngleDiff(a: number, b: number): number {
@@ -505,7 +489,12 @@ function continuousDioramaPose(
   const elDrift = fbm1(89, frame * 0.025) * 0.009;
   const az = lerp(a.azimuth, b.azimuth) + azDrift;
   const el = lerp(a.elevation, b.elevation) + elDrift;
-  const vw = lerp(a.viewWidth, b.viewWidth);
+  // Move in as the car commits to its turn. The model, signs and camera share world space.
+  const turn = directAction(frame,286,'diorama',{drive:24,prep:0,cameraLag:4});
+  const close = EASE.standard(seg(frame,246,268)) * (1-EASE.standard(seg(frame,294,319)));
+  target[0] += close * (-.56 + 1.06*turn.camera);
+  target[2] += close * (.2 - .42*turn.camera);
+  const vw = lerp(a.viewWidth, b.viewWidth) * (1-.34*close);
   return {
     target,
     position: orbitPosition(14, az, el, target),
@@ -622,7 +611,17 @@ function buildSchedule(time: TimeHelper): DioramaSchedule {
   };
 }
 
+const firstTurn: VehicleWaypoint[] = [
+  {frame:1, position:[-1.45,.045,.34]},
+  {frame:48, position:[-1.05,.045,.34]},
+  {frame:255, position:[-1.05,.045,.34]},
+  {frame:286, position:[-.28,.045,.05]},
+  {frame:306, position:[.48,.045,-.58]},
+];
+
 function buildManifest({time, manifest}: BuildManifestContext) {
+  if (time.totalFrames>=306) manifest.action({id:'turn', from:255, contact:306, to:306,
+    sample:f => (evalVehiclePath(f,firstTurn).position[0]+1.05)/1.53});
   const s = buildSchedule(time);
   for (const turn of Object.values(s.turns)) emitTurntableEvents(manifest, turn);
   for (const pop of Object.values(s.pops)) emitClayPopEvents(manifest, pop);
@@ -666,13 +665,7 @@ const DioramaDemoScene: React.FC = () => {
       {pos: [-0.66, 0.05, zPed], coat: DIORAMA.terracotta, walking: pWalk > 0 && pWalk < 1, phase: 0},
       {pos: [-0.46, 0.05, 1.04 - pWalk * 1.9], coat: DIORAMA.sage, walking: pWalk > 0 && pWalk < 1, phase: 1.6},
     ];
-    turnCarPose = sampleWaypoints(frame, [
-      {frame: 1, position: [-1.45, 0.045, 0.34]},
-      {frame: 48, position: [-1.05, 0.045, 0.34]},
-      {frame: 255, position: [-1.05, 0.045, 0.34]},
-      {frame: 286, position: [-0.28, 0.045, 0.05]},
-      {frame: 306, position: [0.48, 0.045, -0.58]},
-    ]);
+    turnCarPose = sampleWaypoints(frame, firstTurn);
     const creep = 0.75 * seg(frame, 1, 95) + 0.25 * EASE.standard(seg(frame, 1, 95));
     const westbound = sampleWaypoints(frame, [
       {frame: 35, position: [3.6, 0.045, -0.34]},

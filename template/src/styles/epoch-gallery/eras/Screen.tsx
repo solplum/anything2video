@@ -1,4 +1,5 @@
 import React from 'react';
+import {actionAt} from '../../../core/narrative/action';
 import {FONT_MONO} from '../../../core';
 import {stairAxle, TUNABLES as T} from '../tunables';
 import {Surface, useArtId} from './Surface';
@@ -42,7 +43,8 @@ const hud = {fontFamily:FONT_MONO, fontWeight:900, color:'#fff', textShadow:'3px
 
 export function Pixel({frame, triggered, triggerProgress: p, lod}: EraBackdropProps) {
   const id = useArtId();
-  const bounce = triggered && p < .32 ? Math.round(6*Math.sin(p/.32*Math.PI))*4 : 0;
+  const block = actionAt(p * T.reactionFrames, 4, 'elastic', {drive: 4, prep: 0, lag: 2});
+  const bounce = triggered ? Math.round(24 * block.pose * (1 - Math.min(1, p / .32) ** 2)) : 0;
   return <g shapeRendering="crispEdges">
     <defs>
       <pattern id={id} width="80" height="64" patternUnits="userSpaceOnUse">

@@ -147,7 +147,7 @@ const Face: React.FC<{f: number; blink: number; speak?: boolean}> = ({f, blink})
   </g>
 );
 
-export const Keeper: React.FC<{f: number; lift: number; blink?: number}> = ({f, lift, blink = 1}) => {
+export const Keeper: React.FC<{f: number; lift: number; lampLift?: number; blink?: number}> = ({f, lift, lampLift = lift, blink = 1}) => {
   const breath = 4 * Math.sin(f * 0.078);
   const drift = Math.sin(f * 0.089);
   const angle = lift * 55 - 29;
@@ -220,8 +220,8 @@ export const Keeper: React.FC<{f: number; lift: number; blink?: number}> = ({f, 
         strokeWidth="4"
       />
       <g transform={`translate(${sx} ${sy})`}>
-        <g transform={`rotate(${-6 + 8 * Math.sin(f * 0.114) + 18 * Math.sin(Math.PI * lift)}) translate(0 117)`}>
-          <Lamp f={f} power={0.45 + 0.55 * lift} />
+        <g transform={`rotate(${-6 + 8 * Math.sin(f * 0.114) + 18 * Math.sin(Math.PI * lampLift)}) translate(0 117)`}>
+          <Lamp f={f} power={0.45 + 0.55 * lampLift} />
         </g>
         <ellipse
           cx="0"

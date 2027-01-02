@@ -1,7 +1,7 @@
 import {handwritingSchedule} from '../styles/handwriting';
 import {getAspectSpec} from './aspect';
 import {layoutStrokeLine, type HersheyFontName} from './strokes';
-import type {DeclaredHold, FilmManifest, HanziCharData, SoundEvent, TextBlock} from './types';
+import type {ActionTrace, DeclaredHold, FilmManifest, HanziCharData, SoundEvent, TextBlock} from './types';
 
 type ManifestMeta = Pick<FilmManifest, 'style' | 'slug' | 'durationInFrames'> &
   Partial<Pick<FilmManifest, 'fps' | 'width' | 'height'>>;
@@ -38,6 +38,26 @@ export class ManifestBuilder {
   private readonly texts: TextBlock[] = [];
   private readonly holds: DeclaredHold[] = [];
   private readonly cuts = new Set<number>();
+  private readonly actions: ActionTrace[] = [];
+
+  /** Capture one authored event, not a full-frame pixel metric. Never retain callbacks in props. */
+  action(config: Omit<ActionTrace, 'samples' | 'follow'> & {
+    to: number; sample: (frame: number) => number; follow?: (frame: number) => number;
+  }): void {
+    const {to, sample, follow, ...meta} = config;
+    const {id, from, contact, matchCut, soundOffset} = meta;
+    if (!id?.trim() || this.actions.some(a => a.id === id)) throw new Error('Missing or duplicate action id');
+    if (![from,contact,to].every(Number.isSafeInteger) || from < 1 || from >= contact || contact > to ||
+        to-from > 900 || (matchCut !== undefined && (!Number.isSafeInteger(matchCut) || matchCut <= from || matchCut > to)) ||
+        (soundOffset !== undefined && (!meta.sound || !Number.isSafeInteger(soundOffset))))
+      throw new RangeError(`Invalid action window: ${id}`);
+    const capture = (fn: (frame: number) => number) => Array.from({length:to-from+1}, (_, i) => {
+      const value = fn(from+i);
+      if (!Number.isFinite(value)) throw new Error(`Invalid action sample: ${id} at ${from+i}`);
+      return value;
+    });
+    this.actions.push({...meta, samples:capture(sample), ...(follow ? {follow:capture(follow)} : {})});
+  }
 
   // Match-cut helpers run both in synchronous buildManifest and in the per-frame scene.
   // Only the former may add metadata. Restore the outer scope even on a failed build.
@@ -160,6 +180,9 @@ export class ManifestBuilder {
     if (!Number.isInteger(durationInFrames) || durationInFrames < 1)
       throw new Error(`Invalid durationInFrames: ${durationInFrames}`);
     if (meta.fps !== undefined && meta.fps !== 30) throw new Error('Manifest requires 30 fps');
+    for (const a of this.actions) {
+      if (a.from+a.samples.length-1 > durationInFrames) throw new RangeError(`Action exceeds film: ${a.id}`);
+    }
     for (const frame of this.cuts) {
       if (!Number.isInteger(frame) || frame < 1 || frame > durationInFrames)
         throw new Error(`Invalid shot start ${frame} for ${durationInFrames} frames`);
@@ -181,6 +204,7 @@ export class ManifestBuilder {
       fps: meta.fps ?? 30,
       width: meta.width ?? defaultSpec.width,
       height: meta.height ?? defaultSpec.height,
+      ...(this.actions.length && {actions: this.actions.map(a => ({...a}))}),
       events: events.sort((a, b) => a.frame - b.frame),
       texts: [...this.texts].sort((a, b) => a.fromFrame - b.fromFrame),
       ...(this.cuts.size && {shotStarts: [...this.cuts].sort((a, b) => a - b)}),

@@ -42,6 +42,7 @@ import {
   emitCelTextEvents,
   type CelTone,
 } from '../../styles/cel-cartoon';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   "version": 3,
@@ -894,7 +895,21 @@ const CelCartoonDemoScene: React.FC = () => {
     : buildBounceTrailTaps(frame, z1Soft, Z1 + 400, 735, 300, 190, 12, 54);
 
   // Zone 2 jumper character physics: deep crouch -> spring launch -> 2f hitstop landing -> breathing idle
-  const z2CrouchP = seg(frame, m.crouchGround - 6, m.bendKnees + 18) * (1 - seg(frame, m.springUp - 4, m.springUp + 8));
+  const z2Launch = actionAt(frame, m.springUp, 'elastic', {
+    drive: 7,
+    prep: 12,
+    settle: 18,
+    anticipation: 0.12,
+    lag: 3,
+  });
+  // `impulse` is a one-frame contact marker, not a positional offset. Keep the
+  // launch on the authored ballistic arc and use only the short post-contact
+  // recoil for the paper character's body and scarf.
+  const launchRecoil = z2Launch.dt >= 0 ? z2Launch.recoil : 0;
+  const z2CrouchP = Math.max(
+    seg(frame, m.crouchGround - 6, m.bendKnees + 18) * (1 - seg(frame, m.springUp - 4, m.springUp + 8)),
+    z2Launch.windup * 0.82,
+  );
   const z2JumpSec = Math.max(0, (frame - (m.springUp - 4)) / fps);
   const z2FlightP = seg(frame, m.springUp - 4, m.direction + 26);
   const z2Arc = 4 * 220 * z2FlightP * (1 - z2FlightP);
@@ -903,12 +918,13 @@ const CelCartoonDemoScene: React.FC = () => {
     : null;
   const z2LandFollow = z2LandRebound ? 1 - z2LandRebound.sy : 0;
   const z2Breath = 4.5 * Math.sin(tick12 * 0.45);
-  const z2CharY = 535 + z2CrouchP * 54 - z2Arc + Math.max(0, z2LandFollow) * 58 + z2Breath;
-  const z2ScarfLag = Math.max(-28, Math.min(34, (z2FlightP > 0 && z2FlightP < 1 ? (z2FlightP < 0.5 ? 28 : -24) : -14 * z2LandFollow) + 6 * Math.sin(tick12 * 0.55)));
+  const z2CharY = 535 + z2CrouchP * 54 - z2Arc - launchRecoil * 10 + Math.max(0, z2LandFollow) * 58 + z2Breath;
+  const z2ScarfLag = Math.max(-28, Math.min(34, (z2FlightP > 0 && z2FlightP < 1 ? (z2FlightP < 0.5 ? 28 : -24) : -14 * z2LandFollow) +
+    6 * Math.sin(tick12 * 0.55) + launchRecoil * 6));
   const z2StretchY = z2CrouchP > 0.05
     ? 1 - 0.18 * z2CrouchP
     : z2FlightP > 0 && z2FlightP < 1
-      ? 1 + 0.18 * Math.sin(z2FlightP * Math.PI)
+      ? 1 + 0.18 * Math.sin(z2FlightP * Math.PI) + z2Launch.recoil * 0.035
       : (z2LandRebound ? z2LandRebound.sy : 1) + 0.02 * Math.sin(tick12 * 0.45);
   const z2EyeBlink = (frame % 70) >= 66;
   const z2HeroPreIdle = frame < m.crouchGround - 4;

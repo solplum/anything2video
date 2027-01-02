@@ -1,4 +1,5 @@
 import React from 'react';
+import {beamAt} from '../../styles/sci-fi-chronicle/moves';
 import {
   defineFilm,
   FONT_MONO,
@@ -1295,6 +1296,9 @@ function buildPlan(time: BuildManifestContext['time']): SciFiPlan {
 function buildManifest({manifest, time, width, height}: BuildManifestContext): void {
   const plan = buildPlan(time);
   manifest.shotStarts(...plan.shots.map((shot) => shot.fromFrame));
+  const hit = plan.beamImpactFrame;
+  manifest.action({id:'shield', from:hit-19, contact:hit, to:hit+16, sound:'shield_impact',
+    sample:f => beamAt(f,hit).progress});
   const zones = getNarrativeZones(width, height);
 
   for (const c of plan.chapters) registerStampText(manifest, c, zones);
@@ -1339,6 +1343,9 @@ const SciFiChronicleScene: React.FC = () => {
 
   const siphonPose = evalStrikeAction(frame, plan.siphonStrike);
   const beamPose = evalStrikeAction(frame, plan.beamStrike);
+  // Pan follows the emitter late, settles on the target, then releases before the cut.
+  const shot = beamAt(frame, plan.beamImpactFrame);
+  const track = 54 * (shot.windup - shot.camera * (1-seg(shot.dt,6,26)));
   const devourerClash = evalClashReaction(frame, plan.devourerClashSpec);
 
   const mapSweepX = 240 + (((frame - plan.b2Start) * 14) % 1440);
@@ -1425,7 +1432,7 @@ const SciFiChronicleScene: React.FC = () => {
         )}
 
         {inB4 && (
-          <g>
+          <g transform={`translate(${track} 0)`}>
             <defs>
               <radialGradient id="sf-dyson-halo" cx="0.5" cy="0.5" r="0.5">
                 <stop offset="0%" stopColor="#FFE998" stopOpacity="0.34" />
@@ -1443,12 +1450,13 @@ const SciFiChronicleScene: React.FC = () => {
               count={20}
               faction="human"
               startFrame={plan.b4Start}
+              burnFrame={plan.beamImpactFrame-12}
               endFrame={plan.b5Start}
             />
             <TargetingReticle cx={devX} cy={530} r={305} color={SCIFI_COLORS.fleetGold} />
             <CelestialOrb kind="devourer" cx={devX} cy={530} r={235} />
-            <PlanetaryShieldBreak cx={devX} cy={530} r={252} clashPose={devourerClash} />
-            <OrbitalBeamStrike sourceX={630} sourceY={515} targetX={devX - 252} targetY={526} strikePose={beamPose} />
+            <PlanetaryShieldBreak cx={devX} cy={530} r={252} clashPose={devourerClash} contactFrame={plan.beamImpactFrame} />
+            <OrbitalBeamStrike sourceX={630} sourceY={515} targetX={devX - 252} targetY={530} strikePose={beamPose} contactFrame={plan.beamImpactFrame} />
           </g>
         )}
 

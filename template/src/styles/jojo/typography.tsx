@@ -1,13 +1,12 @@
 import React from 'react';
 import {
-  anticipateOvershoot,
+  actionAt,
   boil,
   easeOutCubic,
   followChain,
   FONT_SANS,
   laggedWave,
   seg,
-  SPRING,
   useFilm,
   velocityStretch,
   type ManifestBuilder,
@@ -79,22 +78,17 @@ export const OnomatopoeiaSlam: React.FC<
           }}
         >
           {glyphs.map((ch, idx) => {
-            const gStart = startFrame + idx * 1.1;
-            const gEnd = gStart + 12;
-            const gp = anticipateOvershoot(frame, gStart, gEnd, {
-              pullback: 0.14,
-              anticipateRatio: 0.2,
-              springCfg: SPRING.stamp,
-            });
-            const prevGp = anticipateOvershoot(frame - 1, gStart, gEnd, {
-              pullback: 0.14,
-              anticipateRatio: 0.2,
-              springCfg: SPRING.stamp,
-            });
+            // Stagger glyphs inside the authored reading window.
+            const gEnd = Math.min(impactEnd(timing), startFrame + 5 + Math.min(6,idx));
+            const press = (at:number) => actionAt(at,gEnd,'elastic',{
+              drive:Math.max(1,Math.min(5,gEnd-startFrame)), prep:0, settle:10, lag:1,
+            }).pose;
+            const gp = press(frame);
+            const prevGp = press(frame-1);
             const flyX = (1 - gp) * -14;
             const flyY = (1 - gp) * entryDropY;
             const prevFlyX = (1 - prevGp) * -14;
-            const prevFlyY = (1 - prevGp) * -64;
+            const prevFlyY = (1 - prevGp) * entryDropY;
             const stretch = velocityStretch(flyX - prevFlyX, flyY - prevFlyY, {
               gain: 0.015,
               maxStretch: 1.32,

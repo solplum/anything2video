@@ -9,6 +9,7 @@ import {
   emitArchivalMoveEvents, emitArchivalTextEvents, multiplanePathAt,
   type ArchivalBounds, type ArchivalMoveCue,
 } from '../../styles/archival-parallax';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   "version": 3,
@@ -1702,14 +1703,16 @@ function Sampan({x, y, rotate, scale: s, frame}: {x: number; y: number; rotate: 
 
 function bargeAt(frame: number, d: Direction) {
   const approach = seg(frame, d.beats[0].from, d.beats[3].from);
-  const lower = easeInOutCubic(seg(frame, d.mast - 2, d.mast + 75));
+  const lower = easeInOutCubic(seg(frame, d.mast, d.mast + 75));
   const brace = easeOutCubic(seg(frame, d.pole - 3, d.pole + 27));
+  const mastAction = actionAt(frame, d.mast+11, 'inertia', {drive: 11, prep: 8, settle: 14});
+  const poleAction = actionAt(frame, d.pole, 'gesture', {drive: 2, prep: 5, settle: 10});
   return {
     x: mix(1409, 1034, approach) + Math.sin(frame / 36) * 4,
     y: mix(665, 544, approach) + Math.sin(frame / 10) * 3,
     angle: -9 + Math.sin(frame / 21) * 1.6,
-    mastAngle: 8 + 71 * lower + Math.sin(frame / 18) * 2,
-    poleAngle: -5 - 46 * brace + Math.sin(frame / 12) * 4,
+    mastAngle: 8 + 71 * (.72*lower+.28*mastAction.pose) + Math.sin(frame / 18) * 2,
+    poleAngle: -5 - 46 * brace + Math.sin(frame / 12) * 4 + poleAction.recoil * 2,
   };
 }
 type BargePose = ReturnType<typeof bargeAt>;

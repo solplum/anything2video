@@ -34,6 +34,7 @@ import {
   type Harmonic,
   type VectorField,
 } from '../../styles/math-field';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   "version": 3,
@@ -584,7 +585,8 @@ const MathFieldDemoScene: React.FC = () => {
   const cam = cameraPath(frame, plan.camKeys, fps);
 
   // B01 animated values (larger hero circle >= 1/3 frame height)
-  const b1LeftReveal = easeInOutCubic(seg(frame, plan.mLeft - 10, plan.mLeft + 26));
+  const b1Action = actionAt(frame, plan.mLeft, 'gesture', {drive: 9, prep: 8, settle: 10});
+  const b1LeftReveal = .56*b1Action.progress + .44*easeInOutCubic(seg(frame, plan.mLeft - 10, plan.mLeft + 26));
   const b1Angle = ((frame - 1) / fps) * 2 * Math.PI * 0.65;
   const b1DotX = 395 + 215 * Math.cos(b1Angle);
   const b1DotY = 540 - 215 * Math.sin(b1Angle);
@@ -592,7 +594,8 @@ const MathFieldDemoScene: React.FC = () => {
   // B02 dynamic amplitude / frequency / phase modulation
   const b2Amp = 0.78 + 0.44 * easeInOutCubic(seg(frame, plan.mBigger - 4, plan.mFaster - 14));
   const b2Freq = 0.85 + 1.15 * easeInOutCubic(seg(frame, plan.mFaster - 4, plan.mPhase - 14));
-  const b2Phase = 1.65 * easeInOutCubic(seg(frame, plan.mPhase - 4, plan.b2.to - 24));
+  const b2Action = actionAt(frame, plan.mPhase, 'wave', {drive: 3, prep: 10, settle: 14});
+  const b2Phase = 1.65 * (.22*b2Action.progress + .78*easeInOutCubic(seg(frame, plan.mPhase - 4, plan.b2.to - 24)));
   const b2Harmonics: readonly Harmonic[] = [{amplitude: b2Amp, frequency: b2Freq, phase: b2Phase}];
 
   // B03 progressive epicycle addition
@@ -679,7 +682,7 @@ const MathFieldDemoScene: React.FC = () => {
                   strokeWidth={2.4}
                   strokeDasharray="7 7"
                 />
-                <circle cx={b1DotX} cy={b1DotY - 210} r={12} fill={MATH_COLORS.gold} stroke={MATH_COLORS.void} strokeWidth={3} />
+                <circle cx={b1DotX} cy={b1DotY - 210} r={12+6*b1Action.impulse} fill={MATH_COLORS.gold} stroke={MATH_COLORS.void} strokeWidth={3} />
               </svg>
             )}
 

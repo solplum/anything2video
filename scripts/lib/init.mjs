@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, getStyleMeta, resolveStyleInfo, topicSlug} from './catalog.mjs';
+import {actionDirections} from './action-audit.mjs';
 import {castStyle} from './cast.mjs';
 import {spawnCommand} from './ffmpeg.mjs';
 
@@ -203,7 +204,11 @@ export function runInit(argv) {
       contract: args.contract,
       scaffoldUnauthored: true,
     });
-    fs.writeFileSync(filmTsxPath, scaffold);
+    const guidance = [
+      `// styles/ACTION.md — ${actionDirections[args.style].note}`,
+      `// Use directAction(frame, contact, '${args.style}') and register the trajectory via manifest.action.`,
+    ];
+    fs.writeFileSync(filmTsxPath, [...guidance, scaffold].join('\n'));
   }
 
   const entryTsxPath = path.join(filmDir, 'entry.tsx');
@@ -213,6 +218,7 @@ export function runInit(argv) {
   );
 
   console.log(`[init] film=${filmJsonPath}`);
+  console.log(`[init] 动作指导 · ${actionDirections[args.style].note} 详见 styles/ACTION.md`);
   if (args.cast) {
     console.log(
       `[init] auto-cast style → ${args.style} (${args.cast.selected.name}) score=${args.cast.selected.score} | alts: ${args.cast.alternatives.map((a) => `${a.id}(${a.score})`).join(', ')}`

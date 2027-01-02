@@ -1,5 +1,6 @@
 import React from 'react';
-import {clamp01} from '../../../core';
+import {clamp01, seg, useFilm} from '../../../core';
+import {directAction} from '../../../core/narrative/direction';
 import type {ClashReactionPose} from '../../../core/narrative';
 
 const TUNABLES = {cell: 0.174, shards: 32, tint: '#FF7449'};
@@ -9,6 +10,8 @@ export interface PlanetaryShieldBreakProps {
   readonly cy: number;
   readonly r?: number;
   readonly clashPose: ClashReactionPose;
+  /** Optional directional fracture, measured from the beam contact on the left rim. */
+  readonly contactFrame?: number;
 }
 
 export const PlanetaryShieldBreak: React.FC<PlanetaryShieldBreakProps> = ({
@@ -16,8 +19,35 @@ export const PlanetaryShieldBreak: React.FC<PlanetaryShieldBreakProps> = ({
   cy,
   r = 252,
   clashPose,
+  contactFrame,
 }) => {
+  const {frame} = useFilm();
   const uid = 'sf-shield-' + React.useId();
+  if (contactFrame !== undefined) {
+    const front = directAction(frame, contactFrame, 'sci-fi-chronicle', {settle: 26});
+    if (front.dt >= 44) return null;
+    const unit = Math.PI / 24;
+    return <g transform={`translate(${cx} ${cy})`}>
+      {Array.from({length: 48}, (_, i) => {
+        const angle = (i - 23.5) * unit;
+        const face = front.responseAt(1 - Math.abs(angle) / Math.PI);
+        const t = Math.max(0, face.age);
+        const spread = 1 - Math.exp(-t / 10);
+        const compression = 34 * Math.sin(Math.PI * Math.min(1, t / 5));
+        const dist = r - compression + spread * (105 + (i * 31) % 145);
+        const x = dist * Math.cos(angle) + spread * 36;
+        const y = dist * Math.sin(angle);
+        const arc = r * unit * .49;
+        return <g key={i} transform={`translate(${x} ${y}) rotate(${angle * 180 / Math.PI + t * ((i % 7) - 3) * 2.8})`}
+          opacity={(1 - seg(t, 10, 28)) * (.65 + .35 * face.energy)}>
+          <path d={`M-4 ${-arc}L${5 + face.energy * 20} ${-arc * .92}L3 ${arc}L-5 ${arc * .74}Z`}
+            fill={face.age >= 0 && t < 4 ? '#FFF5C0' : '#FF7548'} />
+          {face.age >= 0 && <path d={`M${t * .6} 0l${10 + t * 1.45} ${(i % 5 - 2) * t * .36}`}
+            stroke="#FFE1A3" strokeWidth={1.2 + t * .03} opacity={face.energy} />}
+        </g>;
+      })}
+    </g>;
+  }
   const {active, flash, heelDust, offsetX} = clashPose;
   // Dust opacity decays linearly after hit stop, independently of knockback distance.
   const progress = !active ? 0 : heelDust.length === 1 ? 0.1 * (1 - flash)

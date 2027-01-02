@@ -3,6 +3,7 @@ import {useFilm} from '../../core/film';
 import {seg, clamp01} from '../../core/time';
 import {evalFlyby, evalSweepWipe} from '../../core/narrative/occlusion';
 import {impactKick, powerIn, powerOut, rushCurve} from '../../core/narrative/dynamics';
+
 import {
   MINERAL_TOKENS,
   MineralEraMark,
@@ -18,6 +19,7 @@ import {
   drawMineralBackdrop,
   drawMineralOcean,
   drawMythicBird,
+  pullOutFlight,
   drawSprayLine,
   drawSurfExplosion,
   drawWaterRipples,
@@ -38,6 +40,11 @@ import {
   drawSeaDragon,
   drawSeaStack,
 } from './Structures';
+
+export function stoneDrop(frame: number) {
+  const fall = seg(frame,327,342);
+  return {fall, distance:.32*fall+.68*fall*fall};
+}
 
 // 960 frames = 32.0s @ 30fps; 5 narrative beats split into 11 rapid high-tension shots.
 export const MINERAL_DEMO_SHOTS: readonly MineralShot[] = [
@@ -215,70 +222,37 @@ function drawSceneFrame(draw: MineralDrawContext) {
     return {focusX: bx, focusY: by};
   }
 
-  if (shot.id === 'S04') {
+  if (shot.id === 'S04' || shot.id === 'S05') {
+    const releasePose = s04BirdPose(327, width, height);
+    const bird = frame < 328 ? s04BirdPose(frame, width, height)
+      : pullOutFlight(frame,342,releasePose,width,height);
     const diveP = rushCurve(frame, 277, 342, 3.4);
-    drawMineralBackdrop(ctx, {theme: 'storm', seed: 31, width, height}, frame * 3.2, 1.06 + 0.38 * diveP);
-
-    if (frame < 342) {
-      drawWindStreaks(ctx, frame, width, height, {speed: 2.45, angleRad: Math.PI * 0.5, count: 118, color: MINERAL_TOKENS.celadon, alpha: 0.7});
-      const birdPose = s04BirdPose(frame, width, height);
-      drawMythicBird(ctx, frame, birdPose);
-      if (frame >= 328) {
-        // Spawn released stone at exact projected beak socket & radius from frame 327 -> continuous impact at frame 342
-        const releaseSocket = getMythicBirdSockets(327, s04BirdPose(327, width, height));
-        const releaseAnchor = releaseSocket.stoneCenter;
-        const dropT = powerIn(1.85)(seg(frame, 328, 342));
-        const stoneX = releaseAnchor[0] + (width * 0.5 - releaseAnchor[0]) * dropT;
-        const stoneY = releaseAnchor[1] + (waterY + 12 - releaseAnchor[1]) * dropT;
-        const targetR = 48;
-        const stoneR = releaseSocket.stoneRadius + (targetR - releaseSocket.stoneRadius) * dropT;
-        drawCinnabarStone(ctx, stoneX, stoneY, stoneR, frame * 14);
-      }
-      drawMineralOcean(ctx, {frame, width, height, y0: waterY + 60, speed: 1.85, amp: 1.48});
-      return {focusX: birdPose.x, focusY: birdPose.y, radialBlur: 0.4 + 0.55 * diveP};
-    } else {
-      const dt = (frame - 342) / 30;
-      drawMineralOcean(ctx, {frame, width, height, y0: waterY - 30, speed: 1.95, amp: 1.65});
-      drawSurfExplosion(ctx, width * 0.5, waterY + 10, dt, 1.95);
-      drawWaterRipples(ctx, width * 0.5, waterY + 24, dt, 1.75);
-      drawImpactFlash(ctx, width * 0.5, waterY - 20, width * 0.52, Math.exp(-dt * 6.5), '#FFA34D');
-      const outP = powerOut(2.2)(seg(frame, 342, 366));
-      drawMythicBird(ctx, frame, {
-        x: width * (0.5 + 0.42 * outP),
-        y: waterY - 60 - height * 0.42 * outP,
-        scale: 0.82,
-        pitchDeg: -42,
-        yawDeg: 18,
-        bankDeg: 14,
-        grip: 0,
-        glide: 0.12,
-      });
-      return {focusX: width * 0.5, focusY: waterY};
+    const dt = (frame-342)/30;
+    const bank = powerOut(2.1)(seg(frame,342,391));
+    drawMineralBackdrop(ctx,{theme:'storm',seed:31,width,height},frame*3.2,1.06+.38*diveP-.34*bank);
+    const y0 = waterY + 12 + 48*(1-diveP) - 28*bank;
+    drawMineralOcean(ctx,{frame,width,height,y0,speed:1.85,amp:1.48});
+    drawWindStreaks(ctx,frame,width,height,{speed:2.45,angleRad:Math.PI*.5,
+      count:118,color:MINERAL_TOKENS.celadon,alpha:.7*(1-seg(frame,327,343))});
+    if (frame>=328 && frame<342) {
+      const anchor=getMythicBirdSockets(327,releasePose);
+      const {fall,distance} = stoneDrop(frame);
+      const radius=anchor.stoneRadius+15*distance;
+      const x=anchor.stoneCenter[0]+(width*.5-anchor.stoneCenter[0])*fall;
+      const y=anchor.stoneCenter[1]+(waterY+12-anchor.stoneCenter[1])*distance;
+      drawCinnabarStone(ctx,x,y,radius,frame*14);
     }
-  }
-
-  if (shot.id === 'S05') {
-    // Active recoil shockwave + ascending empty-beak bird climb before unified Foam Wall sweep
-    const wipe = evalSweepWipe(frame, {...S05_S06_WIPE, width, height});
-    const blastDt = (frame - 342) / 30;
-    drawMineralBackdrop(ctx, {theme: 'storm', seed: 44, width, height}, frame * 7.2, 1.15 - 0.08 * progress);
-    drawMineralOcean(ctx, {frame, width, height, y0: waterY - 20, speed: 2.1, amp: 1.55});
-    drawWaterRipples(ctx, width * 0.5, waterY + 18, blastDt, 1.55);
-    drawSurfExplosion(ctx, width * 0.5, waterY + 12, blastDt, 1.35);
-    const climbP = powerOut(1.6)(progress);
-    drawMythicBird(ctx, frame, {
-      x: width * (0.76 - 0.52 * climbP),
-      y: height * (0.58 - 0.34 * climbP),
-      scale: 0.78 * (1 - 0.18 * climbP),
-      pitchDeg: -26,
-      yawDeg: -158,
-      bankDeg: 22,
-      grip: 0,
-      glide: 0.14,
-    });
-    drawWindStreaks(ctx, frame, width, height, {speed: 2.25, angleRad: -0.25, count: 96, color: MINERAL_TOKENS.celadon, alpha: 0.6});
-    drawFoamWall(ctx, wipe, width, height, false);
-    return {focusX: width * 0.5, focusY: height * 0.5};
+    if (dt>=0){
+      drawWaterRipples(ctx,width*.5,waterY+18,dt,1.75);
+      drawSurfExplosion(ctx,width*.5,waterY+12,dt,1.95);
+      drawImpactFlash(ctx,width*.5,waterY-20,width*.52,Math.exp(-dt*6.5),'#FFA34D');
+    }
+    drawMythicBird(ctx,frame,bird);
+    if(shot.id==='S05'){
+      const wipe=evalSweepWipe(frame,{...S05_S06_WIPE,width,height});
+      drawFoamWall(ctx,wipe,width,height,false);
+    }
+    return {focusX:bird.x,focusY:bird.y,radialBlur:frame<342 ? .32+.45*diveP : 0};
   }
 
   if (shot.id === 'S06') {

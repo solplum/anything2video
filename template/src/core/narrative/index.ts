@@ -1,4 +1,6 @@
 export * from './types';
+export {directAction, ACTION_DIRECTIONS} from './direction';
+export {actionAt, ACTION_PROFILES, type ActionKind, type ActionOptions} from './action';
 export {ACT_MOODS, lerpHex, resolveActMood} from './mood';
 export {evalStatSeries, formatStatNumber} from './stats';
 export {

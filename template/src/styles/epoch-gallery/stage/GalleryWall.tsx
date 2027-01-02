@@ -1,4 +1,5 @@
 import React from 'react';
+import {actionAt} from '../../../core/narrative/action';
 import {clamp01, FONT_SERIF, PortalWindow, svgCameraTransform, useFilm} from '../../../core';
 import {EraBackdrop} from '../eras';
 import {GALLERY_PALETTE as P} from '../palette';
@@ -19,10 +20,13 @@ function Riders({scene}: {scene: GalleryScene}) {
     {panels.map(panel => {
       const {era} = panel;
       if (x < panel.x - 112 || x > panel.x + panel.w + 112) return null;
+      const contact = scene.triggers[era]?.hitFrame;
+      const kick = contact == null ? null : actionAt(scene.frame, contact, 'gesture', {drive: 8, lag: 3, settle: 20});
       return <PortalWindow key={era} rect={{x: panel.x - 20, y: panel.y, width: panel.w + 40, height: panel.h}}>
         <PelicanRider era={era} x={x} y={y} crankAngle={crankAngle}
           scale={era === 'song-bridge' ? T.rider.songScale : T.rider.scale}
-          tiltDeg={era === 'noir-stairs' ? -13 : 0}/>
+          tiltDeg={(era === 'noir-stairs' ? -13 : 0) + (kick ? -8 * kick.windup + 9 * kick.recoil : 0)}
+          wingFlap={kick ? 5 * (kick.follow - kick.pose) : 0}/>
       </PortalWindow>;
     })}
   </>;

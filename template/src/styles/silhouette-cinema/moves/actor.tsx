@@ -1,5 +1,6 @@
 import React from 'react';
 import {fbm1, SPRING, springTo, useFilm} from '../../../core';
+import {actionAt} from '../../../core/narrative/action';
 import {SILHOUETTE_COLORS} from '../palette';
 import {Lighting} from '../lighting';
 import {TUNABLES} from '../tunables';
@@ -25,6 +26,7 @@ export const SilhouetteActor: React.FC<SilhouetteActorProps> = ({
   accentColor = SILHOUETTE_COLORS.tealLining,
   rimColor: explicitRim,
   enterFrame = 1,
+  actionContactFrame,
   walkPose,
   strikePose,
   dramaPose,
@@ -34,6 +36,9 @@ export const SilhouetteActor: React.FC<SilhouetteActorProps> = ({
   const settle = enterFrame <= 1 ? 1 : springTo(frame, enterFrame, 0, 1, SPRING.gentle);
   const gust = fbm1(`${idPrefix}:wind`, frame / 18, 2);
   const gust2 = fbm1(`${idPrefix}:wind2`, frame / 14 + 7.4, 2);
+  const action = actionContactFrame == null
+    ? null
+    : actionAt(frame, actionContactFrame, 'strike', {drive: 6, prep: 11, settle: 18, lag: 3, anticipation: .12});
 
   const k = resolveActorKinematics({
     x,
@@ -51,7 +56,9 @@ export const SilhouetteActor: React.FC<SilhouetteActorProps> = ({
   const dragX =
     (walkPose?.moving ? -36 : 0) +
     (strikePose?.phase === 'slash' || strikePose?.phase === 'impact' ? -54 : 0) +
+    (action ? (action.follow - action.progress) * 92 : 0) +
     gust * 24;
+  const actionKickY = action ? action.recoil * 13 : 0;
 
   const cloakEdge = `
     M ${(k.shoulderX - 28).toFixed(1)} ${(k.shoulderY - 8).toFixed(1)}
@@ -89,7 +96,7 @@ export const SilhouetteActor: React.FC<SilhouetteActorProps> = ({
 
   return (
     <g
-      transform={`translate(${k.posX.toFixed(1)}, ${(k.y + (1 - settle) * 28).toFixed(1)}) scale(${(k.resolvedFacing * k.scale).toFixed(4)}, ${k.scale.toFixed(4)})`}
+      transform={`translate(${k.posX.toFixed(1)}, ${(k.y + (1 - settle) * 28 + actionKickY).toFixed(1)}) scale(${(k.resolvedFacing * k.scale).toFixed(4)}, ${k.scale.toFixed(4)})`}
       opacity={settle}
     >
       <path d={cloakD} fill="#101929" />

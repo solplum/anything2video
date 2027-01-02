@@ -29,6 +29,7 @@ import {
   type CodeStreamLine,
   type CursorTarget,
 } from '../../styles/glass-product';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   "version": 3,
@@ -750,7 +751,9 @@ const GlassProductFilm: React.FC = () => {
   };
 
   // B01 progress values
+  const enterAction = actionAt(frame, m.mEnter, 'machine', {drive: 3, prep: 6, settle: 8});
   const enterFlash = Math.max(0, 1 - Math.abs(frame - m.mEnter) / 14);
+  const keyDepth = enterAction.pose * (1 - easeInOutCubic(seg(frame,m.mEnter+1,m.mEnter+8)));
   const b1RaceP = easeInOutCubic(seg(frame, m.mEnter + 3, m.b1.to - 10));
 
   // B02 progress values
@@ -763,7 +766,8 @@ const GlassProductFilm: React.FC = () => {
   const synP = blendOut(m.mNewConn + 8, m.mNewConn + 30);
   const synAckP = blendOut(m.mNewConn + 24, m.mNewConn + 44);
   const tlsP = blendOut(m.mTlsHandshake - 10, m.mTlsHandshake + 20);
-  const bytesP = blendOut(m.mSendReq, m.mFirstBytes + 20);
+  const bytesAction = actionAt(frame, m.mFirstBytes, 'inertia', {drive: 4, prep: 8, settle: 10});
+  const bytesP = .82 * blendOut(m.mSendReq, m.mFirstBytes + 20) + .18 * bytesAction.progress;
 
   // B04 progress values
   const domP = blendOut(m.mHtmlText - 4, m.mDomStruct + 12);
@@ -838,6 +842,8 @@ const GlassProductFilm: React.FC = () => {
                     style={{
                       padding: '8px 20px',
                       borderRadius: 10,
+                      transform: `translateY(${keyDepth*9}px) scale(${1-.1*keyDepth})`,
+                      boxShadow: `0 ${8-keyDepth*7}px 0 #146576, 0 0 ${8+36*enterAction.impulse}px rgba(88,239,255,.36)`,
                       background: enterFlash > 0.1 ? C.cyan : 'rgba(108,232,246,0.22)',
                       color: enterFlash > 0.1 ? C.studio : C.cyan,
                       fontWeight: 800,

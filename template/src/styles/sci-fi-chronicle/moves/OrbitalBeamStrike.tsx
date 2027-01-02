@@ -1,5 +1,10 @@
 import React from 'react';
+import {useFilm} from '../../../core';
+import {directAction} from '../../../core/narrative/direction';
 import {ImpactBurstVfx, type StrikePose} from '../../../core/narrative';
+export function beamAt(frame: number, contact: number) {
+  return directAction(frame, contact, 'sci-fi-chronicle', {prep: 19, settle: 15});
+}
 
 const TUNABLES = {
   core: 7, surge: 9, sheath: '#FFBA38',
@@ -12,6 +17,7 @@ export interface OrbitalBeamStrikeProps {
   readonly targetX: number;
   readonly targetY: number;
   readonly strikePose: StrikePose;
+  readonly contactFrame?: number;
 }
 
 export const OrbitalBeamStrike: React.FC<OrbitalBeamStrikeProps> = ({
@@ -20,8 +26,11 @@ export const OrbitalBeamStrike: React.FC<OrbitalBeamStrikeProps> = ({
   targetX,
   targetY,
   strikePose,
+  contactFrame,
 }) => {
+  const {frame} = useFilm();
   const id = 'sf-flare-' + React.useId();
+  const beam = contactFrame === undefined ? null : beamAt(frame, contactFrame);
   const chargeP =
     strikePose.phase === 'idle'
       ? 0
@@ -32,7 +41,7 @@ export const OrbitalBeamStrike: React.FC<OrbitalBeamStrikeProps> = ({
           : strikePose.phase === 'followThrough'
             ? Math.max(strikePose.impactIntensity, strikePose.slashTrail.opacity)
             : 1;
-  const beamReach =
+  const beamReach = beam ? beam.progress :
     strikePose.phase === 'slash'
       ? Math.max(0.25, Math.min(1, (-strikePose.weaponAngleDeg - 138) / 114))
       : strikePose.phase === 'impact' || strikePose.phase === 'followThrough'
@@ -50,7 +59,7 @@ export const OrbitalBeamStrike: React.FC<OrbitalBeamStrikeProps> = ({
       : beamReach > 0
         ? 0.96
         : 0;
-  const coreR = 26 + chargeP * 44 + strikePose.impactIntensity * 26;
+  const coreR = 26 + chargeP * 44 + strikePose.impactIntensity * 26 + (beam ? 28 * beam.windup - 12 * beam.recoil : 0);
   if (chargeP <= 0) return null;
   const core = TUNABLES.core + strikePose.impactIntensity * TUNABLES.surge;
   return (

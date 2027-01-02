@@ -46,6 +46,8 @@ export const ArticulatedPuppet: React.FC<{
   flags?: boolean;
   headwear?: PuppetHeadwear;
   handProp?: PuppetHandProp;
+  /** Optional authored contact frame for a gesture clock. */
+  actionContactFrame?: number;
 }> = ({
   x,
   y,
@@ -58,6 +60,7 @@ export const ArticulatedPuppet: React.FC<{
   flags = false,
   headwear = 'general',
   handProp = 'none',
+  actionContactFrame,
 }) => {
   const {frame, width, safeBottom} = useFilm();
   const light = usePuppetLight();
@@ -68,7 +71,7 @@ export const ArticulatedPuppet: React.FC<{
   const size = scale ?? Math.min(width, safeBottom) / 505;
   const direction = facing === 'right' ? 1 : -1;
   const projection = resolveProjection(light, distance, cx, cy, size, direction, safeBottom);
-  const resolvedPose = resolvePose(frame, cx, projection.rodEndY, pose);
+  const resolvedPose = resolvePose(frame, cx, projection.rodEndY, pose, actionContactFrame);
 
   if (!server) {
     return (
