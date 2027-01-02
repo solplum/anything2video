@@ -12,6 +12,7 @@ import {
   normalizeStyleContract,
 } from './contract.mjs';
 import {loadValidatedScript, VISUAL_DURATION_SECONDS} from './check-script.mjs';
+import {actionDirections, auditActions} from './action-audit.mjs';
 import {checkReadability, isStylisticReadabilityViolation, measureMotion, MOTION_ACTIVE_RATIO, MOTION_BLANK_STD, MOTION_BLOCK_EPS, MOTION_DEAD_RUN_FRAMES, MOTION_LAG_FRAMES, MOTION_MAX_HOLD_FRAMES, MOTION_MAX_HOLDS, validateEvents, validateHolds} from './check.mjs';
 import {argumentValue} from './init.mjs';
 import {loadAssetsManifest} from './assets.mjs';
@@ -204,6 +205,8 @@ export async function lintFilm(filmArg, {typecheck = true, motion = false, stric
           }
         }
         try {
+          const actions = auditActions(manifest.actions, manifest.events, timeline.totalFrames);
+          for (const msg of actions.advisories) addHeuristic(msg);
           validateEvents(manifest.events, timeline.totalFrames);
           if (manifest.events.length === 0) addHeuristic('events: manifest.events must not be empty');
           for (const ev of manifest.events) {
@@ -392,6 +395,7 @@ export function runSchema(argv) {
       allowEmptyInNarrationModes: ['visual-only'],
     },
     motion: {
+      action: {frameBase:1, fps:30, guide:'styles/ACTION.md', directions:actionDirections},
       lagFrames: MOTION_LAG_FRAMES,
       blockSize: 12,
       blockEps: MOTION_BLOCK_EPS,

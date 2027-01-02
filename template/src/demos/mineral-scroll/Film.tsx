@@ -1,7 +1,7 @@
 import React from 'react';
 import {defineFilm, getLayoutSpec, type BuildManifestContext, type ScriptJson, type Timeline} from '../../core';
 import {registerMineralMark, scoreMineralCuts} from '../../styles/mineral-scroll';
-import {MINERAL_DEMO_SHOTS, MINERAL_DEMO_TITLE_WINDOW, MINERAL_ERA_MARKS, MineralDemoScenes} from './Scenes';
+import {MINERAL_DEMO_SHOTS, MINERAL_DEMO_TITLE_WINDOW, MINERAL_ERA_MARKS, MineralDemoScenes, stoneDrop} from './Scenes';
 
 interface BeatBlueprint {
   readonly id: string;
@@ -113,6 +113,8 @@ export const DEFAULT_TIMELINE: Timeline = {
 
 export function buildManifest({script, manifest, width, height, subtitleMode, safeBottom}: BuildManifestContext) {
   scoreMineralCuts(manifest, MINERAL_DEMO_SHOTS);
+  manifest.action({id:'stone', from:327, contact:342, to:342, sound:'impact',
+    sample:f => stoneDrop(f).distance});
   manifest.event({type: 'rain_ambience', frame: 1, gain: 0.24, duration: 11.2});
   manifest.event({type: 'wood_clack', frame: 108, gain: 0.32});
   manifest.event({type: 'metal_click', frame: 538, gain: 0.56});

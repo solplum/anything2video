@@ -4,6 +4,7 @@ import {
   pixelSnap,
   pixelSquashBox,
   seg,
+  actionAt,
   springImpulse,
   stepFrame,
   useFilm,
@@ -185,9 +186,12 @@ export function PixelSpriteActor({
   let knockbackX = 0;
   let knockbackArcY = 0;
   if (Number.isFinite(activeHitAt) && postHit >= 0 && postHit < 14) {
-    const rec = springImpulse(frame, activeHitAt + hitHoldFrames - 1, {amp: 1, f: 3.4, zeta: 0.45});
-    knockbackX = knockDir * pixelSnap(Math.max(0, rec) * 2.5 * pixel, pixel);
-    knockbackArcY = -pixelSnap(Math.sin(seg(postHit, 0, 8) * Math.PI) * pixel, pixel);
+    // Hold the collision pose first, then release it in whole sprite pixels.
+    const rebound = actionAt(postHit,3,'strike',{drive:4,prep:0,settle:10});
+    const land = actionAt(postHit,13,'gravity',{drive:10});
+    const rec = rebound.progress*(1-land.progress);
+    knockbackX = knockDir * pixelSnap(rec * 3.5 * pixel, pixel);
+    knockbackArcY = -pixelSnap(4*seg(postHit,0,11)*(1-seg(postHit,0,11))*2.5*pixel,pixel);
   }
 
   const vibX = inHitstop ? (hitAge % 2 === 0 ? pixel : -pixel) : 0;

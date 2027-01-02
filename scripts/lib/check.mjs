@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {REPO_ROOT, TEMPLATE_DIR, VENV_PYTHON, getStyleMeta} from './catalog.mjs';
 import {filmContractFromConfig} from './contract.mjs';
+import {auditActions} from './action-audit.mjs';
 import {
   bundleFilm,
   resolveBrowserExecutable,
@@ -729,6 +730,8 @@ async function checkDelivery({film, runDir, workDir, threshold, strict = false, 
   // 7. Event count parity
   const events = JSON.parse(fs.readFileSync(eventsPath, 'utf8'));
   validateEvents(events, timeline.totalFrames);
+  const actionReport = auditActions(renderMeta.selection.manifest?.actions, events, timeline.totalFrames);
+  for (const msg of actionReport.advisories) addHeuristic(msg);
   const mixMeta = JSON.parse(fs.readFileSync(mixMetaPath, 'utf8'));
   if (events.length === 0) addHeuristic('events.json has 0 foley events');
   if (events.length !== mixMeta.foleyEventCount) {
@@ -815,6 +818,7 @@ async function checkDelivery({film, runDir, workDir, threshold, strict = false, 
     readability: readRes,
     richness: richRes,
     motion: motionRes,
+    actions: actionReport,
     ...(tensionRes && {tension: tensionRes}),
     determinism: detRes,
     events: {

@@ -24,6 +24,7 @@ import {
   getMatchCutPolarity,
   type PrismPolarity,
 } from '../../styles/prism-sizzle';
+import {actionAt} from '../../core/narrative/action';
 
 export const DEFAULT_SCRIPT: ScriptJson = {
   version: 3,
@@ -153,10 +154,11 @@ export const buildManifest = ({manifest, time, width, safeBottom}: BuildManifest
 export const Scene: React.FC = () => {
   const {frame, width, safeBottom, subtitleMode} = useFilm();
 
+  const slamAction = actionAt(frame, 324, 'strike', {drive: 3, prep: 8, settle: 10});
   const hit = hitstopWarp(frame, [{at: 324, holdFrames: 3}]);
   const wf = hit.warpedFrame;
 
-  const cam = cameraAt(wf, [
+  const camBase = cameraAt(wf, [
     {frame: 1, cx: width * 0.5, cy: safeBottom * 0.5, zoom: 1.04, ease: 'outCubic'},
     {frame: 50, cx: width * 0.5, cy: safeBottom * 0.5, zoom: 1.0, ease: 'inOutCubic'},
     {frame: 320, cx: width * 0.5, cy: safeBottom * 0.5, zoom: 1.0, ease: 'outCubic'},
@@ -165,6 +167,7 @@ export const Scene: React.FC = () => {
     {frame: 606, cx: width * 0.5, cy: safeBottom * 0.5, zoom: 1.05, ease: 'outCubic'},
     {frame: 685, cx: width * 0.5, cy: safeBottom * 0.5, zoom: 1.0, ease: 'smooth'},
   ]);
+  const cam = {...camBase, zoom: camBase.zoom * (1 + 0.018 * slamAction.impulse)};
 
   let polarity: PrismPolarity = 'obsidian';
   if (frame >= 246 && frame <= 385) polarity = 'titanium';
@@ -173,6 +176,7 @@ export const Scene: React.FC = () => {
   const flareIntensity = clamp01(
     (frame <= 54 ? 0.52 * seg(frame, 8, 28) * (1 - 0.5 * seg(frame, 44, 54)) : 0) +
       (frame >= 468 && frame <= 495 ? 0.72 * (1 - seg(frame, 474, 495)) : 0) +
+      slamAction.impulse * 0.34 +
       (frame >= 606 ? 0.46 * seg(frame, 608, 636) : 0),
   );
   const flareTint = frame >= 606 ? 'gold' : frame >= 386 && frame <= 495 ? 'prism' : 'sapphire';

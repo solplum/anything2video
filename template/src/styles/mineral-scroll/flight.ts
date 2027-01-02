@@ -1,4 +1,5 @@
-import {clamp01} from '../../core/time';
+import {clamp01, seg, smooth} from '../../core/time';
+import {actionAt} from '../../core/narrative/action';
 import {MINERAL_TOKENS, hexRgba, mixHex} from './palette';
 
 export interface FlightPose {
@@ -13,6 +14,26 @@ export interface FlightPose {
   readonly fold?: number;
   readonly beatPhase?: number;
   readonly simplified?: boolean;
+}
+
+/** The stone keeps falling while the bird banks through both shots. */
+export function pullOutFlight(frame:number, hit:number, source:FlightPose, width:number, height:number):FlightPose {
+  const dt = frame-hit;
+  const flare = actionAt(frame,hit,'gesture',{drive:14,prep:0,lag:4});
+  const brake = actionAt(frame,hit+8,'inertia',{drive:16,prep:0,lag:3});
+  const turn = smooth(seg(dt,8,35));
+  const across = smooth(seg(dt,21,78));
+  const u = seg(dt,-14,10);
+  const x = source.x + (width*.785-source.x)*smooth(seg(dt,-14,19)) - width*.565*across;
+  const y = source.y + height*(.15*Math.sin(Math.PI*u)-.036*smooth(u)
+     -.115*smooth(seg(dt,10,32))+.15*smooth(seg(dt,32,52))-.155*smooth(seg(dt,52,78)));
+  const k = smooth(seg(dt,-14,27));
+  return {x,y,scale:source.scale*(1-.33*k),pitchDeg:(source.pitchDeg??0)*(1-flare.progress)
+      -34*brake.pose+52*turn-32*smooth(seg(dt,33,49))+30*smooth(seg(dt,49,72)),
+    bankDeg:(source.bankDeg??0)*(1-flare.progress)+57*Math.sin(Math.PI*turn)+19*turn,
+    yawDeg:(source.yawDeg??0)+21*brake.progress-144*turn,
+    grip:0,fold:(source.fold??0)*(1-clamp01(flare.follow)),glide:(source.glide??0)*(1-flare.progress)+.2*turn,
+    beatPhase:frame/30*14.2+1.18*brake.follow};
 }
 
 type Vec3 = readonly [number, number, number];

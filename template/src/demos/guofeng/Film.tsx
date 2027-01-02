@@ -32,6 +32,7 @@ import {
   XuanScrollStage,
   emitBrushLineEvents,
 } from '../../styles/guofeng';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   version: 3,
@@ -276,8 +277,9 @@ const GuofengDemoScene: React.FC = () => {
   const cam = scrollCamAt(frame);
   const eclipticTicks = 24;
   const solarRaw = seg(frame, 945, 1025);
-  const solarAngle = 360 * (0.76 * solarRaw + 0.24 * EASE.standard(solarRaw));
-  const eclipticGlow = breathe(44, frame, 0.04, 0.75);
+  const solarAction = actionAt(frame, 1025, 'wave', {drive: 2, prep: 10, settle: 12});
+  const solarAngle = 360 * (0.76 * solarRaw + 0.24 * EASE.standard(solarRaw)) + solarAction.recoil * 2.5;
+  const eclipticGlow = breathe(44, frame, 0.04, 0.75) + solarAction.impulse * 0.16;
   const gnomonShadowP = 0.78 * seg(frame, 735, 865) + 0.22 * EASE.standard(seg(frame, 735, 865));
 
   return (

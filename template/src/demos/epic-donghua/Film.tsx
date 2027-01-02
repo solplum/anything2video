@@ -1,7 +1,7 @@
 import React from 'react';
 import {defineFilm, useFilm, type BuildManifestContext, type ScriptJson, type Timeline} from '../../core';
 import {epicCuts, EpicStage, scoreEpicCuts, type EpicPhase} from '../../styles/epic-donghua';
-import {Harbour, titleBlock} from './Harbour';
+import {Harbour, lampAt, titleBlock} from './Harbour';
 
 type Shot = [EpicPhase, number, string, string, [number, number, string]?];
 // End frames are inclusive. The voice is offscreen; the breath before the reveal has no line.
@@ -61,6 +61,9 @@ shots.forEach(([, to, intent, , line], i) => {
 export function buildManifest({script, timeline, manifest, width, safeBottom}: BuildManifestContext) {
   const cuts = epicCuts(timeline, phases);
   scoreEpicCuts(manifest, cuts);
+  const lift = cuts[5].from;
+  manifest.action({id:'lamp', from:lift+19, contact:lift+47, to:lift+72, sound:'ember_whoosh', soundOffset:-9,
+    sample:f => lampAt(f,lift).pose, follow:f => lampAt(f,lift).follow});
   manifest.event({type: 'rain_ambience', frame: 1, gain: 0.21, duration: 6.8});
   manifest.event({type: 'wood_clack', frame: cuts[1].from, gain: 0.27});
   manifest.event({type: 'bell', frame: cuts[7].from, gain: 0.44});

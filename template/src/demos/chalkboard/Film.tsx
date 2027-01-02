@@ -34,6 +34,7 @@ import {
   makeHandCirclePath,
   makeHandRectPath,
 } from '../../styles/chalkboard';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   version: 3,
@@ -317,8 +318,9 @@ const ChalkDemoScene: React.FC = () => {
   const {frame, width, height} = useFilm();
   const cam = chalkCamAt(frame);
 
-  const lastTick = ZERO_TICKS.filter((tick) => frame >= tick).at(-1);
-  const tickTap = lastTick !== undefined ? (1 - springTo(frame, lastTick, 0, 1, SPRING.bouncy)) * clamp01(1 - (frame - lastTick) / 5) * 3.5 : 0;
+  // The origin stays fixed. The chalk tip touches it, then lifts off the board.
+  const tick = ZERO_TICKS.find(value => frame <= value+8);
+  const tap = tick === undefined ? null : actionAt(frame,tick,'strike',{drive:4,prep:4,settle:8});
   const zeroMarkRing = makeHandCirclePath(960, 1060, 17, 17, 13);
   const zeroChalkStick = makeHandRectPath(715, 1020, 68, 22, 27);
   const frontLeftPanel = (
@@ -449,7 +451,7 @@ const ChalkDemoScene: React.FC = () => {
         );
       })}
       {/* Hand-sketched powdery orange zero origin + clean wide curving chalk self-loop arrow */}
-      <g transform={`translate(${tickTap.toFixed(2)}, 0)`}>
+      <g>
         <ChalkPath d="M 960 1036 L 960 1082" length={52} startFrame={570} endFrame={586} color="accent" strokeWidth={6.5} />
         <ChalkPath d={zeroMarkRing.d} length={zeroMarkRing.length} startFrame={576} endFrame={596} color="accent" strokeWidth={3.8} />
       </g>
@@ -471,6 +473,11 @@ const ChalkDemoScene: React.FC = () => {
         dashed="10 10"
       />
       <ChalkText text="+0" x={1030} y={962} size={38} startFrame={596} endFrame={620} color="accent" />
+      {tap && tap.dt >= -8 && <g opacity={Math.max(0,Math.min(1,(tap.dt+8)/3,(8-tap.dt)/5))}
+        transform={`translate(960 1060) rotate(${-38-7*tap.windup+6*tap.recoil}) translate(${54*(1-tap.pose)+36*(1-tap.impulse)*Number(tap.dt>0)} 0)`}>
+        <path d="M0 -7 L14 -12 L103 -12 L106 11 L15 12 L0 6 Z" fill="#efddba" stroke="#332d24" strokeWidth={3}/>
+        <path d="M14 -8 L99 -8 M6 3 L22 8" stroke="#fff6e6" strokeWidth={3} />
+      </g>}
       {ZERO_TICKS.map((tick) => (
         <ChalkDustBurst
           key={tick}

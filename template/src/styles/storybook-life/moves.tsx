@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   fbm1,
+  seg,
   FONT_SANS,
   FONT_SERIF,
   SPRING,
@@ -12,6 +13,7 @@ import {
   type WalkPose,
   type WritingState,
 } from '../../core';
+import {actionAt} from '../../core/narrative/action';
 import {STORYBOOK_COLORS} from './palette';
 
 export type StorybookSound = 'lamp_click' | 'page_flip' | 'phone_chime' | 'puddle_step' | 'pen_stroke';
@@ -87,6 +89,8 @@ export interface StorybookFigureProps {
   readonly walkPose?: WalkPose;
   readonly writingState?: WritingState;
   readonly pageFlipState?: PageFlipState;
+  /** Optional independent contact frame for the resolve gesture (30 fps film timebase). */
+  readonly gestureContactFrame?: number;
   readonly notebookBounds?: {readonly x: number; readonly y: number; readonly width?: number; readonly height?: number};
 }
 
@@ -117,6 +121,7 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
   walkPose,
   writingState,
   pageFlipState,
+  gestureContactFrame,
   notebookBounds,
 }) => {
   const {frame} = useFilm();
@@ -129,6 +134,15 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
   const browTilt = dramaPose?.browTiltDeg ?? -4;
   const browLiftY = dramaPose?.browLiftY ?? 0;
   const mouthCurve = dramaPose?.mouthCurve ?? 0;
+  const resolveGesture = pose === 'resolve' && gestureContactFrame !== undefined
+    ? actionAt(frame, gestureContactFrame, 'gesture', {
+      drive: 9,
+      prep: 18,
+      settle: 22,
+      lag: 4,
+      anticipation: .13,
+    })
+    : undefined;
 
   if (pose === 'walk') {
     const idleStride = walkPose ? 0 : Math.sin(frame * 0.16) * 18;
@@ -343,7 +357,10 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
 
   // Desk study / resolve pose
   const isTurning = pageFlipState?.phase === 'turning' && pageFlipState.handReach > 0.05;
-  const wristAngle = isTurning ? -12 : writingState?.wristAngleDeg ?? -6;
+  const release = resolveGesture ? 1-seg(resolveGesture.dt,4,17) : 0;
+  const gesturePose = (resolveGesture?.pose ?? 0)*release;
+  const gestureFollow = (resolveGesture?.follow ?? 0)*release;
+  const wristAngle = isTurning ? -12 : (writingState?.wristAngleDeg ?? -6) - gestureFollow * 9;
   const wristRad = (wristAngle * Math.PI) / 180;
   const nibOffsetX = -32 * Math.cos(wristRad) - 26 * Math.sin(wristRad);
   const nibOffsetY = -32 * Math.sin(wristRad) + 26 * Math.cos(wristRad);
@@ -372,8 +389,16 @@ export const StorybookFigure: React.FC<StorybookFigureProps> = ({
     rawHandX = -62 + writingState.penX * 0.88;
     rawHandY = 318 + writingState.penY * 0.45 - (writingState.penDown ? 0 : 12);
   }
-  const elbowX = 12 + (rawHandX + 50) * 0.25;
-  const elbowY = 266 + (rawHandY - 322) * 0.3;
+  // The hand snaps on its own clock while the elbow and sleeve trail behind it.
+  // This keeps the quiet study beat intact but gives B04 a readable, physical
+  // "resolve" gesture instead of stretching the whole shot uniformly.
+  // Keep the nib on the authored stroke; only a raised, unpinned hand can travel freely.
+  if (!isTurning && !writingState?.active) {
+    rawHandX += gesturePose * 22;
+    rawHandY -= gesturePose * 46;
+  }
+  const elbowX = 12 + (rawHandX + 50) * 0.25 + gestureFollow * 15;
+  const elbowY = 266 + (rawHandY - 322) * 0.3 - gestureFollow * 23;
   const faceLookX = headTurn * 0.42;
 
   return (

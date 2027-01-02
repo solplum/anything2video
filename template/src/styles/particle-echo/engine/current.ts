@@ -1,5 +1,18 @@
 import {particleCloud, type ParticleLayer} from './stage';
 import {surface, surfaceData, type ReliefPose} from './surface';
+import {actionAt} from '../../../core/narrative/action';
+
+/** Breath, downstroke and suspended silt have distinct local response times. */
+export function callResponse(frame:number, call:number) {
+  const fin=actionAt(frame,call,'inertia',{drive:13,prep:13,lag:5,settle:22});
+  const wave=actionAt(frame,call+6,'wave',{drive:6,settle:26});
+  const relax=actionAt(frame,call+36,'gesture',{drive:28,prep:0,lag:5});
+  return {
+    stroke:fin.pose-relax.progress, pressure:wave.dt < 0 ? wave.progress : wave.impulse,
+    thrust:fin.progress-fin.follow, breath:fin.windup,
+    wake:fin.follow-relax.follow,
+  };
+}
 
 export interface Pulse {
   age: number;
@@ -7,6 +20,8 @@ export interface Pulse {
   gain: number;
   angle: number;
   seed: number;
+  /** A pressure front can sweep suspended grains behind it. */
+  wake?: number;
 }
 
 export interface Emitter {
@@ -20,7 +35,7 @@ export const pointSource = (x: number, y: number, z: number): Emitter => ({
 });
 
 const front = `
-uniform float age,speed,gain,direction,salt;
+uniform float age,speed,gain,direction,salt,wake;
 void main(){
   uint n=uint(gl_VertexID), id=hash(n+uint(salt)*294378u);
   vec3 originPoint=emitter();
@@ -32,7 +47,9 @@ void main(){
     float z=.447*(rand(id+1u)-rand(id+2u));
     float radius=r*(1.-.031*(rand(id+3u)-rand(id+4u))-.088*sq(z));
     float rip=.008*noise1(26.*w+2.*age)+.009*sin(8.*w-.24*age);
-    local=vec3(radius*(cos(w)+rip),radius*.886*sin(w),z*r);
+    float eddy=wake*sq(rand(id+17u))*(.5+.5*sin(17.*w+age*6.));
+    radius*=1.-.22*eddy;
+    local=vec3(radius*(cos(w)+rip),radius*.886*sin(w),z*r+eddy*47.);
     float strength=quart(rand(id+7u))*ease(1.58,.426,abs(w))*ease(12.,528.,r)*(.063+.59*sq(.59+.38*sin(16.*w+age*4.)));
     rad=.43+rand(id+8u)*1.19;
     energy=mix(amber,gold,.461+.539*rand(id+5u))*(strength*(.21+1.16*ease(.16,0.,abs(z))));
@@ -67,7 +84,7 @@ void main(){
 /** A curved luminous pressure front. Rotate its local +x to direct the pulse. */
 export function echoPulse(source: Emitter, pulse: Pulse): ParticleLayer {
   const {angle, seed, ...values} = pulse;
-  return particleCloud(115000, source.shader + front, {...source.data, ...values, direction: angle, salt: seed});
+  return particleCloud(115000, source.shader + front, {...source.data, ...values, wake:pulse.wake??0, direction: angle, salt: seed});
 }
 
 const snow = `

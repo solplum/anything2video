@@ -6,7 +6,7 @@ import {
 import {
   CHRONICLE_COLORS as C,
   ChronicleInsetCard, ChronicleLabel, ChronicleMapStage, ChronicleSubtitles, ChronicleTimelineBar,
-  FrontlineSweep, TroopFlowRibbon, WargameCounter,
+  FrontlineSweep, TroopFlowRibbon, WargameCounter, chargeAt,
   chronicleViewAt, createChronicleProjection, emitChronicleMoveEvents, emitChronicleTextEvents,
   projectChroniclePoint,
   type ChronicleCameraKeyframe, type ChronicleCityMarker, type ChronicleMoveCue,
@@ -1555,6 +1555,8 @@ function campaignLabels(t: CampaignTiming, width: number): TextBlock[] {
 
 function buildManifest({time, width, manifest}: BuildManifestContext) {
   const t = campaignTiming(time);
+  manifest.action({id:'borodino', from:t.borodinoWord, contact:t.clash, to:t.clash+10, sound:'war_drum',
+    sample:f => chargeAt(f,t.borodinoWord,t.clash)});
   const cue = (type: ChronicleMoveCue['type'], frame: number, gain: number, pan = 0): ChronicleMoveCue =>
     ({type, frame, gain, pan});
   emitChronicleMoveEvents(manifest, [
@@ -1701,7 +1703,18 @@ function MoscowFire({frame, ignition}: {frame: number; ignition: number}) {
 function BattleImpact({frame, contact}: {frame: number; contact: number}) {
   if (frame < contact || frame >= contact + 27) return null;
   const p = easeOutCubic(seg(frame, contact, contact + 27));
+  const age = frame-contact;
   return <g aria-hidden="true" transform={`translate(${borodino.x} ${borodino.y})`}>
+    {[-1,1].map(side=><g key={side} transform={`scale(${side} 1) rotate(-19)`}>
+      {Array.from({length:11},(_,i)=>{
+        const u=seg(age,i%4,16+i%6);
+        const dx=(8+i%4*4)*easeOutCubic(u);
+        const dy=(i-5)*2.7*u+4*u*u;
+        return <path key={i} transform={`translate(${dx} ${dy}) rotate(${i*31+u*140})`}
+          d="M-1.2 0L1.8 -.45L.1 .7Z" fill={side>0?C.indigo:C.crimson}
+          opacity={Math.sin(Math.PI*u)*.86}/>;
+      })}
+    </g>)}
     <circle r={5 + 22 * p} fill="none" stroke="#f7e5b3" strokeWidth=".85" opacity={1 - p} />
     <circle r={3 + 12 * p} fill="none" stroke="#a34f37" strokeWidth=".52" opacity={1 - p} />
     <path d="M0-8 1-2 7-3 3 1 7 5 1 3 0 8-2 3-7 5-3 0-7-3-1-2Z"

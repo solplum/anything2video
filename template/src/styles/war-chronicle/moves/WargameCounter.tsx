@@ -1,5 +1,6 @@
 import React from 'react';
-import {clamp01, easeOutCubic, FONT_SERIF, seg, SPRING, springTo, useFilm} from '../../../core';
+import {clamp01, easeOutCubic, FONT_SERIF, seg, smooth, SPRING, springTo, useFilm} from '../../../core';
+import {actionAt} from '../../../core/narrative/action';
 import type {ChroniclePoint} from '../geo';
 import {CHRONICLE_COLORS as C} from '../palette';
 import {measureRoute, routeAt} from '../paths';
@@ -55,6 +56,16 @@ function RoutFragments({age, angle, color}: {age: number; angle: number; color: 
   </g>;
 }
 
+/** Reserve the last part of the plotted route for the charge. No geographic overshoot. */
+export function chargeAt(frame: number, from: number, contact: number) {
+  const span = contact - from;
+  if (span < 2) return frame < contact ? 0 : 1;
+  const drive = Math.min(10, Math.max(2, Math.round(span * .36)));
+  const intent = actionAt(frame, contact, 'strike', {drive, prep: Math.min(8, span - drive)});
+  const march = smooth(seg(frame, from, contact - drive + 1));
+  return .57 * march + .43 * intent.progress;
+}
+
 export const WargameCounter: React.FC<WargameCounterProps> = ({
   waypoints, unitType, faction = 'crimson', strength = 4, status = 'advance',
   startFrame, endFrame, actionFrame = endFrame, size = 82, label, labelSide = 'bottom',
@@ -71,12 +82,15 @@ export const WargameCounter: React.FC<WargameCounterProps> = ({
   const routing = status === 'rout' && age >= 0;
   if (routing && age >= T.routFrames) return null;
   const travelFrame = routing ? actionFrame : frame;
-  const travelT = multiLegProgress(route, seg(travelFrame, startFrame, endFrame));
+  const headOn = status === 'clash' && actionFrame === endFrame;
+  const travelT = headOn ? chargeAt(frame, startFrame, endFrame)
+    : multiLegProgress(route, seg(travelFrame, startFrame, endFrame));
   const {point, angle, dx, dy} = routeAt(route, route.length * travelT);
   const enterPop = springTo(frame, startFrame, 0.72, 1.0, SPRING.snappy);
   const scale = (size / 82) * enterPop;
-  const recoilP = clashing ? springTo(frame, actionFrame, 1.0, 0, SPRING.bouncy) : 0;
-  const recoil = clashing ? -T.recoil * recoilP * (1 - clamp01(age / T.clashFrames)) : 0;
+  const shock = actionAt(frame, actionFrame, 'gravity', {settle: 16});
+  const recoil = clashing ? -(34 * shock.recoil + 12 * shock.impulse * seg(age, 0, 3)) : 0;
+  const dust = headOn ? seg(age, -10, 0) * (1 - seg(age, 0, 9)) : 0;
   const pips = Math.max(0, Math.min(6, Math.round(strength)));
   const color = C[faction];
   const routTilt = routing ? clamp01(age / 10) * 14 : 0;
@@ -92,6 +106,10 @@ export const WargameCounter: React.FC<WargameCounterProps> = ({
     </defs>
     {status === 'hold' && <path d="M-46-14v-16h17m58 0h17v16m0 31v16H29m-58 0h-17V17"
       fill="none" stroke={C.olive} strokeWidth={2.1} />}
+    {dust > 0 && <g transform={`rotate(${angle})`} opacity={dust * .76}>
+      {[-1, 0, 1].map((i) => <path key={i} d={`M-42 ${i * 15}h${-(i === 0 ? 102 : 62) * dust}`}
+        stroke={color} strokeWidth={i === 0 ? 3.5 : 1.8} strokeDasharray="22 5 5 3" />)}
+    </g>}
     {clashing && <ClashBurst age={age} angle={angle} id={id} />}
     {routing && <RoutFragments age={age} angle={angle} color={color} />}
     <g transform={`translate(${dx * recoil} ${dy * recoil}) rotate(${routTilt})`}

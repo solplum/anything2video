@@ -34,6 +34,7 @@ import {
   emitAnatomyTextEvents,
   emitAssemblyEvents,
   emitXrayEvents,
+  evalEscapementContact,
   projectAnatomyPosePoint,
   type AnatomyCamera,
   type AnatomyCameraPose,
@@ -42,6 +43,7 @@ import {
   type LeaderLabel,
   type XrayTiming,
 } from '../../styles/anatomy';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   "version": 3,
@@ -666,6 +668,10 @@ function buildSchedule(time: TimeHelper): AnatomySchedule {
 
 function buildManifest({time, manifest}: BuildManifestContext) {
   const s = buildSchedule(time);
+  const {unlockMark, relockMark} = s.b3;
+  manifest.action({id:'tooth', from:unlockMark, contact:relockMark, to:relockMark, sound:'metal_click',
+    soundOffset:unlockMark-relockMark,
+    sample:f => evalEscapementContact(f,s.b3.from,unlockMark,relockMark).releaseProgress});
   emitAssemblyEvents(manifest, s.explodeB2);
   emitAssemblyEvents(manifest, s.reassembleB5);
   emitXrayEvents(manifest, s.xrays.b1Lock);
@@ -756,10 +762,30 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
     const locked = frame >= s.b2.lockMark;
     const spinBase = (0.7 * freeRun + 0.3 * EASE.standard(freeRun)) * 6.4;
     const preSpin = seg(frame, s.b2.from, s.b2.freeSpinMark) * 0.65;
-    const lockBounce = locked ? springTo(frame, s.b2.lockMark, 0.25, 0, SPRING.bouncy) * 0.08 : 0;
-    const escapeAngle = locked ? 7.0 + lockBounce + Math.sin((frame - s.b2.lockMark) * 0.5) * 0.018 : preSpin + spinBase;
-    const palletAngle = locked ? -0.2 + lockBounce : 0.24 * Math.sin(frame * 0.28);
-    const balanceAngle = locked ? 0.22 * Math.sin(frame * 0.24) : Math.sin(frame * 0.44) * 1.28;
+    const lockAction = evalEscapementContact(frame, s.b2.lockMark);
+    const lockClock = actionAt(frame, s.b2.lockMark, 'machine', {
+      drive: 5,
+      prep: 4,
+      settle: 10,
+      lag: 2,
+      anticipation: 0.05,
+    });
+    const lockBounce = locked
+      ? springTo(frame, s.b2.lockMark, 0.25, 0, SPRING.bouncy) * 0.08
+        + lockAction.lockRecoil * 0.035
+        + lockClock.recoil * 0.03
+      : lockAction.windup * 0.012 + lockClock.windup * 0.018;
+    // Torque is released at the lock contact. The fork and balance wheel follow
+    // a few frames later so the mechanism reads as a physical event.
+    const escapeAngle = locked
+      ? 7.0
+      : preSpin + spinBase + lockAction.windup * 0.025 + lockClock.pose * 0.012;
+    const palletAngle = locked
+      ? -0.2 + lockBounce + lockClock.recoil * 0.022
+      : 0.24 * Math.sin(frame * 0.28) + lockAction.unlockFollow * 0.018 + lockClock.windup * 0.014;
+    const balanceAngle = locked
+      ? 0.22 * Math.sin(frame * 0.24) + lockAction.unlockFollow * 0.05
+      : Math.sin(frame * 0.44) * 1.28;
     return {
       escapeAngle,
       palletAngle,
@@ -778,13 +804,35 @@ function computeKinematics(frame: number, s: AnatomySchedule) {
   if (frame <= s.b3.to) {
     // Live slow-motion macro cycle (0.55): visible balance return swing + double tooth escapement + gear creep
     const pSwing = 0.72 * seg(frame, s.b3.from, s.b3.unlockMark) + 0.28 * EASE.standard(seg(frame, s.b3.from, s.b3.unlockMark));
-    const pImpulse = 0.72 * seg(frame, s.b3.unlockMark, s.b3.relockMark) + 0.28 * EASE.standard(seg(frame, s.b3.unlockMark, s.b3.relockMark));
+    const unlockAction = evalEscapementContact(frame, s.b3.from, s.b3.unlockMark, s.b3.relockMark);
+    const unlockClock = actionAt(frame, s.b3.unlockMark, 'machine', {
+      drive: 5,
+      prep: 6,
+      settle: 12,
+      lag: 2,
+      anticipation: 0.1,
+    });
+    // The wheel remains locked before the release mark. Its teeth travel only
+    // through the authored unlock-to-relock interval.
+    const pImpulse = unlockAction.releaseProgress;
     const pLock = 0.72 * seg(frame, s.b3.relockMark, s.b3.to) + 0.28 * EASE.standard(seg(frame, s.b3.relockMark, s.b3.to));
     const continuousCreep = seg(frame, s.b3.from, s.b3.to) * 0.45;
-    const escapeAngle = 7.0 + pImpulse * beatStep * 2.1 + pLock * beatStep * 0.45;
-    const forkBounce = springTo(frame, s.b3.unlockMark, -0.22, 0.22, SPRING.bouncy);
+    // After re-lock the escapement wheel holds its released tooth. `pLock` is
+    // intentionally not part of this angle: adding it would make a locked
+    // wheel keep creeping through the remainder of the beat.
+    // Start the fork spring from the actual approach pose. The previous code
+    // reset to -0.22 at the unlock frame, producing a visible -0.10 -> -0.22
+    // discontinuity on the contact frame.
+    const priorUnlockSwing = 0.72 * seg(s.b3.unlockMark - 1, s.b3.from, s.b3.unlockMark)
+      + 0.28 * EASE.standard(seg(s.b3.unlockMark - 1, s.b3.from, s.b3.unlockMark));
+    const forkStartAngle = -0.22 + priorUnlockSwing * 0.12;
+    const forkBounce = springTo(frame, s.b3.unlockMark, forkStartAngle, 0.22, SPRING.bouncy)
+      + unlockAction.unlockRecoil * 0.055
+      + unlockClock.recoil * 0.07;
+    const escapeAngle = 7.0 + pImpulse * beatStep * 2.1;
     const palletAngle = frame < s.b3.unlockMark ? -0.22 + pSwing * 0.12 : forkBounce;
-    const balanceAngle = -1.35 + pSwing * 1.25 + pImpulse * 1.48 - pLock * 1.15;
+    const balanceAngle = -1.35 + pSwing * 1.25 + pImpulse * 1.48 - pLock * 1.15
+      + unlockAction.unlockFollow * 0.12 + unlockClock.recoil * 0.12;
     return {
       escapeAngle,
       palletAngle,

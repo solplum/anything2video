@@ -9,6 +9,12 @@ __pycache__/
 *.pyc
 .venv/
 
+# Local audit records and credentials
+/.audit/
+.env
+.env.*
+!.env.example
+
 # Runtime artifacts & caches
 runs/
 cache/

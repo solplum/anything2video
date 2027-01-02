@@ -1,7 +1,7 @@
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {useFilm} from '../../../core';
-import {type ChainSpec, evalSeverableChain} from '../../../core/narrative';
+import {actionAt, type ChainSpec, evalSeverableChain} from '../../../core/narrative';
 import {edgeColorFor, POPUP_PALETTE, type PopUpLightPreset} from '../palette';
 import {createPaperMaterial, createSharedPaperTextures} from '../paperMaterial';
 import {TUNABLES} from '../tunables';
@@ -48,6 +48,14 @@ export const PopUpSealChain: React.FC<PopUpSealChainProps> = ({
     [ax, ay, bx, by, links, sag, cutIndex, cutFrame]
   );
   const chain = evalSeverableChain(frame, spec);
+  const paperContact = actionAt(frame, cutFrame, 'elastic', {
+    drive: 4,
+    prep: 4,
+    settle: 16,
+    lag: 2,
+    anticipation: 0.04,
+  });
+  const paperRecoil = paperContact.dt >= 0 ? paperContact.recoil : 0;
   const {linkGeo, shackleGeo, linkMat, shardMat, edgeMat} = useMemo(() => {
     const outer = new THREE.Shape();
     const rx = 0.165;
@@ -104,7 +112,10 @@ export const PopUpSealChain: React.FC<PopUpSealChainProps> = ({
   }, [lightPreset]);
 
   return (
-    <group>
+    <group
+      position={[paperRecoil * 0.035, -paperRecoil * 0.052, 0]}
+      rotation={[0, 0, paperRecoil * 0.16]}
+    >
       {([
         [ax, ay],
         [bx, by],

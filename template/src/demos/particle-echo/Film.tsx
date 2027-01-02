@@ -7,6 +7,7 @@ import {
   ease,
   onSurface,
   echoPulse,
+  callResponse,
   marineSnow,
   risingSilt,
   type ParticleShot,
@@ -46,6 +47,11 @@ export function buildManifest({timeline, manifest}: BuildManifestContext) {
   if (beats.length !== marks.length - 1) throw new Error('The abyss demo is choreographed for five beats.');
   const beatFrame = (i: number, frac: number) => beats[i].from + Math.floor(frac * (beats[i].to + 1 - beats[i].from));
   manifest.shotStarts(...beats.map((b) => b.from), beatFrame(3, 0.55), beatFrame(4, 0.56), beatFrame(4, 0.71));
+  const call = beats[1].from;
+  if (call>26 && call+32<=timeline.totalFrames) {
+    manifest.action({id:'fin', from:call-26, contact:call, to:call+32, sound:'harmonic_ping',
+      sample:f => callResponse(f,call).stroke, follow:f => callResponse(f,call).wake});
+  }
   manifest.event({frame: beats[1].from, type: 'harmonic_ping', gain: 0.07});
   manifest.event({frame: beats[2].from, type: 'heartbeat_pulse', gain: 0.12});
   manifest.event({frame: beats[3].from, type: 'menacing_rumble', gain: 0.1});
@@ -59,24 +65,25 @@ export function storyTime(timeline: Timeline, frame: number) {
   return marks[i] + ((marks[i + 1] - marks[i]) * Math.max(0, frame - from)) / (to + 1 - from);
 }
 
-export function actor(t: number): WhalePose {
+export function actor(t: number, clock=t*30+1, call=91): WhalePose {
+  const a=callResponse(clock,call);
   const c = (k: keyof typeof paths) => curve(t, paths[k]);
   return {
     time: t,
     center: [c('px'), c('py')],
     scale: 1620 / Math.exp(c('baseZ')),
-    pitch: c('pitch'),
+    pitch: c('pitch') + .089*a.stroke - .047*a.breath,
     yaw: c('whaleYaw'),
-    roll: c('bank'),
+    roll: c('bank') - .175*a.wake,
     turn: c('turn'),
-    stroke: t * 1.837 + 0.44 * Math.sin(0.791 * t) + 0.371 + 0.414 * ease(7.03, 8.672, t),
+    stroke: 1.36*a.wake + t * 1.837 + 0.44 * Math.sin(0.791 * t) + 0.371 + 0.414 * ease(7.03, 8.672, t),
     thrust:
-      0.87 +
+      0.87 + .89*a.thrust +
       0.26 * ease(4.72, 5.88, t) -
       0.49 * ease(6.05, 7.03, t) +
       0.37 * ease(7.76, 8.53, t) -
       0.33 * ease(12.16, 13.36, t),
-    spread: ease(0.35, 2.55, t) * ease(5.94, 3.58, t),
+    spread: ease(0.35, 2.55, t) * ease(5.94, 3.58, t) * (1-.53*a.stroke),
     brake: ease(5.54, 6.53, t) * ease(7.89, 7.21, t),
     flare: ease(10.77, 12.46, t) * ease(14.43, 13.05, t),
     song: ease(2.45, 3.27, t) * ease(6.06, 5.25, t),
@@ -86,8 +93,9 @@ export function actor(t: number): WhalePose {
 
 const bell = (x: number) => Math.pow(Math.max(0, 1 - 0.208 * x * x), 4);
 
-export function shotAt(t: number, _width: number, height: number): ParticleShot {
-  const whale = actor(t);
+export function shotAt(t: number, _width: number, height: number, clock=t*30+1, call=91): ParticleShot {
+  const response=callResponse(clock,call);
+  const whale = actor(t,clock,call);
   const camera: ParticleShot['camera'] = [960, 540, height / 1080, 0];
   const c = (k: keyof typeof paths) => curve(t, paths[k]);
   const relief = {
@@ -131,14 +139,15 @@ export function shotAt(t: number, _width: number, height: number): ParticleShot 
   const snow = (near: boolean) =>
     marineSnow(t - 6, surge, ease(2.754, 3.43, t) * ease(6.52, 4.22, t), bell((t - 7.92) / 0.893), near);
   const pulses = [
-    [2.943, 678, 1.29],
+    [3, 678, 1.29],
     [3.538, 594, 0.671],
     [4.543, 632, 0.843],
   ].flatMap(([start, speed, strength], seed) => {
-    const age = t - start;
-    const gain = ease(-0.05, 0.163, age) * ease(2.65, 1.162, age) * ease(6.39, 5.07, t) * strength;
+    const age = seed===0 ? (clock-call)/30 : t-start;
+    const gain = ease(0, 0.163, age) * ease(2.65, 1.162, age) * ease(6.39, 5.07, t) * strength;
     return gain > 0
-      ? [echoPulse(whaleMouth(whale), {age, speed, gain, seed, angle: -whale.pitch * 0.864 + 0.09 * Math.sin(t * 2)})]
+      ? [echoPulse(whaleMouth(actor(start)), {age, speed,
+          wake:response.pressure, gain:gain*(1+.75*response.pressure), seed, angle: -whale.pitch * 0.864 + 0.09 * Math.sin(t * 2)})]
       : [];
   });
   return {
@@ -170,7 +179,7 @@ const Scene: React.FC = () => {
       <ParticleStage
         samples={samples}
         shutter={0.242 + 0.072 * ease(7.94, 8.73, t)}
-        shot={(f) => shotAt(storyTime(timeline, f), width, safeBottom)}
+        shot={(f) => shotAt(storyTime(timeline, f), width, safeBottom, f, timeline.beats[1].from)}
       />
       {subtitleMode === 'band' && <EchoSubtitles />}
     </>

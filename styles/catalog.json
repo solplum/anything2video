@@ -642,18 +642,21 @@
       "family": "story-drama",
       "implemented": true,
       "requires3D": true,
-      "summary": "深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD",
+      "summary": "舰队、行星、战术图与工程蓝图推演文明兴衰。天文观测可用机械光圈、动态日冕和双重遮掩演绎真实任务。",
       "aliases": [
         "科幻编年史",
         "硬科幻",
         "星海推演",
         "太空战舰",
         "吞食者",
+        "天文观测",
+        "日食追踪",
         "scifi",
         "sci-fi"
       ],
       "defaultMood": "tech",
       "poster": "posters/sci-fi-chronicle.jpg",
+      "styleDoc": "styles/sci-fi-chronicle/STYLE.md",
       "engineDir": "template/src/styles/sci-fi-chronicle",
       "demoDir": "template/src/demos/sci-fi-chronicle"
     },

@@ -1,4 +1,5 @@
 import React from 'react';
+import {actionAt} from '../../../core/narrative/action';
 import {TUNABLES as T} from '../tunables';
 import {Surface, useArtId} from './Surface';
 import type {EraBackdropProps} from './spec';
@@ -92,6 +93,9 @@ export function Puppet({frame, triggerProgress: p}: EraBackdropProps) {
 
 export function Woodblock({frame, triggerProgress: p, lod}: EraBackdropProps) {
   const id = useArtId();
+  const gust = actionAt(p * T.reactionFrames, 9, 'inertia', {drive: 9, prep: 0, lag: 3});
+  const hatX = -10 + 60 * gust.pose + 164 * p;
+  const hatY = -131 - 98 * gust.pose - 390 * p + 398 * p * p;
   const crest = 'M-8 34Q33 37 72 8Q100 -11 126 8L139 24L123 15L129 24L109 16Q92 40 65 47L2 54Z';
   return <>
     <defs>
@@ -123,7 +127,7 @@ export function Woodblock({frame, triggerProgress: p, lod}: EraBackdropProps) {
       <path d="M-20 0L-3 -61L34 -6M-29 -79L-66 2" fill="none"/>
       <path d="M-11 -112L15 -105L46 -26L-9 -16L-15 -70L-54 -59L-48 -83Z" fill="#b75533"/>
       <circle cx="-11" cy="-122" r="14" fill="#efd5ab"/>
-      <g transform={`translate(${-10+224*p} ${-131-660*p+570*p*p}) rotate(${p*550})`}>
+      <g transform={`translate(${hatX} ${hatY}) rotate(${120 * gust.follow + 430 * p})`}>
         <path d="M-42 2L0 -27L42 2Z" fill="#e9b553"/>
         <path d="M-19 0L0 -23L18 0" fill="none" strokeWidth="2"/>
       </g>

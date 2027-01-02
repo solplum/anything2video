@@ -29,6 +29,7 @@ import {
   registerKineticBlock,
   type KineticIndexMeta,
 } from '../../styles/kinetic-type';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   version: 3,
@@ -296,6 +297,8 @@ const KineticDemoScene: React.FC = () => {
   const cam = withHandheld(cameraPath(frame, camKeys), 'kinetic-cam', frame, {amp: 6, rotDeg: 0.35, freq: 0.45});
   const heartBreath = breathe('kt-heart', frame, 0.026, 0.46);
   const heartDrift = drift('kt-heart-d', frame, {amp: 7, rotAmp: 0, freq: 0.4});
+  const heartAction = actionAt(frame, fHeart, 'gesture', {drive: 4, prep: 6, settle: 12});
+  const throb = heartAction.pose*(1-seg(frame,fHeart,fHeart+8));
 
   const pal = getScreenPolarity(polarity);
 
@@ -499,7 +502,7 @@ const KineticDemoScene: React.FC = () => {
                   flexDirection: 'column',
                   alignItems: 'center',
                   gap: 20,
-                  transform: `translate(${heartDrift.dx.toFixed(1)}px, ${(heartDrift.dy + (1 - EASE.emphasizedDecel(seg(frame, b6.from + 14, b6.from + 26))) * 32).toFixed(1)}px) scale(${heartBreath.toFixed(4)})`,
+                  transform: `translate(${(heartDrift.dx + heartAction.recoil * 5).toFixed(1)}px, ${(heartDrift.dy + (1 - EASE.emphasizedDecel(seg(frame, b6.from + 14, b6.from + 26))) * 32 + throb * 7).toFixed(1)}px) scale(${(heartBreath + throb * 0.045).toFixed(4)})`,
                 }}
               >
                 <div

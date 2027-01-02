@@ -1549,6 +1549,7 @@ const StorybookLifeScene: React.FC = () => {
               dramaPose={drama}
               writingState={writingB4}
               pageFlipState={pageFlipB4}
+              gestureContactFrame={plan.writingB4.fromFrame + 20}
               notebookBounds={{x: 415, y: 665, width: 250, height: 132}}
             />
             <g transform="translate(945, 600)">

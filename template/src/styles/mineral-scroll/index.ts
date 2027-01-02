@@ -20,6 +20,7 @@ export {
 export {
   drawCinnabarStone,
   drawMythicBird,
+  pullOutFlight,
   drawBirdFlock,
   getMythicBirdSockets,
   type FlightPose,

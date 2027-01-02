@@ -40,6 +40,7 @@ import {
   PopUpWaveBank,
   POPUP_PALETTE,
 } from '../../styles/popup-book';
+import {actionAt} from '../../core/narrative/action';
 
 const WORLD_UNIT = 0.0046;
 
@@ -1479,8 +1480,32 @@ export const Scene: React.FC = () => {
   const evaluated = evaluateShotTrack(frame, plan.shots, plan.shakes);
 
   const heroWalkPose = evalWalkCycle(frame, plan.heroWalk);
-  const chainStrikePose = evalStrikeAction(frame, plan.chainStrike);
-  const duelStrikePose = evalStrikeAction(frame, plan.duelStrike);
+  const chainBasePose = evalStrikeAction(frame, plan.chainStrike);
+  const chainImpulse = actionAt(frame, plan.chainStrike.impactFrame, 'strike', {
+    drive: 5,
+    prep: 10,
+    settle: 16,
+    anticipation: 0.08,
+  });
+  const chainStrikePose = {
+    ...chainBasePose,
+    worldX: chainBasePose.worldX + chainImpulse.recoil * 8,
+    crouchY: chainBasePose.crouchY + chainImpulse.recoil * 3,
+    torsoLeanDeg: chainBasePose.torsoLeanDeg + chainImpulse.recoil * 1.2,
+  };
+  const duelBasePose = evalStrikeAction(frame, plan.duelStrike);
+  const duelImpulse = actionAt(frame, plan.duelStrike.impactFrame, 'strike', {
+    drive: 5,
+    prep: 10,
+    settle: 18,
+    anticipation: 0.08,
+  });
+  const duelStrikePose = {
+    ...duelBasePose,
+    worldX: duelBasePose.worldX + duelImpulse.recoil * 8,
+    crouchY: duelBasePose.crouchY + duelImpulse.recoil * 3,
+    torsoLeanDeg: duelBasePose.torsoLeanDeg + duelImpulse.recoil * 1.2,
+  };
   const rivalWalkPose = evalWalkCycle(frame, plan.rivalWalk);
   const rivalClashPose = evalClashReaction(frame, plan.rivalClashSpec);
 

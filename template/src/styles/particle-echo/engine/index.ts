@@ -2,4 +2,4 @@ export {ECHO_COLORS, ParticleStage, EchoSubtitles, particleCloud, type ParticleL
 export {curve, ease, profile, project, type Key} from './motion';
 export {light, mineral, fullScreen, seeds, grainFragment} from './light';
 export {onSurface, surface, surfaceData, type ReliefPose, type Point} from './surface';
-export {marineSnow, risingSilt, echoPulse, pointSource, type Pulse, type Emitter} from './current';
+export {callResponse, marineSnow, risingSilt, echoPulse, pointSource, type Pulse, type Emitter} from './current';

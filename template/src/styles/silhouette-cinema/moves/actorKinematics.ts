@@ -11,6 +11,8 @@ export interface SilhouetteActorProps {
   readonly accentColor?: string;
   readonly rimColor?: string;
   readonly enterFrame?: number;
+  /** Optional authored contact for a short body/costume action clock. */
+  readonly actionContactFrame?: number;
   readonly walkPose?: WalkPose;
   readonly strikePose?: StrikePose;
   readonly dramaPose?: DramaPose;

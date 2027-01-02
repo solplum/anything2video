@@ -1,5 +1,6 @@
 import React from 'react';
-import {FONT_SERIF, seg, smooth, useFilm, type TextBlock} from '../../core';
+import {FONT_SERIF, clamp01, seg, smooth, useFilm, type TextBlock} from '../../core';
+import {directAction} from '../../core/narrative/direction';
 import {EpicGaze, type EpicCut, type EpicMoment} from '../../styles/epic-donghua';
 import {Keeper, Lamp} from './Keeper';
 import {AirLights, Pigments, Procession, Sea, Sky, Town} from './Coast';
@@ -119,10 +120,15 @@ const EyeCut: React.FC<{m: EpicMoment; warm: boolean}> = ({m, warm}) => {
   );
 };
 
+export const lampAt = (frame: number, from: number) =>
+  directAction(frame, from + 47, 'epic-donghua', {prep:18, settle:22, anticipation:.13});
+
 export const Harbour: React.FC<{m: EpicMoment; shot: number}> = ({m, shot}) => {
   const {frame: f, progress: p, heat} = m;
   const last = shot === 8;
-  const raised = last ? 1 : smooth(seg(p, 0, 0.63));
+  const liftClock = shot === 5 ? lampAt(f, m.from) : null;
+  const raised = last ? 1 : liftClock?.pose ?? smooth(seg(p, 0, 0.63));
+  const lampLift = liftClock?.follow ?? raised;
   const size = last ? 1.14 - 0.12 * p : 1.47 + 0.12 * p;
   return (
     <>
@@ -175,7 +181,7 @@ export const Harbour: React.FC<{m: EpicMoment; shot: number}> = ({m, shot}) => {
           {last && <Town f={f} p={1} />}
           <AirLights f={f} amount={last ? 1 : p} />
           <g transform={`translate(1080 ${last ? 454 : 513}) scale(${size})`}>
-            <Keeper f={f} lift={raised} />
+            <Keeper f={f} lift={raised} lampLift={lampLift} />
           </g>
           <ellipse
             cx={612}
@@ -183,7 +189,7 @@ export const Harbour: React.FC<{m: EpicMoment; shot: number}> = ({m, shot}) => {
             rx="450"
             ry="390"
             fill="url(#aura)"
-            opacity={0.26 * raised}
+            opacity={0.26 * clamp01(raised)}
             style={{mixBlendMode: 'screen'}}
           />
           {last && <Inscription m={m} />}

@@ -1202,8 +1202,10 @@ function buildBeatPlan(time: BuildManifestContext['time']): SilhouetteBeatPlan {
   const s7Span = s7End - s7Start;
   const duelApproach = Math.max(b3Start, s7Start - Math.round(b3Span * 0.06));
   const duelWindup = Math.min(s7End - 14, Math.max(duelApproach + 4, s7Start + Math.round(s7Span * 0.14)));
-  const duelSlash = Math.min(s7End - 9, Math.max(duelWindup + 4, s7Start + Math.round(s7Span * 0.35)));
-  const duelImpact = Math.min(s7End - 5, Math.max(duelSlash + 4, s7Start + Math.round(s7Span * 0.49)));
+  const slashCue = Math.min(s7End - 9, Math.max(duelWindup + 4, s7Start + Math.round(s7Span * 0.35)));
+  const duelImpact = Math.min(s7End - 5, Math.max(slashCue + 4, s7Start + Math.round(s7Span * 0.49)));
+  // Keep the clang where it was. Spend the extra time loading the shoulder, not waving the blade.
+  const duelSlash = Math.max(slashCue, duelImpact - 6);
   const duelRecover = Math.max(duelImpact + 6, s7End);
 
   const shots: StoryShot[] = [
@@ -1562,6 +1564,10 @@ function buildBeatPlan(time: BuildManifestContext['time']): SilhouetteBeatPlan {
 
 function buildManifest({manifest, time, width, height}: BuildManifestContext): void {
   const plan = buildBeatPlan(time);
+  const duel = plan.duelStrike;
+  manifest.action({id:'blade', from:duel.slashFrame, contact:duel.impactFrame,
+    to:duel.impactFrame+3, sound:'blade_clash',
+    sample:f => (evalStrikeAction(f,duel).weaponAngleDeg-duel.arcStartDeg!)/(duel.arcEndDeg!-duel.arcStartDeg!)});
   manifest.shotStarts(...plan.shots.map((shot) => shot.fromFrame));
   const zones = getNarrativeZones(width, height);
 
@@ -1624,6 +1630,7 @@ const SilhouetteCinemaScene: React.FC = () => {
   let heroPose: 'watcher' | 'stride' | 'salute' = 'watcher';
   let activeWalk: typeof walkB1 | undefined;
   let activeStrike: typeof chainStrike | undefined;
+  let activeStrikeContact: number | undefined;
 
   if (inB1) {
     heroX = frame < plan.walkB1.fromFrame ? 1480 : walkB1.worldX;
@@ -1633,10 +1640,12 @@ const SilhouetteCinemaScene: React.FC = () => {
     }
   } else if (inB2) {
     activeStrike = chainStrike;
+    activeStrikeContact = plan.chainCutStrike.impactFrame;
     heroX = chainStrike.worldX;
     heroPose = 'stride';
   } else if (inB3) {
     activeStrike = duelStrike;
+    activeStrikeContact = plan.duelStrike.impactFrame;
     heroX = duelStrike.worldX;
     heroPose = 'stride';
   } else if (inB4) {
@@ -1775,6 +1784,7 @@ const SilhouetteCinemaScene: React.FC = () => {
           rimColor={SILHOUETTE_COLORS.rimGold}
           walkPose={activeWalk}
           strikePose={activeStrike}
+          actionContactFrame={activeStrikeContact}
           dramaPose={drama}
         />
 

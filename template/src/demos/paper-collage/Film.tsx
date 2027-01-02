@@ -28,6 +28,7 @@ import {
   emitCollageTextEvents,
   step12,
 } from '../../styles/paper-collage';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   version: 3,
@@ -273,14 +274,25 @@ function tornPoly(x: number, y: number, w: number, h: number, seed: number, toot
 }
 
 const PaperCollageDemoScene: React.FC = () => {
-  const {frame, width, height} = useFilm();
+  const {frame, width, height, time} = useFilm();
   const cam = withHandheld(cameraAt(frame, CAM_KEYS), 'collage-cam', frame, {amp: 4.5, rotDeg: 0.16, freq: 0.44});
   const sf = step12(frame);
 
   // 12fps stepped piston squeeze + live thermal pressure vibration after peak in Station 3
-  const basePiston = seg(sf, 592, 720);
-  const pistonP = Math.min(1, Math.max(0, basePiston + (basePiston >= 0.92 ? 0.045 * Math.sin(sf * 0.45) : 0)));
-  const pistonX = Math.round(145 + pistonP * 310);
+  const pistonStart = time.beat('B03').from + 21;
+  const pistonAnchor = time.mark('把它', {beatId: 'B03'});
+  const basePiston = seg(sf, pistonStart, pistonAnchor);
+  const pistonAction = actionAt(frame, pistonAnchor, 'machine', {
+    drive: 6,
+    prep: 18,
+    settle: 22,
+    anticipation: 0.05,
+  });
+  // Keep the handmade 12fps stepping while giving the final compression a
+  // short mechanical push and a delayed paper/rod recoil at contact.
+  const pistonP = Math.min(1, Math.max(0, 0.7 * basePiston + 0.3 * pistonAction.progress +
+    (basePiston >= 0.92 ? 0.045 * Math.sin(sf * 0.45) : 0)));
+  const pistonX = Math.round(145 + pistonP * 310 + pistonAction.recoil * 10);
 
   const loopU = ((Math.max(0, sf - 1075)) % 120) / 120;
   let beadX = 220;

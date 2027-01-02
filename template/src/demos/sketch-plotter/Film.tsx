@@ -28,6 +28,7 @@ import {
   emitPlotterMove,
   emitPlotterTextEvents,
 } from '../../styles/sketch-plotter';
+import {actionAt} from '../../core/narrative/action';
 
 const DEFAULT_SCRIPT: ScriptJson = {
   "version": 3,
@@ -474,8 +475,11 @@ const SketchPlotterDemoScene: React.FC = () => {
   const cam = cameraAt(frame, plan.camKeys);
 
   // Live B01 stepper shaft rotation proportional to arc progress
-  const b1P = seg(frame, 1, plan.b1.to - 16);
-  const b1Theta = (b1P * Math.PI) / 2;
+  // Synchronize both axes and the drawn arc. Reach the 45-degree crossing on the cue.
+  const b1Action = actionAt(frame, plan.mCross, 'inertia', {drive: 8, prep: 8, settle: 8});
+  const b1P = .43 * easeInOutCubic(seg(frame,1,plan.mCross-7)) + .07*b1Action.progress
+    + .5*easeInOutCubic(seg(frame,plan.mCross+3,plan.b1.to-14));
+  const b1Theta = b1P * Math.PI/2;
   const b1ShaftX = (1 - Math.cos(b1Theta)) * 420;
   const b1ShaftY = Math.sin(b1Theta) * 420;
 
@@ -526,11 +530,12 @@ const SketchPlotterDemoScene: React.FC = () => {
             <path d={`M 640 770 L ${640 + 460 * Math.cos(b1Theta)} ${770 - 460 * Math.sin(b1Theta)}`}
               strokeDasharray="5 6" />
           </g>
-          <PlotterMotorBlock x={1488} y={240} angleDeg={b1ShaftX} />
-          <PlotterMotorBlock x={275} y={796} angleDeg={b1ShaftY} />
+          <PlotterMotorBlock x={1488} y={240} angleDeg={b1ShaftX + b1Action.recoil * 7} />
+          <PlotterMotorBlock x={275} y={796} angleDeg={b1ShaftY - b1Action.recoil * 5} />
 
           <PlotterPathDraw
             points={B1_ARC}
+            travel={b1P}
             startFrame={1}
             endFrame={plan.b1.to - 14}
             stroke={PLOTTER_COLORS.ink}

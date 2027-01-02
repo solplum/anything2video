@@ -151,7 +151,7 @@ node scripts/a2v.mjs cast --topic "古井里的回声总比我先开口"
 | 预览 | 风格 | 一句话质感 | 调用 ID | 引擎源码 |
 |---|---|---|---|---|
 | <img src="samples/posters/silhouette-cinema.jpg" width="260" alt="光影剪影剧场 预览"> | **光影剪影剧场** | 暮色低多边形山脊与高反差背光人物剪影，暖金轮廓逆光边、景深火星光斑、分幕调色与诗意衬线时地戳 | `silhouette-cinema` | [index.ts](template/src/styles/silhouette-cinema/index.ts) |
-| <img src="samples/posters/sci-fi-chronicle.jpg" width="260" alt="星海文明推演 预览"> | **星海文明推演** | 深空菲涅尔行星、贝塞尔三角舰队、战术海岸冲击图、工程蓝图四模态轮转与卡尔达肖夫实时对比 HUD | `sci-fi-chronicle` | [index.ts](template/src/styles/sci-fi-chronicle/index.ts) |
+| <img src="samples/posters/sci-fi-chronicle.jpg" width="260" alt="星海文明推演 预览"> | **星海文明推演** | 舰队、行星、战术图与工程蓝图推演文明兴衰。天文观测可用机械光圈、动态日冕和双重遮掩演绎真实任务。 | `sci-fi-chronicle` | [index.ts](template/src/styles/sci-fi-chronicle/index.ts) |
 | <img src="samples/posters/storybook-life.jpg" width="260" alt="现实绘本故事 预览"> | **现实绘本故事** | 冷夜柔焦背景对比暖钨丝台灯光池，无线条二阶赛璐璐人物、倾斜证书手机实物拼贴与金色高亮字幕 | `storybook-life` | [index.ts](template/src/styles/storybook-life/index.ts) |
 | <img src="samples/posters/particle-echo.jpg" width="260" alt="粒子显影 预览"> | **粒子显影** | 银白微粒沿生物曲面游移，金色回声照出黑暗中的地貌，镜头拉远揭开巨物真身 | `particle-echo` | [index.ts](template/src/styles/particle-echo/index.ts) |
 | <img src="samples/posters/epic-donghua.jpg" width="260" alt="国漫史诗 预览"> | **国漫史诗** | 从风雨中的见证者切入，借眨眼转场和瞳中倒影引出人物，再用冷暖交替的群像与动态题图收尾 | `epic-donghua` | [index.ts](template/src/styles/epic-donghua/index.ts) |

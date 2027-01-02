@@ -1,4 +1,6 @@
 export {SCIFI_COLORS} from './palette';
+export {planObservation, type ObservationSpec, type ObservationPlan, type ObservationState} from './observation';
+export {SolarObservation} from './SolarObservation';
 export {CosmicStage, type CosmicStageProps} from './stage';
 export {
   CelestialOrb,

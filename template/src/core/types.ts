@@ -115,7 +115,22 @@ export interface DeclaredHold {
   kind?: 'hold' | 'blank';
 }
 
+/** A one-dimensional, normalized physical approach. 0 = departure, 1 = target.
+ * Samples are made by the same pure function that drives the subject on screen. */
+export interface ActionTrace {
+  id: string;
+  from: number;
+  contact: number;
+  samples: number[];
+  follow?: number[];
+  sound?: FoleyType;
+  soundOffset?: number;
+  matchCut?: number;
+  constantSpeed?: boolean;
+}
+
 export interface FilmManifest {
+  actions?: ActionTrace[];
   style: string;
   slug: string;
   durationInFrames: number;
